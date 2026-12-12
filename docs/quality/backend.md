@@ -122,7 +122,6 @@ Severity:
 - **Fix:** both allowances fail closed (`docs/INVARIANTS.md` 15). A read or write that fails raises `CapUnavailable`; `api/cost_cap_http.py` answers it as a 429 with `retryAfterSeconds` and `Retry-After`, the shape the rate limiter already sends, so the web shows the sentence and Android treats it as a short wait rather than a spent allowance or an unconfigured service. Dictation reserves before the provider call. An AI verb opens its count row before the provider call and records the run before the layer is written. A requested summary job is held while its requester's allowance cannot be read.
 - **Left as is, each in the safe direction:** a failed `dictation_cap.refund` over-counts by one; a refused verb run whose count cannot be written keeps its own refusal; a summary job that already ran does not fail over a lost count, because a retry would pay the provider again.
 - **Out of scope:** `transcript_store.record_spend` (:264) is the monthly spend ledger written after a transcription has run, not one of the two allowances, and is unchanged. Making it raise would re-run paid work on retry.
-- **For the test lane:** `tests/test_dictation_consent_and_cap.py::test_a_counter_that_could_not_be_written_reports_the_count_it_can_stand_behind` stubs `reserve` to return `None`, the old fail-open answer. The route still tolerates `None` so it passes, but production `reserve` now never returns it.
 
 **M2. Open: the Aadhaar masking path is dead, but the permission documents describe it as live.**
 
