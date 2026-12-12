@@ -1139,9 +1139,10 @@ class ReportBuilder:
             else:
                 if not text:
                     continue
-                located = _geocode(text, state, self.data.district_points)
-                if located is None:
+                geocoded = _geocode(text, state, self.data.district_points)
+                if geocoded is None:
                     continue
+                located = geocoded
             found.append((located.label, located))
             facts.placed += 1
             if located.state:
