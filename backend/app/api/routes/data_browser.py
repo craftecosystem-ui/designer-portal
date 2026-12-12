@@ -5,7 +5,7 @@ import dataclasses
 import functools
 import json
 import sys
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Coroutine, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from types import SimpleNamespace
@@ -347,6 +347,7 @@ def _taxonomies_for(scope: Scope, *, legacy: bool = True) -> list[dict[str, Any]
         and (legacy or taxonomy["id"] not in _LEGACY_TREES)
     ]
     ids = [taxonomy["id"] for taxonomy in shown]
+    default: str | None = None
     if "by-design-workshop" in ids:
         default = "by-design-workshop"
     elif "by-workshop" in ids:
@@ -560,27 +561,27 @@ def _record_media_where(fk_field: str, rec_id: str, tags: list[str]) -> dict[str
 
 
 
-def _workshop_info(ws: Any) -> dict[str, Any]:
+def _workshop_info(ws: Any) -> dict[str, Any] | None:
     return info_panel("workshop", ws)
 
 
-def _craft_info(c: Any) -> dict[str, Any]:
+def _craft_info(c: Any) -> dict[str, Any] | None:
     return info_panel("craft", c)
 
 
-def _artisan_info(a: Any) -> dict[str, Any]:
+def _artisan_info(a: Any) -> dict[str, Any] | None:
     return info_panel("artisan", a)
 
 
-def _product_info(p: Any) -> dict[str, Any]:
+def _product_info(p: Any) -> dict[str, Any] | None:
     return info_panel("product", p)
 
 
-def _tool_info(t: Any) -> dict[str, Any]:
+def _tool_info(t: Any) -> dict[str, Any] | None:
     return info_panel("tool", t)
 
 
-def _process_info(pr: Any) -> dict[str, Any]:
+def _process_info(pr: Any) -> dict[str, Any] | None:
     return info_panel("process", pr)
 
 
@@ -588,11 +589,11 @@ def _artisan_names(interview: Any) -> list[str]:
     return artisan_names(interview)
 
 
-def _interview_info(interview: Any) -> dict[str, Any]:
+def _interview_info(interview: Any) -> dict[str, Any] | None:
     return info_panel("interview", interview)
 
 
-def _interview_answers(interview: Any, info: dict[str, Any]) -> str:
+def _interview_answers(interview: Any, info: dict[str, Any] | None) -> str:
     header = _info_text(info)
     responses = sorted(
         interview.responses or [],
@@ -1553,7 +1554,7 @@ async def _list_design_workshops_level(segs: list[str], parent: str, scope: Scop
         for m in media
         if (attributions.get(m.id) is not None and attributions[m.id].stage_key == stage_key)
     ]
-    used: set[str] = set()
+    used = set()
     for position, m in enumerate(folder_order(mine), start=1):
         attribution = attributions[m.id]
         name = unique_display_filename(
@@ -1673,7 +1674,7 @@ async def _list_uploader_level(segs: list[str], parent: str, scope: Scope) -> Le
         seen: dict[str, Any] = {}
         for u in [*uploaders, *authors]:
             seen.setdefault(u.id, u)
-        used: set[str] = set()
+        used = set()
         entries = [
             _folder(_uniq(_seg(u.name, "User"), used), _join(parent, u.id), "user", record=u)
             for u in sorted(seen.values(), key=lambda u: (u.name or "").lower())
@@ -1728,8 +1729,8 @@ async def _list_uploader_level(segs: list[str], parent: str, scope: Scope) -> Le
         if not kind:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown data path")
         spec = SPECS[kind]
-        used: set[str] = set()
-        entries: list[dict[str, Any]] = []
+        used = set()
+        entries = []
         for record in records:
             stem = naming.file_name(
                 entity=None if spec.label == "Craft" else spec.label,
@@ -2302,7 +2303,7 @@ async def _prime_steps(pairs: list[tuple[str, str]], scope: Scope) -> None:
 
 async def _prefetch_step(items: list[tuple[str, ...]], scope: Scope) -> None:
     pairs = [(item[0], item[1]) for item in items]
-    reads = [
+    reads: list[Coroutine[Any, Any, Any]] = [
         _prime_steps(pairs, scope),
         _prime_linked_media(scope, "processstep", [sid for _, sid in pairs]),
     ]
@@ -2805,7 +2806,7 @@ async def locatable_ids(kind: str, ids: Sequence[str], scope: Scope) -> set[str]
             if dw_ids:
                 rows = await db.designworkshop.find_many(where={"id": {"in": dw_ids}, "deletedAt": None})
                 live = {row.id for row in rows}
-        found: set[str] = set()
+        found = set()
         for artisan in artisans:
             if (
                 getattr(artisan, "designWorkshopId", None) in live
@@ -3222,10 +3223,10 @@ async def _report_records(segs: list[str], scope: Scope) -> dict[str, list[Any]]
                 if len(segs) >= 5 and segs[3] == "media" and segs[4] in _MEDIA_TYPE_WHERE:
                     owned.append(_MEDIA_TYPE_WHERE[segs[4]])
                 data["media"] = await _report_media({"AND": owned}, scope)
-                for branch in ("artisans", "products", "tools", "questionnaire"):
-                    if len(segs) >= 4 and segs[3] not in (branch, "media"):
+                for slug in ("artisans", "products", "tools", "questionnaire"):
+                    if len(segs) >= 4 and segs[3] not in (slug, "media"):
                         continue
-                    kind, records = await _uploader_records(branch, wid, uid, scope)
+                    kind, records = await _uploader_records(slug, wid, uid, scope)
                     if kind == "artisan":
                         data["artisans"] = records
                     elif kind == "product":
