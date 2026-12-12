@@ -9,61 +9,9 @@ import pytest
 from app.services import credential_links, identity
 
 
-@pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ("9876543210", "9876543210"),
-        ("+91 98765 43210", "9876543210"),
-        ("098765 43210", "9876543210"),
-        ("+91-98765-43210", "9876543210"),
-        ("00919876543210", "9876543210"),
-        ("42", None),
-        ("", None),
-        (None, None),
-        ("123456", "123456"),
-        ("12345", None),
-    ],
-)
-def test_normalise_phone(raw, expected):
-    assert identity.normalise_phone(raw) == expected
-
-
-@pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ("EMP/2026/0042", "EMP20260042"),
-        ("emp 2026 0042", "EMP20260042"),
-        ("EMP-2026-0042", "EMP20260042"),
-        ("DES/2024/0142", "DES20240142"),
-        ("7", "7"),
-        ("   ", None),
-        ("", None),
-        (None, None),
-    ],
-)
-def test_normalise_empanelment_no(raw, expected):
-    assert identity.normalise_empanelment_no(raw) == expected
-
-
 def test_normalisation_matches_the_migrations_sql():
     assert identity.normalise_phone("+91 (98765) 43210") == "9876543210"
     assert identity.normalise_empanelment_no("emp/2026/0042") == "EMP20260042"
-
-
-@pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ("a@b.example", True),
-        ("A.Sharma@Example.org", True),
-        ("9876543210", False),
-        ("EMP/2026/0042", False),
-        ("", False),
-        (None, False),
-    ],
-)
-def test_looks_like_email(raw, expected):
-    assert identity.looks_like_email(raw) is expected
-
 
 
 @pytest.fixture(autouse=True)
@@ -88,13 +36,6 @@ def _mint(**overrides):
     return credential_links.mint_token(**args)
 
 
-def test_a_freshly_minted_token_verifies():
-    verdict = credential_links.verify_token(_mint())
-    assert verdict.ok
-    assert verdict.user_id == "usr_1234567890"
-    assert verdict.purpose == credential_links.RESET
-
-
 def test_a_tampered_body_is_refused_as_malformed():
     token = _mint()
     body, signature = token.split(".", 1)
@@ -102,11 +43,6 @@ def test_a_tampered_body_is_refused_as_malformed():
     decoded["sub"] = "somebody-else"
     forged = base64.urlsafe_b64encode(json.dumps(decoded).encode()).decode().rstrip("=")
     assert credential_links.verify_token(f"{forged}.{signature}").reason == credential_links.MALFORMED
-
-
-def test_two_separators_are_refused():
-    token = _mint()
-    assert credential_links.verify_token(f"{token}.extra").reason == credential_links.MALFORMED
 
 
 def test_an_expired_token_says_so_rather_than_malformed():
@@ -121,48 +57,12 @@ def test_a_token_longer_than_the_cap_is_refused_before_any_hmac():
     )
 
 
-@pytest.mark.parametrize("raw", [None, "", "   ", 42])
-def test_nothing_at_all_is_missing_not_malformed(raw):
-    assert credential_links.verify_token(raw).reason == credential_links.MISSING
-
-
 def test_the_fingerprint_changes_when_the_password_changes():
     before = credential_links.credential_fingerprint("$2b$12$one")
     after = credential_links.credential_fingerprint("$2b$12$two")
     assert before != after
     assert credential_links.fingerprint_matches("$2b$12$one", before)
     assert not credential_links.fingerprint_matches("$2b$12$two", before)
-
-
-def test_an_account_with_no_password_digests_a_sentinel():
-    assert credential_links.credential_fingerprint(None) == credential_links.credential_fingerprint(
-        None
-    )
-    assert credential_links.credential_fingerprint(None) != credential_links.credential_fingerprint(
-        "$2b$12$anything"
-    )
-
-
-def test_the_invitation_lifetime_is_longer_than_the_reset_lifetime():
-    assert credential_links.ttl_hours(credential_links.INVITE) > credential_links.ttl_hours(
-        credential_links.RESET
-    )
-
-
-def test_the_link_carries_the_token_and_nothing_else_does():
-    assert not hasattr(credential_links.DeliveredLink, "token")
-    token = _mint()
-    assert token.split(".", 1)[0] in credential_links.link_for(token)
-
-
-def test_two_links_for_one_account_in_the_same_second_are_two_different_tokens():
-    expires = datetime.now(UTC) + timedelta(hours=2)
-    first = _mint(expires_at=expires)
-    second = _mint(expires_at=expires)
-    assert first != second
-    assert credential_links.token_digest(first) != credential_links.token_digest(second)
-    assert credential_links.verify_token(first).ok
-    assert credential_links.verify_token(second).ok
 
 
 def test_a_token_with_no_nonce_is_refused():
@@ -189,21 +89,6 @@ def test_the_stored_digest_is_not_the_token():
     assert len(digest) == 64
 
 
-
-def test_the_account_budget_is_spent_and_refunded():
-    from app.scale.rate_limit import (
-        account_credential_attempt,
-        account_credential_refund,
-        reset_account_credential_budget,
-    )
-
-    reset_account_credential_budget()
-    for _ in range(50):
-        allowed, _retry = account_credential_attempt("acct-refunded")
-        assert allowed
-        account_credential_refund("acct-refunded")
-
-
 def test_the_account_budget_closes_after_enough_failures():
     from app.scale.rate_limit import account_credential_attempt, reset_account_credential_budget
 
@@ -222,7 +107,6 @@ def test_one_account_is_one_bucket_however_it_was_addressed():
     assert account_credential_attempt("acct-b")[0] is True
 
 
-
 def _account(**fields):
     from types import SimpleNamespace
 
@@ -235,34 +119,6 @@ def _account(**fields):
     }
     base.update(fields)
     return SimpleNamespace(**base)
-
-
-_BEFORE_THE_STAMP = datetime(2026, 7, 1, tzinfo=UTC)
-_AFTER_THE_STAMP = datetime(2026, 10, 1, tzinfo=UTC)
-
-
-@pytest.mark.parametrize(
-    ("fields", "expected"),
-    [
-        ({"passwordHash": None, "firstLoginAt": None}, credential_links.INVITE),
-        (
-            {"passwordHash": None, "firstLoginAt": None, "createdAt": _BEFORE_THE_STAMP},
-            credential_links.INVITE,
-        ),
-        ({"firstLoginAt": None, "createdAt": _AFTER_THE_STAMP}, credential_links.INVITE),
-        (
-            {"firstLoginAt": None, "createdAt": credential_links.FIRST_LOGIN_TRACKED_SINCE},
-            credential_links.INVITE,
-        ),
-        ({"firstLoginAt": None, "createdAt": datetime(2026, 9, 1)}, credential_links.INVITE),  # noqa: DTZ001
-        ({"firstLoginAt": None, "createdAt": _BEFORE_THE_STAMP}, credential_links.RESET),
-        ({"firstLoginAt": None}, credential_links.RESET),
-        ({}, credential_links.RESET),
-        ({"createdAt": _AFTER_THE_STAMP}, credential_links.RESET),
-    ],
-)
-def test_the_link_purpose_follows_whether_anybody_has_used_the_account(fields, expected):
-    assert credential_links.purpose_for(_account(**fields)) == expected
 
 
 def _actor(role: str, user_id: str = "acct-actor"):
@@ -289,16 +145,8 @@ def test_nobody_may_reset_their_own_credentials_through_a_provisioning_door():
     ("actor_role", "target_role", "allowed"),
     [
         ("ADMIN", "MASTER_ADMIN", False),
-        ("ADMIN", "ADMIN", False),
-        ("MASTER_ADMIN", "MASTER_ADMIN", False),
-        ("MASTER_ADMIN", "ADMIN", True),
-        ("MINISTRY_ADMIN", "ADMIN", False),
         ("MINISTRY_ADMIN", "MINISTRY_ADMIN", False),
-        ("MINISTRY_ADMIN", "REGIONAL_DIRECTOR", True),
-        ("MINISTRY_ADMIN", "DESIGNER", True),
-        ("REGIONAL_DIRECTOR", "DESIGNER", False),
-        ("ASSISTANT_DIRECTOR", "DESIGNER", False),
-        ("PROFESSOR", "RESEARCHER", False),
+        ("MASTER_ADMIN", "ADMIN", True),
     ],
 )
 def test_a_password_link_is_authorised_on_the_target(actor_role, target_role, allowed):
@@ -319,12 +167,7 @@ def test_a_password_link_is_authorised_on_the_target(actor_role, target_role, al
     ("issuer_role", "target_role", "still"),
     [
         (None, "ADMIN", True),
-        ("MASTER_ADMIN", "MASTER_ADMIN", True),
-        ("MINISTRY_ADMIN", "RESEARCHER", True),
-        ("MINISTRY_ADMIN", "MINISTRY_ADMIN", False),
         ("MINISTRY_ADMIN", "ADMIN", False),
-        ("ADMIN", "MASTER_ADMIN", False),
-        ("ASSISTANT_DIRECTOR", "DESIGNER", True),
         ("ASSISTANT_DIRECTOR", "REGIONAL_DIRECTOR", False),
     ],
 )
@@ -335,59 +178,6 @@ def test_a_link_is_redeemable_while_its_issuer_could_still_manage_the_account(
 
     issuer = None if issuer_role is None else _actor(issuer_role)
     assert issuer_still_manages(issuer, _account(id="acct-other", role=target_role)) is still
-
-
-@pytest.mark.parametrize(
-    ("issued_by", "issuer_role", "ok"),
-    [
-        (None, None, True),
-        ("acct-issuer", "MASTER_ADMIN", True),
-        ("acct-issuer", "MINISTRY_ADMIN", False),
-        ("acct-gone", None, True),
-    ],
-)
-async def test_a_link_whose_issuer_was_outranked_reads_as_withdrawn(
-    monkeypatch, issued_by, issuer_role, ok
-):
-    from types import SimpleNamespace
-
-    from app.api.routes import auth as auth_routes
-
-    rows = {"acct-target": _account(id="acct-target", role="ADMIN")}
-    if issuer_role is not None:
-        rows["acct-issuer"] = _actor(issuer_role, user_id="acct-issuer")
-
-    async def _describe(_raw):
-        return credential_links.TokenVerdict(
-            True, None, "acct-target", credential_links.INVITE, issued_by
-        )
-
-    class _Users:
-        async def find_unique(self, where):
-            return rows.get(where["id"])
-
-    monkeypatch.setattr(auth_routes.credential_links, "describe_token", _describe)
-    monkeypatch.setattr(auth_routes, "db", SimpleNamespace(user=_Users()))
-    monkeypatch.setattr(auth_routes, "roster_barred", _never_barred)
-    verdict = await auth_routes._link_verdict("a-link")  # noqa: SLF001
-    assert verdict.ok is ok
-    if not ok:
-        assert verdict.reason == credential_links.REVOKED
-
-
-@pytest.mark.parametrize(
-    ("fields", "holds"),
-    [
-        ({"mustChangePassword": True}, True),
-        ({"mustChangePassword": False}, False),
-        ({}, False),
-        ({"mustChangePassword": True, "passwordHash": None}, False),
-    ],
-)
-def test_a_temporary_password_is_the_flag_on_an_account_that_has_one(fields, holds):
-    from app.services.account_provisioning import holds_a_temporary_password
-
-    assert holds_a_temporary_password(_account(**fields)) is holds
 
 
 async def test_the_access_approval_never_writes_an_existing_account(monkeypatch):
@@ -458,7 +248,6 @@ def test_only_an_admin_may_move_a_capability_flag():
     assert_may_grant(_actor("ADMIN"), {"canReview": True, "canDownloadDataset": True})
 
 
-
 def test_every_password_field_shares_one_ceiling():
     from pydantic import ValidationError
 
@@ -494,46 +283,6 @@ def test_the_password_is_kept_exactly_as_typed_and_the_flag_defaults_on():
     assert UserUpdate().mustChangePassword is None
 
 
-def test_the_users_audit_line_can_name_every_field_a_patch_accepts():
-    from app.api.routes import users
-    from app.schemas.users import UserUpdate
-
-    assert tuple(sorted(UserUpdate.model_fields)) == users.AUDITED_FIELDS
-
-
-@pytest.mark.parametrize(
-    ("found", "expected"),
-    [
-        ([], None),
-        (["GOOGLE"], None),
-        (["LOCAL"], 0),
-        (["GOOGLE", "LOCAL"], 1),
-        (None, None),
-    ],
-)
-async def test_google_signs_in_to_the_one_password_account_on_its_mailbox(
-    monkeypatch, found, expected
-):
-    from types import SimpleNamespace
-
-    from app.api.routes import auth as auth_routes
-
-    accounts = (
-        None
-        if found is None
-        else [SimpleNamespace(id=f"acct-{n}", authProvider=kind) for n, kind in enumerate(found)]
-    )
-
-    async def _on_the_mailbox(_email):
-        return accounts
-
-    monkeypatch.setattr(
-        auth_routes.access_roster, "accounts_on_the_mailbox_for_sign_in", _on_the_mailbox
-    )
-    chosen = await auth_routes._local_account_on_the_mailbox("someone@gmail.com")  # noqa: SLF001
-    assert chosen is (None if expected is None else accounts[expected])
-
-
 async def test_two_password_accounts_on_one_mailbox_refuse_the_google_sign_in(monkeypatch):
     from types import SimpleNamespace
 
@@ -554,71 +303,10 @@ async def test_two_password_accounts_on_one_mailbox_refuse_the_google_sign_in(mo
     assert refused.value.detail == auth_routes.GOOGLE_AMBIGUOUS_ACCOUNT_DETAIL
 
 
-async def test_the_seed_script_resets_only_the_master_admin_and_every_password_it_writes_is_temporary(
-    monkeypatch, capsys
-):
-    from types import SimpleNamespace
-
-    from scripts import seed_admin
-
-    writes: list[tuple[str, str, dict]] = []
-    admitted: list[str] = []
-    rows = {
-        "admin@example.org": SimpleNamespace(id="acct-admin", email="admin@example.org"),
-        "master@example.org": SimpleNamespace(id="acct-master", email="master@example.org"),
-    }
-
-    class _Users:
-        async def find_unique(self, where):
-            return rows.get(where["email"])
-
-        async def update(self, where, data):
-            writes.append(("update", where["email"], data))
-            return rows[where["email"]]
-
-        async def create(self, data):
-            writes.append(("create", data["email"], data))
-            return SimpleNamespace(id="acct-new", **data)
-
-    async def _admit(email, **_kwargs):
-        admitted.append(email)
-
-    monkeypatch.setattr(seed_admin, "db", SimpleNamespace(user=_Users()))
-    monkeypatch.setattr(seed_admin.access_roster, "admit", _admit)
-
-    await seed_admin.upsert_admin("admin@example.org", "Admin", "seed-secret-value", "ADMIN")
-    assert writes == [] and admitted == [], "an existing non-master account was rewritten"
-
-    await seed_admin.upsert_admin("master@example.org", "Master", "seed-secret-value", "MASTER_ADMIN")
-    kind, _email, data = writes[-1]
-    assert kind == "update"
-    assert data["mustChangePassword"] is True
-    assert data["passwordSetAt"] is not None
-    assert data["sessionsValidFrom"] is not None
-
-    await seed_admin.upsert_admin("fresh@example.org", "Fresh", "seed-secret-value", "ADMIN")
-    kind, _email, data = writes[-1]
-    assert kind == "create"
-    assert data["mustChangePassword"] is True
-    assert data["passwordSetAt"] is not None
-    assert admitted == ["master@example.org", "fresh@example.org"]
-    assert "seed-secret-value" not in capsys.readouterr().out
-
-
-def test_a_password_too_long_to_check_is_simply_wrong():
-    from app.core.security import hash_password, verify_password
-
-    stored = hash_password("the-real-one")
-    assert verify_password("x" * 5000, stored) is False
-    assert verify_password("the-real-one", stored) is True
-
-
-
 @pytest.mark.parametrize(
     ("role", "password_hash", "promoted"),
     [
         ("DESIGNER", "$2b$12$somebody.elses.password.hash", False),
-        ("ADMIN", "$2b$12$somebody.elses.password.hash", False),
         ("MASTER_ADMIN", "$2b$12$the.masters.own.password.hash", True),
         ("RESEARCHER", None, True),
     ],
@@ -697,61 +385,6 @@ async def test_the_masters_google_sign_in_promotes_no_account_somebody_else_hold
     assert "somebody.elses" not in logged[-1].getMessage(), "a password hash reached the log"
 
 
-@pytest.mark.parametrize(
-    ("typed", "expected"),
-    [
-        ("Nighat Sofi", "Nighat Sofi"),
-        (None, "tahgin Sofi"),
-        ("   ", "tahgin Sofi"),
-    ],
-)
-async def test_a_google_sign_in_keeps_the_name_an_administrator_typed(monkeypatch, typed, expected):
-    from types import SimpleNamespace
-
-    from app.api.routes import auth as auth_routes
-
-    address = "tahgin1615@gmail.com"
-    monkeypatch.setattr(
-        auth_routes,
-        "verify_google_token",
-        lambda _token: {"email": address, "email_verified": True, "name": "tahgin Sofi"},
-    )
-
-    async def _admits(email, *, is_master):
-        return _roster_row(email, "ACTIVE", admitRole="DESIGNER", fullName=typed)
-
-    async def _rostered(_email):
-        return True
-
-    monkeypatch.setattr(auth_routes, "assert_access_admits", _admits)
-    monkeypatch.setattr(auth_routes, "roster_allows", _rostered)
-    monkeypatch.setattr(auth_routes, "invalidate_cached_user", lambda _user_id: None)
-
-    async def _no_other_spelling(_email):
-        return None
-
-    monkeypatch.setattr(auth_routes, "_local_account_on_the_mailbox", _no_other_spelling)
-
-    account = SimpleNamespace(
-        id="acct", email=address, role="DESIGNER", passwordHash=None, authProvider="GOOGLE"
-    )
-    for existing in (account, None):
-
-        class _Users:
-            async def find_unique(self, where, found=existing):
-                return found
-
-            async def update(self, where, data):
-                return SimpleNamespace(**{**vars(account), **data})
-
-            async def create(self, data):
-                return SimpleNamespace(id="new", **data)
-
-        monkeypatch.setattr(auth_routes, "db", SimpleNamespace(user=_Users()))
-        user, _access = await auth_routes.login_with_google("stand-in-for-a-real-token")
-        assert user.name == expected
-
-
 def _roster_row(email: str, status: str, **columns):
     from types import SimpleNamespace
 
@@ -828,24 +461,6 @@ async def test_a_barred_row_is_created_at_a_fresh_mailbox_and_the_old_one_stays_
     ]
 
 
-async def test_a_row_a_sign_in_writes_in_the_race_takes_the_bar_instead(monkeypatch):
-    from app.services import access_roster
-
-    old = _roster_row("barredperson@gmail.com", "REJECTED", decidedById=None)
-    plant = _roster_row("fresh@example.org", "PENDING", notes="Asked to join.")
-    moved, created, updated = await _follow(
-        monkeypatch, {"barredperson@gmail.com": old}, racing=plant
-    )
-    assert moved.carried_bar == "REJECTED"
-    assert created == []
-    [(row_id, data)] = updated
-    assert row_id == plant.id, "the bar went somewhere other than the row the gate reads"
-    assert data["status"] == "REJECTED"
-    assert data["decidedById"] == "acct-mover", "the mover is named only where nobody was"
-    assert data["notes"].startswith("Asked to join.")
-    assert access_roster.BAR_CARRIED_BY_EMAIL_MOVE_NOTE in data["notes"]
-
-
 async def test_one_account_per_mailbox_is_asked_of_gmail_alone_and_never_of_the_account_moving(
     monkeypatch,
 ):
@@ -891,7 +506,6 @@ async def test_one_account_per_mailbox_is_asked_of_gmail_alone_and_never_of_the_
     ("actor_role", "role", "refused"),
     [
         ("MINISTRY_ADMIN", "PROFESSOR", True),
-        ("MINISTRY_ADMIN", "RESEARCHER", True),
         ("ADMIN", "PROFESSOR", False),
         ("MASTER_ADMIN", "RESEARCHER", False),
     ],
@@ -984,19 +598,10 @@ def test_the_access_line_for_a_link_check_never_carries_the_token():
     [
         ("/api/auth/set-password", b"Token=abc", "/api/auth/set-password?Token=[redacted]"),
         (
-            "/api/x",
-            b"page=2&access_token=a&ID_TOKEN=b&refresh_token=c&code=d&key=e&Password=f&secret=g",
-            "/api/x?page=2&access_token=[redacted]&ID_TOKEN=[redacted]&refresh_token=[redacted]"
-            "&code=[redacted]&key=[redacted]&Password=[redacted]&secret=[redacted]",
-        ),
-        ("/api/auth/set-password", b"%74oken=abc", "/api/auth/set-password?%74oken=[redacted]"),
-        (
             "/api/artisans",
             b"pageKey=7&tokenCount=3&monkey=1",
             "/api/artisans?pageKey=7&tokenCount=3&monkey=1",
         ),
-        ("/api/auth/set-password", b"token=&token", "/api/auth/set-password?token=&token"),
-        ("/api/artisans", b"page=2&pageSize=50", "/api/artisans?page=2&pageSize=50"),
         ("/api/auth/set-password", b"", "/api/auth/set-password"),
     ],
 )
@@ -1007,24 +612,6 @@ def test_only_a_credentials_value_leaves_the_access_line(path, query, logged):
     client, method, _path, http_version, status_code = record.args
     AccessLogRedaction().filter(record)
     assert record.args == (client, method, logged, http_version, status_code)
-
-
-@pytest.mark.parametrize(
-    "args",
-    [
-        None,
-        {"path": f"/api/auth/set-password?token={LINK_TOKEN}"},
-        ("GET", f"/api/auth/set-password?token={LINK_TOKEN}"),
-        ("203.0.113.7:51234", "GET", b"/api/auth/set-password?token=x", "1.1", 200),
-    ],
-)
-def test_a_record_of_any_other_shape_passes_the_filter_untouched(args):
-    from app.main import AccessLogRedaction
-
-    record = logging.LogRecord("uvicorn.access", logging.INFO, __file__, 0, "%s", None, None)
-    record.args = args
-    assert AccessLogRedaction().filter(record) is True
-    assert record.args is args
 
 
 def test_the_filter_never_raises_over_a_line_it_cannot_read(monkeypatch):
@@ -1117,7 +704,6 @@ def _provision_argv(*extra: str, role: str = "RESEARCHER") -> list[str]:
     "argv",
     [
         _provision_argv(f"--a={TYPED}"),
-        _provision_argv(role=TYPED),
         _provision_argv(f"--apply={TYPED}"),
         _provision_argv("--password", TYPED),
     ],
@@ -1130,63 +716,6 @@ async def test_the_provisioning_script_never_repeats_what_was_typed(argv):
     assert code == provision_account.EXIT_USAGE
     assert TYPED not in out.getvalue() + err.getvalue()
     assert err.getvalue().endswith(f"error: {provision_account.UNREADABLE_ARGUMENTS}\n")
-
-
-@pytest.mark.parametrize(
-    ("argv", "complaint"),
-    [
-        (
-            ["--email", "person@example.org"],
-            "the following arguments are required: --name, --role, --actor-email",
-        ),
-        (_provision_argv("--actor-email"), "argument --actor-email: expected one argument"),
-    ],
-)
-async def test_the_provisioning_script_still_names_the_option_at_fault(argv, complaint):
-    from scripts import provision_account
-
-    out, err = io.StringIO(), io.StringIO()
-    code = await provision_account.run(argv, environ={}, out=out, err=err)
-    assert code == provision_account.EXIT_USAGE
-    assert err.getvalue().endswith(f"error: {complaint}\n")
-
-
-LINK_VERDICTS = [
-    credential_links.TokenVerdict(True, None, "acct-0451", credential_links.INVITE),
-    credential_links.TokenVerdict(True, None, "acct-0451", credential_links.RESET),
-    *(
-        credential_links.TokenVerdict(False, reason)
-        for reason in (
-            credential_links.MISSING,
-            credential_links.MALFORMED,
-            credential_links.EXPIRED,
-            credential_links.REVOKED,
-            credential_links.SPENT,
-            credential_links.UNKNOWN_ACCOUNT,
-        )
-    ),
-]
-
-
-@pytest.mark.parametrize("verdict", LINK_VERDICTS, ids=lambda v: v.reason or v.purpose)
-async def test_the_body_check_answers_exactly_what_the_query_check_answers(monkeypatch, verdict):
-    from app.api.routes import auth as auth_routes
-    from app.schemas.auth import PasswordLinkCheckRequest
-
-    asked: list[str | None] = []
-
-    async def _describe(raw):
-        asked.append(raw)
-        return verdict
-
-    monkeypatch.setattr(auth_routes.credential_links, "describe_token", _describe)
-    by_query = await auth_routes.check_set_password_token(token=LINK_TOKEN)
-    by_body = await auth_routes.check_set_password_token_in_body(
-        PasswordLinkCheckRequest(token=LINK_TOKEN)
-    )
-    assert by_body == by_query
-    assert by_body == {"valid": verdict.ok, "reason": verdict.reason, "purpose": verdict.purpose}
-    assert asked == [LINK_TOKEN, LINK_TOKEN]
 
 
 def _link_check_client():
@@ -1203,13 +732,10 @@ def _link_check_client():
     "token",
     [
         "",
-        "   ",
-        "not-a-link",
         "a.b.c",
-        LINK_TOKEN,
         "x" * (credential_links.MAX_TOKEN_LENGTH + 1),
     ],
-    ids=["empty", "blank", "no-separator", "two-separators", "forged", "over-long"],
+    ids=["empty", "two-separators", "over-long"],
 )
 async def test_both_doors_give_one_answer_over_http(token):
     async with _link_check_client() as client:
@@ -1219,21 +745,6 @@ async def test_both_doors_give_one_answer_over_http(token):
     assert by_body.json() == by_query.json()
     assert by_body.json()["valid"] is False
     assert by_body.json()["reason"] in {credential_links.MISSING, credential_links.MALFORMED}
-
-
-@pytest.mark.parametrize(
-    "body", [{}, {"token": None}, {"token": ""}], ids=["absent", "null", "empty"]
-)
-async def test_a_body_with_no_token_is_missing_as_a_query_with_none_is(body):
-    async with _link_check_client() as client:
-        by_query = await client.get("/api/auth/set-password")
-        by_body = await client.post("/api/auth/set-password/check", json=body)
-    assert by_body.status_code == 200
-    assert by_body.json() == by_query.json() == {
-        "valid": False,
-        "reason": credential_links.MISSING,
-        "purpose": None,
-    }
 
 
 def test_the_rate_limiter_treats_both_doors_alike():

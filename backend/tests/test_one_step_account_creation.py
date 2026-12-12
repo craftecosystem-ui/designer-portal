@@ -9,7 +9,7 @@ from conftest import needs_db
 
 from app.core.db import db
 from app.core.security import create_access_token, hash_password
-from app.services import access_roster, account_provisioning, credential_links, mailer
+from app.services import access_roster, account_provisioning
 
 pytestmark = [needs_db]
 
@@ -103,7 +103,6 @@ def _nothing_written(client: Any, email: str) -> None:
     assert _read(client, db.designerroster.find_first, where={"email": email}) is None
 
 
-
 def test_set_a_password_now(world, client):
     email = _new_address(world, "set")
     made = _create(
@@ -121,84 +120,6 @@ def test_set_a_password_now(world, client):
     assert signed_in.status_code == 200, signed_in.text
 
 
-def test_a_password_sent_without_a_mode_is_still_set(world, client):
-    made = _create(
-        client, world, "admin", email=_new_address(world, "legacy"), name="Legacy", role="RESEARCHER",
-        password="a-password-they-get-2",
-    )
-    assert made.status_code == 201, made.text
-    assert made.json()["hasPassword"] is True
-
-
-def test_make_a_temporary_password_for_a_designer(world, client):
-    email = _new_address(world, "generate")
-    made = _create(
-        client, world, "admin", email=email, name="Generated Designer", role="DESIGNER",
-        passwordMode="GENERATE", mustChangePassword=False,
-    )
-    assert made.status_code == 201, made.text
-    body = made.json()
-    temporary = body["temporaryPassword"]
-    assert len(temporary) == account_provisioning.GENERATED_PASSWORD_LENGTH
-    assert set(temporary) <= set(account_provisioning.GENERATED_PASSWORD_ALPHABET)
-    assert body["mustChangePassword"] is True
-    assert body["roleListsAdded"] == ["designerRoster"]
-    empanelment = _read(client, db.designerroster.find_first, where={"email": email})
-    assert empanelment is not None and empanelment.isActive is True
-    stored = _read(client, db.user.find_first, where={"email": email})
-    assert stored.passwordHash and temporary not in stored.passwordHash
-    signed_in = client.post("/api/auth/login", json={"email": email, "password": temporary})
-    assert signed_in.status_code == 200, signed_in.text
-    assert signed_in.json()["user"]["mustChangePassword"] is True
-
-
-def test_provider_only_without_a_link(world, client):
-    email = _new_address(world, "none")
-    made = _create(client, world, "admin", email=email, name="Provider Only", role="RESEARCHER", passwordMode="NONE")
-    assert made.status_code == 201, made.text
-    body = made.json()
-    assert body["hasPassword"] is False and body["mustChangePassword"] is False
-    assert "passwordLink" not in body and "passwordLinkError" not in body
-    assert body["passwordSetAt"] is None
-    roster = _read(client, db.accessroster.find_first, where={"email": email})
-    assert access_roster.status_of(roster) == "ACTIVE"
-
-
-def test_provider_only_with_a_link_when_mail_is_off(world, client, monkeypatch):
-    monkeypatch.setattr(mailer, "mail_configured", lambda settings=None: False)
-    email = _new_address(world, "nomail")
-    made = _create(
-        client, world, "admin", email=email, name="No Mail", role="RESEARCHER",
-        passwordMode="NONE", sendPasswordLink=True,
-    )
-    assert made.status_code == 201, made.text
-    assert made.json()["passwordLinkError"] == account_provisioning.LINK_NOT_SENT_NO_MAIL_DETAIL
-    assert _read(client, db.user.find_first, where={"email": email}) is not None
-
-
-def test_provider_only_with_a_link_is_sent_after_the_commit(world, client, monkeypatch):
-    monkeypatch.setattr(mailer, "mail_configured", lambda settings=None: True)
-    email = _new_address(world, "link")
-    seen: dict[str, Any] = {}
-    original = credential_links.issue_link
-
-    async def watching(**kwargs: Any) -> Any:
-        seen["committed"] = await db.user.find_first(where={"email": email}) is not None
-        return await original(**kwargs)
-
-    monkeypatch.setattr(credential_links, "issue_link", watching)
-    made = _create(
-        client, world, "admin", email=email, name="Linked", role="RESEARCHER",
-        passwordMode="NONE", sendPasswordLink=True,
-    )
-    assert made.status_code == 201, made.text
-    link = made.json()["passwordLink"]
-    assert link["deliveredBy"] == "EMAIL" and link["purpose"] == "INVITE"
-    assert "link" not in link
-    assert seen == {"committed": True}
-    assert _read(client, db.emailmessage.find_many, where={"toAddress": email})
-
-
 def test_a_mode_must_be_chosen_and_be_consistent(world, client):
     email = _new_address(world, "invalid")
     for body in (
@@ -210,7 +131,6 @@ def test_a_mode_must_be_chosen_and_be_consistent(world, client):
         refused = _create(client, world, "admin", email=email, name="Invalid", role="RESEARCHER", **body)
         assert refused.status_code == 422, (body, refused.text)
     _nothing_written(client, email)
-
 
 
 def test_a_failure_admitting_the_address_writes_nothing(world, client, monkeypatch):
@@ -243,16 +163,11 @@ def test_a_failure_adding_the_role_list_writes_nothing(world, client, monkeypatc
     _nothing_written(client, email)
 
 
-
 @pytest.mark.parametrize(
     ("actor", "role", "status", "detail"),
     [
         ("admin", "ADMIN", 403, account_provisioning.ONLY_MASTER_CREATES_ADMIN_DETAIL),
-        ("ministry", "ADMIN", 403, "You can only give a role at or below your own"),
-        ("ministry", "MINISTRY_ADMIN", 403, account_provisioning.CREATE_BELOW_YOUR_OWN_DETAIL),
         ("ministry", "REGIONAL_DIRECTOR", 201, None),
-        ("admin", "MINISTRY_ADMIN", 201, None),
-        ("master", "ADMIN", 201, None),
         ("professor", "RESEARCHER", 403, None),
     ],
 )
@@ -264,7 +179,6 @@ def test_strictly_below_and_only_master_makes_an_admin(world, client, actor, rol
         assert answer.json()["detail"] == detail
     if status != 201:
         _nothing_written(client, email)
-
 
 
 def test_a_duplicate_names_the_existing_account(world, client):

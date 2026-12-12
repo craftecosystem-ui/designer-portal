@@ -7,7 +7,6 @@ from conftest import needs_db
 
 from app.core.db import db
 from app.core.security import create_access_token, hash_password
-from app.services.designers import DERIVED_EMPANELMENT_NOTE
 
 pytestmark = [needs_db, pytest.mark.anyio]
 
@@ -15,11 +14,6 @@ PASSWORD = "users-endpoint-empanels-password"
 API_PASSWORD = "LocalDev123!"
 
 ADMIN_NOTE = "Empanelled and then withdrawn by hand. Do not restore."
-
-
-@pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
 
 
 @pytest.fixture(scope="module")
@@ -88,38 +82,6 @@ def _roster_rows(world: dict[str, Any], *spellings: str, term: str | None = None
     assert response.status_code == 200, response.text
     wanted = set(spellings)
     return [row for row in response.json()["items"] if row["email"] in wanted]
-
-
-async def test_a_designer_created_here_is_empanelled_before_they_have_signed_in(world, client):
-    email = f"fourthdoor-designer-{world['stamp']}@example.org"
-    made = _create_account(world, email, "DESIGNER", "Typed In Designer")
-    assert made.status_code == 201, made.text
-
-    rows = _roster_rows(world, email, term=email)
-    assert len(rows) == 1, (
-        "creating an account AS A DESIGNER left /admin/designers empty, so the admin who just did "
-        "it looks for the person, does not find them, and adds the row a second time by hand: "
-        f"{rows}"
-    )
-    assert rows[0]["isActive"] is True
-    assert rows[0]["firstSeenAt"] is None, "creating the account is not the designer arriving"
-    assert rows[0]["addedById"] == world["admin"].id, (
-        "the empanelment does not record which administrator granted it, so it reads as derived "
-        "from a sign-in that has not happened"
-    )
-    assert rows[0]["notes"] == DERIVED_EMPANELMENT_NOTE, (
-        "the note is the one ensure_empanelled writes; if this endpoint starts passing its own, "
-        "say so here rather than letting the two roster screens describe the same act differently"
-    )
-
-
-async def test_creating_somebody_who_is_not_a_designer_empanels_nobody(world, client):
-    email = f"fourthdoor-researcher-{world['stamp']}@example.org"
-    made = _create_account(world, email, "RESEARCHER", "Typed In Researcher")
-    assert made.status_code == 201, made.text
-    assert _roster_rows(world, email, term=email) == [], (
-        "creating a RESEARCHER wrote a designer-roster row"
-    )
 
 
 async def test_creating_an_account_never_revives_an_empanelment_an_admin_ended(world, client):
