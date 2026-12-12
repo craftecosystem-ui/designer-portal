@@ -206,7 +206,7 @@ Splitting these is refactoring work for its own lane.
 
 - **The hold:** `services/questionnaire_transcription.enqueue` (:66) sets `transcriptStatus` to `AWAITING_CONSENT` or `REFUSED_CONSENT` when the consent gate does not allow sending.
 - **The missing release:** nothing in this portal calls `requeue_held` (:104), which re-queues those recordings. The artisan consent route `POST /api/artisans/{artisan_id}/consent` (`routes/artisans.py:698`) records the consent and stops. No worker sweeps the held statuses either.
-- **Documentation-portal by contrast:** it calls `requeue_held` from `questionnaire_v2.artisan_consent_post` (:551) and from both routes in `recording_consent.py` (:58, :89).
+- **Documentation-portal by contrast:** its artisan form records consent through `questionnaire_v2.artisan_consent_post`, which calls `requeue_held` (:551). The two routes in its `recording_consent.py` (:58, :89) call it too, although no client uses them.
 - **Effect:** a recording held before consent was given stays held after it is given, until someone transcribes it by hand.
 - **Why it is open:** calling `requeue_held` from the route is a behaviour change, so it is report-only here.
 
@@ -375,8 +375,24 @@ These are the test files that import each module. HTTP-level tests add to this.
 
 Before this branch, no test opened a cross-portal duplicate pair (H1).
 
+**L14. Open: routes that no client calls.**
+
+- **Method:** each route's last literal path segment was searched for in the web client, the Android app, `scripts/`, the backend tests and the other portal. Each route below was then confirmed by a search for its full path. A URL built from a template can hide a caller, so this is a lower bound.
+- **Routes with no caller in either portal:**
+
+| Route | Where |
+|---|---|
+| `GET /api/craft-codes/questions` | `routes/craft_codes.py:41` |
+| `GET /api/export/workshops.csv` | `routes/export.py:619` |
+| `GET /api/questionnaire/artisans/{artisan_id}/consolidated.csv` | `routes/questionnaire.py:1425` |
+| `GET /api/reference/standard-values` | `routes/reference.py:24` |
+
+- **Not dead:** `GET /api/cross-portal/peer/field-voices/images` has no caller here because KalaVigyan calls it.
+- **Why it is open:** removing a route changes the API, so it is report-only.
+
 ### Checked and clean
 
+- **Unused modules:** none. Every module under `app/` that nothing imports is one of three things: a file of the shared questionnaire package that documentation-portal imports (`questionnaire/merge.py`), a `datareport/sheets` module that `sheets/__init__.load` imports through `pkgutil`, or a `python -m` entry point (`scale/selfcheck`, `scripts/refresh_field_voices`, `scripts/sync_craft_master`).
 - **Secrets:** the required secrets in `Settings` have no defaults; `DATABASE_URL`, `JWT_SECRET`, the AWS keys and `MASTER_ADMIN_EMAIL` must come from the environment. No secret value appears in code.
 - **Naming:**
   - Generated file names go through `naming.py` and `media_naming.py`.
