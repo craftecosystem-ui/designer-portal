@@ -243,7 +243,7 @@ In order, cheapest first:
 
 ## Measuring the stage form's speed
 
-`frontend/e2e/stage-form-speed.spec.ts` is the instrument the stage form's speed work was done with
+`stage-form-speed` (removed 2026-12-13) is the instrument the stage form's speed work was done with
 (2026-10-17). It is skipped unless `E2E_STAGE_SPEED=1`, because it seeds a 22-stage workshop with 40
 photographs, and it is not a pass/fail gate: it prints and writes `test-results/stage-form-speed.json`
 — open time cold and warm, requests, script size, and the work and the time-to-paint of every

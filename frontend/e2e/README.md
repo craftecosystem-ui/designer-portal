@@ -75,9 +75,8 @@ where somebody adding a spec will look, rather than only in `.github/workflows/c
 | `E2E_WORKERS` | `1` | Raising it is possible but not free — see "Why one worker". |
 | `E2E_RETRIES` | `0` | Zero on purpose. A retry turns a real intermittent defect into a green run, and this suite exists to be believed. Pass `--retries=1` when triaging, so Playwright labels "failed then passed" as flaky instead of leaving you to guess. |
 
-Optional, and the specs that want them skip cleanly when they are absent — `E2E_WORKSHOP_ID`
-(`report-download`), `E2E_MAP_API` / `E2E_MAP_TOKEN` (`zz-map-scopes`), `E2E_LOCAL_API`
-(`zzz-consolidated-shot`).
+Optional, and the spec that wants it skips cleanly when it is absent — `E2E_WORKSHOP_ID`
+(`report-download`).
 
 ## Uploads: why the browser is given a resolver rule
 
@@ -129,8 +128,8 @@ login form, for two reasons that both used to show up as mystery failures:
   the form *and* calls the API for a token logs in twice per test; past a few tests the form
   re-renders `/login` with no visible error, which reads as "wrong credentials" and is not.
 
-The login form itself is still covered — `a11y-barriers.spec.ts` drives it on purpose, which is
-where a test of the form belongs.
+The login form's failure path is driven by `access-refusal-unit.spec.ts` (wrong password, awaiting
+approval), which is where a test of the form belongs.
 
 ## Why one worker
 
