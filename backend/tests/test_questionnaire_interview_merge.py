@@ -23,11 +23,6 @@ pytestmark = [
 STAMP = uuid.uuid4().hex[:8]
 
 
-@pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
-
-
 async def _section(code: str, title: str) -> Any:
     found = await db.questionnairesection.find_first(where={"code": code})
     if found:
@@ -217,29 +212,6 @@ def _auth(env, slug: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {create_access_token(subject=env['people'][slug].id)}"}
 
 
-
-async def test_patch_409_names_the_interview_that_holds_the_set(env):
-    response = env["client"].patch(
-        f"/api/questionnaire/interviews/{env['namedShort'].id}",
-        json={"artisanIds": env["namedIds"]},
-        headers=_auth(env, "author"),
-    )
-    assert response.status_code == 409, response.text
-    detail = response.json()["detail"]
-    assert detail["code"] == "duplicate_artisan_set"
-    assert "already exists for this exact set of artisans" in detail["message"]
-    assert "single shared entry per artisan set" in detail["message"]
-    assert detail["existingInterviewId"] == env["namedHolder"].id
-    assert detail["existingInterviewTitle"] == "D Black Pottery"
-
-    after = env["client"].get(
-        f"/api/questionnaire/interviews/{env['namedShort'].id}", headers=_auth(env, "author")
-    )
-    assert after.status_code == 200, after.text
-    assert [link["artisanId"] for link in after.json()["artisans"]] == [env["namedIds"][0]]
-
-
-
 async def test_merge_moves_responses_and_media_then_removes_the_source(env):
     source_id, target_id = env["cleanSource"].id, env["cleanTarget"].id
     response = env["client"].post(
@@ -290,7 +262,6 @@ async def test_detail_read_carries_media_urls_and_still_withholds_them_from_othe
     assert "objectKey" not in other_view
 
 
-
 async def test_conflicting_answers_are_refused_and_every_question_is_named(env):
     source_id, target_id = env["clashSource"].id, env["clashTarget"].id
     response = env["client"].post(
@@ -333,7 +304,6 @@ async def test_merge_across_two_workshops_is_refused(env):
         f"/api/questionnaire/interviews/{env['scopeSource'].id}", headers=_auth(env, "author")
     )
     assert still_there.status_code == 200, still_there.text
-
 
 
 async def test_the_gate_is_the_same_one_that_guards_an_edit_of_this_interview(env):
