@@ -53,7 +53,6 @@ import { selectedPassage } from "@/lib/aiVerbs";
 import { fetchMediaRow } from "@/lib/mediaRows";
 import { uploadMediaBatch } from "@/lib/media";
 import { lockPageScroll, unlockPageScroll } from "@/lib/scrollLock";
-import type { MediaFile } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import {
   applyInputRule,

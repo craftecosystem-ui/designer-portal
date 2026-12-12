@@ -164,6 +164,7 @@ export function CollabPanel({ recordType, recordId }: { recordType: string; reco
         <div className="mt-2 flex gap-2">
           <input
             className="field-input flex-1"
+            aria-label="Add a comment (needs comment access)"
             placeholder="Add a comment (needs comment access)"
             value={body}
             onChange={(e) => setBody(e.target.value)}
