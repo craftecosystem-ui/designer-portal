@@ -771,8 +771,8 @@ async def cancel_pending_transcriptions(workshop_id: str) -> int:
                 "completedAt": datetime.now(UTC),
                 "error": (
                     "Consent for this workshop's recordings was withdrawn, so this transcription was "
-                    "cancelled before it ran. Recording the artisan's answer again as GRANTED, and "
-                    "re-saving the stage the recording is attached to, is what queues it afresh."
+                    "cancelled before it ran. Recording the workshop's answer again as GRANTED "
+                    "queues it afresh."
                 ),
             },
         )
