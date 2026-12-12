@@ -22,6 +22,7 @@ edit. Each entry names the code it governs and where its full original text can 
 | 12 | `MINISTRY_ADMIN` is not an admin | `backend/app/core/deps.py` |
 | 13 | Shared trees are byte-identical and edited here first | `shared/*.sha256` and the sync scripts in `scripts/` |
 | 14 | A tool's workshops and artisans come from one rule on every surface (0.0.11) | `backend/app/services/tool_scope.py`, `backend/app/services/record_filters.py`, `frontend/lib/toolArtisans.ts`, `android/app/src/main/java/com/designprototype/workshop/data/ToolArtisans.kt` |
+| 15 | The dictation and AI-verb allowances fail closed | `backend/app/services/dictation_cap.py`, `backend/app/services/ai_verb_cap.py`, `backend/app/api/cost_cap_http.py` |
 
 ## 1. The queue worker is its own process
 
@@ -159,6 +160,21 @@ filed under one workshop and shared by an artisan of another. The names a reader
 `hide_unseen`, so a workshop the reader cannot open never lends its title or its tools. Web and Android
 name a tool's artisans through `toolArtisanNames`, and both are checked against the same cases in
 `shared/tool-scope-vectors.json`. See [DATA_MODEL.md](DATA_MODEL.md#where-a-linked-tool-shows-up-added-2026-11-04).
+
+## 15. The dictation and AI-verb allowances fail closed
+
+A daily allowance that cannot be read or written refuses the request; it never lets a paid run
+through uncounted. `load_allowance`, `dictation_cap.reserve` and `ai_verb_cap.spend` raise
+`CapUnavailable`, which `cost_cap_http.py` answers as a 429 with `retryAfterSeconds` and
+`Retry-After`, the shape `scale/rate_limit.py` uses, so both clients read it as a short wait and
+not as a spent allowance or a missing service. Each refusal comes before anything is saved:
+dictation reserves its slot before the clip reaches the provider; an AI verb opens its count row
+(`ai_verb_cap.ready`) before the provider call and records the run before the layer is written;
+a requested summary job is held, not run, while its requester's allowance cannot be read.
+Three broad catches stay on purpose, each in the safe direction: a refund that fails leaves the
+count one high; a refused run whose count cannot be written keeps its own refusal sentence; and a
+summary job that has already run does not fail over a lost count, because a retry would pay the
+provider again.
 
 ## How this document is kept true
 

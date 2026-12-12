@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import hashlib
 import logging
 from collections.abc import Mapping
@@ -66,6 +67,7 @@ from app.services import (
     dictation_consent,
     email_outbox,
     naming,
+    questionnaire_transcription,
 )
 from app.api.consent_http import require_send
 from app.services.ai import transcribe_audio_bytes
@@ -168,7 +170,7 @@ from app.services.stage_schema import (
     stages,
 )
 from app.services.uploads import read_upload_bounded
-from app.services.workshop_transcripts import load_transcript_items
+from app.services.workshop_transcripts import load_transcript_items, requeue_consent_refused
 from app.transcription.schedule import PAUSED_MESSAGE
 from app.transcription import languages as spoken_languages, workdir
 from prisma import Json
@@ -665,12 +667,10 @@ async def _transcribe_one_dictation(
             spoken_language=spoken_languages.normalise(languageHint),
         )
     except BaseException:
-        if counted is not None:
-            await dictation_cap.refund(current_user.id, allowance.day)
+        await dictation_cap.refund(current_user.id, allowance.day)
         raise
     if str(result.get("status") or "").upper() == "UNAVAILABLE":
-        if counted is not None:
-            await dictation_cap.refund(current_user.id, allowance.day)
+        await dictation_cap.refund(current_user.id, allowance.day)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(result.get("message") or "Transcription is not configured."),
@@ -690,7 +690,7 @@ async def _transcribe_one_dictation(
             dictation_cap.Allowance(
                 day=allowance.day,
                 limit=allowance.limit,
-                used=allowance.used if counted is None else counted,
+                used=counted,
             )
         ),
     }
@@ -847,11 +847,20 @@ async def record_dictation_consent(
         ) from exc
 
     updated = await dictation_consent.apply_decision(plans)
-    if (
-        dictation_consent.DictationConsent(payload.decision)
-        is dictation_consent.DictationConsent.REFUSED
-    ):
+    decision = dictation_consent.DictationConsent(payload.decision)
+    if decision is dictation_consent.DictationConsent.REFUSED:
         await dictation_consent.cancel_pending_transcriptions(workshop_id)
+    elif decision is dictation_consent.DictationConsent.GRANTED:
+        try:
+            await questionnaire_transcription.requeue_held(
+                design_workshop_id=workshop_id, requested_by_id=current_user.id
+            )
+            await requeue_consent_refused(workshop_id, current_user.id)
+        except Exception:
+            logger.exception(
+                "consent for workshop %s was granted but its held recordings could not be re-queued",
+                workshop_id,
+            )
     summary = workshop_summary(updated)
     summary["dictationConsentByName"] = await dictation_consent.actor_name(
         getattr(updated, "dictationConsentById", None)
@@ -1872,9 +1881,12 @@ async def _finish_verb(
     verb: ai_verbs.Verb,
     current_user: Any,
 ) -> dict[str, Any]:
-    row = await ai_layers.apply_plan(plan)
     await ai_verb_cap.spend(current_user.id, allowance.day, verb.value)
-    refreshed = await ai_verb_cap.load_allowance(current_user.id)
+    row = await ai_layers.apply_plan(plan)
+    try:
+        refreshed = await ai_verb_cap.load_allowance(current_user.id)
+    except dictation_cap.CapUnavailable:
+        refreshed = allowance
     return {
         "layer": ai_layers.layer_payload(row, include_text=True),
         "accepted": False,
@@ -1894,7 +1906,12 @@ async def _count_refused_run(
         return
     if str(answer.get("status") or "").upper() == "UNAVAILABLE" or answer.get("available") is False:
         return
-    await ai_verb_cap.spend(current_user.id, allowance.day, verb.value)
+    with contextlib.suppress(dictation_cap.CapUnavailable):
+        await ai_verb_cap.spend(current_user.id, allowance.day, verb.value)
+
+
+async def _ready_to_count(allowance: Any, verb: ai_verbs.Verb, current_user: Any) -> None:
+    await ai_verb_cap.ready(current_user.id, allowance.day, verb.value)
 
 
 def _verb_http(exc: Exception) -> HTTPException:
@@ -1923,6 +1940,7 @@ async def proofread_ai_layer(
             text = payload.text or ""
             source = ai_layers.LayerSource.supplied_text(text)
         ai_layers.check_placement(ai_layers.LayerKind.PROOFREAD, source)
+        await _ready_to_count(allowance, ai_verbs.Verb.PROOFREAD, current_user)
         answer = await ai.proofread_text(text, get_settings(), user_id=current_user.id)
         plan = ai_verbs.proofread(
             workshop_id=workshop_id,
@@ -1958,6 +1976,7 @@ async def expand_ai_layer(
     answer: Mapping[str, Any] | None = None
     try:
         language = ai_verbs.clean_language(payload.language, what="the note")
+        await _ready_to_count(allowance, ai_verbs.Verb.EXPAND, current_user)
         answer = await ai.expand_text(payload.text, get_settings(), user_id=current_user.id)
         plan = ai_verbs.expand(
             workshop_id=workshop_id,
@@ -2002,6 +2021,7 @@ async def translate_ai_layer(
             source = ai_layers.LayerSource.supplied_text(text)
             source_language = stated_source
         ai_layers.check_placement(ai_layers.LayerKind.TRANSLATION, source)
+        await _ready_to_count(allowance, ai_verbs.Verb.TRANSLATE, current_user)
         answer = await ai.translate_text(
             text,
             target_language=target or "",
@@ -2080,6 +2100,7 @@ async def caption_ai_layer(
         language = ai_verbs.clean_language(payload.language, what="the caption")
         if language and language.lower() == "multi":
             language = None
+        await _ready_to_count(allowance, ai_verbs.Verb.CAPTION, current_user)
         content = await asyncio.to_thread(
             get_object_bytes, media.objectKey, max_bytes=ceiling
         )
@@ -2136,6 +2157,7 @@ async def subtitle_ai_layer(
     answer: Mapping[str, Any] | None = None
     source_path: str | None = None
     try:
+        await _ready_to_count(allowance, ai_verbs.Verb.SUBTITLES, current_user)
         source_path = await workdir.owned(
             download_to_temp, media.objectKey, max_bytes=MAX_SUBTITLE_FETCH_BYTES
         )
