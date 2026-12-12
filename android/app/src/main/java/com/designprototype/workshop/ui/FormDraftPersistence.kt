@@ -21,11 +21,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.data.AppScope
 import com.designprototype.workshop.data.FormDraftStore
 import com.designprototype.workshop.data.TokenStore
 import com.designprototype.workshop.data.URI_FIELD_PREFIX
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.formDraftIsWorthKeeping
 import com.designprototype.workshop.data.formDraftLeftovers
 import com.designprototype.workshop.data.formDraftUriList
@@ -60,7 +60,7 @@ class FormDraftHandle internal constructor(
         gate.close()
         restoredAt = null
         val k = key ?: return
-        AppScope.io.launch { io.withLock { val _ = runCatching { FormDraftStore.clear(context, owner, k) } } }
+        AppScope.io.launch { io.withLock { val _ = attempt { FormDraftStore.clear(context, owner, k) } } }
     }
 
     fun startOver() {
@@ -68,7 +68,7 @@ class FormDraftHandle internal constructor(
         leftovers = emptyMap()
         restoreFn(baseline)
         val k = key ?: return
-        AppScope.io.launch { io.withLock { val _ = runCatching { FormDraftStore.clear(context, owner, k) } } }
+        AppScope.io.launch { io.withLock { val _ = attempt { FormDraftStore.clear(context, owner, k) } } }
     }
 }
 
@@ -110,7 +110,7 @@ fun rememberFormDraft(
     restore: (Map<String, String>) -> Unit,
 ): FormDraftHandle {
     val context = LocalContext.current.applicationContext
-    val owner = remember { runCatching { TokenStore(context).getUser()?.id }.getOrNull() }
+    val owner = remember { attempt { TokenStore(context).getUser()?.id }.getOrNull() }
     val handle = remember(key) { FormDraftHandle(context, owner, key) }
     val currentSnapshot by rememberUpdatedState(snapshot)
     val currentRestore by rememberUpdatedState(restore)
@@ -122,9 +122,9 @@ fun rememberFormDraft(
 
     LaunchedEffect(key) {
         if (sweptThisProcess.compareAndSet(false, true)) {
-            AppScope.io.launch { val _ = runCatching { FormDraftStore.sweepUnreferencedMedia(context) } }
+            AppScope.io.launch { val _ = attempt { FormDraftStore.sweepUnreferencedMedia(context) } }
         }
-        val draft = withContext(Dispatchers.IO) { runCatching { FormDraftStore.load(context, owner, key) }.getOrNull() }
+        val draft = withContext(Dispatchers.IO) { attempt { FormDraftStore.load(context, owner, key) }.getOrNull() }
         if (draft != null && formDraftIsWorthKeeping(draft.fields, baseline)) {
             val readable = withContext(Dispatchers.IO) {
                 draft.fields.mapValues { (field, value) ->
@@ -155,7 +155,7 @@ fun rememberFormDraft(
     }
     DisposableEffect(key) {
         onDispose {
-            val last = runCatching { currentSnapshot() }.getOrNull() ?: return@onDispose
+            val last = attempt { currentSnapshot() }.getOrNull() ?: return@onDispose
             val waiting = handle.leftovers
             AppScope.io.launch { persist(context, owner, key, handle, last + waiting, baseline) }
         }
@@ -172,10 +172,10 @@ private suspend fun persist(
     baseline: Map<String, String>,
 ) = withContext(Dispatchers.IO) { handle.io.withLock {
     if (!handle.gate.admits(values)) return@withLock
-    val _ = runCatching {
+    val _ = attempt {
         if (!formDraftIsWorthKeeping(values, baseline)) {
             FormDraftStore.clear(context, owner, key)
-            return@runCatching
+            return@attempt
         }
         val durable = values.mapValues { (field, value) ->
             if (!field.startsWith(URI_FIELD_PREFIX)) value
@@ -187,7 +187,7 @@ private suspend fun persist(
                 }
             }
         }
-        if (handle.gate.isClosed) return@runCatching
+        if (handle.gate.isClosed) return@attempt
         FormDraftStore.save(context, owner, key, durable)
     }
     Unit
@@ -211,7 +211,7 @@ fun FormDraftRestoredNote(handle: FormDraftHandle) {
     }
 }
 
-internal fun readableDraftStamp(iso: String): String = runCatching {
+internal fun readableDraftStamp(iso: String): String = attempt {
     val zoned = java.time.Instant.parse(iso).atZone(java.time.ZoneId.systemDefault())
     java.time.format.DateTimeFormatter.ofPattern("d MMM, HH:mm").format(zoned)
 }.getOrDefault(iso)
@@ -221,4 +221,4 @@ fun draftList(items: List<String>): String = items.joinToString("\u001F")
 fun parseDraftList(value: String): List<String> = if (value.isEmpty()) emptyList() else value.split('\u001F')
 
 fun draftDate(value: String): java.time.LocalDate? =
-    value.takeIf { it.isNotBlank() }?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+    value.takeIf { it.isNotBlank() }?.let { attempt { java.time.LocalDate.parse(it) }.getOrNull() }

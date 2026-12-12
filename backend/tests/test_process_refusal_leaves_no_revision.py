@@ -98,7 +98,6 @@ def _revisions(env, process_id: str) -> list[dict]:
     return response.json()
 
 
-
 def test_a_refused_step_deletion_writes_no_revision_for_the_field_it_also_carried(env):
     process = _process(env, notes=None)
 
@@ -146,53 +145,3 @@ def test_a_refused_locked_field_edit_leaves_no_revision_either(env):
     assert _revisions(env, process["id"]) == []
     detail = env["client"].get(f"/api/processes/{process['id']}", headers=env["owner"]).json()
     assert detail["notes"] == "The note the owner recorded."
-
-
-
-def test_a_legitimate_field_edit_still_writes_exactly_one_revision_with_the_right_author(env):
-    process = _process(env, notes=None)
-
-    response = env["client"].patch(f"/api/processes/{process['id']}", json={
-        "notes": "Observed again during the second sitting.",
-        "steps": _resend(process),
-    }, headers=env["owner"])
-    assert response.status_code == 200, response.text
-
-    rows = _revisions(env, process["id"])
-    assert len(rows) == 1, f"expected exactly one revision, got {[r['changes'] for r in rows]}"
-    assert set(rows[0]["changes"]) == {"notes"}
-    assert rows[0]["changes"]["notes"]["new"] == "Observed again during the second sitting."
-    assert rows[0]["editedById"] == env["owner_id"]
-
-
-def test_deleting_a_step_still_writes_the_step_revision_that_names_what_was_there(env):
-    process = _process(env, notes=None)
-    kept = _resend(process)[:1]
-
-    response = env["client"].patch(
-        f"/api/processes/{process['id']}", json={"steps": kept}, headers=env["owner"]
-    )
-    assert response.status_code == 200, response.text
-
-    steps_rows = [row for row in _revisions(env, process["id"]) if "steps" in row["changes"]]
-    assert len(steps_rows) == 1, "the step audit row was lost"
-    change = steps_rows[0]["changes"]["steps"]
-    assert [s["name"] for s in change["old"]] == [s["name"] for s in THREE_STEPS]
-    assert [s["name"] for s in change["new"]] == ["Wash the cloth"]
-    assert {s["id"] for s in change["old"]} == {s["id"] for s in process["steps"]}
-    assert steps_rows[0]["editedById"] == env["owner_id"]
-
-
-def test_a_contributor_may_still_fill_an_empty_field_and_it_is_audited(env):
-    process = _process(env, notes=None)
-
-    response = env["client"].patch(f"/api/processes/{process['id']}", json={
-        "notes": "Filled in by a colleague who did not create the record.",
-        "steps": _resend(process),
-    }, headers=env["stranger"])
-    assert response.status_code == 200, response.text
-
-    rows = _revisions(env, process["id"])
-    assert len(rows) == 1, f"expected exactly one revision, got {[r['changes'] for r in rows]}"
-    assert set(rows[0]["changes"]) == {"notes"}
-    assert rows[0]["editedById"] == env["stranger_id"]

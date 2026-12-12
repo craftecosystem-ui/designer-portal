@@ -140,17 +140,17 @@ private fun dwConsentSyncNote(recorded: DraftConsent?): String =
 
 private fun dwConsentMoment(value: String?): Long? {
     if (value.isNullOrBlank()) return null
-    return runCatching { OffsetDateTime.parse(value).toInstant().toEpochMilli() }.getOrNull()
-        ?: runCatching { Instant.parse(value).toEpochMilli() }.getOrNull()
+    return attempt { OffsetDateTime.parse(value).toInstant().toEpochMilli() }.getOrNull()
+        ?: attempt { Instant.parse(value).toEpochMilli() }.getOrNull()
 }
 
 private fun dwConsentDay(value: String?): String? {
     if (value.isNullOrBlank()) return null
-    val date = runCatching { OffsetDateTime.parse(value).toLocalDate() }.getOrNull()
-        ?: runCatching { Instant.parse(value).atZone(ZoneId.systemDefault()).toLocalDate() }.getOrNull()
-        ?: runCatching { LocalDate.parse(value.take(10)) }.getOrNull()
+    val date = attempt { OffsetDateTime.parse(value).toLocalDate() }.getOrNull()
+        ?: attempt { Instant.parse(value).atZone(ZoneId.systemDefault()).toLocalDate() }.getOrNull()
+        ?: attempt { LocalDate.parse(value.take(10)) }.getOrNull()
         ?: return null
-    return runCatching { date.format(DateTimeFormatter.ofPattern("dd MMM yyyy")) }.getOrNull()
+    return attempt { date.format(DateTimeFormatter.ofPattern("dd MMM yyyy")) }.getOrNull()
 }
 
 const val DW_CONSENT_NOT_YOURS_TO_RECORD: String =

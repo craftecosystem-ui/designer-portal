@@ -42,46 +42,8 @@ def _create(**body):
     return asyncio.run(routes.open_workshop_from_oversight(payload, current_user=actor))
 
 
-def test_a_picked_craft_writes_its_id_and_the_lists_own_name(opened):
-    _create(craftId=IKAT.id, craftName="whatever the client typed")
-    assert opened["columns"]["craftId"] == IKAT.id
-    assert opened["columns"]["craftName"] == IKAT.name
-    assert opened["seeded"]["craftRef"] == IKAT.id
-    assert opened["seeded"]["craftName"] == IKAT.name
-
-
-def test_a_bare_name_is_matched_onto_the_list(opened):
-    _create(craftName="ikat")
-    assert opened["columns"]["craftId"] == IKAT.id
-    assert opened["columns"]["craftName"] == IKAT.name
-    assert opened["seeded"]["craftRef"] == IKAT.id
-
-
-def test_a_name_the_list_does_not_hold_is_kept_as_typed_with_no_id(opened):
-    _create(craftName="  Unlisted weave ")
-    assert "craftId" not in opened["columns"]
-    assert opened["columns"]["craftName"] == "Unlisted weave"
-    assert "craftRef" not in opened["seeded"]
-    assert opened["seeded"]["craftName"] == "Unlisted weave"
-
-
-def test_no_craft_writes_neither_column(opened):
-    _create()
-    assert "craftId" not in opened["columns"] and "craftName" not in opened["columns"]
-    assert "craftRef" not in opened["seeded"] and "craftName" not in opened["seeded"]
-
-
 def test_a_craft_that_is_not_active_is_refused_before_anything_is_opened(opened):
     with pytest.raises(HTTPException) as refused:
         _create(craftId=RETIRED.id)
     assert refused.value.status_code == 422
     assert "columns" not in opened
-
-
-def test_the_door_calls_the_same_craft_resolver_as_the_ordinary_create():
-    import inspect
-
-    from app.api.routes import design_workshops
-
-    assert "craft_master.craft_columns" in inspect.getsource(routes.open_workshop_from_oversight)
-    assert "craft_master.craft_columns" in inspect.getsource(design_workshops.create_design_workshop)

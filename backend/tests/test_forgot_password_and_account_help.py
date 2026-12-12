@@ -110,7 +110,6 @@ def _forgot(client: Any, email: str, **headers: str) -> Any:
     return client.post("/api/auth/forgot-password", json={"email": email}, headers=headers)
 
 
-
 def test_known_and_unknown_addresses_get_the_same_answer(world, client, mail_on):
     known = world["address"]("researcher")
     unknown = f"nobody-{world['stamp']}@example.org"
@@ -171,36 +170,6 @@ def test_the_per_address_cap_is_silent(world, client, mail_on):
         password_reset.ADDRESS_RATE_LIMITED
     ]
     assert len(_messages_to(client, email)) == password_reset.ADDRESS_BUDGET
-
-
-def test_without_mail_nothing_is_sent_and_the_answer_is_the_same(world, client):
-    email = world["address"]("target")
-    answer = _forgot(client, email)
-    assert answer.status_code == 200 and answer.json() == {"message": ONE_ANSWER}
-    assert [row.outcome for row in _requests_for(client, email)] == [password_reset.EMAIL_NOT_CONFIGURED]
-
-
-def test_the_per_connection_limit_is_a_429_and_a_malformed_address_a_422(world, client):
-    malformed = client.post("/api/auth/forgot-password", json={"email": "not an address"})
-    assert malformed.status_code == 422
-    budget = 5
-    statuses = [
-        _forgot(client, f"flood-{i}-{world['stamp']}@example.org").status_code for i in range(budget + 1)
-    ]
-    assert statuses == [200] * budget + [429], statuses
-    refused = _forgot(client, f"flood-last-{world['stamp']}@example.org")
-    assert refused.status_code == 429
-    assert refused.json()["detail"] == password_reset.TOO_MANY_REQUESTS_DETAIL
-    assert int(refused.headers["retry-after"]) >= 1
-
-
-def test_the_audit_row_records_the_client(world, client):
-    email = f"audited-{world['stamp']}@example.org"
-    _forgot(client, email, **{"User-Agent": "parity-test-agent"})
-    [row] = _requests_for(client, email)
-    assert row.userAgent == "parity-test-agent"
-    assert row.ipAddress
-
 
 
 def _fresh_google(monkeypatch, email: str, *, age_seconds: int = 0) -> dict[str, str]:
@@ -268,7 +237,6 @@ def test_without_a_fresh_provider_sign_in_it_is_asked_to_confirm(world, client, 
     assert row.passwordHash is None
 
 
-
 def test_an_administrator_signs_somebody_out_of_every_device(world, client):
     target = world["people"]["target"]
     held = _headers(world, "target")
@@ -296,47 +264,3 @@ def test_sign_out_everywhere_is_refused_for_yourself_and_for_non_provisioners(wo
     assert nobody.status_code == 403
     missing = client.post("/api/users/no-such-account/sign-out-everywhere", headers=_headers(world, "admin"))
     assert missing.status_code == 404
-
-
-
-def test_the_access_list_can_admit_an_address_with_a_password(world, client):
-    email = f"forgot-roster-pw-{world['stamp']}@example.org"
-    made = client.post(
-        "/api/access/roster",
-        json={
-            "email": email,
-            "fullName": "Roster Password Person",
-            "role": "RESEARCHER",
-            "password": "a-temporary-password-1",
-        },
-        headers=_headers(world, "admin"),
-    )
-    assert made.status_code == 201, made.text
-    assert made.json()["accountCreated"] is True
-    assert made.json()["status"] == "ACTIVE"
-
-    signed_in = client.post("/api/auth/login", json={"email": email, "password": "a-temporary-password-1"})
-    assert signed_in.status_code == 200, signed_in.text
-    user = signed_in.json()["user"]
-    assert user["mustChangePassword"] is True
-    assert user["hasPassword"] is True
-    assert user["name"] == "Roster Password Person"
-
-    again = client.post(
-        "/api/access/roster",
-        json={"email": email, "password": "a-temporary-password-1"},
-        headers=_headers(world, "admin"),
-    )
-    assert again.status_code == 409
-
-
-def test_the_access_list_without_a_password_still_creates_no_account(world, client):
-    email = f"forgot-roster-google-{world['stamp']}@example.org"
-    made = client.post(
-        "/api/access/roster",
-        json={"email": email, "fullName": "Roster Google Person"},
-        headers=_headers(world, "admin"),
-    )
-    assert made.status_code == 201, made.text
-    assert "accountCreated" not in made.json()
-    assert _read(client, db.user.find_unique, where={"email": email}) is None

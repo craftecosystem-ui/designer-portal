@@ -72,6 +72,7 @@ import com.designprototype.workshop.data.TwoFactorStatusDto
 import com.designprototype.workshop.data.UserDto
 import com.designprototype.workshop.data.WorkshopRepository
 import com.designprototype.workshop.data.apiErrorMessage
+import com.designprototype.workshop.data.attempt
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 
@@ -126,7 +127,7 @@ fun QrSquare(svg: String, modifier: Modifier = Modifier) {
     }
 }
 
-private fun copyText(context: Context, label: String, text: String): Boolean = runCatching {
+private fun copyText(context: Context, label: String, text: String): Boolean = attempt {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
 }.isSuccess
@@ -212,7 +213,7 @@ fun TwoStepChallengeForm(
         scope.launch {
             busy = true
             error = null
-            runCatching { repository.verifyTwoStep(challengeToken, entered) }
+            attempt { repository.verifyTwoStep(challengeToken, entered) }
                 .onSuccess { onSignedIn(it) }
                 .onFailure { failure ->
                     code = ""
@@ -294,7 +295,7 @@ object TwoStepSwitch {
     private val dayFormat = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.UK)
 
     fun onSince(iso: String?): String? = iso?.let { text ->
-        runCatching { java.time.OffsetDateTime.parse(text).atZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalDate() }
+        attempt { java.time.OffsetDateTime.parse(text).atZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalDate() }
             .recoverCatching { java.time.LocalDateTime.parse(text.removeSuffix("Z")).toLocalDate() }
             .getOrNull()
             ?.format(dayFormat)
@@ -386,10 +387,10 @@ fun TwoStepVerificationCard(repository: WorkshopRepository) {
     val inSetup by rememberUpdatedState(step is TwoStepStep.Setup)
 
     suspend fun load() {
-        runCatching {
+        attempt {
             var answer = repository.twoFactorStatus()
             if (!answer.enabled && answer.pending && !inSetup) {
-                val _ = runCatching { repository.cancelTwoFactorSetup() }
+                val _ = attempt { repository.cancelTwoFactorSetup() }
                 answer = answer.copy(pending = false)
             }
             answer
@@ -421,7 +422,7 @@ fun TwoStepVerificationCard(repository: WorkshopRepository) {
                     go(TwoStepStep.Idle)
                     notice = "Setup was stopped because you were away. Two-step verification is still off. Switch it on to get a new code to scan."
                     scope.launch {
-                        val _ = runCatching { repository.cancelTwoFactorSetup() }
+                        val _ = attempt { repository.cancelTwoFactorSetup() }
                         load()
                     }
                 }
@@ -443,7 +444,7 @@ fun TwoStepVerificationCard(repository: WorkshopRepository) {
     DisposableEffect(Unit) {
         onDispose {
             if (inSetup && TwoStepSwitch.leavingDiscards(TwoStepSwitch.Leave.SCREEN_CLOSED)) {
-                AppScope.io.launch { val _ = runCatching { repository.cancelTwoFactorSetup() } }
+                AppScope.io.launch { val _ = attempt { repository.cancelTwoFactorSetup() } }
             }
         }
     }
@@ -452,7 +453,7 @@ fun TwoStepVerificationCard(repository: WorkshopRepository) {
         go(TwoStepStep.Idle)
         notice = "Setup cancelled. Two-step verification is still off."
         scope.launch {
-            val _ = runCatching { repository.cancelTwoFactorSetup() }
+            val _ = attempt { repository.cancelTwoFactorSetup() }
             load()
         }
     }
@@ -465,7 +466,7 @@ fun TwoStepVerificationCard(repository: WorkshopRepository) {
             busy = true
             error = null
             notice = null
-            runCatching {
+            attempt {
                 when (step) {
                     is TwoStepStep.Setup -> go(TwoStepStep.Codes(repository.enableTwoFactor(entered)))
                     TwoStepStep.ConfirmRegenerate -> go(TwoStepStep.Codes(repository.makeNewRecoveryCodes(entered)))
@@ -476,7 +477,7 @@ fun TwoStepVerificationCard(repository: WorkshopRepository) {
                     }
                     else -> Unit
                 }
-                val _ = runCatching { repository.refreshUser() }
+                val _ = attempt { repository.refreshUser() }
                 load()
             }.onFailure {
                 code = ""
@@ -492,7 +493,7 @@ fun TwoStepVerificationCard(repository: WorkshopRepository) {
             busy = true
             error = null
             notice = null
-            runCatching { repository.beginTwoFactorSetup() }
+            attempt { repository.beginTwoFactorSetup() }
                 .onSuccess { go(TwoStepStep.Setup(it)) }
                 .onFailure { error = it.apiErrorMessage("Setup could not be started.") }
             busy = false
@@ -638,7 +639,7 @@ fun TwoStepVerificationCard(repository: WorkshopRepository) {
                                 putExtra(Intent.EXTRA_SUBJECT, "Design Prototype Workshop recovery codes")
                                 putExtra(Intent.EXTRA_TEXT, shown.codes.joinToString("\n"))
                             }
-                            val _ = runCatching { context.startActivity(Intent.createChooser(send, "Save recovery codes")) }
+                            val _ = attempt { context.startActivity(Intent.createChooser(send, "Save recovery codes")) }
                         },
                         modifier = Modifier.weight(1f)
                     ) { Text("Share") }

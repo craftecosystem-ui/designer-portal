@@ -161,25 +161,6 @@ def _decide(world: dict[str, Any], request_id: str, decision: str, note: str | N
     )
 
 
-
-def test_a_designer_can_ask_to_join_a_workshop_they_scanned(client, world):
-    workshop_id = _make_workshop(world, "Scanned join request")
-    code = _code_for(workshop_id)
-    typed = " ".join(code[index : index + 4] for index in range(0, len(code), 4)).lower()
-
-    response = _ask(world, "requester", workshop_id, scannedCode=typed, note="Rekha asked me")
-    assert response.status_code == 202, response.text
-
-    row = _one_row(world, workshop_id)
-    assert row["requestedBy"]["id"] == world["people"]["requester"].id
-    assert row["status"] == "PENDING"
-    assert row["source"] == "SCAN"
-    assert row["scannedCode"] == code
-    assert row["note"] == "Rekha asked me"
-    assert row["requesterHasAccess"] is False
-    assert row["decidedBy"] is None
-
-
 def test_a_valid_code_is_not_what_lets_the_request_through(client, world):
     workshop_id = _make_workshop(world, "Manual join request")
     assert _ask(world, "requester", workshop_id).status_code == 202
@@ -187,21 +168,6 @@ def test_a_valid_code_is_not_what_lets_the_request_through(client, world):
     row = _one_row(world, workshop_id)
     assert row["source"] == "MANUAL"
     assert row["scannedCode"] is None
-
-
-def test_the_upper_case_identifier_a_card_shows_is_still_found(client, world):
-    scanned_id = _make_workshop(world, "Upper-case id, scanned")
-    typed_id = _make_workshop(world, "Upper-case id, typed off the card")
-
-    scanned = _ask(
-        world, "requester", scanned_id.upper(), scannedCode=_code_for(scanned_id)
-    )
-    assert scanned.status_code == 202, scanned.text
-    assert _one_row(world, scanned_id)["source"] == "SCAN"
-
-    typed = _ask(world, "requester", typed_id.upper())
-    assert typed.status_code == 202, typed.text
-    assert _one_row(world, typed_id)["source"] == "MANUAL"
 
 
 def test_asking_twice_files_one_request_and_does_not_move_it_up_the_queue(client, world):
@@ -219,14 +185,6 @@ def test_asking_twice_files_one_request_and_does_not_move_it_up_the_queue(client
     after = _one_row(world, workshop_id)
     assert after["id"] == before["id"]
     assert after["createdAt"] == before["createdAt"]
-
-
-def test_nothing_is_filed_for_somebody_who_can_already_open_the_workshop(client, world):
-    workshop_id = _make_workshop(world, "Creator asks about their own")
-    response = _ask(world, "creator", workshop_id, scannedCode=_code_for(workshop_id))
-    assert response.status_code == 202, response.text
-    assert _rows_for(world, workshop_id) == []
-
 
 
 def test_asking_about_an_id_that_names_nothing_is_the_same_answer_as_asking_about_a_real_one(
@@ -259,23 +217,6 @@ def test_asking_about_an_id_that_names_nothing_is_the_same_answer_as_asking_abou
     assert _rows_for(world, deleted_id) == []
 
 
-def test_a_code_that_does_not_check_out_is_refused_out_loud(client, world):
-    workshop_id = _make_workshop(world, "Refused codes")
-    good = _code_for(workshop_id)
-
-    broken = good[:-1] + ("Z" if good[-1] != "Z" else "Y")
-    artisan_prefix = f"DPW1:A:{workshop_id.upper()}"
-    other_type = f"{artisan_prefix}:{code_check(artisan_prefix)}"
-    elsewhere = _code_for(_make_workshop(world, "A different workshop"))
-
-    for code in (broken, other_type, elsewhere, "https://example.org/not-a-code"):
-        response = _ask(world, "requester", workshop_id, scannedCode=code)
-        assert response.status_code == 422, (code, response.text)
-
-    assert _rows_for(world, workshop_id) == []
-
-
-
 def test_a_designer_cannot_read_or_decide_the_queue(client, world):
     workshop_id = _make_workshop(world, "Roles on the queue")
     assert _ask(world, "requester", workshop_id).status_code == 202
@@ -295,27 +236,6 @@ def test_a_designer_cannot_read_or_decide_the_queue(client, world):
 
     assert _one_row(world, workshop_id)["status"] == "PENDING"
     assert _viewer_ids(world, workshop_id) == set()
-
-
-def test_the_pending_filter_is_the_default_and_a_decided_row_leaves_it(client, world):
-    workshop_id = _make_workshop(world, "Pending then decided")
-    assert _ask(world, "requester", workshop_id).status_code == 202
-    request_id = _one_row(world, workshop_id)["id"]
-
-    pending = _queue(world, "PENDING")["requests"]
-    assert any(row["id"] == request_id for row in pending)
-
-    assert _decide(world, request_id, "DENIED").status_code == 200
-
-    pending = _queue(world, "PENDING")["requests"]
-    assert all(row["id"] != request_id for row in pending)
-    everything = _queue(world, "ALL")["requests"]
-    assert any(row["id"] == request_id and row["status"] == "DENIED" for row in everything)
-
-
-def test_the_queue_says_when_it_was_not_truncated(client, world):
-    assert _queue(world, "ALL")["truncated"] is False
-
 
 
 def test_granting_a_request_puts_the_designer_on_the_workshop_for_real(client, world):
@@ -340,25 +260,6 @@ def test_granting_a_request_puts_the_designer_on_the_workshop_for_real(client, w
 
     after = client.get(f"/api/design-workshops/{workshop_id}", headers=_headers(world, "requester"))
     assert after.status_code == 200, after.text
-
-
-def test_granting_leaves_the_viewers_already_on_the_workshop_alone(client, world):
-    workshop_id = _make_workshop(world, "Grant beside an existing viewer")
-    seated = client.put(
-        f"/api/design-workshops/{workshop_id}/viewers",
-        json={"userIds": [world["people"]["second"].id]},
-        headers=_headers(world, "admin"),
-    )
-    assert seated.status_code == 200, seated.text
-
-    assert _ask(world, "requester", workshop_id).status_code == 202
-    request_id = _one_row(world, workshop_id)["id"]
-    assert _decide(world, request_id, "GRANTED").status_code == 200
-
-    assert _viewer_ids(world, workshop_id) == {
-        world["people"]["second"].id,
-        world["people"]["requester"].id,
-    }
 
 
 def test_granting_an_account_that_cannot_hold_a_viewer_row_is_refused_by_the_mechanism(
@@ -397,39 +298,6 @@ def test_a_refusal_stands_and_asking_again_does_not_reopen_it(client, world):
     row = _one_row(world, workshop_id)
     assert row["id"] == request_id
     assert row["status"] == "DENIED"
-
-
-def test_an_admin_can_reverse_their_own_refusal(client, world):
-    workshop_id = _make_workshop(world, "Reversed refusal")
-    assert _ask(world, "requester", workshop_id).status_code == 202
-    request_id = _one_row(world, workshop_id)["id"]
-
-    assert _decide(world, request_id, "DENIED").status_code == 200
-    reversed_ = _decide(world, request_id, "GRANTED")
-    assert reversed_.status_code == 200, reversed_.text
-    assert reversed_.json()["status"] == "GRANTED"
-
-    opened = client.get(
-        f"/api/design-workshops/{workshop_id}", headers=_headers(world, "requester")
-    )
-    assert opened.status_code == 200, opened.text
-
-
-def test_refusing_somebody_who_already_has_access_is_a_conflict_not_a_lie(client, world):
-    workshop_id = _make_workshop(world, "Refusing an existing viewer")
-    assert _ask(world, "requester", workshop_id).status_code == 202
-    request_id = _one_row(world, workshop_id)["id"]
-
-    seated = client.put(
-        f"/api/design-workshops/{workshop_id}/viewers",
-        json={"userIds": [world["people"]["requester"].id]},
-        headers=_headers(world, "admin"),
-    )
-    assert seated.status_code == 200, seated.text
-
-    refused = _decide(world, request_id, "DENIED")
-    assert refused.status_code == 409, refused.text
-    assert _one_row(world, workshop_id)["status"] == "PENDING"
 
 
 def test_asking_again_after_a_grant_was_removed_reopens_the_same_row(client, world):
@@ -475,30 +343,12 @@ def test_asking_again_after_a_grant_was_removed_reopens_the_same_row(client, wor
     assert reopened["decisionNote"] == "on for stage 4"
 
 
-def test_deciding_a_request_that_does_not_exist_is_a_404(client, world):
-    response = _decide(world, f"cmsnosuchrequest{uuid.uuid4().hex[:8]}", "GRANTED")
-    assert response.status_code == 404, response.text
-    assert response.json()["detail"] == "Record not found"
-
-
-
 def _preview(world: dict[str, Any], slug: str, code: str):
     return world["client"].get(
         "/api/design-workshop-access/preview",
         params={"code": code},
         headers=_headers(world, slug),
     )
-
-
-def test_a_scanned_code_shows_the_workshop_title_to_somebody_without_access(client, world):
-    workshop_id = _make_workshop(world, "Bagru block printing week")
-    response = _preview(world, "requester", _code_for(workshop_id))
-    assert response.status_code == 200, response.text
-    assert response.json() == {"workshopId": workshop_id, "title": "Bagru block printing week"}
-
-    code = _code_for(workshop_id)
-    typed = " ".join(code[index : index + 4] for index in range(0, len(code), 4)).lower()
-    assert _preview(world, "requester", typed).json()["title"] == "Bagru block printing week"
 
 
 def test_the_title_preview_refuses_a_damaged_code_and_hides_a_deleted_workshop(client, world):

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.FieldCheckbox
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.CardDefaults
@@ -32,7 +33,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.data.DwAssistSittingDto
 import com.designprototype.workshop.data.DwAssistSuggestionDto
 import com.designprototype.workshop.data.DwAutoNumber
@@ -122,7 +122,7 @@ internal fun DwStageAssistCard(
     }
 }
 
-private fun shortDay(iso: String?): String = runCatching {
+private fun shortDay(iso: String?): String = attempt {
     LocalDate.parse(iso).format(DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("en-IN")))
 }.getOrDefault("")
 
@@ -375,7 +375,7 @@ internal fun DwVenuePrompt(onUse: (LocationRequest) -> Unit) {
 
 internal data class DwPhotoPosition(val latitude: Double, val longitude: Double, val takenAt: String?)
 
-internal fun dwPhotoPosition(context: android.content.Context, uri: Uri): DwPhotoPosition? = runCatching {
+internal fun dwPhotoPosition(context: android.content.Context, uri: Uri): DwPhotoPosition? = attempt {
     context.contentResolver.openInputStream(uri)?.use { stream ->
         val exif = android.media.ExifInterface(stream)
         val latLong = FloatArray(2)
@@ -390,7 +390,7 @@ internal fun dwPhotoPosition(context: android.content.Context, uri: Uri): DwPhot
 internal fun dwExifTime(raw: String?): String? {
     val match = Regex("^(\\d{4})[:-](\\d{2})[:-](\\d{2})[ T](\\d{2}):(\\d{2})").find(raw.orEmpty()) ?: return null
     val (y, m, d, hh, mm) = match.destructured
-    val month = runCatching {
+    val month = attempt {
         LocalDate.of(y.toInt(), m.toInt(), 1).format(DateTimeFormatter.ofPattern("MMM", Locale.forLanguageTag("en-IN")))
     }.getOrNull() ?: return null
     return "${d.toInt()} $month $y, $hh:$mm"

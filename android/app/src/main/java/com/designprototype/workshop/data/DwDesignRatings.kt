@@ -264,17 +264,17 @@ fun dwRatingDay(iso: String?): String {
         val month = date.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())
         return "${date.dayOfMonth} $month ${date.year}"
     }
-    return runCatching {
+    return attempt {
         render(OffsetDateTime.parse(raw).atZoneSameInstant(ZoneId.systemDefault()).toLocalDate())
     }.getOrElse {
-        runCatching { render(LocalDate.parse(raw.take(10))) }.getOrDefault("-")
+        attempt { render(LocalDate.parse(raw.take(10))) }.getOrDefault("-")
     }
 }
 
 fun dwRatingMoment(iso: String?): String {
     val raw = iso?.trim().orEmpty()
     if (raw.isEmpty()) return "-"
-    return runCatching {
+    return attempt {
         val local = OffsetDateTime.parse(raw).atZoneSameInstant(ZoneId.systemDefault())
         val month = local.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())
         val minute = local.minute.toString().padStart(2, '0')

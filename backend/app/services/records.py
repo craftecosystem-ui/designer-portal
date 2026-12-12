@@ -1045,10 +1045,6 @@ def review_update(status_value: str, notes: str | None, reviewer_id: str) -> dic
     }
 
 
-def relation_filter(field: str, value: str | None) -> dict[str, Any]:
-    return {field: value} if value else {}
-
-
 def media_relation_data(record_type: str | None, record_id: str | None) -> dict[str, Any]:
     if not record_type or not record_id:
         return {}

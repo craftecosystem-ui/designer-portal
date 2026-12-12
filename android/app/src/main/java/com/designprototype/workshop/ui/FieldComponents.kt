@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -31,16 +30,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.designprototype.workshop.BuildConfig
 import com.designprototype.workshop.data.ArtisanAnswerDto
 import com.designprototype.workshop.data.LocationRequest
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.cameraForPlace
 import com.designprototype.workshop.data.leafletCameraScript
 import com.designprototype.workshop.ui.questionnaires.questionnaireAnswerPlain
@@ -418,7 +416,7 @@ fun ArtisanQuestionnairePanel(answers: List<ArtisanAnswerDto>, loading: Boolean,
                     if (wanted != null) {
                         androidx.compose.runtime.LaunchedEffect(wanted, answers.size) {
                             kotlinx.coroutines.delay(150)
-                            val _ = runCatching { focus.bringIntoView() }
+                            val _ = attempt { focus.bringIntoView() }
                         }
                     }
                 }

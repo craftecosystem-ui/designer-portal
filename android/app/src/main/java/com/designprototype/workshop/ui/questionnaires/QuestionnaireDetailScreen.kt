@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.questionnaires
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.plural
 import com.designprototype.workshop.ui.AppToggle
 import com.designprototype.workshop.ui.ActionRow
@@ -123,7 +124,7 @@ fun QuestionnaireDetailScreen(
         interchangeBusy = true
         downloading = artefact
         scope.launch {
-            runCatching {
+            attempt {
                 repository.downloadQuestionnaireArtefact(
                     context = appContext,
                     artefact = artefact,
@@ -154,7 +155,7 @@ fun QuestionnaireDetailScreen(
         reuploading = true
         uploadReport = null
         scope.launch {
-            runCatching {
+            attempt {
                 repository.reuploadQuestionnaireWorkbook(
                     context = appContext,
                     questionnaireId = questionnaireId,
@@ -179,7 +180,7 @@ fun QuestionnaireDetailScreen(
         loading = true
         loadError = null
         cachedNotice = null
-        runCatching {
+        attempt {
             repository.customQuestionnaireForAuthoring(appContext, questionnaireId)
         }
             .map { read ->
@@ -190,7 +191,7 @@ fun QuestionnaireDetailScreen(
             }
             .onSuccess {
                 form = it
-                val _ = runCatching { DwQuestionnaireStore.mergeQuestionnaire(appContext, it, repository.cachedUser()?.id) }
+                val _ = attempt { DwQuestionnaireStore.mergeQuestionnaire(appContext, it, repository.cachedUser()?.id) }
             }
             .onFailure { error ->
                 if (error !is CancellationException) {
@@ -208,7 +209,7 @@ fun QuestionnaireDetailScreen(
     LaunchedEffect(questionnaireId) {
         if (!isTempId(questionnaireId)) return@LaunchedEffect
         while (true) {
-            val real = runCatching { TempIdMap.all(appContext) }.getOrNull()?.let { resolveTempId(questionnaireId, it) }
+            val real = attempt { TempIdMap.all(appContext) }.getOrNull()?.let { resolveTempId(questionnaireId, it) }
             if (real != null && !isTempId(real)) {
                 onResolvedId(real)
                 break
@@ -227,7 +228,7 @@ fun QuestionnaireDetailScreen(
         if (busy) return
         busy = true
         scope.launch {
-            runCatching { block() }
+            attempt { block() }
                 .onSuccess { note -> note?.let(onMessage); reload++ }
                 .onFailure { error ->
                     if (error !is CancellationException) onError(error.apiErrorMessage(failure))
@@ -276,8 +277,8 @@ fun QuestionnaireDetailScreen(
                                 if (repository.isOnline(appContext)) pickWorkbook() else onError(WORKBOOK_UPLOAD_OFFLINE)
                             }
                             FormMenuItem.REUSE -> if (uploadedOrSay()) reusing = true
-                            FormMenuItem.SEND_TO_PHONE -> scope.launch { val _ = runCatching { handoffAnchor.bringIntoView() } }
-                            FormMenuItem.BINDINGS -> scope.launch { val _ = runCatching { bindingsAnchor.bringIntoView() } }
+                            FormMenuItem.SEND_TO_PHONE -> scope.launch { val _ = attempt { handoffAnchor.bringIntoView() } }
+                            FormMenuItem.BINDINGS -> scope.launch { val _ = attempt { bindingsAnchor.bringIntoView() } }
                             FormMenuItem.KIND -> choosingKind = true
                             FormMenuItem.DELETE -> confirmingDelete = true
                             FormMenuItem.RESTORE -> mutate("The questionnaire could not be restored.") {
@@ -473,7 +474,7 @@ fun QuestionnaireDetailScreen(
             if (!busy) {
                 busy = true
                 scope.launch {
-                    runCatching { repository.deleteCustomQuestionnaire(questionnaireId) }
+                    attempt { repository.deleteCustomQuestionnaire(questionnaireId) }
                         .onSuccess {
                             onMessage("Questionnaire deleted. Its author or an admin can restore it.")
                             onDeleted()
@@ -498,7 +499,7 @@ fun QuestionnaireDetailScreen(
                     reuseBusy = true
                     reuseReport = null
                     scope.launch {
-                        runCatching {
+                        attempt {
                             repository.reuseQuestionnaireOrQueue(
                                 context = appContext,
                                 id = questionnaireId,
@@ -742,7 +743,7 @@ fun QuestionnaireDetailScreen(
                 val key = unansweredStart?.takeIf { it.first == sent }?.second ?: java.util.UUID.randomUUID().toString()
                 unansweredStart = sent to key
                 scope.launch {
-                    runCatching {
+                    attempt {
                         repository.startCustomEntry(
                             id = questionnaireId,
                             respondentName = respondent,

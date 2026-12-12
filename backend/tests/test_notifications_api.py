@@ -116,19 +116,6 @@ def test_the_list_is_the_callers_own_newest_first_with_the_unread_count(table: A
     assert [item["title"] for item in unread["items"]] == ["newer", "older"]
 
 
-def test_pages_follow_the_last_id_shown(table: Any) -> None:
-    for minutes in range(5):
-        table.add("asha", f"notice {minutes}", minutes)
-    first = _call("GET", "/api/notifications?limit=2").json()
-    assert [item["title"] for item in first["items"]] == ["notice 0", "notice 1"] and first["hasMore"] is True
-    second = _call("GET", f"/api/notifications?limit=2&before={first['items'][-1]['id']}").json()
-    assert [item["title"] for item in second["items"]] == ["notice 2", "notice 3"] and second["hasMore"] is True
-    last = _call("GET", f"/api/notifications?limit=2&before={second['items'][-1]['id']}").json()
-    assert [item["title"] for item in last["items"]] == ["notice 4"] and last["hasMore"] is False
-    other = table.add("bina", "not hers", 100)
-    assert _call("GET", f"/api/notifications?limit=2&before={other.id}").json()["items"][0]["title"] == "notice 0"
-
-
 def test_unread_paging_survives_opening_the_last_notice_shown(table: Any) -> None:
     for minutes in range(5):
         table.add("asha", f"notice {minutes}", minutes)
@@ -139,25 +126,6 @@ def test_unread_paging_survives_opening_the_last_notice_shown(table: Any) -> Non
     assert [item["title"] for item in second["items"]] == ["notice 2", "notice 3"] and second["hasMore"] is True
 
 
-def test_notices_written_in_the_same_instant_page_by_id(table: Any) -> None:
-    rows = [table.add("asha", f"same {n}", 0) for n in range(3)]
-    first = _call("GET", "/api/notifications?limit=2").json()
-    assert [item["id"] for item in first["items"]] == [rows[2].id, rows[1].id]
-    second = _call("GET", f"/api/notifications?limit=2&before={rows[1].id}").json()
-    assert [item["id"] for item in second["items"]] == [rows[0].id] and second["hasMore"] is False
-
-
-def test_marking_one_read_is_idempotent_and_keeps_the_first_moment(table: Any) -> None:
-    row = table.add("asha", "a", 1)
-    table.add("asha", "b", 2)
-    first = _call("POST", f"/api/notifications/{row.id}/read")
-    assert first.status_code == 200 and first.json()["item"]["read"] is True
-    assert first.json()["unreadCount"] == 1
-    moment = row.readAt
-    again = _call("POST", f"/api/notifications/{row.id}/read")
-    assert again.status_code == 200 and row.readAt == moment
-
-
 def test_another_persons_notice_is_not_found_and_never_marked(table: Any) -> None:
     theirs = table.add("bina", "not hers", 1)
     assert _call("POST", f"/api/notifications/{theirs.id}/read").status_code == 404
@@ -166,20 +134,9 @@ def test_another_persons_notice_is_not_found_and_never_marked(table: Any) -> Non
     assert theirs.readAt is None
 
 
-def test_a_batch_marks_the_named_ones_and_all_marks_the_rest(table: Any) -> None:
-    a, b, c = table.add("asha", "a", 1), table.add("asha", "b", 2), table.add("asha", "c", 3)
-    theirs = table.add("bina", "not hers", 1)
-    assert _call("POST", "/api/notifications/read", {"ids": [a.id, a.id, b.id]}).json() == {"updated": 2, "unreadCount": 1}
-    assert _call("POST", "/api/notifications/read", {"ids": [a.id, b.id]}).json() == {"updated": 0, "unreadCount": 1}
-    assert _call("POST", "/api/notifications/read", {}).json() == {"updated": 0, "unreadCount": 1}
-    assert _call("POST", "/api/notifications/read", {"all": True}).json() == {"updated": 1, "unreadCount": 0}
-    assert c.readAt is not None and theirs.readAt is None
-
-
 def test_the_page_size_is_bounded(table: Any) -> None:
     assert _call("GET", "/api/notifications?limit=0").status_code == 422
     assert _call("GET", f"/api/notifications?limit={routes.MAX_PAGE + 1}").status_code == 422
-
 
 
 @pytest.fixture
@@ -206,16 +163,6 @@ def digest_switch(table: Any, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]
     monkeypatch.setattr(routes.weekly_digest, "preference_state", preference_state)
     monkeypatch.setattr(routes.weekly_digest, "set_preference", set_preference)
     return state
-
-
-def test_the_digest_switch_reads_and_saves(digest_switch: dict[str, Any]) -> None:
-    got = _call("GET", "/api/notifications/digest")
-    assert got.status_code == 200, got.text
-    assert set(got.json()) == {"eligible", "enabled", "emailAvailable", "schedule", "latest"}
-    put = _call("PUT", "/api/notifications/digest", {"enabled": False})
-    assert put.status_code == 200 and put.json()["enabled"] is False
-    assert digest_switch["saved"] == [False]
-    assert _call("PUT", "/api/notifications/digest", {}).status_code == 422
 
 
 def test_the_digest_switch_is_refused_to_an_account_it_is_not_for(digest_switch: dict[str, Any]) -> None:

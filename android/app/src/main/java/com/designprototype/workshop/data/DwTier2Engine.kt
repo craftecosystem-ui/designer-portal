@@ -20,7 +20,7 @@ internal object DwTier2Engine {
     private var engine: Engine? = null
     private var loadedPath: String? = null
 
-    fun nativeLibraryLoads(): Boolean = runCatching { System.loadLibrary(DW_TIER2_JNI_LIBRARY) }.isSuccess
+    fun nativeLibraryLoads(): Boolean = attempt { System.loadLibrary(DW_TIER2_JNI_LIBRARY) }.isSuccess
 
     suspend fun generate(
         context: Context,
@@ -64,7 +64,7 @@ internal object DwTier2Engine {
         try {
             built.initialize()
         } catch (failure: Throwable) {
-            val _ = runCatching { built.close() }
+            val _ = attempt { built.close() }
             throw DwTier2LoadFailed(model, failure.message ?: failure.javaClass.simpleName)
         }
         engine = built
@@ -77,7 +77,7 @@ internal object DwTier2Engine {
     }
 
     private fun closeQuietly() {
-        val _ = runCatching { engine?.close() }
+        val _ = attempt { engine?.close() }
         engine = null
         loadedPath = null
     }

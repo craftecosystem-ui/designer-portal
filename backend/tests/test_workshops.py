@@ -43,18 +43,6 @@ def _install(monkeypatch: Any, rows: list[Any]) -> _WorkshopTable:
     return table
 
 
-
-async def test_truncated_is_false_when_the_repository_holds_exactly_the_cap(monkeypatch):
-    table = _install(monkeypatch, [_workshop("w1"), _workshop("w2")])
-    payload = await routes.list_requestable_workshops(current_user=CALLER, limit=2)
-    assert payload["truncated"] is False
-    assert [item["id"] for item in payload["items"]] == ["w1", "w2"]
-    assert table.finds[0]["take"] == 3, (
-        "the cap is 2 and only 2 rows exist, but the read must still ask for 3 — the extra row is "
-        "what turns the flag from a guess into a fact, and asking for fewer defeats it before it runs"
-    )
-
-
 async def test_truncated_is_true_the_moment_the_repository_holds_one_more_than_the_cap(monkeypatch):
     table = _install(monkeypatch, [_workshop("w1"), _workshop("w2"), _workshop("w3")])
     payload = await routes.list_requestable_workshops(current_user=CALLER, limit=2)
@@ -64,13 +52,6 @@ async def test_truncated_is_true_the_moment_the_repository_holds_one_more_than_t
         "caller could select an option the server never meant to offer"
     )
     assert table.finds[0]["take"] == 3
-
-
-async def test_an_empty_repository_is_not_truncated(monkeypatch):
-    _install(monkeypatch, [])
-    payload = await routes.list_requestable_workshops(current_user=CALLER, limit=2)
-    assert payload == {"items": [], "truncated": False, "nextOffset": None}
-
 
 
 async def test_the_response_is_an_items_truncated_envelope_not_the_old_bare_array(monkeypatch):

@@ -160,7 +160,7 @@ suspend fun WorkshopRepository.designWorkshopQuestionnaires(
     }
     val summaries = listing.items.sortedBy { it.createdAt.orEmpty() }
     val items = summaries.map { summary ->
-        runCatching { customQuestionnaire(summary.id, includeRetired = true) }
+        attempt { customQuestionnaire(summary.id, includeRetired = true) }
             .map { dwQuestionnaireItemOf(it) }
             .getOrElse { error ->
                 if (error is CancellationException) throw error
@@ -205,11 +205,11 @@ object DwQuestionnaireStore {
             mutex.withLock {
                 val file = fileFor(context, workshopId)
                 if (!file.exists()) return@withLock null
-                val text = runCatching { file.readText() }.getOrNull()
+                val text = attempt { file.readText() }.getOrNull()
                 if (text.isNullOrBlank()) return@withLock null
-                runCatching { json.decodeFromString(DwQuestionnaireCache.serializer(), text) }
+                attempt { json.decodeFromString(DwQuestionnaireCache.serializer(), text) }
                     .onSuccess { memory[workshopId] = it }
-                    .onFailure { val _ = runCatching { file.delete() } }
+                    .onFailure { val _ = attempt { file.delete() } }
                     .getOrNull()
             }
         }
@@ -224,11 +224,11 @@ object DwQuestionnaireStore {
             mutex.withLock {
                 val file = fileFor(context, workshopId)
                 val temp = File(file.parentFile, "${file.name}.tmp")
-                runCatching {
+                attempt {
                     temp.writeText(json.encodeToString(DwQuestionnaireCache.serializer(), stamped))
                     if (file.exists()) file.delete()
                     temp.renameTo(file)
-                }.onFailure { val _ = runCatching { temp.delete() } }
+                }.onFailure { val _ = attempt { temp.delete() } }
             }
         }
         memory[workshopId] = stamped

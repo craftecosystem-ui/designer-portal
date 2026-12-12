@@ -504,8 +504,7 @@ stable release of everything, production included, and because the Python that r
 must be the Python that runs it. Since 0.0.7 (2026-11-01) that is 3.15 everywhere: every release venv, built on
 the runner, runs on **upstream CPython 3.15.3**, a python-build-standalone build pinned by URL and
 SHA-256 and installed on the box root-owned under `/opt/cpython/3.15.3+20261211` (`BOX_PYTHON_*` in
-`deploy-backend.yml`, the same four values in `infra/terraform/user_data.sh`, held together by
-`backend/tests/test_box_interpreter_pin.py`) — not Ubuntu 26.04's own Python and not the deadsnakes
+`deploy-backend.yml`, the same four values in `infra/terraform/user_data.sh`) — not Ubuntu 26.04's own Python and not the deadsnakes
 PPA; `backend/Dockerfile` is on `python:3.15.3-slim-trixie`; CI's backend jobs and `e2e-live.yml` run
 3.15 with `check-latest`, and the backend job warns on any run whose patch differs from the box's pin;
 and the lock's header says it was compiled with Python 3.15. `backend/pyproject.toml` requires `>= 3.14` (0.0.8), not `>= 3.15`, only so Dependabot's pip scan, which supports 3.10 to 3.14,

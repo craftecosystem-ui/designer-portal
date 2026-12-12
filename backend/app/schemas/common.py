@@ -97,8 +97,4 @@ class ReviewAction(APIModel):
     notes: str | None = None
 
 
-class ExtraMetadataMixin(APIModel):
-    extraMetadata: dict[str, Any] | None = None
-
-
 DecimalInput = Decimal | int | float | str

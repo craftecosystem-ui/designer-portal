@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.ActionRow
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
@@ -434,7 +435,7 @@ private fun DwSketchRectifyOpen(
             val ok = withContext(Dispatchers.IO) { DwSketchPlate.platePng(rendered, file) }
             working = false
             if (!ok) {
-                val _ = runCatching { file.delete() }
+                val _ = attempt { file.delete() }
                 onError("Couldn't save the straightened image.")
                 return@launch
             }
@@ -444,7 +445,7 @@ private fun DwSketchRectifyOpen(
                     onAttached(id)
                     onMessage("Attached as ${field.label}. Original photo unchanged.")
                 }
-                val _ = runCatching { file.delete() }
+                val _ = attempt { file.delete() }
             }
         }
     }
