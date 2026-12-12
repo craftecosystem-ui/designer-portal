@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import hashlib
 import logging
 from collections.abc import Mapping
@@ -1876,9 +1877,12 @@ async def _finish_verb(
     verb: ai_verbs.Verb,
     current_user: Any,
 ) -> dict[str, Any]:
-    row = await ai_layers.apply_plan(plan)
     await ai_verb_cap.spend(current_user.id, allowance.day, verb.value)
-    refreshed = await ai_verb_cap.load_allowance(current_user.id)
+    row = await ai_layers.apply_plan(plan)
+    try:
+        refreshed = await ai_verb_cap.load_allowance(current_user.id)
+    except dictation_cap.CapUnavailable:
+        refreshed = allowance
     return {
         "layer": ai_layers.layer_payload(row, include_text=True),
         "accepted": False,
@@ -1898,7 +1902,12 @@ async def _count_refused_run(
         return
     if str(answer.get("status") or "").upper() == "UNAVAILABLE" or answer.get("available") is False:
         return
-    await ai_verb_cap.spend(current_user.id, allowance.day, verb.value)
+    with contextlib.suppress(dictation_cap.CapUnavailable):
+        await ai_verb_cap.spend(current_user.id, allowance.day, verb.value)
+
+
+async def _ready_to_count(allowance: Any, verb: ai_verbs.Verb, current_user: Any) -> None:
+    await ai_verb_cap.ready(current_user.id, allowance.day, verb.value)
 
 
 def _verb_http(exc: Exception) -> HTTPException:
@@ -1927,6 +1936,7 @@ async def proofread_ai_layer(
             text = payload.text or ""
             source = ai_layers.LayerSource.supplied_text(text)
         ai_layers.check_placement(ai_layers.LayerKind.PROOFREAD, source)
+        await _ready_to_count(allowance, ai_verbs.Verb.PROOFREAD, current_user)
         answer = await ai.proofread_text(text, get_settings(), user_id=current_user.id)
         plan = ai_verbs.proofread(
             workshop_id=workshop_id,
@@ -1962,6 +1972,7 @@ async def expand_ai_layer(
     answer: Mapping[str, Any] | None = None
     try:
         language = ai_verbs.clean_language(payload.language, what="the note")
+        await _ready_to_count(allowance, ai_verbs.Verb.EXPAND, current_user)
         answer = await ai.expand_text(payload.text, get_settings(), user_id=current_user.id)
         plan = ai_verbs.expand(
             workshop_id=workshop_id,
@@ -2006,6 +2017,7 @@ async def translate_ai_layer(
             source = ai_layers.LayerSource.supplied_text(text)
             source_language = stated_source
         ai_layers.check_placement(ai_layers.LayerKind.TRANSLATION, source)
+        await _ready_to_count(allowance, ai_verbs.Verb.TRANSLATE, current_user)
         answer = await ai.translate_text(
             text,
             target_language=target or "",
@@ -2084,6 +2096,7 @@ async def caption_ai_layer(
         language = ai_verbs.clean_language(payload.language, what="the caption")
         if language and language.lower() == "multi":
             language = None
+        await _ready_to_count(allowance, ai_verbs.Verb.CAPTION, current_user)
         content = await asyncio.to_thread(
             get_object_bytes, media.objectKey, max_bytes=ceiling
         )
@@ -2140,6 +2153,7 @@ async def subtitle_ai_layer(
     answer: Mapping[str, Any] | None = None
     source_path: str | None = None
     try:
+        await _ready_to_count(allowance, ai_verbs.Verb.SUBTITLES, current_user)
         source_path = await workdir.owned(
             download_to_temp, media.objectKey, max_bytes=MAX_SUBTITLE_FETCH_BYTES
         )
