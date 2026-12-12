@@ -1,6 +1,7 @@
 package com.designprototype.workshop.ui.designworkshop
 
 import androidx.compose.runtime.Immutable
+import com.designprototype.workshop.data.attempt
 
 @Immutable
 data class DwTraceCropRect(val x: Int, val y: Int, val width: Int, val height: Int)
@@ -144,7 +145,7 @@ fun dwTraceCropRgba(
     if (dwTraceIsWholeFrame(box, width, height)) return DwTraceCroppedPixels(src, box)
 
     val rowBytes = box.width * 4
-    val out = runCatching { ByteArray(rowBytes * box.height) }.getOrNull() ?: return null
+    val out = attempt { ByteArray(rowBytes * box.height) }.getOrNull() ?: return null
     for (row in 0 until box.height) {
         val from = ((box.y + row) * width + box.x) * 4
         System.arraycopy(src, from, out, row * rowBytes, rowBytes)

@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Refresh
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.FieldCircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -155,18 +156,18 @@ private fun DwChooserPeerRound(
     LaunchedEffect(attempt) {
         loading = true
         problem = null
-        val schema = runCatching { repository.designWorkshopSchema(appContext) }.getOrNull()
+        val schema = attempt { repository.designWorkshopSchema(appContext) }.getOrNull()
         val stageKey = schema?.let { dwStageKeyForEntity(it, entity.wire) }
         stageSpec = schema?.stages?.firstOrNull { it.key == stageKey }
         val stage = stageKey?.let { key ->
-            runCatching { WorkshopDraftStore.load(appContext, workshopId) }.getOrNull()
+            attempt { WorkshopDraftStore.load(appContext, workshopId) }.getOrNull()
                 ?.stages?.get(key)
         }
         held = stage?.rowsFor(entity.wire).orEmpty()
         stageSeen = stage?.stageSeen == true
         stamp = dwFixedOrderStamp(held)
 
-        runCatching { repository.designRatingRound(DwRatingRound.PEER.wire, workshopId, entity.wire) }
+        attempt { repository.designRatingRound(DwRatingRound.PEER.wire, workshopId, entity.wire) }
             .onSuccess { ranking ->
                 items = ranking.items
                 order = if (arranged && order.isNotEmpty()) {
@@ -191,7 +192,7 @@ private fun DwChooserPeerRound(
         if (pushTick == 0) return@LaunchedEffect
         delay(DW_CHOOSER_PUSH_QUIET_MS)
         val spec = stageSpec ?: return@LaunchedEffect
-        runCatching {
+        attempt {
             WorkshopSyncEngine.pushStage(
                 context = appContext,
                 repository = repository,
@@ -232,7 +233,7 @@ private fun DwChooserPeerRound(
                 orderProblem = null
                 orderNote = "Arranged. Saving it on this phone…"
                 scope.launch {
-                    runCatching {
+                    attempt {
                         val draft = WorkshopDraftStore.load(appContext, workshopId)
                         val stage = draft?.stages?.get(spec.key)
                             ?: error("no local copy of ${spec.key}")

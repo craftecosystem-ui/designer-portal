@@ -214,7 +214,7 @@ internal fun danglingReferenceCandidates(
     val certain = named.filter { it in REFERENCE_FIELD_NOUNS }
     if (certain.isNotEmpty()) return REFERENCE_FIELD_NOUNS.keys.filter { it in certain }
     if (namedOnly) return emptyList()
-    val sent = runCatching { payloadReader.parseToJsonElement(payload) as? JsonObject }.getOrNull()
+    val sent = attempt { payloadReader.parseToJsonElement(payload) as? JsonObject }.getOrNull()
     val present = REFERENCE_FIELD_NOUNS.keys.filter { key ->
         val value = (sent?.get(key) as? JsonPrimitive)?.contentOrNull
         !value.isNullOrBlank()
@@ -331,7 +331,7 @@ object OfflineOutbox {
     private fun read(context: Context): List<PendingEntry> {
         val file = queueFile(context)
         if (!file.exists()) return emptyList()
-        val text = runCatching { file.readText() }.getOrElse { error ->
+        val text = attempt { file.readText() }.getOrElse { error ->
             quarantine(file, "could not be read")
             return emptyList()
         }
@@ -339,7 +339,7 @@ object OfflineOutbox {
             quarantine(file, "was not saved completely")
             return emptyList()
         }
-        return runCatching { json.decodeFromString<List<PendingEntry>>(text) }
+        return attempt { json.decodeFromString<List<PendingEntry>>(text) }
             .map { entries -> entries.map { it.copy(payloadJson = AadhaarAtRest.openPayload(it.payloadJson)) } }
             .getOrElse { error ->
                 quarantine(file, "could not be read")
@@ -349,7 +349,7 @@ object OfflineOutbox {
 
     private fun quarantine(file: File, reason: String) {
         val kept = File(file.parentFile, "queue.damaged-${System.currentTimeMillis()}.json")
-        val moved = runCatching { file.renameTo(kept) }.getOrDefault(false)
+        val moved = attempt { file.renameTo(kept) }.getOrDefault(false)
         alert.set(
             if (moved) {
                 "Saved records on this phone $reason. A copy is kept. Ask your admin before uninstalling."
@@ -381,7 +381,7 @@ object OfflineOutbox {
                 if (!temp.renameTo(target)) throw IOException("Unable to replace ${target.name}")
             }
         } catch (e: Throwable) {
-            val _ = runCatching { temp.delete() }
+            val _ = attempt { temp.delete() }
             throw e
         }
     }
@@ -489,7 +489,7 @@ object OfflineOutbox {
         mutex.withLock {
             val current = read(context)
             val entry = current.firstOrNull { it.id == entryId } ?: return@withLock false
-            val body = runCatching { payloadReader.parseToJsonElement(entry.payloadJson) as? JsonObject }
+            val body = attempt { payloadReader.parseToJsonElement(entry.payloadJson) as? JsonObject }
                 .getOrNull() ?: return@withLock false
             val chosen = value?.trim()?.takeIf { it.isNotEmpty() }
             val rewritten = body.toMutableMap().apply {
@@ -600,7 +600,7 @@ object OfflineOutbox {
                 )
                 null
             }
-            dropped?.media?.forEach { val _ = runCatching { File(it.localPath).delete() } }
+            dropped?.media?.forEach { val _ = attempt { File(it.localPath).delete() } }
             found
         }
 
@@ -725,7 +725,7 @@ object OfflineOutbox {
             write(context, current.filterNot { it.id == entryId })
             entry
         } ?: return@withContext false
-        doomed.media.forEach { val _ = runCatching { File(it.localPath).delete() } }
+        doomed.media.forEach { val _ = attempt { File(it.localPath).delete() } }
         true
     }
 
@@ -741,7 +741,7 @@ object OfflineOutbox {
                 if (!file.isFile) return@forEach
                 if (file.absolutePath in referenced) return@forEach
                 if (file.lastModified() > cutoff) return@forEach
-                if (runCatching { file.delete() }.getOrDefault(false)) reclaimed++
+                if (attempt { file.delete() }.getOrDefault(false)) reclaimed++
             }
             reclaimed
         }
@@ -749,7 +749,7 @@ object OfflineOutbox {
 
     suspend fun remove(context: Context, entry: PendingEntry) = withContext(Dispatchers.IO) {
         mutex.withLock { write(context, read(context).filterNot { it.id == entry.id }) }
-        entry.media.forEach { val _ = runCatching { File(it.localPath).delete() } }
+        entry.media.forEach { val _ = attempt { File(it.localPath).delete() } }
     }
 
     fun stageMedia(
@@ -779,7 +779,7 @@ object OfflineOutbox {
             }
         } ?: throw IllegalStateException("Unable to read the captured media for offline storage")
         if (copied <= 0L || target.length() != copied) {
-            val _ = runCatching { target.delete() }
+            val _ = attempt { target.delete() }
             throw IllegalStateException("Unable to read the captured media for offline storage")
         }
         return PendingMedia(
@@ -844,7 +844,7 @@ fun restrictCorrectionBody(body: JsonObject, changed: Set<String>?, expectedUpda
 
 fun staleCorrectionCurrentVersion(code: Int, body: String?): String? {
     if (code != 409 || body.isNullOrBlank()) return null
-    val root = runCatching { Json.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return null
+    val root = attempt { Json.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return null
     val detail = root["detail"] as? JsonObject ?: return null
     if ((detail["code"] as? JsonPrimitive)?.content != "record_changed") return null
     return (detail["currentUpdatedAt"] as? JsonPrimitive)?.content ?: ""
@@ -878,7 +878,7 @@ data class OwnedAnswersRefusal(val message: String, val questionIds: List<String
 
 fun ownedAnswersRefusal(code: Int, body: String?): OwnedAnswersRefusal? {
     if (code != 403 || body.isNullOrBlank()) return null
-    val root = runCatching { Json.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return null
+    val root = attempt { Json.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return null
     val detail = root["detail"] as? JsonObject ?: return null
     if ((detail["code"] as? JsonPrimitive)?.contentOrNull != "ANSWER_OWNED_BY_OTHER") return null
     val ids = (detail["questionIds"] as? kotlinx.serialization.json.JsonArray)
@@ -891,7 +891,7 @@ fun ownedAnswersRefusal(code: Int, body: String?): OwnedAnswersRefusal? {
 }
 
 fun withoutAnswers(payloadJson: String, questionIds: Collection<String>): String? {
-    val body = runCatching { Json.parseToJsonElement(payloadJson) as? JsonObject }.getOrNull() ?: return null
+    val body = attempt { Json.parseToJsonElement(payloadJson) as? JsonObject }.getOrNull() ?: return null
     val drop = questionIds.toSet()
     val responses = body["responses"] as? kotlinx.serialization.json.JsonArray ?: return payloadJson
     val kept = responses.filterNot { item ->
@@ -901,8 +901,8 @@ fun withoutAnswers(payloadJson: String, questionIds: Collection<String>): String
     return Json.encodeToString(JsonObject.serializer(), JsonObject(rewritten))
 }
 
-fun peekErrorBody(error: retrofit2.HttpException): String? = runCatching {
-    val source = error.response()?.errorBody()?.source() ?: return@runCatching null
+fun peekErrorBody(error: retrofit2.HttpException): String? = attempt {
+    val source = error.response()?.errorBody()?.source() ?: return@attempt null
     source.request(Long.MAX_VALUE)
     source.buffer.clone().readUtf8()
 }.getOrNull()

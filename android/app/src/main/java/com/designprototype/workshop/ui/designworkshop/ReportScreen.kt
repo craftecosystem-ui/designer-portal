@@ -153,6 +153,7 @@ import java.math.RoundingMode
 import java.time.Instant
 import java.util.Locale
 import kotlin.math.abs
+import com.designprototype.workshop.data.attempt
 
 @Composable
 fun ReportScreen(
@@ -195,11 +196,11 @@ fun ReportScreen(
 
     LaunchedEffect(workshopId) {
         loading = true
-        runCatching {
+        attempt {
             val registry = repository.designWorkshopSchema(appContext)
             val local = WorkshopDraftStore.load(appContext, workshopId)
             val remoteId = local?.remoteId ?: workshopId.takeUnless { isLocalOnlyWorkshop(it) }
-            val remote = remoteId?.let { runCatching { repository.designWorkshopStages(it) }.getOrNull() }
+            val remote = remoteId?.let { attempt { repository.designWorkshopStages(it) }.getOrNull() }
             val viewerId = repository.cachedUser()?.id
             val heldTranscripts = remote?.let {
                 DwTranscriptStore.keep(appContext, workshopId, registry, it.stages, it.transcripts, viewerId)
@@ -217,7 +218,7 @@ fun ReportScreen(
             builtFromLine = source.builtFromLine
             serverCopyUnread = source.serverCopyUnread
             customSections = if (remoteId != null) {
-                runCatching { repository.dwCustomDefinition(appContext, workshopId, remoteId) }
+                attempt { repository.dwCustomDefinition(appContext, workshopId, remoteId) }
                     .getOrNull()
             } else {
                 DwCustomSectionStore.load(appContext, workshopId)
@@ -251,7 +252,7 @@ fun ReportScreen(
             var held = DwQuestionnaireStore.load(appContext, workshopId, repository.cachedUser()?.id)
                 ?: remoteId?.let { DwQuestionnaireStore.load(appContext, it, repository.cachedUser()?.id) }
             if (remoteId != null) {
-                runCatching { repository.designWorkshopQuestionnaires(remoteId) }
+                attempt { repository.designWorkshopQuestionnaires(remoteId) }
                     .onSuccess { fetched ->
                         held = DwQuestionnaireStore.store(
                             appContext,
@@ -280,7 +281,7 @@ fun ReportScreen(
         val registry = schema ?: return
         busy = true
         scope.launch {
-            runCatching {
+            attempt {
                 val stored = draft
                 val plan = reportPlanFor(
                     schema = registry,
@@ -334,7 +335,7 @@ fun ReportScreen(
         result = null
         exportLosses = emptyList()
         scope.launch {
-            runCatching {
+            attempt {
                 val stored = draft
                 val plan = reportPlanFor(
                     schema = registry,
@@ -392,7 +393,7 @@ fun ReportScreen(
                 }
                 val remoteId = stored?.remoteId ?: workshopId.takeUnless { isLocalOnlyWorkshop(it) }
                 if (remoteId != null) {
-                    val _ = runCatching {
+                    val _ = attempt {
                         repository.recordDesignWorkshopExport(
                             appContext,
                             remoteId,
@@ -817,7 +818,7 @@ private fun Swatch(hex: String) {
 }
 
 private fun deviceImageLoader(): ImageLoader = { ref ->
-    runCatching { File(ref.source).takeIf { it.exists() }?.readBytes() }.getOrNull()
+    attempt { File(ref.source).takeIf { it.exists() }?.readBytes() }.getOrNull()
 }
 
 internal fun buildWorkshopDocument(

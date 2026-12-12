@@ -23,7 +23,7 @@ object BackgroundSync {
     private const val BACKOFF_MS = 30_000L
 
     fun ensureScheduled(context: Context) {
-        val _ = runCatching {
+        val _ = attempt {
             val scheduler = scheduler(context) ?: return
             if (scheduler.getPendingJob(PERIODIC_JOB_ID) != null) return
             scheduler.schedule(
@@ -37,7 +37,7 @@ object BackgroundSync {
     }
 
     fun requestSoon(context: Context) {
-        val _ = runCatching {
+        val _ = attempt {
             val scheduler = scheduler(context) ?: return
             if (soonPassRunning.get()) {
                 askedDuringPass.set(true)
@@ -57,7 +57,7 @@ object BackgroundSync {
 
     fun requestSoonFromDraftWrite(context: Context) {
         val now = android.os.SystemClock.elapsedRealtime()
-        val online = runCatching { ConnectivityObserver.isOnline(context) }.getOrDefault(false)
+        val online = attempt { ConnectivityObserver.isOnline(context) }.getOrDefault(false)
         if (!draftWriteShouldRequest(online, now, lastDraftRequestAt.get())) return
         lastDraftRequestAt.set(now)
         requestSoon(context)
@@ -88,14 +88,14 @@ class OutboxSyncJobService : JobService() {
                 val signedIn = !tokens.getToken().isNullOrBlank() && tokens.getUser() != null
                 if (signedIn) {
                     val repository = WorkshopRepository(ApiClient.create(tokens), tokens)
-                    val _ = runCatching { repository.syncOutbox(app) }
-                    val _ = runCatching { com.designprototype.workshop.transcript.portal.TranscriptPortal.repository(app)?.drain() }
+                    val _ = attempt { repository.syncOutbox(app) }
+                    val _ = attempt { com.designprototype.workshop.transcript.portal.TranscriptPortal.repository(app)?.drain() }
                     if (!com.designprototype.workshop.ui.mustChangePasswordBlocks(tokens.getUser())) {
-                        val _ = runCatching { DwInductionQueue.flush(app) }
-                        val _ = runCatching { repository.syncNotifications(app) }
+                        val _ = attempt { DwInductionQueue.flush(app) }
+                        val _ = attempt { repository.syncNotifications(app) }
                     }
-                    val waiting = runCatching { repository.outboxCounts(app).waiting }.getOrDefault(0)
-                    val takes = runCatching {
+                    val waiting = attempt { repository.outboxCounts(app).waiting }.getOrDefault(0)
+                    val takes = attempt {
                         com.designprototype.workshop.questionnaire.data.QuestionnaireV2.get(app).let { v2 -> v2.outbox.waiting(v2.meId()) }
                     }.getOrDefault(0)
                     retry = backgroundSyncShouldRetry(

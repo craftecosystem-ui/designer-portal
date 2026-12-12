@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.designprototype.workshop.data.WorkshopRepository
 import com.designprototype.workshop.data.apiErrorMessage
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.Text
 import com.designprototype.workshop.ui.field
 import kotlinx.coroutines.CancellationException
@@ -85,7 +86,7 @@ private fun <T> TrashCard(
     var reload by remember { mutableIntStateOf(0) }
     LaunchedEffect(open, reload, reloadKey) {
         if (!open) return@LaunchedEffect
-        rows = runCatching { load() }
+        rows = attempt { load() }
             .onFailure { if (it !is CancellationException) onError(it.apiErrorMessage("The deleted items could not be read.")) }
             .getOrNull()
     }
@@ -110,7 +111,7 @@ private fun <T> TrashCard(
                             if (busy) return@TrashRow
                             busy = true
                             scope.launch {
-                                runCatching { restore(row) }
+                                attempt { restore(row) }
                                     .onSuccess { reload++; onRestored(row) }
                                     .onFailure { if (it !is CancellationException) onError(it.apiErrorMessage("That could not be restored.")) }
                                 busy = false

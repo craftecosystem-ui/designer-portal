@@ -1,6 +1,7 @@
 package com.designprototype.workshop.ui.designworkshop
 
 import com.designprototype.workshop.data.StandardValues
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.CalendarField
 import com.designprototype.workshop.ui.ActionRow
 import com.designprototype.workshop.ui.destructiveAction
@@ -148,7 +149,7 @@ internal fun DesignerProfileDto.toForm(): ProfileForm = ProfileForm(
     empanelmentDate = empanelmentDate
         ?.take(10)
         ?.takeIf { it.isNotBlank() }
-        ?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+        ?.let { attempt { LocalDate.parse(it) }.getOrNull() },
     location = location?.toLocationRequest(),
 )
 
@@ -348,7 +349,7 @@ fun DesignerProfileScreen(
     LaunchedEffect(targetUserId) {
         loading = true
         loadFailed = false
-        runCatching { repository.designerProfile(targetUserId, context) }
+        attempt { repository.designerProfile(targetUserId, context) }
             .onSuccess { stored ->
                 val loaded = stored?.toForm() ?: ProfileForm()
                 form = loaded
@@ -473,7 +474,7 @@ fun DesignerProfileScreen(
         }
         saving = true
         scope.launch {
-            runCatching {
+            attempt {
                 repository.saveDesignerProfileOrQueue(appContext, targetUserId, form.toBody(saved, storedAddressLine))
             }
                 .onSuccess { stored ->
@@ -507,7 +508,7 @@ fun DesignerProfileScreen(
     fun uploadInto(slot: ProfileMediaSlot, durable: File) {
         uploading = slot
         scope.launch {
-            runCatching {
+            attempt {
                 repository.uploadMedia(
                     context = appContext,
                     uri = durableFileUri(appContext, durable),
@@ -538,7 +539,7 @@ fun DesignerProfileScreen(
         pendingSlot = null
         if (uri == null || slot == null) return@rememberLauncherForActivityResult
         scope.launch {
-            runCatching { copyIntoProfileMedia(appContext, uri) }
+            attempt { copyIntoProfileMedia(appContext, uri) }
                 .onSuccess { durable -> uploadInto(slot, durable) }
                 .onFailure {
                     if (it is CancellationException) throw it
@@ -550,7 +551,7 @@ fun DesignerProfileScreen(
         pendingSlot = null
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
-            runCatching { copyIntoProfileMedia(appContext, uri) }
+            attempt { copyIntoProfileMedia(appContext, uri) }
                 .onSuccess { durable -> uploadInto(ProfileMediaSlot.CV, durable) }
                 .onFailure {
                     if (it is CancellationException) throw it
@@ -1254,7 +1255,7 @@ private suspend fun copyIntoProfileMedia(context: Context, uri: Uri): File = wit
             }
         }
     } catch (e: Throwable) {
-        val _ = runCatching { target.delete() }
+        val _ = attempt { target.delete() }
         throw e
     }
     target

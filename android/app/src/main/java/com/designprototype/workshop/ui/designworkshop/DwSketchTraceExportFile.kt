@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.designprototype.workshop.data.WorkshopRepository
+import com.designprototype.workshop.data.attempt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.BufferedOutputStream
@@ -46,7 +47,7 @@ suspend fun dwSaveTraceExport(
             sizeBytes = bytes.size.toLong(),
         )
     } finally {
-        val _ = runCatching { tmp.delete() }
+        val _ = attempt { tmp.delete() }
     }
 }
 

@@ -56,9 +56,9 @@ object FormDraftStore {
     internal fun load(root: File, ownerUserId: String?, formKey: String): FormDraft? = synchronized(lock) {
         val file = fileFor(root, ownerUserId, formKey)
         if (!file.isFile) return@synchronized null
-        val draft = runCatching { json.decodeFromString<FormDraft>(file.readText()) }.getOrNull()
+        val draft = attempt { json.decodeFromString<FormDraft>(file.readText()) }.getOrNull()
         if (draft == null) {
-            val _ = runCatching { file.renameTo(File(file.parentFile, "${file.name}.damaged-${System.currentTimeMillis()}")) }
+            val _ = attempt { file.renameTo(File(file.parentFile, "${file.name}.damaged-${System.currentTimeMillis()}")) }
             return@synchronized null
         }
         if (draft.schema > FORM_DRAFT_SCHEMA) return@synchronized null
@@ -95,7 +95,7 @@ object FormDraftStore {
                     if (!temp.renameTo(target)) throw IOException("Unable to replace ${target.name}")
                 }
             } catch (e: Throwable) {
-                val _ = runCatching { temp.delete() }
+                val _ = attempt { temp.delete() }
                 throw e
             }
         }
@@ -104,13 +104,13 @@ object FormDraftStore {
     fun clear(context: Context, ownerUserId: String?, formKey: String) = clear(root(context), ownerUserId, formKey)
 
     internal fun clear(root: File, ownerUserId: String?, formKey: String) {
-        synchronized(lock) { val _ = runCatching { fileFor(root, ownerUserId, formKey).delete() } }
+        synchronized(lock) { val _ = attempt { fileFor(root, ownerUserId, formKey).delete() } }
     }
 
     internal fun referencedUris(root: File): Set<String> = synchronized(lock) {
         root.listFiles()?.filter { it.isDirectory && it.name != "media" }.orEmpty()
             .flatMap { dir -> dir.listFiles { f -> f.isFile && f.name.endsWith(".json") }.orEmpty().toList() }
-            .mapNotNull { file -> runCatching { json.decodeFromString<FormDraft>(file.readText()) }.getOrNull() }
+            .mapNotNull { file -> attempt { json.decodeFromString<FormDraft>(file.readText()) }.getOrNull() }
             .flatMap { draft ->
                 draft.fields.filterKeys { it.startsWith(URI_FIELD_PREFIX) }.values
                     .flatMap { it.split('\n') }
@@ -140,9 +140,9 @@ object FormDraftStore {
         val referenced = referencedUris(root)
         val authority = "${context.packageName}.fileprovider"
         val referencedPaths = referenced.mapNotNull { text ->
-            runCatching {
+            attempt {
                 val uri = Uri.parse(text)
-                if (uri.authority != authority) return@runCatching null
+                if (uri.authority != authority) return@attempt null
                 uri.path
             }.getOrNull()
         }
@@ -161,7 +161,7 @@ object FormDraftStore {
         val authority = "${context.packageName}.fileprovider"
         if (uri.authority == authority) return uri
         if (uri.scheme == "file") return uri
-        return runCatching {
+        return attempt {
             val name = displayName(context, uri)
                 ?.replace(Regex("[/\\\\]"), "_")
                 ?.takeIf { it.isNotBlank() }
@@ -186,10 +186,10 @@ object FormDraftStore {
     }
 
     fun isReadable(context: Context, uri: Uri): Boolean =
-        runCatching { context.contentResolver.openInputStream(uri)?.use { true } ?: false }.getOrDefault(false)
+        attempt { context.contentResolver.openInputStream(uri)?.use { true } ?: false }.getOrDefault(false)
 
     private fun displayName(context: Context, uri: Uri): String? =
-        runCatching {
+        attempt {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
                 val index = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                 if (index >= 0 && c.moveToFirst()) c.getString(index) else null

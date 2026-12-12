@@ -159,7 +159,7 @@ private const val DW_DICTATION_SCRATCH_STALE_MILLIS = 10L * 60L * 1000L
 
 fun dwSweepDictationScratch(context: Context) {
     val cutoff = System.currentTimeMillis() - DW_DICTATION_SCRATCH_STALE_MILLIS
-    val _ = runCatching {
+    val _ = attempt {
         dictationScratchDir(context).listFiles()?.forEach { file ->
             if (file.lastModified() < cutoff) file.delete()
         }
@@ -176,11 +176,11 @@ class DwDictationRecorder {
     fun start(context: Context, onLimitReached: () -> Unit): String? {
         discard()
         val file = File(dictationScratchDir(context), "dictation-${UUID.randomUUID()}.m4a")
-        val created = runCatching {
+        val created = attempt {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(context) else @Suppress("DEPRECATION") MediaRecorder()
         }.getOrNull() ?: return "Couldn't open the microphone."
 
-        val configured = runCatching {
+        val configured = attempt {
             created.configure(MediaRecorder.AudioSource.VOICE_RECOGNITION, file)
         }.recoverCatching {
             created.reset()
@@ -188,8 +188,8 @@ class DwDictationRecorder {
         }
 
         if (configured.isFailure) {
-            val _ = runCatching { created.release() }
-            val _ = runCatching { file.delete() }
+            val _ = attempt { created.release() }
+            val _ = attempt { file.delete() }
             return "Couldn't open the microphone. Close other apps using it, check permission, and retry."
         }
 
@@ -201,14 +201,14 @@ class DwDictationRecorder {
             }
         }
 
-        return runCatching {
+        return attempt {
             created.start()
             recorder = created
             target = file
             null
         }.getOrElse {
-            val _ = runCatching { created.release() }
-            val _ = runCatching { file.delete() }
+            val _ = attempt { created.release() }
+            val _ = attempt { file.delete() }
             "Couldn't start recording. Close other apps using the mic and retry."
         }
     }
@@ -222,7 +222,7 @@ class DwDictationRecorder {
         setAudioEncodingBitRate(DW_DICTATION_BITS_PER_SECOND)
         setOutputFile(file)
         setMaxDuration(DW_DICTATION_MAX_MILLIS)
-        val _ = runCatching { setMaxFileSize(DW_DICTATION_MAX_BYTES) }
+        val _ = attempt { setMaxFileSize(DW_DICTATION_MAX_BYTES) }
         prepare()
     }
 
@@ -231,11 +231,11 @@ class DwDictationRecorder {
         val file = target
         recorder = null
         target = null
-        val failure = runCatching { active.stop() }.exceptionOrNull()
-        val _ = runCatching { active.release() }
+        val failure = attempt { active.stop() }.exceptionOrNull()
+        val _ = attempt { active.release() }
         val finalised = failure == null || failure is IllegalStateException
         if (!finalised || file == null || !file.exists() || file.length() <= 0L) {
-            val _ = runCatching { file?.delete() }
+            val _ = attempt { file?.delete() }
             return null
         }
         return file
@@ -243,11 +243,11 @@ class DwDictationRecorder {
 
     fun discard() {
         recorder?.let { active ->
-            val _ = runCatching { active.stop() }
-            val _ = runCatching { active.release() }
+            val _ = attempt { active.stop() }
+            val _ = attempt { active.release() }
         }
         recorder = null
-        val _ = runCatching { target?.delete() }
+        val _ = attempt { target?.delete() }
         target = null
     }
 }

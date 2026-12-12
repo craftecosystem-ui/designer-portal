@@ -26,6 +26,7 @@ import com.designprototype.workshop.data.DwVerbConditions
 import com.designprototype.workshop.data.DwVerbGate
 import com.designprototype.workshop.data.TokenStore
 import com.designprototype.workshop.data.WorkshopRepository
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.dwAiVerbCapView
 import com.designprototype.workshop.data.dwDictationIstDay
 import com.designprototype.workshop.data.dwVerbGate
@@ -68,14 +69,14 @@ internal fun dwVerbSurface(runs: Int = 0): DwAiVerbSurface {
     val preflight by DwAiVerbAllowancePreflight.version.collectAsState()
     LaunchedEffect(Unit) {
         val repository = DwDictationRun.repository() ?: return@LaunchedEffect
-        val userId = runCatching { TokenStore(context).getUser()?.id }.getOrNull()
+        val userId = attempt { TokenStore(context).getUser()?.id }.getOrNull()
         if (DwAiVerbAllowancePreflight.shouldAsk(userId, dwDictationIstDay())) {
             repository.refreshAiVerbAllowance(context.applicationContext)
             DwAiVerbAllowancePreflight.answered()
         }
     }
     return remember(published.serverId, published.consent, runs, preflight) {
-        val userId = runCatching { TokenStore(context).getUser()?.id }.getOrNull()
+        val userId = attempt { TokenStore(context).getUser()?.id }.getOrNull()
         val today = dwDictationIstDay()
         DwAiVerbSurface(
             repository = DwDictationRun.repository(),

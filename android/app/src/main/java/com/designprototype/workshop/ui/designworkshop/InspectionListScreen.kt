@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.openable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -84,7 +85,7 @@ fun InspectionListScreen(
         if (term != null && term != answeredFor) delay(INSPECTION_SEARCH_DEBOUNCE_MS)
         loading = true
         loadError = null
-        runCatching {
+        attempt {
             repository.readInspectableWorkshops(
                 context = appContext,
                 page = page,
