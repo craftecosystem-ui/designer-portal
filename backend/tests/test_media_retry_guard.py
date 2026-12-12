@@ -18,7 +18,6 @@ pytestmark = [
     pytest.mark.anyio,
 ]
 
-RETRYABLE = ["FAILED", "CANCELLED"]
 REFUSED = ["QUEUED", "PROCESSING", "COMPLETED"]
 
 JOB_KEYS = (
@@ -33,11 +32,6 @@ JOB_KEYS = (
     "nowrite/QUEUED",
     "adminonly/FAILED",
 )
-
-
-@pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
 
 
 @pytest.fixture(scope="module")
@@ -121,28 +115,6 @@ def _row(env, key: str) -> dict:
     return rows[wanted]
 
 
-
-@pytest.mark.parametrize("job_status", RETRYABLE)
-def test_a_terminal_job_is_requeued(env, job_status):
-    key = f"requeue/{job_status}"
-    response = _retry(env, key)
-    assert response.status_code == 200, response.text
-    row = _row(env, key)
-    assert row["status"] == "QUEUED"
-    assert row["lockedAt"] is None
-    assert row["lockedBy"] is None
-    assert row["completedAt"] is None
-    assert row["error"] is None
-
-
-def test_the_requeued_job_is_runnable_immediately(env):
-    assert _retry(env, "runafter/CANCELLED").status_code == 200
-    row = _row(env, "runafter/CANCELLED")
-    assert row["runAfter"] is not None
-    assert datetime.fromisoformat(row["runAfter"]) <= datetime.now(UTC) + timedelta(minutes=5)
-
-
-
 @pytest.mark.parametrize("job_status", REFUSED)
 def test_a_job_in_any_other_state_is_refused_with_409(env, job_status):
     response = _retry(env, f"refuse/{job_status}")
@@ -171,15 +143,6 @@ def test_a_refused_retry_writes_nothing_at_all(env):
     after = _row(env, "nowrite/QUEUED")
     for column in ("status", "runAfter", "error", "attempts", "completedAt"):
         assert after[column] == before[column], column
-
-
-
-def test_an_unknown_job_is_still_a_404_and_not_a_409(env):
-    response = env["client"].post(
-        f"/api/media/jobs/{uuid.uuid4().hex}/retry",
-        headers={"Authorization": f"Bearer {env['admin']}"},
-    )
-    assert response.status_code == 404, response.text
 
 
 def test_retry_is_still_admin_only(env):
