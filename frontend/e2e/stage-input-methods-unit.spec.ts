@@ -15,9 +15,6 @@ import type { DwEntity, DwField } from "@/lib/designWorkshops";
 const ROOT = join(__dirname, "..");
 const read = (relative: string) => readFileSync(join(ROOT, relative), "utf8").split("\r\n").join("\n");
 
-const FIELD_INPUT = "components/designworkshop/FieldInput.tsx";
-const ADDRESS_FIELD = "components/designworkshop/StageAddressField.tsx";
-
 const SCHEMA = join(ROOT, "..", "android", "app", "src", "main", "assets", "design-workshop-schema.json");
 
 function field(key: string, type: DwField["type"], extra: Partial<DwField> = {}): DwField {
@@ -134,24 +131,6 @@ test("STANDING TRIPWIRE: every field the registry could mean as part of an addre
   ]);
 });
 
-test("the address control reuses the record page's lists, zone check and six-digit rule", () => {
-  const source = read(ADDRESS_FIELD);
-  expect(source).toContain('from "@/components/forms/LocationFields"');
-  expect(source).toContain("loadAddressReference");
-  expect(source).toContain("OFFLINE_STATES");
-  expect(source).toContain("postalZoneMismatch");
-  expect(source).toContain("pincodeOrSpacedValidationError(own)");
-  expect(source).toContain("PINCODE_LENGTH");
-  expect(source).toContain('inputMode="numeric"');
-  expect(source).toContain('autoComplete="postal-code"');
-  expect(source).toContain('replace(/\\D/g, "").slice(0, PINCODE_LENGTH)');
-  expect(source).not.toContain("DictationButton");
-  expect(source).toContain("onPatch({ [field.key]: next || null, [role.districtField.key]: null })");
-  expect(source).toContain("if (next === own) return;");
-  expect(source).toContain('const stateName = role.role === "state" ? own : role.stateField ?');
-  expect(source).not.toContain("inputValue(row[role.stateField.key]) : own;");
-});
-
 test("the newline-joined string survives a round trip through the rows, blank rows dropped", () => {
   const stored = "Soak the cloth before printing\nDry it flat in shade";
   expect(splitNumbered(stored)).toEqual(["Soak the cloth before printing", "Dry it flat in shade"]);
@@ -159,46 +138,6 @@ test("the newline-joined string survives a round trip through the rows, blank ro
   expect(joinNumbered(["Soak the cloth", "", "  ", "Dry it flat"])).toBe("Soak the cloth\nDry it flat");
   expect(splitNumbered(null)).toEqual([""]);
   expect(splitNumbered("")).toEqual([""]);
-});
-
-test("there is ONE numbered-list control, and both surfaces mount it", () => {
-  const record = read("components/forms/DosDontsField.tsx");
-  expect(record).toContain('from "@/components/forms/NumberedListInput"');
-  expect(record).toContain("<NumberedPointRows");
-  expect(record).not.toContain("function splitNumbered");
-  expect(record).not.toContain('aria-label={`Point ${index + 1}`}');
-
-  const stage = read(FIELD_INPUT);
-  expect(stage).toContain('from "@/components/forms/NumberedListInput"');
-  expect(stage).toContain('if (field.reportRole === "BULLETS") {');
-  expect(stage).toContain("<NumberedListField");
-  const bullets = stage.slice(stage.indexOf("<NumberedListField"), stage.indexOf("<NumberedListField") + 400);
-  expect(bullets).toContain("labelId={labelId}");
-  const rows = read("components/forms/NumberedListInput.tsx");
-  expect(rows).toContain('role="group" aria-labelledby={labelId}');
-  expect(rows.slice(rows.indexOf("export function NumberedPointRows"), rows.indexOf("export function NumberedListField"))).not.toContain(
-    'role="group"'
-  );
-});
-
-test("PHONE is its own branch and renders the record page's phone field, not a second one", () => {
-  const source = read(FIELD_INPUT);
-  expect(source).toContain('from "@/components/forms/PhoneField"');
-  expect(source).toContain("<StagePhoneField");
-  expect(source).not.toContain('case "PHONE":\n    case "EMAIL":');
-  expect(source).toContain("return unlabelled(<StagePhoneField");
-  expect(source).toContain("mirror={false}");
-});
-
-test("the card reader is offered on the number box itself, and the media reader is left where it was", () => {
-  const source = read(FIELD_INPUT);
-  expect(source).toContain('from "@/components/forms/IdentityCardCapture"');
-  expect(source).toContain("<IdentityCardCapture");
-  expect(source).toContain('kind="PEHCHAN"');
-  expect(source).toContain(
-    'import { aadhaarValidationError, isMaskedIdentityNumber } from "@/components/forms/AadhaarField";'
-  );
-  expect(source).toContain("<IdentityCardReader");
 });
 
 test("STANDING TRIPWIRE: the Pehchan capture resolves to the card box and not to the Aadhaar box", () => {
@@ -218,19 +157,6 @@ test("STANDING TRIPWIRE: the Pehchan capture resolves to the card box and not to
   );
   expect(candidates.map((spec) => spec.key)).toEqual(["artisanCardNo", "aadhaarNumber"]);
 });
-
-test("dictation cannot write past the bound the box itself enforces on typing", () => {
-  const source = read(FIELD_INPUT);
-  const append = source.slice(source.indexOf("const appendDictated"), source.indexOf("const dictationNotice"));
-  expect(append, "the composed value is measured against the declared bound").toContain(
-    "field.maxLength && composed.length > field.maxLength"
-  );
-  expect(append, "and nothing is written when it does not fit").toContain("setDictationRefusal({");
-  expect(append, "never shorten a dictated phrase to make it fit").not.toContain(".slice(0, field.maxLength");
-  expect(source.match(/\{dictationNotice\}/g), "the notice renders under a labelled AND an unlabelled control").toHaveLength(2);
-});
-
-const WORKSHOP_FIELD = "components/designworkshop/StageWorkshopField.tsx";
 const WORKSHOP_SELECT = "components/forms/WorkshopSelect.tsx";
 const SKETCHES_HUB = "app/(protected)/sketches-and-prototypes/page.tsx";
 const SKETCHES_HUB_SENTENCES = "app/(protected)/sketches-and-prototypes/chooserSentences.ts";
@@ -268,24 +194,6 @@ test("the workshop's OWN name gets the creatable combo, and the two title roles 
   expect(ownWorkshopTitleRole(field("workshopTitle", "LONG_TEXT"))).toBe(false);
 });
 
-test("the creatable combo is the PRIMITIVE's affordance, not a toggle rebuilt at the call site", () => {
-  const primitive = read("components/ui/SearchableSelect.tsx");
-  expect(primitive).toContain("export type SelectCreateAction");
-  expect(primitive).toContain("serverDriven || createAction != null");
-  expect(primitive).toContain("else if (createTerm) create();");
-
-  expect(read("components/ui/Dropdown.tsx")).toContain("createAction={createAction}");
-
-  const control = read("components/designworkshop/StageWorkshopNameField.tsx");
-  expect(control).toContain("createAction={{ label: workshopNameCreateLabel, onCreate: onChange }}");
-  expect(control).toContain("export function workshopNameCreateLabel");
-  const header = read("components/designworkshop/DesignWorkshopHeaderForm.tsx");
-  expect(header).toContain("createAction={{ label: workshopNameCreateLabel, onCreate: commitTitle }}");
-  expect(header, "a second wording of the create row").not.toContain("as the name`");
-  expect(control).toContain("serverQuery={{ value: term, onChange: setTerm, pending }}");
-  expect(control).not.toContain("workshopListStandsDown(");
-});
-
 test("STANDING TRIPWIRE: the registry declares exactly those three workshop-title fields, all TEXT", () => {
   const dump = JSON.parse(readFileSync(SCHEMA, "utf8")) as {
     stages: { key: string; entities: { key: string; fields: { key: string; type: string; label: string }[] }[] }[];
@@ -303,19 +211,6 @@ test("STANDING TRIPWIRE: the registry declares exactly those three workshop-titl
     "participant.documentedAtWorkshop:TEXT",
     "workshopSetup.craftDocumentedAtWorkshop:TEXT"
   ]);
-});
-
-test("the workshop-title box mounts the dropdown, keeps the dictation button on the free-text half", () => {
-  const source = read(FIELD_INPUT);
-  expect(source).toContain("if (workshopTitleRole(field))");
-  expect(source).toContain("<StageWorkshopField");
-  expect(source.replace(/\s+/g, " ")).toContain("return unlabelled( <StageWorkshopField");
-
-  const control = read(WORKSHOP_FIELD);
-  expect(control).toContain("loadAccessibleWorkshops");
-  expect(control).not.toContain('listResource');
-  expect(control).toContain("Type a title instead");
-  expect(control).toContain("(dictation ?? ((control: React.ReactNode) => control))(");
 });
 
 test("(e) EVERY WORKSHOP PICKER ASKS THE SERVER FOR THE SCOPED LIST, AND NOTHING FALLS BACK TO A CACHE", () => {

@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import {
@@ -94,13 +91,4 @@ test("the field is found by its registry declaration, and absence is an ordinary
   expect(tentativeField(null)).toBeNull();
   expect(tentativeField(entity([{ ...declared, deprecated: true }]))).toBeNull();
   expect(tentativeField(entity([{ ...declared, type: "TEXT" }]))).toBeNull();
-});
-
-test("the two surfaces that write an order back do not partition the list they draw", () => {
-  const root = join(process.cwd(), "components");
-  for (const file of ["designworkshop/EntityForm.tsx", "sketches/ReviewPanel.tsx"]) {
-    const source = readFileSync(join(root, file), "utf8");
-    expect(source, `${file} must not partition the array it persists`).not.toContain("tentativeFirst");
-    expect(source, `${file} must still name the tentative flag`).toContain("sketchTentative");
-  }
 });

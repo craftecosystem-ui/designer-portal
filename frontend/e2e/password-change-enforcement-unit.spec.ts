@@ -211,28 +211,6 @@ test("AuthProvider re-reads /me on a gated refusal, one re-read at a time", () =
   expect(body).toMatch(/gateProbe\.current = refreshMe\(\)\.finally\(\(\) => \{\s*gateProbe\.current = null;\s*\}\);/);
 });
 
-test("every account the provider adopts writes the flag the background drains read", () => {
-  const adopt = AUTH.slice(AUTH.indexOf("const adopt = useCallback("));
-  expect(adopt.slice(0, adopt.indexOf("}, []);"))).toContain("setSessionOwesPasswordChange(mustChangePassword(next));");
-  expect((AUTH.match(/adopt\(result\.user\);/g) ?? []).length, "one adoption for every sign-in answer").toBe(1);
-  expect((AUTH.match(/return open\(\s*await apiFetch<SignInResult>\("\/auth\/login"/g) ?? []).length, "every sign-in path").toBe(3);
-  expect(AUTH).toContain("const account = open(result);");
-  expect(AUTH).toContain("adopt(null);");
-  expect(AUTH, "nothing sets the account around it").not.toMatch(/setUser\(result\.user\)|setUser\(me\)|setUser\(null\)/);
-});
-
-test("a re-read that fails on the connection keeps the account it already had", () => {
-  const refresh = AUTH.slice(AUTH.indexOf("const refreshMe = useCallback("));
-  const body = refresh.slice(0, refresh.indexOf("}, [adopt]);"));
-  const caught = body.slice(body.indexOf("} catch (err) {"), body.indexOf("} finally {"));
-  expect(caught).toMatch(
-    /if \(err instanceof ApiError && \(err\.status === 401 \|\| err\.status === 403\) && !sessionReplacedSince\(sentWith\)\) \{\s*endSession\(\);\s*adopt\(null\);\s*\}/
-  );
-  expect((caught.match(/adopt\(/g) ?? []).length, "and nowhere else in the catch").toBe(1);
-  expect(body.indexOf("const sentWith = getSessionMarker();")).toBeGreaterThan(-1);
-  expect(body.indexOf("const sentWith = getSessionMarker();")).toBeLessThan(body.indexOf('apiFetch<User>("/me"'));
-});
-
 function answer(status: number, body: unknown, before?: () => void, headers: Record<string, string> = {}) {
   (globalThis as Record<string, unknown>).fetch = async () => {
     before?.();

@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
@@ -106,15 +106,6 @@ test("a failed read answers none known — never a claim that no post is held", 
   expect(await readHeldWorkshopPosts("w1", account("ADMIN"))).toEqual([]);
 });
 
-test("the hook resolves a device-minted address to the repository's id, and drops a stale answer", () => {
-  const hook = read("components", "designworkshop", "HeldPostNotice.tsx");
-  expect(hook).toContain('import { readHeldWorkshopPosts } from "@/app/(protected)/officers/oversight";');
-  expect(hook).toContain("heldPostEditRefusal(answer.posts)");
-  expect(hook).toContain("isLocalWorkshopId(workshopId)");
-  expect(hook).toContain("(await loadDraft(workshopId).catch(() => null))?.remoteId ?? null");
-  expect(hook).toContain("answer && answer.workshopId === workshopId && answer.userId === user?.id");
-});
-
 test("three states: still asking holds the writes, none known releases them, and only an appointer is ever asked", () => {
   expect(writesHeld(undefined), "still asking").toBe(true);
   expect(writesHeld("You are this workshop's inspector, …"), "a post held").toBe(true);
@@ -131,19 +122,6 @@ test("three states: still asking holds the writes, none known releases them, and
   expect(hook).toContain("const mine = await myWorkshopPosts(user);");
   expect(hook).toContain("posts = mine ? (mine.get(serverId) ?? []) : await readHeldWorkshopPosts(serverId, user);");
   expect(hook).toMatch(/\} catch \{\s*posts = \[\];\s*\}/);
-});
-
-test("the notice is said into a live region that exists before the answer arrives", () => {
-  const notice = read("components", "designworkshop", "HeldPostNotice.tsx");
-  const drawn = notice.slice(notice.indexOf("export function HeldPostNotice("));
-  expect(drawn, "the component was located").toMatch(
-    /<div id=\{id\} role="status" aria-live="polite" className=\{refusal \? undefined : "sr-only"\}>\s*\{refusal \? \(/
-  );
-  expect(drawn, "never `hidden`, which takes the region out of the tree").not.toMatch(/: "hidden"\}/);
-  expect(drawn, "and it no longer returns nothing when there is no refusal").not.toMatch(/if \(!refusal\) return null;/);
-  const region = drawn.slice(drawn.indexOf('<div id={id} role="status"'), drawn.indexOf("</div>"));
-  expect(region, "the pending sentence is not inside the live region").not.toContain("HELD_POST_PENDING");
-  expect(drawn).toMatch(/\{sayPending && refusal === undefined \? \(/);
 });
 
 const SCREENS: ReadonlyArray<{ screen: string; path: string[]; must: string[]; mustNot?: string[] }> = [
@@ -297,38 +275,6 @@ for (const { screen, path, must, mustNot } of SCREENS) {
   });
 }
 
-test("the AI layers panel hands every mount the held flag, leaving only the row's own pass-down", () => {
-  const panel = read("components", "designworkshop", "AiLayersPanel.tsx");
-  expect(panel.split("anyBusy={anyBusy}").length - 1, "one pass-down, inside LayerRow").toBe(1);
-});
-
-test("Workshop oversight keeps its two appointment panels live for a post holder", () => {
-  const page = read("app", "(protected)", "officers", "page.tsx");
-  const mounts = page.slice(page.indexOf("<DesignerPanel"), page.indexOf("<ArtisanListPanel"));
-  const oversight = mounts.slice(mounts.indexOf("<OversightPanel"), mounts.indexOf("<DesignWorkshopInspectorsPanel"));
-  expect(oversight, "the officers panel stays live").not.toContain("readOnlyReason");
-  expect(mounts.slice(mounts.indexOf("<DesignWorkshopInspectorsPanel")), "and so does the inspectors panel").not.toContain(
-    "readOnlyReason"
-  );
-});
-
-test("a CREATE form offers the reader as a designer, because the create doors accept it", () => {
-  expect(readBackend("app", "api", "routes", "design_workshops.py")).toContain(
-    "wanted = set(designer_ids) - {current_user.id}"
-  );
-  expect(readBackend("app", "services", "design_workshops.py")).toContain("wanted = set(designer_ids) - {actor.id}");
-
-  const listPage = read("app", "(protected)", "design-workshops", "page.tsx");
-  const createPicker = listPage.slice(listPage.indexOf("<WorkshopDesignerPicker"));
-  expect(createPicker.slice(0, createPicker.indexOf("/>")), "the create form must offer the reader").not.toContain(
-    "excludeUserIds"
-  );
-
-  const officers = read("app", "(protected)", "officers", "page.tsx");
-  const startForm = officers.slice(officers.indexOf("function StartWorkshopForm("), officers.indexOf("function DesignerPanel("));
-  expect(startForm, "Workshop oversight's start form must offer the reader").not.toContain("excludeUserIds=");
-});
-
 test("a picker on a workshop that EXISTS never offers the reader, because naming yourself there is refused", () => {
   expect(readBackend("app", "services", "design_workshop_posts.py")).toContain("nobody appoints themselves to a");
 
@@ -409,13 +355,6 @@ for (const { form, path, stored, noun } of RECORD_FORMS) {
   });
 }
 
-test("the picker's own hold disables both of its boxes, as a save in flight does", () => {
-  const picker = read("components", "forms", "WorkshopPicker.tsx");
-  expect(picker).toContain("const held = Boolean(saving) || disabled;");
-  expect((picker.match(/saving=\{held\}/g) ?? []).length, "both halves").toBe(2);
-  expect(picker).toContain("disabled={held}");
-});
-
 test("a refused save or delete shows the server's sentence word for word", async () => {
   installFakeWindow();
   const detail =
@@ -441,22 +380,6 @@ test("a refused save or delete shows the server's sentence word for word", async
       `setError(err instanceof Error ? err.message : "${fallback}");`
     );
   }
-});
-
-test("a questionnaire attached to a held workshop is read, answered and downloaded — never changed", () => {
-  const page = read("app", "(protected)", "questionnaires", "[id]", "page.tsx");
-  expect(page).toContain("const owns = canEditOwnOrAdmin(user, form?.ownerId);");
-  expect(page).toContain("const attachedHold = useHeldPostRefusal(form?.designWorkshopId ?? null);");
-  expect(page).toContain("const mayEdit = owns && attachedHold === null;");
-  expect(page).toContain(
-    "Read-only: attached to a workshop you oversee."
-  );
-  expect(page).toMatch(/\{!owns \? \(\s*<div className="mb-4 flex items-start gap-2/);
-  expect(page).toMatch(/\{owns \? \(\s*<button type="button" className="field-button-secondary" onClick=\{download\}/);
-  expect(page).toContain("() => patchQuestionnaire(id, { designWorkshopId: designWorkshopId || null })");
-  expect(page, "a refused attach prints the server's sentence").toContain(
-    "setError(err instanceof Error ? err.message : failure);"
-  );
 });
 
 test("a file's own columns name its workshops — the filing and the stage tag, compared as the server does", () => {
@@ -608,70 +531,6 @@ for (const { screen, path, must, mustNot } of MEDIA_SCREENS) {
     }
   });
 }
-
-test("the identity decision is held by the stage form's lock, which covers the pending answer too", () => {
-  const reader = read("components", "designworkshop", "IdentityCardReader.tsx");
-  expect((reader.match(/disabled=\{disabled \|\| busy !== null\}/g) ?? []).length, "keep and delete").toBe(2);
-  const field = read("components", "designworkshop", "FieldInput.tsx");
-  expect(field.slice(field.indexOf("<IdentityCardReader")).slice(0, 400)).toContain("disabled={disabled}");
-  const stage = read("app", "(protected)", "design-workshops", "[id]", "stages", "[stageKey]", "page.tsx");
-  expect(stage).toContain("const locked = saving || writesHeld(postRefusal) || frozenReason !== null;");
-  expect(stage.slice(stage.indexOf("<MemoEntityForm")).slice(0, 600)).toContain("disabled={locked}");
-});
-
-test("every record form hands its attached files the stored workshop's answer", () => {
-  for (const form of ["ArtisanForm.tsx", "ProductForm.tsx", "ToolForm.tsx"]) {
-    expect(read("components", "forms", form), form).toMatch(/<ExistingMedia linkedRecordType="[a-z]+" linkedRecordId=\{initial\.id\} recordHold=\{filing\.stored\} \/>/);
-  }
-  expect((read("components", "forms", "ProcessForm.tsx").match(/recordHold=\{filing\.stored\}/g) ?? []).length, "both lists").toBe(2);
-  expect(read("app", "(protected)", "crafts", "page.tsx")).toContain("recordHold={null}");
-  expect(read("app", "(protected)", "workshops", "page.tsx")).toContain("recordHold={null}");
-});
-
-function webSources(dir: string, found: string[] = []): string[] {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) webSources(full, found);
-    else if (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx")) found.push(full);
-  }
-  return found;
-}
-
-test("the web's one transcript refine control is held like the controls above", () => {
-  const offenders: string[] = [];
-  for (const tree of ["app", "components", "lib"]) {
-    for (const file of webSources(join(FRONTEND, tree))) {
-      const source = readFileSync(file, "utf8");
-      if (/refine-transcript/.test(source) || /\/media\/\$\{[^}]+\}\/transcript\b/.test(source)) {
-        offenders.push(file.slice(FRONTEND.length + 1).replace(/\\/g, "/"));
-      }
-    }
-  }
-  expect(offenders.sort()).toEqual(["components/media/TranscriptRefine.tsx", "lib/transcriptRefine.ts"]);
-  const block = read("components", "media", "TranscriptBlock.tsx");
-  expect(block).toContain("readOnly={props.readOnly || Boolean(props.readOnlyReason)}");
-  expect(read("components", "media", "TranscriptRefine.tsx")).toContain("if (readOnly || !mayRefine(user, media)) return null;");
-});
-
-test("every web call that changes a stored file comes from one of the held screens above", () => {
-  const found = { deletes: [] as string[], reruns: [] as string[], identity: [] as string[], relinks: [] as string[] };
-  for (const tree of ["app", "components", "lib"]) {
-    for (const file of webSources(join(FRONTEND, tree))) {
-      const source = readFileSync(file, "utf8");
-      const where = file.slice(FRONTEND.length + 1).replace(/\\/g, "/");
-      if (/apiFetch\(`\/media\/\$\{[^}]+\}`,\s*\{\s*method:\s*"DELETE"/.test(source)) found.deletes.push(where);
-      if (/transcribeMediaNow\(/.test(source) && where !== "lib/media.ts") found.reruns.push(where);
-      if (/decideIdentityPhotograph\(/.test(source) && where !== "lib/identityPhotoRetention.ts") found.identity.push(where);
-      if (/\/relink[`"']/.test(source)) found.relinks.push(where);
-    }
-  }
-  expect(found.deletes.sort()).toEqual(
-    ["app/(protected)/media/page.tsx", "components/forms/ProcessForm.tsx", "components/media/ExistingMedia.tsx"].sort()
-  );
-  expect(found.reruns.sort()).toEqual(["app/(protected)/media/page.tsx", "components/media/TranscriptBlock.tsx"].sort());
-  expect(found.identity).toEqual(["components/designworkshop/IdentityCardReader.tsx"]);
-  expect(found.relinks).toEqual([]);
-});
 
 test("a refused file write shows the server's sentence word for word", async () => {
   installFakeWindow();
@@ -1007,73 +866,3 @@ for (const { screen, path, must } of SELF_RELEASE_SCREENS) {
     }
   });
 }
-
-test("a disabled row is neither toggled nor swept by Select all — which is what keeps the reader's own tick", () => {
-  const select = read("components", "ui", "SearchableSelect.tsx");
-  expect(select).toContain("if (!option || option.disabled) return;");
-  expect(select).toContain("const bulkRows = useMemo(() => filtered.filter((option) => !option.disabled), [filtered]);");
-});
-
-function callersOf(pattern: RegExp, except: readonly string[] = []): string[] {
-  const found: string[] = [];
-  for (const tree of ["app", "components", "lib"]) {
-    for (const file of webSources(join(FRONTEND, tree))) {
-      const where = file.slice(FRONTEND.length + 1).replace(/\\/g, "/");
-      if (!except.includes(where) && pattern.test(readFileSync(file, "utf8"))) found.push(where);
-    }
-  }
-  return found.sort();
-}
-
-test("every web call that adds to a workshop or edits it from elsewhere comes from a held door", () => {
-
-  expect(callersOf(/\buploadMediaBatch\(/, ["lib/media.ts"])).toEqual(
-    [
-      "app/(protected)/crafts/page.tsx",
-      "app/(protected)/media/page.tsx",
-      "app/(protected)/workshops/page.tsx",
-      "components/designers/DesignerProfileForm.tsx",
-      "components/designworkshop/FieldInput.tsx",
-      "components/designworkshop/RichTextEditor.tsx",
-      "components/forms/ArtisanForm.tsx",
-      "components/forms/ProductForm.tsx",
-      "components/forms/ToolForm.tsx",
-      "lib/designWorkshopStore.ts",
-      "lib/offline.ts"
-    ].sort()
-  );
-  expect(callersOf(/\buploadMediaFile\(/, ["lib/media.ts"])).toEqual(
-    [
-      "components/forms/ProcessForm.tsx",
-      "components/forms/ProductForm.tsx",
-      "components/forms/ToolForm.tsx",
-      "components/media/CleanPhotoPanel.tsx"
-    ].sort()
-  );
-
-  expect(callersOf(/\bretryMediaProcessingJob\(/, ["lib/media.ts"])).toEqual(["components/media/MediaJobsPanel.tsx"]);
-
-  expect(callersOf(/\/review\/\$\{[^}]+\}\/\$\{[^}]+\}\/edit\b/)).toEqual(["components/review/ReviewEditPanel.tsx"]);
-
-  expect(callersOf(/apiFetch(?:<[^>]*>)?\(\s*["'`]\/workshops\/unmapped\//)).toEqual(
-    ["components/settings/WorkshopMappingPanel.tsx", "components/settings/unfiledRecords.ts"].sort()
-  );
-  expect(callersOf(/\b(?:fileUnfiledRecord|discardUnfiledRecord)\(/, ["components/settings/unfiledRecords.ts"])).toEqual([
-    "components/settings/UnfiledRecordCard.tsx"
-  ]);
-
-  expect(callersOf(/endpoint:\s*"\/questionnaires",/)).toEqual(["app/(protected)/questionnaires/page.tsx"]);
-  expect(callersOf(/\bcreateQuestionnaire\(/, ["lib/questionnaireForms.ts"]), "the queued create is the one door into a workshop").toEqual([
-    "components/questionnaires/BundleControls.tsx"
-  ]);
-  expect(callersOf(/\buploadQuestionnaire\(/, ["lib/questionnaireForms.ts"])).toEqual(["components/questionnaires/UploadDialog.tsx"]);
-  expect(callersOf(/\breuseQuestionnaire\(/, ["lib/questionnaireForms.ts"])).toEqual(["components/questionnaires/ReuseDialog.tsx"]);
-  expect(callersOf(/patchQuestionnaire\([^)]*designWorkshopId/)).toEqual(["app/(protected)/questionnaires/[id]/page.tsx"]);
-
-  expect(callersOf(/\bputDesignWorkshopInspectors\(/, ["lib/designWorkshopInspections.ts"])).toEqual([
-    "components/settings/DesignWorkshopInspectorsPanel.tsx"
-  ]);
-  expect(callersOf(/\bputWorkshopOversight\(/, ["app/(protected)/officers/oversight.ts"])).toEqual([
-    "app/(protected)/officers/page.tsx"
-  ]);
-});

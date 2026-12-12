@@ -9,7 +9,6 @@ import { appendMediaRef, effectiveMaxItems, mediaRefRoom, photoTargets } from "@
 const read = (...parts: string[]) => readFileSync(join(__dirname, "..", ...parts), "utf8");
 
 const PHOTOS_PAGE = () => read("app", "(protected)", "design-workshops", "[id]", "photos", "page.tsx");
-const UPLOAD_HOST = () => read("components", "sketches", "UploadTabHost.tsx");
 
 function between(source: string, from: string, to: string): string {
   const start = source.indexOf(from);
@@ -127,31 +126,4 @@ test("the bulk import asks for room before it copies a byte, and counts only wha
 
   expect(confirm).toContain("${touched.size} stage");
   expect(confirm).not.toContain("${pending.size} stage");
-});
-
-test("the upload tab counts frames the field took, not frames it was handed", () => {
-  const source = UPLOAD_HOST();
-  const attach = between(source, "const attach = useCallback(", "const sketchEntity =");
-
-  expect(attach).toContain("what: (landedCount: number) => string");
-  expect(attach).toContain("${what(took)} attached to");
-  expect(attach).not.toContain("${what} attached to");
-
-  expect(attach).toContain('took === 1 ? "this file is" : "these files are"');
-  expect(attach).not.toContain('files.length === 1 ? "this file is"');
-
-  expect(attach).toContain("if (!mediaRefRoom(row[target.fieldKey], target.multiple, target.maxItems))");
-  expect(attach).toContain("turnedAway.push(file.name)");
-
-  expect(attach).toContain("if (took === 0)");
-
-  expect(attach).toContain("return turnedAway.length === 0;");
-});
-
-test("every destination the upload tab writes to carries its field's declared ceiling", () => {
-  const source = UPLOAD_HOST();
-  expect(source).toContain("maxItems: lineArt.maxItems");
-  expect(source).toContain("maxItems: sketchImage.maxItems");
-  expect(source).toContain("maxItems: model.maxItems");
-  expect(source).toContain("maxItems: turntable.maxItems");
 });

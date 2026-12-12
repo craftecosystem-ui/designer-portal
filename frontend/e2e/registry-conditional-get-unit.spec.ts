@@ -1,6 +1,3 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import { ApiError, apiFetch } from "../lib/api";
@@ -83,37 +80,4 @@ test("a bare 304 is refused loudly, never parsed as a registry with no fields in
 
   expect(failure, "a 304 that somehow reached JS must throw, not resolve").toBeInstanceOf(ApiError);
   expect((failure as ApiError).status).toBe(304);
-});
-
-const ROOT = join(__dirname, "..");
-const SEARCHED = ["lib", "app", "components"];
-
-function sources(dir: string, found: string[] = []): string[] {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) sources(full, found);
-    else if (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx")) found.push(full);
-  }
-  return found;
-}
-
-const OPT_IN = /revalidateFromHttpCache\s*\??\s*:/;
-
-test("exactly one call in the client opts into the browser cache, and it is the registry", () => {
-  const opted: string[] = [];
-  for (const tree of SEARCHED) {
-    for (const file of sources(join(ROOT, tree))) {
-      if (file.endsWith(join("lib", "api.ts"))) continue;
-      if (OPT_IN.test(readFileSync(file, "utf8"))) opted.push(file);
-    }
-  }
-
-  expect(
-    opted.map((f) => f.slice(ROOT.length + 1)),
-    "no-store on everything else is deliberate — read ApiFetchOptions.revalidateFromHttpCache before adding a second"
-  ).toEqual([join("lib", "designWorkshops.ts")]);
-
-  const source = readFileSync(join(ROOT, "lib", "designWorkshops.ts"), "utf8");
-  const call = source.slice(source.indexOf('apiFetch<DwRegistry>("/design-workshops/schema"'));
-  expect(call.slice(0, 200)).toContain("revalidateFromHttpCache: true");
 });

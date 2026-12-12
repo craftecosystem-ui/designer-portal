@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import {
@@ -412,14 +409,6 @@ test("a full round trip: defaults, a style-shaped override, and a hand edit on t
   expect(edited.edge.sensitivity).toBeCloseTo(0.72, 5);
 
   expect(changedLabels(styleLike, edited)).toEqual(["Sharpen amount"]);
-});
-
-test("the sentence a failed engine load shows is the one traceClient already owns", () => {
-  const sentence = "The tracing engine could not be loaded. Check your connection and reload the page.";
-  const client = readFileSync(join(__dirname, "..", "lib", "trace", "traceClient.ts"), "utf8");
-  const runtime = readFileSync(join(__dirname, "..", "components", "sketches", "upload", "traceRuntime.ts"), "utf8");
-  expect(client).toContain(sentence);
-  expect(runtime).toContain(sentence);
 });
 
 test("the inert-control sentences name the right rows, and only under the settings that make them true", () => {

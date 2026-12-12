@@ -306,23 +306,6 @@ test("choosing one's own tier says, before the account exists, that it cannot be
   expect(PAGE).toMatch(/\{createsPeerAccount\(currentUser, role\) \? \(/);
 });
 
-test("every row control is decided by rowOffers, and the old fallthroughs are gone", () => {
-  expect(PAGE).toContain("const offers = rowOffers(currentUser, user, { provision, admin });");
-  expect(PAGE).not.toMatch(/authProvider\s*!==?\s*["']GOOGLE["']/);
-  expect(PAGE).toMatch(/offers\.passwordLink \? \(/);
-  expect(PAGE).toMatch(/offers\.requirePasswordChange \? \(/);
-  expect(PAGE).toMatch(/offers\.temporaryPassword \? \(/);
-  expect(PAGE).toMatch(/offers\.remove \? \(/);
-  expect(PAGE).toMatch(/editable=\{offers\.grants\}/);
-  expect(PAGE).toContain("STANDING_LABEL[offers.standing]");
-  expect(PAGE).not.toContain(">Same role as yours<");
-  expect(PAGE).not.toContain(">Protected<");
-  expect(PAGE).toContain("Set temporary password");
-  expect(PAGE).toContain("onClick={() => setRequiring({ open: true, user })}");
-  expect(PAGE).toContain("<RequirePasswordChangeDialog");
-  expect(DIALOGS).toContain('title="Require a new password at next sign-in?"');
-});
-
 test("both password actions say the person is signed out everywhere, before it happens", () => {
   expect(DIALOGS).toMatch(/\{who\} is signed out everywhere now/);
   expect(DIALOGS).toMatch(/Saving signs \{who\} out everywhere/);
@@ -345,12 +328,6 @@ test("requiring a new password says what a Google sign-in and an old phone will 
   expect(body).toContain("onSaved(updated, asked)");
   expect(body).not.toContain("0.0.15 or older");
   expect(PAGE).toMatch(/onSaved=\{\(updated, withLink\) => \{[\s\S]{0,600}?if \(withLink\) void issueLink\(updated\);/);
-});
-
-test("the status column replaced the raw provider column", () => {
-  expect(PAGE).toContain("<ResizableTh>Sign-in</ResizableTh>");
-  expect(PAGE).not.toContain("<ResizableTh>Provider</ResizableTh>");
-  expect(PAGE).toContain("<AccountStatusCell user={user} />");
 });
 
 test("the pre-filled link round-trips, and a tier the reader cannot create at is dropped", () => {

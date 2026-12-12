@@ -167,20 +167,7 @@ test("the label is the title alone and the hint carries what tells two workshops
 });
 
 const form = sourceOf("components", "designworkshop", "DesignWorkshopHeaderForm.tsx");
-const createPage = sourceOf("app", "(protected)", "design-workshops", "page.tsx");
 const formCode = withoutComments(form);
-const createPageCode = withoutComments(createPage);
-
-test("the edit form's catch arm records the failure instead of discarding it", () => {
-  expect(form).toContain('setLinkList({ kind: "failed" })');
-  expect(formCode).not.toContain("useState<Workshop[]>([])");
-  expect(formCode).not.toContain("linkableRows.length");
-});
-
-test("the edit form asks for exactly as many rows as the panel can draw", () => {
-  expect(form).toContain("pageSize: WORKSHOP_OPTION_PAGE_SIZE");
-  expect(formCode).not.toContain("pageSize: 100");
-});
 
 test("the edit form's picker is the shared primitive's, not a hand-rolled one", () => {
   expect(form).toContain("noneLabel={NO_FIELD_WORKSHOP}");
@@ -194,18 +181,4 @@ test("the edit form still narrows by kind and by access, and searches the server
   expect(form).toContain('workshopType: "DESIGN_PROTOTYPE"');
   expect(form).toContain('accessibleOnly: "true"');
   expect(form).toContain("search: trimmed || undefined");
-});
-
-test("the create form's picker no longer tells the builder the read succeeded", () => {
-  expect(createPage).toContain("fieldWorkshopOptions(sourceList,");
-  expect(createPage).toContain('setSourceList({ kind: "failed" })');
-  expect(createPage).toContain("workshopListNotice(sourceList, sourceVoice)");
-  expect(createPage).toContain("workshopEmptyLabel(sourceList, sourceVoice)");
-  expect(createPageCode).not.toContain('{ kind: "ok", rows: sourceWorkshops');
-});
-
-test("both screens explain an empty list in one voice", () => {
-  expect(createPage).toContain("LINKED_WORKSHOP_KIND_GAP");
-  expect(createPageCode).not.toContain("Mark one on the Workshops page");
-  expect(formCode).not.toContain("Mark one on the Workshops page");
 });

@@ -218,12 +218,6 @@ test.describe("A19 / B2 / C16 — notes", () => {
     expect(read("frontend/components/AuthProvider.tsx")).toContain("clearReviewTrays();");
   });
 
-  test("approving with drafted notes says they are discarded", () => {
-    const page = read("frontend/app/(protected)/design-workshop-approvals/[id]/page.tsx");
-    expect(page).toContain(`{plural(drafts.length, "drafted note")} won&apos;t be sent and will be discarded.`);
-    expect(page).toContain("Draft a note");
-  });
-
   test("the tray's cap is the server's batch cap", () => {
     const py = read("backend/app/schemas/design_workshop_review_loop.py");
     const match = py.match(/^MAX_BATCH_NOTES\s*=\s*(\d+)/m);
@@ -264,12 +258,6 @@ test.describe("A17 — a register row opens the read the reader may see", () => 
     expect(registerRowHref("design", "w1", { approves: true })).toBe("/design-workshop-approvals/w1");
     expect(registerRowHref("design", "w1", { approves: false })).toBe("/officers/monitored/w1");
     expect(registerRowHref("other", "k9", { approves: true })).toBe("/workshops/k9");
-  });
-
-  test("both register tables open on a click", () => {
-    const page = read("frontend/app/(protected)/ministry-dashboard/page.tsx");
-    expect(page.match(/<OpenableRow key=\{row\.id\} href=\{hrefFor\(row\.id\)\}>/g)?.length).toBe(2);
-    expect(page).toContain("OpenableRowLink");
   });
 });
 

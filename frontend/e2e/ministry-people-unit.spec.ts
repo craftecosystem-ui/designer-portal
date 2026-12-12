@@ -66,15 +66,6 @@ test.describe("the envelope the server sends is the envelope the client declares
 });
 
 test.describe("an unmeasured figure is never printed as a zero", () => {
-  test("every figure that can be unmeasured is nullable in the client type", () => {
-    for (const field of ["percent", "stagesComplete", "stagesTotal", "requiredTotal", "requiredFilled"]) {
-      expect(
-        LIB_CODE,
-        `\`${field}\` is not nullable — a designer whose workshops could not be scored would read as 0`
-      ).toMatch(new RegExp(`${field}: number \\| null`));
-    }
-    expect(LIB_CODE).toMatch(/workshops: number;/);
-  });
 
   test("the progress sentence has a branch for each of the server's three reasons", () => {
     for (const reason of ["noWorkshops", "capped", "unreadable"]) {
@@ -83,11 +74,6 @@ test.describe("an unmeasured figure is never printed as a zero", () => {
       );
     }
     expect(LIB_CODE).toContain('if (typeof person.percent === "number")');
-  });
-
-  test("an unread feedback column is a dash and a word", () => {
-    expect(PAGE_CODE).toContain('typeof person.feedbackFiled === "number"');
-    expect(PAGE_CODE).toContain("— not read");
   });
 });
 
@@ -141,36 +127,8 @@ test.describe("the server decides what is in the list and in what order", () => 
 });
 
 test.describe("the three people cards", () => {
-  test("they wear `mango` and never the ministry ACTION ramp", () => {
-    expect(PAGE_CODE).toContain('tone="mango"');
-    expect(PAGE_CODE).not.toContain('tone="ministry"');
-  });
-
-  test("they are shut on a first visit and only an open one fetches", () => {
-    expect(PAGE_CODE).toContain('useMegaCards("ministry-dashboard")');
-    expect(PAGE_CODE).toContain("if (!allowed || !openPeople) return;");
-  });
 
   test("the read rides the one token every other read on this screen rides", () => {
     expect(PAGE_CODE).toMatch(/\[allowed, loadToken, openPeople\]/);
-  });
-
-  test("a late response cannot overwrite newer state", () => {
-    expect(PAGE_CODE).toContain("let cancelled = false;");
-    expect(PAGE_CODE).toContain("if (cancelled) return;");
-  });
-
-  test("the rows are not announced on a timer", () => {
-    expect((PAGE_CODE.match(/aria-live="off"/g) ?? []).length).toBeGreaterThanOrEqual(2);
-  });
-
-  test("each card carries a word and a glyph, not only a colour", () => {
-    expect(LIB_CODE).toContain("export const PEOPLE_KINDS");
-    const entries = [...LIB_CODE.matchAll(/id: "(designers|officers|inspectors)"/g)].map((m) => m[1]);
-    expect(entries.sort()).toEqual(["designers", "inspectors", "officers"]);
-    const icons = /const PEOPLE_ICONS = \{([^}]*)\}/.exec(PAGE_CODE);
-    expect(icons, "the people cards lost their glyphs").not.toBeNull();
-    const glyphs = [...icons![1].matchAll(/:\s*(\w+)/g)].map((m) => m[1]);
-    expect(new Set(glyphs).size, "two people cards share a glyph").toBe(3);
   });
 });

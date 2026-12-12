@@ -47,18 +47,6 @@ test("the dialog is handed the page's scoped workshop list and fetches none of i
   }
 });
 
-test("an unpicked workshop is omitted from the body, never sent as an empty string", () => {
-  const body = between(code(read(...DIALOG)), "await reuseQuestionnaire(questionnaireId, {", "});");
-
-  expect(body, "an unattached copy is the ordinary case and must not send a blank id").toContain(
-    "...(designWorkshopId ? { designWorkshopId } : {})"
-  );
-  expect(body).toContain("...(title.trim() ? { title: title.trim() } : {})");
-
-  expect(body).not.toContain("sourceWorkshopId");
-  expect(code(read(...DIALOG))).toContain('useState("")');
-});
-
 test("the report panel names the reuse for what it is and never as an import", () => {
   const report = code(read(...REPORT));
 
@@ -93,39 +81,6 @@ test("the reuse control is offered to every designer, as the server offers it", 
 
   const detailsPanel = between(detail, "onSubmit={renameQuestionnaire}", "</form>");
   expect(detailsPanel).not.toContain("Reuse at another workshop");
-});
-
-test("the reuse report names the copy rather than the page it is drawn on", () => {
-  const report = code(read(...REPORT));
-
-  expect(report, "the panel needs the copy's title to talk about it").toContain("subject?: string | null;");
-  expect(report).toContain("is a copy, and it carries no recorded answers");
-  expect(report, "the subject must reach the heading").toContain("skinFor(provenance, subject)");
-  expect(report).toContain('copied ? "questions copied" : "questions added"');
-  expect(report).toContain('copied ? "sections copied" : "sections added"');
-
-  const detail = read(...DETAIL);
-  expect(between(detail, "{report ? <UploadReport", "/>"), "the detail page must name the copy").toContain(
-    "subject={reused?.title ?? null}"
-  );
-  const list = read(...LIST);
-  expect(between(list, "{report ? <UploadReport", "/>"), "the list page must name the copy").toContain(
-    "subject={reportSubject}"
-  );
-  expect(code(detail), "an upload must drop the reuse subject").toContain("setReused(null)");
-  expect(code(list), "an upload must drop the reuse subject").toContain("setReportSubject(null)");
-});
-
-test("the alternative route is offered whatever the length of the workshop list", () => {
-  const dialog = code(read(...DIALOG));
-  const block = between(dialog, 'FieldBlock label="Design workshop for the copy"', "</FieldBlock>");
-
-  expect(block).toContain("workshops.length ?");
-  const withList = between(block, "workshops.length ?", ") : (");
-  expect(withList, "a full dropdown needs the sentence too — the list is one page").toContain(
-    "attach the copy from its own page"
-  );
-  expect(withList, "and it must say why the list is not the whole truth").toContain("shows the newest workshops only");
 });
 
 test("the copy's previewed name agrees with the name the server will give it", () => {

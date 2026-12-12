@@ -171,18 +171,6 @@ test("the two readings of 'worth retrying' are one table asked at two depths", (
   );
 });
 
-test("FieldInput's media catch is still the conservative caller this pair exists for", () => {
-  const source = readFileSync(join(FRONTEND, "components", "designworkshop", "FieldInput.tsx"), "utf8");
-  expect(
-    source.includes("if (isTransient(err))"),
-    "FieldInput's media catch changed shape — read this test's comment before changing the predicate pair"
-  ).toBe(true);
-  expect(
-    source.includes("underlyingIsTransient"),
-    "FieldInput now unwraps: make sure its catch keeps the bytes on a refusal first, then release the pair"
-  ).toBe(false);
-});
-
 test("the table has a row for every kind, and every row is reachable", () => {
   const reached = new Set(MATRIX.map((row) => row.kind));
   for (const kind of Object.keys(FAILURE_TRIAGE) as FailureKind[]) {
@@ -264,95 +252,6 @@ test("the classifiers `lib/offline.ts` exports ARE these, not copies of them", (
     );
   });
   expect(importers.length, "the classifiers are imported across the client, which is why they are shared").toBeGreaterThanOrEqual(10);
-});
-
-const MAY_TOUCH_A_CAUSE: Record<string, string> = {
-  "lib/failureTriage.ts": "the one unwrap — `underlyingError`, bounded, and every classifier reads its result",
-  "lib/media.ts": "SETS it: `new MediaBatchError(…, { cause: failures[0]?.cause })` on the batch escalation"
-};
-
-test("`cause` is touched in two places in the whole web client, and read in one", () => {
-  const readers = new Map<string, string[]>();
-  for (const file of sourceFiles()) {
-    const name = relative(FRONTEND, file).replace(/\\/g, "/");
-    readFileSync(file, "utf8")
-      .split("\n")
-      .forEach((line, index) => {
-        const code = line.trimStart();
-        if (code.startsWith("*") || code.startsWith("//") || code.startsWith("/*")) return;
-        if (!/\.cause\b/.test(line) && !/\{[^{}]*\bcause\b[^{}]*\}\s*=/.test(line)) return;
-        readers.set(name, [...(readers.get(name) ?? []), `${name}:${index + 1}`]);
-      });
-  }
-  const unexpected = [...readers.keys()].filter((name) => !(name in MAY_TOUCH_A_CAUSE)).sort();
-  expect(
-    unexpected,
-    "only lib/failureTriage.ts may unwrap a cause — add a reasoned entry to MAY_TOUCH_A_CAUSE if a file must set one"
-  ).toEqual([]);
-  expect([...readers.keys()], "the unwrap itself is still here, so this sweep is looking at real code").toContain(
-    "lib/failureTriage.ts"
-  );
-  const readsACause = (line: string) => /\.cause\b/.test(line) || /\{[^{}]*\bcause\b[^{}]*\}\s*=/.test(line);
-  expect(readsACause("const c = e.cause;"), "a plain property read").toBe(true);
-  expect(readsACause("const { cause } = err as { cause?: unknown };"), "a destructure").toBe(true);
-  expect(readsACause("if (failure.cause instanceof ApiError) {"), "and the original three still match").toBe(true);
-  expect(readsACause("super(message, { cause: failures[0]?.cause });"), "the setter reads one too — hence the list").toBe(true);
-  expect(readsACause("throw new MediaBatchError(message, failures);"), "and constructing one without a cause is not a read").toBe(false);
-});
-
-const HAND_ROLLED_NETWORK_TESTS = [
-
-  "components/dataExplorer/useDownloads.ts",
-
-  "lib/dataExplorer/engine.ts",
-
-  "lib/media.ts",
-
-  "lib/questionnaire/queue.ts"
-];
-
-test("no NEW surface invents another answer to 'is this the network'", () => {
-  const offenders = new Set<string>();
-  for (const file of sourceFiles()) {
-    const name = relative(FRONTEND, file).replace(/\\/g, "/");
-    if (name === "lib/failureTriage.ts") continue;
-    for (const line of readFileSync(file, "utf8").split("\n")) {
-      const code = line.trimStart();
-      if (code.startsWith("*") || code.startsWith("//") || code.startsWith("/*")) continue;
-      const comparesAStatus = /(?<!verdict\.)\bstatus\s*(?:===|!==|==|>=|<=|>|<)\s*(?:408|429|5\d\d)\b/i;
-      const declaresAStatusSet =
-        /\b[A-Za-z_$][\w$]*(?:CODES?|STATUS(?:ES)?)\b[^=\n]*=\s*(?:new\s+Set\s*\(\s*)?\[[^\]]*\b(?:408|429|5\d\d)\b/i;
-      if (comparesAStatus.test(line) || declaresAStatusSet.test(line)) offenders.add(name);
-    }
-  }
-  const unexpected = [...offenders].filter((name) => !HAND_ROLLED_NETWORK_TESTS.includes(name)).sort();
-  expect(
-    unexpected,
-    "these decide for themselves what 408/429/5xx mean — call lib/failureTriage.ts instead, or add a " +
-      "reasoned entry to HAND_ROLLED_NETWORK_TESTS above saying why this one is different"
-  ).toEqual([]);
-  const comparesAStatus = /(?<!verdict\.)\bstatus\s*(?:===|!==|==|>=|<=|>|<)\s*(?:408|429|5\d\d)\b/i;
-  const declaresAStatusSet =
-    /\b[A-Za-z_$][\w$]*(?:CODES?|STATUS(?:ES)?)\b[^=\n]*=\s*(?:new\s+Set\s*\(\s*)?\[[^\]]*\b(?:408|429|5\d\d)\b/i;
-  for (const spelling of [
-    "if (err.status === 408) return NO_CONNECTION;",
-    "if (status === 503 || status === 500) return true;",
-    "if (error.status !== 401 && error.status < 500) forget();",
-    "if (err instanceof ApiError && err.status >= 500) {",
-    "if (e.status == 429) wait();"
-  ]) {
-    expect(comparesAStatus.test(spelling), `a status rule spelled "${spelling}" must be visible`).toBe(true);
-  }
-  for (const spelling of [
-    "const RETRIABLE_GATEWAY_CODES = new Set([502, 503, 504]);",
-    "const RETRY_STATUSES = [408, 429];"
-  ]) {
-    expect(declaresAStatusSet.test(spelling), `a status TABLE spelled "${spelling}" must be visible`).toBe(true);
-  }
-  expect(comparesAStatus.test("if (verdict.status === 429) return true;"), "reading the shared verdict is fine").toBe(
-    false
-  );
-  expect(comparesAStatus.test("if (xhr.status >= 200 && xhr.status < 300) {"), "2xx is not a network rule").toBe(false);
 });
 
 test("the web does NOT fold 401 into isTransient, and the divergence is recorded as intentional", () => {

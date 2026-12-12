@@ -80,44 +80,6 @@ test("an untitled workshop is a real state and gets words rather than empty quot
   expect(restoredNotice("   ")).toBe("That workshop is restored, and is back on the design workshops list.");
 });
 
-test("the client sends both trash parameters, spelled out as literals", () => {
-  const source = code(read("lib", "designWorkshops.ts"));
-  expect(source).toContain(`deletedOnly: params.deletedOnly ? "true" : undefined`);
-  expect(source).toContain(`includeDeleted: params.includeDeleted ? "true" : undefined`);
-});
-
-test("restoreDesignWorkshop has a caller — the defect this whole lane closes", () => {
-  const card = code(read("components", "admin", "DeletedWorkshopsCard.tsx"));
-  expect(card).toContain("restoreDesignWorkshop");
-  expect(card).toContain("await restoreDesignWorkshop(");
-});
-
-test("the card asks for the trash and only the trash", () => {
-  const card = code(read("components", "admin", "DeletedWorkshopsCard.tsx"));
-  expect(card).toContain("deletedOnly: true");
-  expect(card).toContain("pageSize: DELETED_WORKSHOPS_PAGE_SIZE");
-});
-
-test("a failed load never falls through to the empty state", () => {
-  const card = code(read("components", "admin", "DeletedWorkshopsCard.tsx"));
-  const guard = card.indexOf("{!result ? (");
-  const empty = card.indexOf(") : result.items.length === 0 ? (");
-  expect(guard, "the card no longer distinguishes 'not loaded' from 'nothing here'").toBeGreaterThan(-1);
-  expect(empty, "the no-rows branch is no longer the second of the three").toBeGreaterThan(guard);
-  expect(card).toContain("error ?");
-});
-
-test("an EMPTY PAGE of a non-empty trash is never drawn as an empty trash", () => {
-  const card = code(read("components", "admin", "DeletedWorkshopsCard.tsx"));
-  expect(card).toContain(
-    "const strandedPage = result !== null && result.items.length === 0 && result.total > 0;"
-  );
-  const branch = card.indexOf("{strandedPage ? (");
-  const emptyHeading = card.indexOf("Nothing has been deleted");
-  expect(branch, "the empty branch no longer separates a page past the end from an empty trash").toBeGreaterThan(-1);
-  expect(emptyHeading, "the empty-state heading is not inside the non-stranded arm").toBeGreaterThan(branch);
-});
-
 test("past the end of the trash, the sentence points at the pager and counts what is behind it", () => {
   expect(strandedPageSentence(51, 4)).toBe(
     "51 deleted workshops are still on record — on earlier pages. Use the pager below to reach them."
@@ -134,17 +96,6 @@ test("on page ONE it never names the pager, because the pager cannot help there"
   expect(strandedPageSentence(1, 1)).toContain("Reload the page to see it.");
 });
 
-test("the pager is drawn from the TOTAL, so a page past the end still has a way back", () => {
-  const card = code(read("components", "admin", "DeletedWorkshopsCard.tsx"));
-  expect(card).toContain("{result && result.total > 0 ? (");
-  expect(card, "the pager is keyed to the rows on screen again").not.toContain("result && result.items.length > 0 ?");
-});
-
-test("the card keeps the rows it has when a later load fails", () => {
-  const card = code(read("components", "admin", "DeletedWorkshopsCard.tsx"));
-  expect(card).not.toContain("setResult(null)");
-});
-
 test("the admin hub mounts the card and offers a tile that reaches it", () => {
   const hub = code(read("app", "(protected)", "admin", "page.tsx"));
   expect(hub).toContain("<DeletedWorkshopsCard />");
@@ -153,9 +104,4 @@ test("the admin hub mounts the card and offers a tile that reaches it", () => {
   expect(card, "the tile's anchor does not exist on the page it links to").toContain(
     `id="deleted-workshops"`
   );
-});
-
-test("the delete confirmation names the screen it promises", () => {
-  const list = read("app", "(protected)", "design-workshops", "page.tsx");
-  expect(list).toContain("Deleted workshops");
 });

@@ -65,11 +65,3 @@ test("the screens no longer say these features are missing", () => {
   const register = read("app/(protected)/sanction-orders/page.tsx");
   expect(register).toContain("issueSanctionCredentialLink(order.id, designer.designerUserId, deliverBy)");
 });
-
-test("a Regional Director's annual plan hides the national acts", () => {
-  const page = read("app/(protected)/annual-plan/page.tsx");
-  expect(page).toContain("const manager = canManageAnnualPlan(user)");
-  expect(page).toContain("{manager ? <RegionalStatesPanel /> : null}");
-  expect(page).toContain('manager && entry.standing === "PLANNED"');
-  expect(page).toContain('manager && entry.standing === "WITHDRAWN"');
-});

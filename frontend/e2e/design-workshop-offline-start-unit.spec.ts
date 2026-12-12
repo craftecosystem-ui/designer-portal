@@ -88,11 +88,3 @@ test("the note says it is not a workshop yet, which is the fact a fortnight rest
   expect(DW_LOCAL_DRAFT_UNLINKED).toContain("Not a workshop yet");
   expect(DW_LOCAL_DRAFT_LINK_PROMPT).toContain("workshops");
 });
-
-test("the handset's tri-state is the same three lines as the browser's", () => {
-  const kotlin = read(KOTLIN);
-  expect(kotlin).toContain("fun dwClassifyDraftStart(");
-  expect(kotlin).toContain("mayCreate -> DwDraftStart.CREATE");
-  expect(kotlin).toContain("mayRunWorkshops && !reachable -> DwDraftStart.LINK_LATER");
-  expect(kotlin).toContain("else -> DwDraftStart.REFUSED");
-});

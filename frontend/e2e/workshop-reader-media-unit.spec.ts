@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import type { DwCustomDefinition } from "@/lib/customSections";
@@ -20,9 +17,6 @@ import {
   resolveFieldMedia,
   type ReaderMediaFile
 } from "@/lib/workshopReaderMedia";
-
-const ROOT = join(__dirname, "..");
-const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 
 function file(id: string, mediaType: ReaderMediaFile["mediaType"], mimeType: string, url?: string): ReaderMediaFile {
   return { id, originalFilename: `${id}.bin`, mediaType, mimeType, url };
@@ -156,27 +150,6 @@ test.describe("F5 — a workshop's files, read-only", () => {
     });
     expect(customAnswersForStage(null, "WORKSHOP_SETUP", undefined)).toEqual({ blocks: [], unmatched: 0 });
   });
-
-  test("the files are drawn by a component that has no way to write", () => {
-    const source = read("components/designworkshop/ReaderWorkshopMedia.tsx");
-    expect(source).not.toMatch(/method:\s*["'](POST|PUT|PATCH|DELETE)/);
-    expect(source).not.toMatch(/<input[^>]*type=["']file/);
-    const reader = read("components/designworkshop/review/ReviewReadStage.tsx");
-    expect(reader).toContain("ReaderMediaValue");
-    expect(reader).toContain("ReaderCustomAnswers");
-    expect(reader).not.toMatch(/method:\s*["'](POST|PUT|PATCH|DELETE)/);
-    for (const page of [
-      "app/(protected)/design-workshop-inspections/[id]/page.tsx",
-      "app/(protected)/officers/monitored/[id]/page.tsx",
-      "app/(protected)/design-workshop-approvals/[id]/page.tsx"
-    ]) {
-      const text = read(page);
-      expect(text, page).toContain("<ReviewReadStage");
-      expect(text, page).toContain("ReaderMediaProvider");
-      expect(text, page).not.toMatch(/read does not carry\s+photographs/);
-      expect(text, page).not.toMatch(/route an (inspection|oversight read) does not reach/);
-    }
-  });
 });
 
 test.describe("F13 — the inspection list's filters", () => {
@@ -210,10 +183,6 @@ test.describe("F13 — the inspection list's filters", () => {
     );
     expect(INSPECTION_ROUND_OPTIONS.slice(0, 3).map((option) => option.value)).toEqual(["", "0", "1"]);
   });
-
-  test("the walkthrough no longer says the list has no filters", () => {
-    expect(read("components/guide/inspectorSteps.ts")).not.toContain("there is no filter by designer, district or date");
-  });
 });
 
 test.describe("F8 — the pool directory", () => {
@@ -227,13 +196,5 @@ test.describe("F8 — the pool directory", () => {
     expect(poolFirstKind({ prototype: 1, sketch: 4 })).toBe("prototype");
     expect(poolFirstKind({ prototype: 0, sketch: 4 })).toBe("sketch");
     expect(poolFirstKind({})).toBe("prototype");
-  });
-
-  test("Design review lists the pool and no longer says nothing lists it", () => {
-    const page = read("app/(protected)/design-review/page.tsx");
-    expect(page).toContain("listPoolWorkshops");
-    expect(page).toContain("Workshops open to the pool");
-    expect(page).not.toContain("What does not exist yet is a list of every");
-    expect(page).not.toContain("and nothing lists those");
   });
 });

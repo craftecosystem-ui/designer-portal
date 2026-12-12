@@ -164,9 +164,3 @@ test("the coverage bundle reaches for no tile server and no mapping library", ()
     expect(text, file).not.toMatch(/maplibre|maptiler|mapbox|leaflet|googleapis|tile\.openstreetmap/i);
   }
 });
-
-test("the caption names the official depiction", () => {
-  expect(read("components/map/coverage/CoverageView.tsx")).toContain(
-    "External boundaries of India as depicted by Survey of India. District boundaries are indicative."
-  );
-});

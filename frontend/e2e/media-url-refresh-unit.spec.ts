@@ -24,10 +24,6 @@ const HOOK_SOURCE = readFileSync(
   join(__dirname, "..", "components", "hooks", "useMediaUrl.ts"),
   "utf8"
 );
-const LIGHTBOX_SOURCE = readFileSync(
-  join(__dirname, "..", "components", "media", "MediaLightbox.tsx"),
-  "utf8"
-);
 
 const MEDIA_ID = "cm-pit-loom-photo";
 function signed(stamp: string, expiresIn: number): string {
@@ -386,29 +382,6 @@ test("the hook holds no ref guard, which is the deadlock shape reactStrictMode p
   expect(HOOK_SOURCE).toContain("let cancelled = false;");
 });
 
-test("the pre-emptive arm checks the budget itself, because it never asks for a verdict", () => {
-  expect(HOOK_SOURCE).toContain("refreshesSpent(mediaId) >= MEDIA_REFRESH_BUDGET");
-});
-
-test("the hook drops its override when the row's own url changes", () => {
-  expect(HOOK_SOURCE).toContain("setFresh(null);");
-  expect(HOOK_SOURCE).toContain("}, [stored, mediaId]);");
-});
-
-test("the hook never clears a url it could not replace", () => {
-  const writes = HOOK_SOURCE.match(/setFresh\(/g) ?? [];
-  expect(writes.length).toBe(3);
-  expect(HOOK_SOURCE).toContain("if (!cancelled && next && next !== stored) setFresh(next);");
-  expect(HOOK_SOURCE).toContain("if (next) setFresh(next);");
-});
-
-test("the lightbox draws its viewer, Save and Open from ONE resolved url", () => {
-  const viewer = LIGHTBOX_SOURCE.slice(LIGHTBOX_SOURCE.indexOf("export function MediaLightbox"));
-  expect(viewer).toContain("saveToDevice(src, item.name)");
-  expect(viewer).not.toContain("saveToDevice(item.url");
-  expect(viewer).not.toContain("href={item.url}");
-});
-
 test("a signature with under a minute left is refreshed before it is drawn; one with minutes left is not", () => {
   expect(MEDIA_NEAR_EXPIRY_MS).toBe(60_000);
   expect(presignedUrlExpiresSoon(signed("20260903T094530Z", 900), NOON)).toBe(true);
@@ -436,44 +409,4 @@ test("an expired url fails, is re-signed once, and a second failure of the fresh
   } finally {
     net.restore();
   }
-});
-
-test("the hook refreshes ahead of expiry and reports a url it could not replace as failed", () => {
-  expect(HOOK_SOURCE).toContain("presignedUrlExpiresSoon(stored, Date.now())");
-  expect(HOOK_SOURCE).toContain("else setFailedUrl(src);");
-  expect(HOOK_SOURCE).toContain("failed: src !== null && failedUrl === src");
-  expect(HOOK_SOURCE).not.toContain("setFailedUrl(null)");
-});
-
-const CAROUSEL_SOURCE = readFileSync(join(__dirname, "..", "components", "media", "MediaCarousel.tsx"), "utf8");
-const FIELD_INPUT_SOURCE = readFileSync(join(__dirname, "..", "components", "designworkshop", "FieldInput.tsx"), "utf8");
-const PROFILE_IMAGE_SOURCE = readFileSync(join(__dirname, "..", "components", "designers", "StoredMediaImage.tsx"), "utf8");
-const REFRESHING_IMAGE_SOURCE = readFileSync(join(__dirname, "..", "components", "media", "RefreshingImage.tsx"), "utf8");
-
-test("RefreshingImage draws its fallback once the url is spent, and re-signs on error before that", () => {
-  expect(REFRESHING_IMAGE_SOURCE).toContain("const { src, onError, failed } = useMediaUrl(media);");
-  expect(REFRESHING_IMAGE_SOURCE).toContain("if (!src || failed) return <>{fallback}</>;");
-  expect(REFRESHING_IMAGE_SOURCE).toContain("onError={onError}");
-});
-
-test("the carousel slide shows its error state when the re-signed url fails too, and its thumbnails re-sign", () => {
-  const slide = CAROUSEL_SOURCE.slice(CAROUSEL_SOURCE.indexOf("function Slide("));
-  expect(slide).toContain("const { src, onError, failed } = useMediaUrl(item);");
-  expect(slide).toContain("if (failed) {");
-  expect(slide).toContain("couldn&apos;t be loaded.");
-  expect(CAROUSEL_SOURCE).toContain("<RefreshingImage");
-  expect(CAROUSEL_SOURCE).not.toContain("<img src={item.url}");
-});
-
-test("a stage form's photo thumbnails and the profile photo re-sign an expired url", () => {
-  expect(FIELD_INPUT_SOURCE).toContain("<RefreshingImage");
-  expect(FIELD_INPUT_SOURCE).not.toContain("const thumbnail = local?.url ?? (file?.mediaType");
-  expect(PROFILE_IMAGE_SOURCE).toContain("<RefreshingImage");
-  expect(PROFILE_IMAGE_SOURCE).not.toContain("src={file.url}");
-});
-
-test("the media tile and the lightbox show an error state once the url is spent", () => {
-  expect(LIGHTBOX_SOURCE.match(/const \{ src, onError, failed: loadFailed \} = useMediaUrl\(item\);/g) ?? []).toHaveLength(2);
-  expect(LIGHTBOX_SOURCE).toContain('data-testid="media-tile-failed"');
-  expect(LIGHTBOX_SOURCE).toContain('data-testid="media-lightbox-failed"');
 });

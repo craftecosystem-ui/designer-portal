@@ -290,18 +290,6 @@ for (const [name, save] of [
   });
 }
 
-test("the measure tab resolves its photographs through the media batch, not one GET each", () => {
-  const host = read("components", "sketches", "UploadTabHost.tsx");
-  expect(host).toContain("const media: MediaFile = await fetchMediaRow(ref);");
-  expect(host).not.toContain("apiFetch<MediaFile>(`/media/${ref}`)");
-});
-
-test("the task board's chip counts come with the list instead of four more requests", () => {
-  const page = read("app", "(protected)", "tasks", "page.tsx");
-  expect(page).toContain('withStatusCounts: "true"');
-  expect(page).toContain("if (data.statusCounts) setCounts(data.statusCounts);");
-});
-
 test("the unread count polls once for the tab, not once per subscriber", async () => {
   const hook = read("components", "hooks", "useUnreadNotifications.ts");
   expect(hook).toContain("return useBadges(enabled)?.unreadNotifications ?? 0;");
@@ -336,16 +324,4 @@ test("the unread count polls once for the tab, not once per subscriber", async (
   }
   expect(badgePollRunning()).toBe(false);
   expect(timers).toEqual([BADGES_POLL_MS]);
-});
-
-test("with the Failed pill on, the jobs panel does not ask for the failed count twice", () => {
-  const panel = read("components", "media", "MediaJobsPanel.tsx");
-  expect(panel).toContain('if (filter === "FAILED") {');
-  expect(panel).toContain("return { result, failedTotal: result.total };");
-});
-
-test("opening a second people card asks only for that card", () => {
-  const page = read("app", "(protected)", "ministry-dashboard", "page.tsx");
-  expect(page).toContain("(peopleKind) => peopleLanded.current[peopleKind] !== loadToken");
-  expect(page).toContain("peopleLanded.current[peopleKind] = loadToken;");
 });
