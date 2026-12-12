@@ -21,12 +21,12 @@ Everything else went: assertions on source text (a test that reads a `.kt`, `.xm
 
 | Area | Files before | Tests before | Files after | Tests after |
 |---|---:|---:|---:|---:|
-| app JVM unit (src/test) | 479 | 4696 | 347 | 1220 |
+| app JVM unit (src/test) | 479 | 4696 | 352 | 1230 |
 | app instrumented (src/androidTest) | 84 | 428 | 39 | 150 |
-| trace engine modules (core-*) | 60 | 815 | 22 | 53 |
-| **all Android tests** | 623 | 5939 | 408 | 1423 |
+| trace engine modules (core-*) | 60 | 815 | 22 | 55 |
+| **all Android tests** | 623 | 5939 | 413 | 1435 |
 
-215 files were deleted and 346 trimmed. Every change only removes lines; no kept test was edited.
+210 files were deleted and 348 trimmed. Every change only removes lines; no kept test was edited.
 
 ## Source-text tests
 
@@ -44,12 +44,19 @@ These guards still read source text and stay, because each is the only guard of 
 - `explorer/SharedExplorerTreeTest.kt` and `transcript/SharedTranscriptTreeTest.kt`: the shared-tree manifests and the copy in documentation-portal (CI does not run `explorer_android.py --check` or `transcript_android.py --check`).
 - `data/StandardValuesParityTest.kt` and `transcript/SpokenLanguagesTest.kt`: the Kotlin lists equal the server's and the web's files.
 
+The owner's banned-API rules keep one guard each, cut to the ban itself; together they are the first candidates for a single lint rule:
+
+- `ui/FormPrimitivesRuleTest.kt`: no bare Material `Switch`, no ON/OFF wording for a setting, every date field is the `CalendarField`.
+- `ui/StaticControlsSourceTest.kt`: no animated Material radio button or switch outside `FieldRadioButton` and `FieldSwitch`.
+- `ui/StaticCheckboxSourceTest.kt`: no animated Material checkbox outside `FieldCheckbox`.
+- `ui/ProgressIndicatorSourceTest.kt`: no direct Material progress indicator outside `FieldProgress`.
+
 ## How the change was kept safe without an Android SDK
 
 - Every edit is a deletion. A string-aware brace check passes on every remaining test file, no removed import or declaration is still referenced, and no annotation is left without its declaration.
 - No deleted file defined a helper that a remaining test uses. `QLiveSource.kt`, `data/InMemoryContext.kt`, both `QFeature` annotations, `FakeExplorerApi`, `FakeSessionTransport` and the androidTest shot boards stay.
 - Every module still has tests, so no Gradle test task runs on helper-only sources.
-- No test class named by a workflow was deleted. Trimmed workflow-named classes keep at least one test: `DwSchemaSkewRetryTest`, `RefusalSentenceTest`, `ToolSaveBodyTest`, `SpokenLanguagesTest`, `FilterSheetSwipeUiTest`, `HomeFabClearanceUiTest`, `SessionPlaceFieldUiTest`, `MaskedFieldsUiTest`, `TraceScaleShotsTest`, `ExplorerRealRetrofitTest` (named by documentation-portal's workflows), `ConformanceTest`, `ParityTest`.
+- No test class named by a workflow was deleted. Trimmed workflow-named classes keep at least one test: `DwSchemaSkewRetryTest`, `RefusalSentenceTest`, `ToolSaveBodyTest`, `SpokenLanguagesTest`, `FilterSheetSwipeUiTest`, `HomeFabClearanceUiTest`, `SessionPlaceFieldUiTest`, `MaskedFieldsUiTest`, `TraceScaleShotsTest`, `ExplorerRealRetrofitTest` (named by documentation-portal's workflows). `ConformanceTest` and `ParityTest` are kept whole.
 - `scripts/tools/trace_engine_pairing.py` still passes; `ConformanceTest`, `ExportConformanceTest`, `PresetsGoldenTest`, `ParityTest`, `BenchTest` and `ModelConformanceTest` stay.
 
 ## Shared trees and manifests
@@ -60,6 +67,7 @@ The explorer, questionnaire, recording and transcript trees (unit and instrument
 
 - `backend/tests/test_role_ladder_parity.py`: the mirror rows for `DesignWorkshopCardTest`, `DashboardTileParityTest`, `WalkthroughSurfaceTest` and `WalkthroughDecksTest` and the known-non-mirror row for `DwAdoptOfferScopeTest` are gone with their files.
 - Docs that named a deleted file by path now say it was deleted and where it is in history: `AUDIT-2026-08-15.md`, `DECISION-mega-cards-and-group-colour.md`, `DECISION-qr-scanning-on-android.md`, `DEVICE-TIER-MEASUREMENT.md`, `DICTATION-LANGUAGE-PACK-MEASUREMENT.md`, `OPEN_FINDINGS.md`, `SKETCHES-PROTOTYPES-PARITY.md`.
+- Narrative docs still name some deleted tests as history and were left as written: `ANDROID_BACKGROUND_DOWNLOADS.md`, the `ASR-*` and measurement records, `CI.md`, `COMPUTED_FINDINGS.md`, `QA_AUDIT.md`, `UX_AUDIT_2026-10-16.md`, `OPEN_FINDINGS.md`, `TRACE_ENGINE.md` (hashed by the trace engine sync) and `.claude/skills/field-repo-frontend/SKILL.md`.
 - No workflow names a deleted test class. `android-emulator.yml` still stages files for the deleted ASR probes and reads their logcat tags; both steps are now inert.
 
 ## What now has no Android test
@@ -74,7 +82,7 @@ Deleted on purpose because the rules do not keep them, listed so nobody assumes 
 
 Paths are under `android/app/src/test/java/com/designprototype/workshop/`.
 
-### Deleted (132)
+### Deleted (127)
 
 - `DashboardTileParityTest.kt` (15): Parses MainActivity.kt and web page.tsx for tile copy, order, glyphs; its card gates are one-line delegations to canRunDesignWorkshops
 - `data/AiModelCopyTest.kt` (1): Reads MainActivity.kt and asserts copy substrings and a model-name regex
@@ -92,7 +100,6 @@ Paths are under `android/app/src/test/java/com/designprototype/workshop/`.
 - `data/DwStageProgressTest.kt` (4): Progress caption wording and trivial percentage arithmetic
 - `data/DwTier2GateTest.kt` (4): Three tests read .kt sources for wiring/gate names; the behaviour test duplicates DwTier2ModelsTest's download-gate test
 - `data/InterviewDictationSubjectsTest.kt` (2): Trivial id/list normalisation; also imports qLiveSource without using it
-- `data/OutboxSchemaSkewRetryTest.kt` (9): Same apiRefusal/blocksRetry cases as protected DwSchemaSkewRetryTest 'a stage refused for a schema reason is retried after an update'; rest decode and copy
 - `data/QueuedAuthoringMessageTest.kt` (2): One copy check and one source-text check for removed comments
 - `data/ReceivedQuestionnaireTest.kt` (7): Status and notice wording, a data-class flag with legacy decode, and a timestamp formatter
 - `data/ReuploadReportKeptTest.kt` (1): One check of the upload tally wording
@@ -164,15 +171,15 @@ Paths are under `android/app/src/test/java/com/designprototype/workshop/`.
 - `ui/designworkshop/DwSketchTentativeTest.kt` (8): Display order of tentative rows in the chooser; stored order untouched
 - `ui/designworkshop/DwSketchTraceCropTest.kt` (20): Crop box geometry, buffer copy for the trace input, readout copy and a source-text drag check; no stored record is written
 - `ui/designworkshop/DwSketchTraceFailureTest.kt` (8): Trace failure sentences
-- `ui/designworkshop/DwSketchTraceParamsTest.kt` (20): UI control table (labels, slider bounds, disclosure) vs trace-engine/spec.json plus .kt/.tsx reads; spec parity is in DwTraceKotlinPresetsTest
+- `ui/designworkshop/DwSketchTraceParamsTest.kt` (20): UI control table (labels, slider bounds, disclosure) vs trace-engine/spec.json plus .kt/.tsx reads; spec parity is pinned by core PresetsGoldenTest
 - `ui/designworkshop/DwSketchTracePlateMathTest.kt` (10): Comparison plate pixel maths and copy, plus a portal .ts text read; a preview aid, no stored data
 - `ui/designworkshop/DwSketchTraceSessionTest.kt` (12): DwTraceSession (JS host protocol) is never constructed in src/main; the Kotlin trace runtime replaced it
-- `ui/designworkshop/DwSketchTraceStagesTest.kt` (11): Progress stages, inactive-control copy and knob names vs frontend/lib/trace text and spec.json; knob protection is in DwTraceKotlinPresetsTest
+- `ui/designworkshop/DwSketchTraceStagesTest.kt` (11): Progress stages, inactive-control copy and knob names vs frontend/lib/trace text and spec.json; knob protection is pinned by core SubjectsTest
 - `ui/designworkshop/DwSketchTraceWireTest.kt` (16): Envelope/patch tests cover the JS host (DwTraceSession) nothing in production calls; ARGB, ceiling and size helpers are not data-loss guards
 - `ui/designworkshop/DwStagePreviewTest.kt` (14): Fit/zoom layout math, a source-text check of DwReportSheets.kt, and preview-only draft merging that is never persisted or exported
-- `ui/designworkshop/DwTraceKotlinParamsTest.kt` (22): Reads frontend params.ts as text for key parity; the rest is in-memory panel plumbing (params are never persisted) and clamps core ParamsTest covers
+- `ui/designworkshop/DwTraceKotlinParamsTest.kt` (22): Reads frontend params.ts as text for key parity; the rest is in-memory panel plumbing (params are never persisted) and clamps core PresetsGoldenTest covers
 - `ui/designworkshop/DwTraceKotlinPresetsTest.kt` (18): Styles, subjects, idempotence and identity are already pinned against the web by core-pipeline PresetsGoldenTest and SubjectsTest
-- `ui/designworkshop/DwTraceKotlinRuntimeTest.kt` (23): Re-runs the core pipeline (PipelineTest/StagesTest/ConformanceTest cover it), reads geometryToSvg.ts and trace.worker.ts as text, copy and memory sentences
+- `ui/designworkshop/DwTraceKotlinRuntimeTest.kt` (23): Re-runs the core pipeline (PipelineTest/ConformanceTest cover it), reads geometryToSvg.ts and trace.worker.ts as text, copy and memory sentences
 - `ui/designworkshop/DwWorkshopNameFieldTest.kt` (19): Workshop-name picker wording, notices and a UI role predicate; no data, contract or security behaviour
 - `ui/designworkshop/ReportRecordingPlaceTest.kt` (5): Wording and placement of the recording-place provenance line in the report
 - `ui/designworkshop/ReportSignOffTest.kt` (3): Wording of the approval and hand-on lines printed after the signatures
@@ -180,14 +187,12 @@ Paths are under `android/app/src/test/java/com/designprototype/workshop/`.
 - `ui/DistrictShapesTest.kt` (2): Map boundary blob completeness read against a frontend manifest; map shading is not a critical journey.
 - `ui/DwCameraRefusalTest.kt` (7): Camera refusal sentence wording.
 - `ui/DwCameraStepTest.kt` (3): Camera bind wrapper value/failure/cancel passthrough; framework plumbing.
-- `ui/FormPrimitivesRuleTest.kt` (3): Regex scan of main sources for bare Switch, On/Off words and date fields; a UI rule.
 - `ui/MapZoomTest.kt` (8): Pinch, pan and double-tap zoom maths for the map.
 - `ui/MediaActionColorsTest.kt` (3): Media button colour contrast ratios.
 - `ui/OpenableCardTest.kt` (6): All six tests are source-text or layout checks; mainSource has no other user now that DwWorkshopPagedListTest dropped its calls.
 - `ui/PlaceSearchMessageTest.kt` (8): Place search status sentences.
 - `ui/PlacesStateFilterTest.kt` (2): Sorting and filtering map places by state name.
 - `ui/PlayerRenderersTest.kt` (2): Reflects into ExoPlayer DefaultRenderersFactory private flags; library configuration.
-- `ui/ProgressIndicatorSourceTest.kt` (4): Source scan for direct Material progress indicators plus track contrast ratios.
 - `ui/questionnaires/QuestionnaireDictationParityTest.kt` (3): Reads screen .kt files to check which boxes dictate; UI wiring by source text
 - `ui/questionnaires/QuestionnaireOfferedTranscriptTest.kt` (7): Filename cases duplicate QuestionnaireTranscriptDocumentTest; the rest reads QuestionnaireTranscriptPanel.kt and MainActivity.kt source
 - `ui/questionnaires/QuestionnaireOfflineCopyTest.kt` (4): Asserts offline message wording only
@@ -198,8 +203,6 @@ Paths are under `android/app/src/test/java/com/designprototype/workshop/`.
 - `ui/ReviewQueueCopyTest.kt` (4): Review queue cut notice sentences.
 - `ui/SearchableSelectEmptyStateTest.kt` (10): Picker empty-state and count sentences plus a threshold constant.
 - `ui/SearchMemoryTest.kt` (4): Remembers search filters between visits; UI convenience.
-- `ui/StaticCheckboxSourceTest.kt` (3): Source scan banning the animated Material checkbox.
-- `ui/StaticControlsSourceTest.kt` (3): Source scan banning animated radio and switch plus thumb offsets.
 - `ui/TaskPickerCopyTest.kt` (6): Task picker cut notice sentences.
 - `ui/TypeScaleGuardTest.kt` (3): Type scale guard over literal font sizes.
 - `ui/UserMessageSourceTest.kt` (1): Regex scan banning raw throwable messages on screen; a UI wording rule.
@@ -209,7 +212,7 @@ Paths are under `android/app/src/test/java/com/designprototype/workshop/`.
 - `ui/WalkthroughSurfaceTest.kt` (13): Substring checks on walkthrough wiring in MainActivity.kt and friends.
 - `ui/WorkshopAccessQueueCopyTest.kt` (9): Workshop access queue notices and refusal classification for a screen the server gates.
 
-### Trimmed (307)
+### Trimmed (311)
 
 - `AdminHubEntryTest.kt` (8 to 4, K1): Dropped two copy tests and two tile checks implied by the exact masterOnly set; kept admin hub role gates (master-only, review, master sees all)
 - `data/AadhaarVerificationTest.kt` (6 to 2, K1): Kept Aadhaar flags default off and per-switch; dropped cache round trip (framework), QR sniff (trivial), web consent copy (source-text), consent body (trivial)
@@ -334,6 +337,7 @@ Paths are under `android/app/src/test/java/com/designprototype/workshop/`.
 - `data/OutboxDanglingReferenceTest.kt` (24 to 5, K2): Kept missing-reference classifier, field naming, candidates, 422 value guard, queue round trip; dropped backend .py source-text, copy, UI rows, legacy decode
 - `data/OutboxOwnerAccountTest.kt` (11 to 4, K1): Kept send gate for another account's entries, ownerless drains, owner stamp persists, bulk retry skips theirs; dropped banner counts and row flags
 - `data/OutboxPossibleDuplicateTest.kt` (8 to 4, K2): Kept 409 hold parse, same-person attach, different-person resend with acks, merged survivor redirect; dropped tray copy, sheet UI, cap and default checks
+- `data/OutboxSchemaSkewRetryTest.kt` (9 to 4, K2): Kept the outbox's own retry rules: a schema-skew refusal is re-attempted next run, a files refusal keeps binding, an old entry decodes as person-only, and the stamp survives the queue file
 - `data/OutboxUnfiledSentinelTest.kt` (7 to 3, K2): Kept filled box never unfiled, only chosen absence clears on replay, one picker cannot unfile the other column; dropped variants and constants
 - `data/OwnerFilterWireTest.kt` (5 to 3, K3): Kept createdBy, completeness and uploadedBy query parameter contract; dropped Retrofit null-omission and parameter coexistence checks
 - `data/PasswordChangeRequiredTest.kt` (18 to 9, K1): Kept header predicate, session verdicts, session-ended rule and outbox handling of the gate; dropped exception variants, body re-read and signal counters
@@ -494,6 +498,7 @@ Paths are under `android/app/src/test/java/com/designprototype/workshop/`.
 - `ui/OtpCodeTest.kt` (8 to 2, K1): Labels, refusal of odd keys, backspace, TalkBack and shake went; kept typing six digits and pasting a code into the 2FA box.
 - `ui/PasswordSetupCopyTest.kt` (59 to 11, K1): Copy and token-parse variants went; kept the password gate, set-password link host check, token parse, hint header, length rules, unconfirmed change.
 - `ui/PreferencesSyncTest.kt` (4 to 3, K2): Unreadable-server-time variant went; kept the last-writer-wins rule for queued preference changes.
+- `ui/ProgressIndicatorSourceTest.kt` (4 to 1, K7): Kept the banned-API guard (no direct Material progress indicator outside FieldProgress); colour contrast checks went; convert to a lint rule later
 - `ui/questionnaires/QuestionnaireAnswerTextTest.kt` (16 to 7, K2): Kept answer storage round trips, structure detection, broken-JSON fallback, take append and offer merge; dropped variants those cover
 - `ui/questionnaires/QuestionnaireDeleteRuleTest.kt` (4 to 3, K1): Dropped a source-text test; kept delete role gates and questionRemovalRetires (sole data-loss guard, kept whole with its source lines)
 - `ui/questionnaires/QuestionnaireEditRevealTest.kt` (15 to 2, K5): UI disclosure variants; kept one reveal case (typed answer plus section take) and recorded answers staying visible when boxes are hidden
@@ -513,13 +518,15 @@ Paths are under `android/app/src/test/java/com/designprototype/workshop/`.
 - `ui/RosterFilterWireTest.kt` (39 to 4, K3): Copy, sort UI, notices and source-text went; kept default request sends no filter, per-route keys, row decode and every filter reaching the wire.
 - `ui/SearchReachTest.kt` (10 to 2, K5): Variants and copy went; kept quick search paging to its 31st record and data search paging 649 matches to the end.
 - `ui/SmokeFixesFollowUpTest.kt` (10 to 1, K2): Banner, admin-view, copy and source-text tests went; kept which failures count as server-down so saves queue offline.
+- `ui/StaticCheckboxSourceTest.kt` (3 to 1, K7): Kept the banned-API guard (no animated Material checkbox outside FieldCheckbox); tick geometry and animation words went; convert to a lint rule later
+- `ui/StaticControlsSourceTest.kt` (3 to 1, K7): Kept the banned-API guard (no animated Material radio or switch outside the Field primitives); thumb geometry and animation words went; convert to a lint rule later
 - `ui/TwoStepSwitchTest.kt` (10 to 4, K1): Copy and toggle duplicates went; kept 2FA never shown on before the server says so, setup surviving the authenticator trip, and status decode.
 - `ui/TwoStepVerificationTest.kt` (8 to 3, K1): Negatives, key grouping, QR SVG and backend source-text went; kept authenticator vs recovery code detection and the otpauth URI guard.
 - `ui/UsageConsentCopyTest.kt` (19 to 2, K1): Copy, formatting and notice tests went; kept the consent gate reading the server boolean and an unknown state never shown as granted.
 - `ui/WorkshopOptionsTest.kt` (34 to 1, K2): Copy, status words and sort order went; kept a stored workshop absent from the list keeping its row so a save does not drop it.
 - `ui/WorkshopPickerTest.kt` (32 to 4, K2): Source-text, web parity, copy and defaults went; kept existing-record routing, stored routing, retired programme and offline cache fill.
 
-### Kept whole (25)
+### Kept whole (26)
 
 - `data/AadhaarAtRestTest.kt` (9, K1): Aadhaar sealed at rest in outbox and form drafts, withheld without a keystore, retype unholds; sole guard of Aadhaar-at-rest
 - `data/ArtisanCardCodeTest.kt` (6, K3): shared/artisan-card-vectors.json check+parse vectors, DPW1 routing, offline register match, cache keeps card, pending card offline
@@ -545,6 +552,7 @@ Paths are under `android/app/src/test/java/com/designprototype/workshop/`.
 - `ui/AppSearchRecordingsTest.kt` (2, K3): Recordings search hit opening the filtered list (E5) and media chip decode (E1); E1 marker's only other carrier is androidTest RecordingChipsUiTest.
 - `ui/designworkshop/DwParentGroupParityTest.kt` (1, K3): Runs dwParentGroups over the 16 server-answered cases in src/test/resources/dw-parent-group-cases.json
 - `ui/designworkshop/DwStageSliceTest.kt` (2, K3): Runs the Kotlin stage slice/splice over shared/report-parity/stage-slice-vectors.json, the web/Android contract vectors
+- `ui/FormPrimitivesRuleTest.kt` (3, K7): Owner's form-primitives rule as a banned-API guard: no bare Material Switch, no ON/OFF wording, every date field is the CalendarField; convert to a lint rule later
 - `ui/questionnaires/QuestionnaireAnswerSaveTest.kt` (2, K3): Save reply decodes the server's per-item shape; accepted answers are kept and each refusal is pinned to its question
 
 ### Kept helpers (7)
@@ -713,7 +721,7 @@ Paths are under `android/core-*/src/test/java/com/offlinetracer/*/`, shown as `c
 - `core-vector/SvgWriterTest.kt` (17): SVG writer bytes, mm sizing and layers pinned by ExportConformanceTest; layer names are app constants
 - `core-vector/VectorizeTest.kt` (13): Vectorise pinned by ConformanceTest, incl. pen-hooks no-self-crossing expect block
 
-### Trimmed (16)
+### Trimmed (14)
 
 - `core-export/EpsWriterTest.kt` (5 to 1, K2): Kept DSC header check: it alone covers includeMetadata=false, the apps' option; conformance hashes only the metadata variant
 - `core-export/PdfWriterTest.kt` (5 to 1, K2): Kept xref check: only test of a PDF written with includeMetadata=false, as both apps export; rest pinned by ExportConformanceTest
@@ -723,20 +731,20 @@ Paths are under `android/core-*/src/test/java/com/offlinetracer/*/`, shown as `c
 - `core-imaging/ParallelTest.kt` (14 to 1, K4): Kept: a failure in a pool worker (e.g. OOM, which the apps catch) reaches the caller and does not break every later trace
 - `core-imaging/ThresholdTest.kt` (19 to 1, K4): Kept the 512x512 hysteresis stack guard (Canny fixtures are 200x150); thresholds pinned by ParityTest and the binarise stage
 - `core-pipeline/CleanPhotoTest.kt` (5 to 1, K3): Kept report test: its JSON keys are the derivation the backend's media_derivation.py reads; noise estimate/plan pinned by noise fixtures
-- `core-pipeline/ConformanceTest.kt` (3 to 2, K4): Tooling pin; the dropped check repeats trace_engine_pairing.py (checks.yml) and the stage-id check inside the tolerance test
 - `core-pipeline/EdgeModelTest.kt` (14 to 1, K5): Kept the failure path: a learned model that throws falls back instead of failing the trace; happy path is ModelConformanceTest
-- `core-pipeline/ParityTest.kt` (4 to 3, K4): Tooling pin; the three fixture runs already fail on a missing or malformed fixture, so the metadata check went
 - `core-pipeline/PipelineTest.kt` (34 to 2, K4): Kept: downscaled trace returns source coordinates (every photo; fixtures never downscale) and mid-trace cancel; rest pinned by conformance or dead
 - `core-pipeline/ResourcesTest.kt` (3 to 1, K1): Kept image-bomb refusal (apps call decodeRefusal first); memoryRefusal kept in FR TraceRuntimeTest; WorkingSet peaks pinned by ConformanceTest
 - `core-pipeline/SubjectsTest.kt` (29 to 1, K4): Kept: auto never overwrites a hand-tuned knob (Knobs.restore, also the apps' preset path); subjects pinned by PresetsGoldenTest
 - `core-vector/RasterTest.kt` (15 to 3, K2): Raster.render is the PNG export path, unreached by conformance; kept fill-rule holes, stroke outline and render over background
 - `core-vector/SimplifyTest.kt` (19 to 1, K4): Kept the depth-5000 Douglas-Peucker stack guard (fixture paths are short); simplify pinned by ParityTest and the vectorise stage
 
-### Kept whole (4)
+### Kept whole (6)
 
 - `core-models/ModelConformanceTest.kt` (6, K4): Learned-model conformance vs PyTorch; :core-models:test and its log are read by trace-models-conformance.yml
 - `core-pipeline/BenchTest.kt` (2, K4): Named by trace-bench-private.yml; benchmark against baseline and the private corpus run
+- `core-pipeline/ConformanceTest.kt` (3, K4): Kotlin conformance runner over every fixture and the clean-photo cases; pinned by trace_engine_pairing.py and regenerate.py and kept whole as a parity file
 - `core-pipeline/ExportConformanceTest.kt` (2, K4): Tooling pin: export bytes equal the web's, physical sizes, invalid scales, traced scale composition
+- `core-pipeline/ParityTest.kt` (4, K4): Per-function parity with the web engine over the shared fixtures; kept whole as a parity file
 - `core-pipeline/PresetsGoldenTest.kt` (7, K4): Tooling pin: enums, limits, defaults, ranges, styles and subjects equal presets.golden.json
 
 ### Kept helpers (2)
