@@ -853,10 +853,16 @@ async def record_dictation_consent(
     if decision is dictation_consent.DictationConsent.REFUSED:
         await dictation_consent.cancel_pending_transcriptions(workshop_id)
     elif decision is dictation_consent.DictationConsent.GRANTED:
-        await questionnaire_transcription.requeue_held(
-            design_workshop_id=workshop_id, requested_by_id=current_user.id
-        )
-        await requeue_consent_refused(workshop_id, current_user.id)
+        try:
+            await questionnaire_transcription.requeue_held(
+                design_workshop_id=workshop_id, requested_by_id=current_user.id
+            )
+            await requeue_consent_refused(workshop_id, current_user.id)
+        except Exception:
+            logger.exception(
+                "consent for workshop %s was granted but its held recordings could not be re-queued",
+                workshop_id,
+            )
     summary = workshop_summary(updated)
     summary["dictationConsentByName"] = await dictation_consent.actor_name(
         getattr(updated, "dictationConsentById", None)
