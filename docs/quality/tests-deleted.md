@@ -29,7 +29,6 @@ one went whole. "Asserted on source text" means the test read code as a string a
   - 6 tests: AD/RD picker rows, held-post rows and read path: UI option building; the server validates every appointment
   - 7 tests: separation-of-duties sentence, write refusal word for word, refusal-means-no-posts, empty states: copy and error wording
 - `ai-verbs-unit.spec.ts`
-  - "there is no way to write a verb's output into a field" : asserted on source text
   - "the three mounts are still there, so the verbs cannot be lost by a refactor" : asserted on source text
   - "a supplied-text layer is a root of its own and is never reported as an unknown source" : layer tree display
   - "a chain standing on a supplied-text root is drawn inside it, not beside it" : layer tree display
@@ -136,7 +135,6 @@ one went whole. "Asserted on source text" means the test read code as a string a
   - "an empty search is the whole list in catalogue order, grouped by sub-category" : fixture census, a second search variant, grouping/order display, or source text
   - "the catalogue revalidates with the server's ETag and survives offline from the stored copy" : fixture census, a second search variant, grouping/order display, or source text
 - `craft-no-free-text-unit.spec.ts`
-  - "no screen has a free-text craft input" : asserted on source text
   - "every craft picker is CraftSelect" : asserted on source text
   - "no picker reads the paged craft list any more" : asserted on source text
   - "CraftSelect submits ids only, and its search box is not a form value" : asserted on source text
@@ -642,7 +640,6 @@ one went whole. "Asserted on source text" means the test read code as a string a
   - "the classifiers `lib/offline.ts` exports ARE these, not copies of them" : re-export identity plus a source scan counting importers
   - "403 is not swallowed by 401 — a different sentence with a different remedy" : restates rows of the kept matrix, copy of the offline wording, or a source scan
 - `field-voices-unit.spec.ts`
-  - "the control is on every page a withdrawal is made from" : asserted on source text
   - "the status line says shown, or withdrawn with its day" : copy and string length
   - "every string is short and filled" : copy and string length
 - `first-login-password-unit.spec.ts`
@@ -1289,7 +1286,6 @@ one went whole. "Asserted on source text" means the test read code as a string a
   - "the design workshop default and title half" : display, wording or a constant
   - "the clock offset is read off the Date header" : display, wording or a constant
 - `questionnaire-dr-web.spec.ts`
-  - "@qf:B36 with the switch off the session screens send the reader to the forms" : duplicate of a unit or real-stack test, layout, or preview UI
   - "@qf:B6 @qf:A17 @qf:B9 a researcher is added, a guest's name corrected, and a content admin deletes the session" : duplicate of a unit or real-stack test, layout, or preview UI
   - `@qf:A10 @qf:A11 P15 and P17 at 360 px in ${theme}: two buttons on one line` : duplicate of a unit or real-stack test, layout, or preview UI
   - "@qf:A9 @qf:D2 an admin makes a binding not primary and sets the workshop kind's default form" : duplicate of a unit or real-stack test, layout, or preview UI
@@ -1997,7 +1993,6 @@ one went whole. "Asserted on source text" means the test read code as a string a
   - "a tool row names every linked artisan, and a tool with none keeps its own name" : a label variant and source text
   - "the data and media pages label tools through the shared helper" : a label variant and source text
 - `transcript-contract-unit.spec.ts`
-  - "the web's strings are the shared file, byte for byte" : byte equality of the web and shared transcript strings: copy across clients (rule 4)
   - "the copy rules hold beyond the fixtures" : extra cases beyond the contract vectors
   - "timestamps and lengths follow the fixtures" : clock/length formatters; timestamps are inside the kept copy vectors
   - "no speech reads as its own finished state and offers no retry" : label, tone and note wording
@@ -2165,7 +2160,6 @@ one went whole. "Asserted on source text" means the test read code as a string a
   - "the identity decision is held by the stage form's lock, which covers the pending answer too" : asserted on source text
   - "every record form hands its attached files the stored workshop's answer" : asserted on source text
   - "the web's one transcript refine control is held like the controls above" : asserted on source text
-  - "every web call that changes a stored file comes from one of the held screens above" : asserted on source text
   - "a disabled row is neither toggled nor swept by Select all — which is what keeps the reader's own tick" : asserted on source text
   - "every web call that adds to a workshop or edits it from elsewhere comes from a held door" : asserted on source text
   - `a post holder's writes are held, with the reason, on ${screen}` : source-text wiring of the hold into each screen; the server refuses a post holder's write with 403
