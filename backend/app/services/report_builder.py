@@ -360,8 +360,11 @@ def _geocode(
 def _geo_point(value: Any) -> tuple[float, float] | None:
     if not isinstance(value, dict):
         return None
+    lat_raw, lon_raw = value.get("lat"), value.get("lon")
+    if lat_raw is None or lon_raw is None:
+        return None
     try:
-        lat, lon = float(value.get("lat")), float(value.get("lon"))  # type: ignore[arg-type]
+        lat, lon = float(lat_raw), float(lon_raw)
     except (TypeError, ValueError):
         return None
     if abs(lat) < 0.0001 and abs(lon) < 0.0001:

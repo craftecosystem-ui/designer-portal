@@ -696,7 +696,7 @@ async def complete_media_upload(
 @router.get("")
 async def list_media(
     current_user: Any = Depends(get_current_user),
-    request: Request = None,  # type: ignore[assignment]  # FastAPI injects it; a direct call passes none
+    request: Request = None,  # type: ignore[assignment]
     search: str | None = None,
     q: str | None = Query(None, max_length=200),
     mediaType: str | None = None,
