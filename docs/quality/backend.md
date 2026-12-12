@@ -1,6 +1,6 @@
 # Backend code quality audit: designer-portal
 
-Audit of `backend/` and `scripts/` on 2026-12-12. It was measured against the engineering-practices and backend-practices rules, the naming convention, and the security review checklist.
+Audit of `backend/` and `scripts/` on 2026-12-12. It was measured against the engineering-practices and backend-practices rules, the naming convention, and the security-audit skill in its guidance mode. That covered route authorisation, secrets and configuration, raw SQL and error handling; it was not the skill's full audit workflow.
 
 - **Base.** Every `file:line` below is taken at `integration/release-dr` ff4bccd8, before the fixes on `quality/backend`.
 - **Companion.** The same audit for documentation-portal is in that repository at `docs/quality/backend.md`.
@@ -19,7 +19,9 @@ Audit of `backend/` and `scripts/` on 2026-12-12. It was measured against the en
 Two caveats apply to these measurements:
 
 - **The CodeGraph index was not used for proof.** It follows `main`, which is 269 commits behind this base, so every "zero references" claim rests on the grep instead.
-- **No test suites ran.** pytest needs a database. The new `tests/test_env_file.py` is the exception: it needs no database and passed locally with `--noconftest`.
+- **No test suites ran.** pytest needs a database. Two new tests need none and were run alone with `--noconftest`:
+  - `tests/test_env_file.py` passes.
+  - `tests/test_artisan_duplicates_remote_view.py` passes on the fix and fails on the base version of `routes/artisan_duplicates.py`.
 
 ### Verifying each fix
 
@@ -27,7 +29,7 @@ After every fix commit, the following were checked:
 
 - `ruff check .` in `backend/` still reports zero findings.
 - `python -m compileall app` still compiles.
-- The mypy output was diffed against the baseline, which counted 439 errors in 138 files. Each fix only removed errors and none added one. The total is now 436.
+- The mypy output was diffed against the baseline, which counted 439 errors in 138 files. Each fix only removed errors and none added one. The total is now 435.
 
 ## Fixed on `quality/backend`
 
@@ -35,10 +37,11 @@ After every fix commit, the following were checked:
 |---|---|---|
 | 6aa48856 | Bug, one line | `GET /api/artisan-duplicates/{pair_id}` raised `AttributeError` (a 500) for every `CROSS_PORTAL` pair while cross-portal identity was on. See finding H1. It has a regression test and a `failing_first.json` entry that proves the test fails on the base. |
 | ddfb0f29 | Dead code | 41 functions, methods, classes and constants with no reference in either portal are deleted, together with the imports only they used. |
-| b07889a6 | Dead code, reverted in part | `questionnaire_transcription.requeue_held` and `HELD_STATUSES` are restored. `enqueue` does hold recordings for consent, and `requeue_held` is the release path that finding M7 needs. That leaves 39 deletions, listed below. |
+| b07889a6 | Dead code, reverted in part | `questionnaire_transcription.requeue_held` and `HELD_STATUSES` are restored. `enqueue` does hold recordings for consent, and `requeue_held` is the release path that finding M6 needs. That leaves 39 deletions, listed below. |
 | b2ce1652 | Duplication | `ai_features/settings.py` and `services/identity_ocr.py` each carried an AST-identical `.env` reader (`_env_file_candidates`, `_read_env_file`, `_merged_environment`). Both now call `app/core/env_file.py`. |
 | 98a48e8e | Duplication | Indian digit grouping existed three times: `report_builder._group_indian`, `report_chart._group_indian`, and inline in `ministry_pack_sheets.indian_number`. All three now use `text_format.group_indian_digits`. The inline version was checked equal on about 28,600 inputs. |
 | 91d68140 | Test | `core/env_file` gets a test whose expected values are written by hand. |
+| 7e8e76aa | Type annotations | `worker.run_search_index_pass`, `schemas/records.validate_measurement_methods` and the `changed` list in `artisan_merge._recompute_set_keys` are annotated. See L14. |
 
 The 39 deleted symbols:
 
@@ -113,28 +116,23 @@ Severity:
 
 ### Medium
 
-**M1. Open: comments on any record can be read by any signed-in user.**
-
-- **Where:** `app/api/routes/data_access.py:350` (`GET /api/data-access/comments`). It depends only on `get_current_user` and returns every comment on the given `recordType`/`recordId`, with authors.
-- **The asymmetry:** writing a comment (`add_comment`, :367) requires the COMMENT tier on that researcher's data.
-- **Decision needed:** whether reading follows the record's visibility (`effective_tier_for_record`). This is a behaviour change, so it is report-only here.
-
-**M2. Open: cost guards fail open on a database error.**
+**M1. Open: cost guards fail open on a database error.**
 
 - **Where:** `services/dictation_cap.py:144` (`reserve`). A failed upsert or `update_many` is logged and returns `None`, and the dictation then goes ahead uncounted.
 - **Same pattern:**
   - `ai_verb_cap.spend` (:131)
   - `transcript_store.record_spend` (:264), where the spend ledger row is dropped
   - `dictation_cap.refund` (:181)
+- **This is deliberate:** the warning `reserve` logs says the dictation "is not counted against their allowance". `docs/AUDIT-2026-08-30.md` reviewed the cap's race handling, not this fallback.
 - **Why it matters:** the engineering rules require guards to fail closed. Whether a flaky database should block dictation is an owner decision.
 
-**M3. Open: the Aadhaar masking path is dead, but the permission documents describe it as live.**
+**M2. Open: the Aadhaar masking path is dead, but the permission documents describe it as live.**
 
 - **Where:** `api/routes/artisans.py:217` (`_mask_artisan_identity`) is never called. `_may_read_full_aadhaar` (:207) is called only by `tests/test_directorate_tiers.py:278,283`. `docs/PERMISSIONS.md:575,735` and `docs/SECURITY.md:1180` present it as the gate for unmasked Aadhaar reads.
 - **Why there is no leak:** `aadhaar_fingerprint.LEGACY_COLUMN_PRESENT` is `False`, so no number is stored to leak. The gate is moot.
 - **Recommendation:** delete the helper, its test rows and the document rows in one change. It was left alone here because it changes a security document and a test.
 
-**M4. Open: oversized units.**
+**M3. Open: oversized units.**
 
 | Measure | Budget | Over budget |
 |---|---|---|
@@ -168,7 +166,7 @@ Longest functions:
 
 Splitting these is refactoring work for its own lane.
 
-**M5. Open: about 7,500 lines are copied between the portals with nothing keeping them equal.**
+**M4. Open: about 7,500 lines are copied between the portals with nothing keeping them equal.**
 
 - **Identical copies:** 55 files exist byte-identically in both portals, outside every `shared/*.sha256` manifest (7,524 lines). The largest:
   - `services/craft_master.py` (934 lines)
@@ -190,7 +188,7 @@ Splitting these is refactoring work for its own lane.
   - `services/search_query.py`
 - **Recommendation:** pin the identical files in a manifest with a parity test, as `shared/questionnaire.sha256` does. Reconcile the near-identical ones first; the portals are due to merge.
 
-**M6. Open: unbounded queries.**
+**M5. Open: unbounded queries.**
 
 - **Scale:** 398 `find_many` calls have no `take`. 24 have neither `where` nor `take`.
 - **On request paths:** they are mostly small reference tables:
@@ -202,12 +200,13 @@ Splitting these is refactoring work for its own lane.
   - `services/sanction_orders.py:1125` reads every sanction order.
   - `services/weekly_digest.py:133` reads every inspector.
 
-**M7. Open: a recording held for consent is never released.**
+**M6. Open: a recording held for consent is never released.**
 
 - **The hold:** `services/questionnaire_transcription.enqueue` (:66) sets `transcriptStatus` to `AWAITING_CONSENT` or `REFUSED_CONSENT` when the consent gate does not allow sending.
 - **The missing release:** nothing in this portal calls `requeue_held` (:104), which re-queues those recordings. The artisan consent route `POST /api/artisans/{artisan_id}/consent` (`routes/artisans.py:698`) records the consent and stops. No worker sweeps the held statuses either.
 - **Documentation-portal by contrast:** its artisan form records consent through `questionnaire_v2.artisan_consent_post`, which calls `requeue_held` (:551). The two routes in its `recording_consent.py` (:58, :89) call it too, although no client uses them.
 - **Effect:** a recording held before consent was given stays held after it is given, until someone transcribes it by hand.
+- **Per-recording consent has no writer either:** `questionnaire_consent.verdict_details` (:89) and `dictation_consent` (:518) read recording-level consent, but nothing writes it for transcription. The one writer, `questionnaire_consent.record_recording_consent`, had no caller and was deleted in ddfb0f29. A fix that adds per-recording consent can restore it from that commit's parent.
 - **Why it is open:** calling `requeue_held` from the route is a behaviour change, so it is report-only here.
 
 ### Low
@@ -266,7 +265,7 @@ The xlsx helpers read module constants with the same names but different values,
 
 - **The 30 around writes:** all but one log a warning. The exception is `services/datareport/bundles.py:51`, a pinned file, which swallows a failed stamp update silently.
 - **Highest-risk write paths:**
-  - the cost guards in M2
+  - the cost guards in M1
   - `routes/design_workshop_approvals._store_report` (:284)
   - `design_workshops._keep_dictation` (`routes/design_workshops.py:754`)
   - `design_workshop_review_aids.capture_round_snapshot` (:314)
@@ -357,7 +356,20 @@ The xlsx helpers read module constants with the same names but different values,
   - the dataset token mint, which authenticates in its body
   - `public/census`, the APK download and the consent notice
 - **Mutating routes that depend only on `get_current_user`:** 161. 66 of them call no recognisable guard in the handler.
-- **Spot-checks:** they delegate checks to services, for example `design_workshop_grants.mint_grant` and `revoke_grant`, `media.delete_staged_object` (its `media/<userId>/` prefix check), and `artisan_cards.reissue_card` (`record_edit_privilege`).
+- **That count is inflated.** The scan reads only `Depends(...)` in the signature. The 30 `questionnaire_v2` routes declare their gate as `dependencies=V2` and are counted as unguarded.
+- **Handlers read by hand, each with its guard:**
+
+| Handler | Guard |
+|---|---|
+| `answer_drafts.accept_section` (:216), `dismiss_section` (:307) | `_editable_interview(interview_id, current_user)` |
+| `data_access.grant_access` (:216) | Grants only from the caller's own data: the grantor is the caller. |
+| `data_access.update_comment` (:413) | Author only. |
+| `notifications.mark_one_read` (:108) | The query is filtered on `userId = current_user.id`. |
+| `design_workshops.expand_ai_layer` (:1952) | `_verb_gate(workshop_id, current_user, ...)` |
+| `design_workshops.generate_report` (:2453), `record_device_export` (:2532) | `load_workshop_or_404(workshop_id, current_user)` |
+| `design_workshop_access.mint_grant`, `revoke_grant` | Checked inside `design_workshop_grants`. |
+| `media.delete_staged_object` (:1102) | Accepts only keys under the caller's own `media/<userId>/` prefix. |
+
 - **Recommendation:** add a route-to-guard table test so this stays provable.
 
 **L13. Open: thin tests on critical modules.**
@@ -375,7 +387,27 @@ These are the test files that import each module. HTTP-level tests add to this.
 
 Before this branch, no test opened a cross-portal duplicate pair (H1).
 
-**L14. Open: routes that no client calls.**
+**L14. Open: type annotations.**
+
+- **Public functions missing an annotation, before the fixes:**
+  - `main.lifespan` (:83): no return annotation.
+  - `schemas/records.validate_measurement_methods` (:267): fixed.
+  - `services/ai_providers.post_gemini` (:333): `post` is untyped.
+  - `worker.run_search_index_pass` (:49): fixed.
+  - The `text` helper nested in `ministry_pack_pdf` (:52): `color` is untyped.
+- **Locals mypy cannot type:**
+  - `artisan_merge._recompute_set_keys` (:783): fixed.
+  - `rich_text.py` (:198, :266): `marks`.
+  - `transcript_pipeline.py` (:567): pinned.
+- **Fixed** in 7e8e76aa. The rest need a decision about the type, for example the `post` callable's signature.
+
+**L15. Open: comment reads have no documented rule.**
+
+- **Where:** `routes/data_access.py:350` (`GET /api/data-access/comments`). It depends only on `get_current_user` and returns every comment on a `recordType`/`recordId`, with authors.
+- **The asymmetry:** writing a comment (`add_comment`, :367) requires the COMMENT tier. `docs/PERMISSIONS.md:799` states rules for adding, editing and deleting comments, but none for reading them.
+- **Status: needs validation.** Under the security-audit bar this is not a confirmed finding. The intended read rule is unwritten, and record ids are opaque, so a reader must already know the id. The owner should state the rule; enforcing visibility would be a behaviour change.
+
+**L16. Open: routes that no client calls.**
 
 - **Method:** each route's last literal path segment was searched for in the web client, the Android app, `scripts/`, the backend tests and the other portal. Each route below was then confirmed by a search for its full path. A URL built from a template can hide a caller, so this is a lower bound.
 - **Routes with no caller in either portal:**
@@ -409,6 +441,6 @@ Before this branch, no test opened a cross-portal duplicate pair (H1).
   - `data_browser.py` and the data explorer, owned by the performance lane
   - the trace engine
   - workflows
-- **Behaviour changes and security-document edits:** M1, M2, M3, M7 and L3.
+- **Behaviour changes and security-document edits:** M1, M2, M6, L3 and L15.
 - **Refactors too large for a quality pass:** M4 and M5.
 - **REPO_FACTS.md:** it is stale after this branch adds `docs/quality/backend.md`, `app/core/env_file.py` and two test files. The coordinator regenerates it.
