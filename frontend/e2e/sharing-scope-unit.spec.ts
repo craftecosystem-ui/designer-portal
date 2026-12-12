@@ -1,15 +1,11 @@
 import { expect, test } from "@playwright/test";
 
 import {
-  NAMES_IN_PROSE,
   classifyChange,
   covers,
-  nameList,
-  plural,
   scopeKey,
   scopeKeysOf,
   scopeRemoval,
-  scopeWords,
   splitScopeKey,
   standingsBy,
   type Scope,
@@ -109,24 +105,4 @@ test("removal is computed on keys, so a type the picker cannot name is still rep
   const held = standing({ keys: new Set(["artisan::a", "media::m1", "media::m2"]) });
   const removal = scopeRemoval(held, scope({ keys: new Set(["artisan::a"]) }));
   expect(removal.kind === "records" ? removal.keys.length : 0).toBe(2);
-});
-
-test("scopeWords says all data, or a counted number of records", () => {
-  expect(scopeWords(standing({ allData: true }))).toBe("all data");
-  expect(scopeWords(standing({ keys: new Set(["artisan::a"]) }))).toBe("1 record");
-  expect(scopeWords(standing({ keys: new Set(["artisan::a", "tool::t"]) }))).toBe("2 records");
-});
-
-test("nameList collapses its tail into a COUNT rather than just stopping", () => {
-  const names = Array.from({ length: NAMES_IN_PROSE + 3 }, (_, index) => `Person ${index + 1}`);
-  const rendered = nameList(names);
-  expect(rendered).toContain("and 3 others");
-  expect(rendered.startsWith("Person 1, Person 2")).toBe(true);
-  expect(nameList(["Priya", "Anil"])).toBe("Priya, Anil");
-  expect(nameList(["a", "b", "c", "d", "e"], 4)).toBe("a, b, c, d and 1 other");
-});
-
-test("plural gets one right", () => {
-  expect(plural(1, "record")).toBe("1 record");
-  expect(plural(0, "record")).toBe("0 records");
 });

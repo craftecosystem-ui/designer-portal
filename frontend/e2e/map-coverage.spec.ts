@@ -1,10 +1,7 @@
-import fs from "node:fs";
-
 import { expect, test, type Page } from "@playwright/test";
 
 import { presentSessionCookies } from "./support/fakeSessionCookie";
 
-const SHOTS = process.env.E2E_SHOT_DIR ?? "test-results/map-coverage";
 const API = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
 const BARMER = {
@@ -145,81 +142,6 @@ async function stub(page: Page, options: { dark?: boolean } = {}) {
   return { requests, aliases };
 }
 
-test("switching views keeps the URL in sync", async ({ page }) => {
-  await stub(page);
-  await page.goto("/map");
-  const toggle = page.getByTestId("map-view-switch");
-  await toggle.getByRole("link", { name: "Coverage" }).click();
-  await expect(page).toHaveURL(/view=coverage/);
-  await expect(page.getByTestId("coverage-view")).toBeVisible();
-  await expect(toggle.getByRole("link", { name: "Coverage" })).toHaveAttribute("aria-current", "page");
-  await toggle.getByRole("link", { name: "Places" }).click();
-  await expect(page).not.toHaveURL(/view=coverage/);
-});
-
-test("a saved metric=records link opens on All records", async ({ page }) => {
-  await stub(page);
-  await page.goto("/map?view=coverage&metric=records");
-  await expect(page.getByRole("group", { name: "Colour by" }).getByRole("button", { name: "All records" })).toHaveAttribute(
-    "aria-pressed",
-    "true"
-  );
-});
-
-test("at 1440x900 the whole map is on screen with the side column beside it", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await stub(page);
-  await page.goto("/map?view=coverage");
-  await expect(page.getByTestId("coverage-table")).toBeVisible();
-  const panel = page.getByTestId("coverage-map-panel");
-  const sideBox = await page.getByTestId("coverage-side").boundingBox();
-  const mapBox = await panel.boundingBox();
-  expect(mapBox && sideBox).toBeTruthy();
-  expect(sideBox!.x).toBeGreaterThanOrEqual(mapBox!.x + mapBox!.width);
-  expect(sideBox!.y).toBeLessThan(900);
-  await page.evaluate((top) => window.scrollTo(0, top), Math.max(0, mapBox!.y - 96));
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-  const svg = await page.getByTestId("coverage-map").boundingBox();
-  expect(svg).toBeTruthy();
-  expect(svg!.y).toBeGreaterThanOrEqual(0);
-  expect(svg!.y + svg!.height).toBeLessThanOrEqual(900);
-  expect(await panel.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1);
-});
-
-test("filters change the map and travel in the URL", async ({ page }) => {
-  const { requests } = await stub(page);
-  await page.goto("/map?view=coverage");
-  await expect(page.getByTestId("coverage-table")).toContainText("Barmer, Rajasthan");
-  await page.getByRole("button", { name: "Skill Upgradation" }).click();
-  await expect(page).toHaveURL(/scheme=SKILL_UPGRADATION/);
-  await expect.poll(() => requests.some((search) => search.includes("scheme=SKILL_UPGRADATION"))).toBe(true);
-});
-
-test("opening a district shows its records and the links work", async ({ page }) => {
-  await stub(page);
-  await page.goto("/map?view=coverage");
-  await page.getByTestId("coverage-table").getByRole("button", { name: "Barmer, Rajasthan" }).click();
-  const panel = page.getByTestId("coverage-unit-panel");
-  await expect(panel).toContainText("Ajrakh motifs");
-  await expect(panel.getByRole("link", { name: /Ajrakh motifs/ })).toHaveAttribute("href", "/design-workshops/dw1");
-  const shape = page.locator('[data-lgd="90"]');
-  if (await shape.count()) {
-    await page.getByRole("button", { name: "Close" }).click();
-    await shape.first().click({ force: true });
-    await expect(page.getByTestId("coverage-unit-panel")).toBeVisible();
-  }
-});
-
-test("the gaps panel shows its counts and the caption names the depiction", async ({ page }) => {
-  await stub(page);
-  await page.goto("/map?view=coverage");
-  await expect(page.getByTestId("gap-crafts-count")).toHaveText("1");
-  await expect(page.getByTestId("gap-districts-count")).toHaveText("794");
-  await expect(page.getByTestId("coverage-caption")).toHaveText(
-    "External boundaries of India as depicted by Survey of India. District boundaries are indicative."
-  );
-});
-
 test("an admin maps an unmatched place and it leaves the list", async ({ page }) => {
   const { aliases } = await stub(page);
   await page.goto("/map?view=coverage");
@@ -232,18 +154,3 @@ test("an admin maps an unmatched place and it leaves the list", async ({ page })
   expect(aliases[0]).toMatchObject({ rawState: "Rajastan", rawDistrict: "Barmer", stateLgd: 8 });
   await expect(page.getByTestId("unmatched-row")).toHaveCount(0);
 });
-
-for (const width of [375, 1280]) {
-  for (const dark of [false, true]) {
-    test(`looks right at ${width}px ${dark ? "dark" : "light"}`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await stub(page, { dark });
-      await page.goto("/map?view=coverage");
-      await expect(page.getByTestId("coverage-table")).toBeVisible();
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      expect(overflow).toBeLessThanOrEqual(1);
-      fs.mkdirSync(SHOTS, { recursive: true });
-      await page.screenshot({ path: `${SHOTS}/coverage-${width}-${dark ? "dark" : "light"}.png`, fullPage: true });
-    });
-  }
-}

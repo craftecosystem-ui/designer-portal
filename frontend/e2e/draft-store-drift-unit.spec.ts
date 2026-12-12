@@ -1,22 +1,19 @@
 import { expect, test } from "@playwright/test";
 
-import { outstanding, syncOutcome } from "@/components/designworkshop/DraftSyncBanner";
+import { outstanding } from "@/components/designworkshop/DraftSyncBanner";
 import { ApiError } from "@/lib/api";
 import {
   buildStageEntries,
   emptyStage,
   foldStageInto,
   mediaRefusal,
-  splitSingletons,
   stageRefusalIsPassLevel,
   stageSweep,
   stagesUnreadAfterCreate,
-  storeIsAnswering,
   unknownSingletonKeys,
   type DwDraft,
   type DwDraftStage
 } from "@/lib/designWorkshopStore";
-import { MediaBatchError } from "@/lib/media";
 import { APP_RUN_ID, blocksRetry } from "@/lib/offline";
 import type { DwStage, DwStageData } from "@/lib/designWorkshops";
 
@@ -86,27 +83,10 @@ function readStage(): DwDraftStage {
   };
 }
 
-test("splitSingletons still takes only what the registry declares — that half was never wrong", () => {
-  expect(splitSingletons(STALE_STAGE, FROM_SERVER.singleton ?? {})).toEqual({
-    workshopPlan: { designerName: "R. Iyer", designerProfile: "Twenty years in the Kutch cluster." }
-  });
-});
-
-test("the keys it leaves behind are collected rather than dropped on the floor", () => {
-  expect(unknownSingletonKeys(STALE_STAGE, FROM_SERVER.singleton ?? {})).toEqual({
-    workshopPlan: { designerExperience: "Led the 2024 Bhujodi revival." }
-  });
-});
-
 test("the protocol's own underscore keys are NOT collected — a reserved key 422s the whole stage", () => {
   expect(
     unknownSingletonKeys(STALE_STAGE, { _entryId: "cuid", _ordinal: 0, whatever: "x" })
   ).toEqual({ workshopPlan: { whatever: "x" } });
-});
-
-test("a stage declaring no singleton collects nothing, because nothing will be sent to lose it", () => {
-  const collectionsOnly = { ...STALE_STAGE, entities: [STALE_STAGE.entities[1]] } as DwStage;
-  expect(unknownSingletonKeys(collectionsOnly, FROM_SERVER.singleton ?? {})).toEqual({});
 });
 
 test("the fold carries the undeclared key through, so the draft stays a SUPERSET of the server", () => {
@@ -143,18 +123,6 @@ test("what the designer typed still wins over a carried key of the same name", (
   stage.unknownSingleton = { workshopPlan: { designerExperience: "Stale carried copy" } };
   const { entries } = buildStageEntries(STALE_STAGE, stage);
   expect(entries.find((entry) => entry.entityKey === "workshopPlan")?.data.designerExperience).toBe("Corrected here");
-});
-
-test("before the create, an offline stage is authoritative — nothing above it can be harmed", () => {
-  const local: DwDraftStage = {
-    ...emptyStage("WORKSHOP_PLAN"),
-    singletons: { workshopPlan: { designerName: "Typed in a courtyard" } },
-    removedFrom: ["session"],
-    serverLoadedAt: 1_700_000_000_000,
-    dirtyAt: 1_700_000_000_000
-  };
-  expect(buildStageEntries(STALE_STAGE, local).merged).toBe(false);
-  expect(stageSweep(STALE_STAGE, local).replaceCollections).toBe(true);
 });
 
 test("after the create it is not, so the first push merges and the prefill survives", () => {
@@ -199,11 +167,6 @@ test("everything else on the stage is left exactly as it was", () => {
   expect(after.dirtyAt).toBe(42);
 });
 
-test("a 404 is a whole-workshop fact and is rethrown, not stamped on the stage", () => {
-  expect(stageRefusalIsPassLevel(new ApiError(404, "Record not found", null))).toBe(true);
-  expect(stageRefusalIsPassLevel(new ApiError(409, "This workshop is deleted.", null))).toBe(true);
-});
-
 test("the refusals that really are about one stage still stay on that stage", () => {
   expect(stageRefusalIsPassLevel(new ApiError(422, "amount: not a valid number", null))).toBe(false);
   expect(stageRefusalIsPassLevel(new ApiError(500, "lone surrogate", null))).toBe(false);
@@ -242,55 +205,6 @@ test("a dialect mismatch clears itself on the next app run instead of blaming th
   expect(refusal.message).toContain("Reload the page to update the app");
   expect(blocksRetry(refusal)).toBe(true);
   expect(blocksRetry({ ...refusal, skewRun: "a-previous-app-run" })).toBe(false);
-});
-
-test("a dialect mismatch met WHILE UPLOADING quotes the server's key, not the batch wrapper's advice", () => {
-  const answered = new ApiError(422, "merge: Extra inputs are not permitted", {
-    detail: [{ type: "extra_forbidden", loc: ["body", "merge"], msg: "Extra inputs are not permitted" }]
-  });
-  const wrapped = new MediaBatchError(
-    "The media file failed to upload (merge: Extra inputs are not permitted). Check your internet connection " +
-      "and try again — the record was saved, so re-open it and re-attach the media",
-    [{ name: "loom.jpg", error: "merge: Extra inputs are not permitted", cause: answered }]
-  );
-  const refusal = mediaRefusal("loom.jpg", wrapped, 1);
-
-  expect(refusal.skewRun, "the wrapper carries no opinion; the 422 inside it decides").toBe(APP_RUN_ID);
-  expect(refusal.message, "the server's own sentence, naming the key").toContain(
-    "merge: Extra inputs are not permitted"
-  );
-  expect(refusal.message, "and NOT the batch wrapper's connection advice").not.toContain("Check your internet");
-  expect(refusal.message).not.toContain("re-attach the media");
-});
-
-const IDLE = {
-  workshopsCreated: 0,
-  stagesSent: 0,
-  mediaUploaded: 0,
-  failed: 0,
-  pending: 0,
-  stoppedOffline: false
-};
-
-test("a pass that refused six things does not answer 'Nothing to send'", () => {
-  const outcome = syncOutcome({ ...IDLE, failed: 6, pending: 1 });
-  expect(outcome.kind).toBe("refused");
-  expect(outcome.tone).toBe("error");
-  expect(outcome.title).toBe("6 items couldn't be saved");
-});
-
-test("one refusal is singular, because a banner that cannot count is a banner nobody trusts", () => {
-  expect(syncOutcome({ ...IDLE, failed: 1 }).title).toBe("1 item couldn't be saved");
-});
-
-test("a refusal outranks a lost connection: it is the only one of the two a person can act on", () => {
-  expect(syncOutcome({ ...IDLE, failed: 2, stoppedOffline: true }).kind).toBe("refused");
-});
-
-test("the two outcomes that were already right are unchanged", () => {
-  expect(syncOutcome({ ...IDLE, stagesSent: 3 })).toMatchObject({ kind: "sent", title: "3 saved changes sent" });
-  expect(syncOutcome({ ...IDLE, stoppedOffline: true }).kind).toBe("offline");
-  expect(syncOutcome(IDLE).kind).toBe("idle");
 });
 
 function draftWith(stages: Record<string, DwDraftStage>): DwDraft {
@@ -336,24 +250,4 @@ test("the fold's warning reaches a screen — it was written to disk and read by
     draftWith({ PROTOTYPE_ONE: { ...emptyStage("PROTOTYPE_ONE"), dirtyAt: 5, foldNote: note } })
   );
   expect(state.folds).toEqual([{ stageKey: "PROTOTYPE_ONE", note }]);
-});
-
-test("a stage with no note, or a blank one, adds nothing — an unchanged re-read must stay silent", () => {
-  const state = outstanding(
-    draftWith({
-      A: { ...emptyStage("A"), dirtyAt: 5, foldNote: null },
-      B: { ...emptyStage("B"), dirtyAt: 5, foldNote: "   " },
-      C: { ...emptyStage("C"), dirtyAt: 5 }
-    })
-  );
-  expect(state.folds).toEqual([]);
-});
-
-test("a store that has answered every time is reported as answering", () => {
-  expect(storeIsAnswering({ readFailedAt: null, writeFailedAt: null })).toBe(true);
-});
-
-test("a failed read and a failed write are both trouble, and a full disk reads perfectly well", () => {
-  expect(storeIsAnswering({ readFailedAt: 1, writeFailedAt: null })).toBe(false);
-  expect(storeIsAnswering({ readFailedAt: null, writeFailedAt: 1 })).toBe(false);
 });

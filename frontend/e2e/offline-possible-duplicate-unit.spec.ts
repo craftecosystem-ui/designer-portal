@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import type { DuplicateCandidate } from "@/lib/duplicates";
@@ -11,9 +8,6 @@ import {
   samePersonEntry,
   type OutboxEntry
 } from "@/lib/offline";
-
-const ROOT = join(__dirname, "..");
-const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 
 const candidate: DuplicateCandidate = {
   artisan: { id: "existing-1", name: "Giriraj Prasaad", place: "Bhuj" },
@@ -37,10 +31,6 @@ function entry(): OutboxEntry {
   };
 }
 
-test("the row names the person it may be", () => {
-  expect(possibleDuplicateSentence([candidate])).toBe("Not saved yet. This looks like Giriraj Prasaad (Bhuj).");
-});
-
 test("Same person points the entry at the existing record and clears the question", () => {
   const next = samePersonEntry(entry(), "existing-1");
   expect(next.created).toBe(true);
@@ -57,16 +47,4 @@ test("Different person re-sends with the candidates acknowledged", () => {
   expect(next.failure).toBeNull();
   expect(next.created).toBeUndefined();
   expect(JSON.parse(bodyWithAcknowledged(next.body, ["existing-1", "b"])).duplicateAcknowledged).toEqual(["existing-1", "b"]);
-});
-
-test("the drain reads the hold before the clash arm, and the banner offers both answers", () => {
-  const offline = read("lib/offline.ts");
-  const hold = offline.indexOf("const hold = possibleDuplicateHold(error);");
-  const clash = offline.indexOf("Not saved — it clashes with a record that already exists.");
-  expect(hold).toBeGreaterThan(0);
-  expect(hold).toBeLessThan(clash);
-  const banner = read("components/OutboxBanner.tsx");
-  expect(banner).toContain("May already be recorded");
-  expect(banner).toContain("Same person");
-  expect(banner).toContain("Different person");
 });

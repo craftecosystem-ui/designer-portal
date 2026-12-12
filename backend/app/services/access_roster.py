@@ -182,7 +182,7 @@ async def follow_email_change(old_email: Any, new_email: Any, *, actor_id: str |
         old_email, new_email, because=EMPANELMENT_CARRIED_BY_EMAIL_MOVE_NOTE
     )
     bar = status_of(old_row)
-    if bar in BARRED:
+    if old_row is not None and bar in BARRED:
         now = datetime.now(UTC)
         if destination is None:
             carried: dict[str, Any] = {
