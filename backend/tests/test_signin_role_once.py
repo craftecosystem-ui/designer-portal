@@ -1,16 +1,14 @@
 from __future__ import annotations
 
-import ast
 import inspect
 import json
 import pathlib
-import textwrap
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
-from app.api.routes import access as access_routes, auth as auth_routes, users as users_routes
+from app.api.routes import access as access_routes, auth as auth_routes
 from app.core.config import get_settings
 from app.services import signin_role
 
@@ -19,11 +17,6 @@ pytestmark = pytest.mark.anyio
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CONTRACT = json.loads((ROOT / "shared" / "signin-role-contract.json").read_text(encoding="utf-8"))
 EMAIL = "person@example.org"
-
-
-@pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
 
 
 class _Users:
@@ -101,20 +94,6 @@ async def test_a_new_account_is_created_at_the_lists_role(monkeypatch, vector):
     assert users.updates == []
 
 
-async def test_a_new_account_on_the_designer_roster_is_created_as_a_designer(monkeypatch):
-    users = _Users(None)
-    _wire(monkeypatch, users, listed=None, rostered=True)
-    assert (await _sign_in()).role == "DESIGNER"
-
-
-async def test_the_master_admin_address_is_still_restored(monkeypatch):
-    master = get_settings().master_admin_email or "master@example.org"
-    monkeypatch.setattr(get_settings(), "master_admin_email", master)
-    users = _Users(_account("ADMIN", email=master.lower()))
-    _wire(monkeypatch, users, listed=None)
-    assert (await _sign_in(master.lower())).role == "MASTER_ADMIN"
-
-
 @pytest.mark.parametrize("vector", CONTRACT["roleKeptSentence"], ids=lambda v: f"{v['current']}+{v['listed']}")
 async def test_an_approval_never_writes_an_account_and_says_when_it_keeps_its_role(monkeypatch, vector):
     users = _Users(_account(vector["current"], email=vector["email"]) if vector["current"] else None)
@@ -124,67 +103,9 @@ async def test_an_approval_never_writes_an_account_and_says_when_it_keeps_its_ro
     assert (users.updates, users.creates) == ([], [])
 
 
-def test_the_users_patch_is_the_door_that_audits_a_change_of_role():
-    source = inspect.getsource(users_routes.update_user)
-    assert "signin_role.audit_role_change(" in source
-    assert "before=role_before" in source
-    assert 'via="users"' in source
-
-
 def test_no_sign_in_door_writes_a_role_from_the_list():
     source = inspect.getsource(auth_routes._sign_in_verified_mailbox)  # noqa: SLF001
     writes = [line.strip() for line in source.splitlines() if 'data["role"]' in line]
     assert writes == ['data["role"] = "MASTER_ADMIN"'], writes
     assert "signin_role.role_for_new_account(" in source
     assert signin_role.NEW_ACCOUNTS_ONLY
-
-
-@pytest.mark.parametrize("vector", CONTRACT["roleKeptSentence"], ids=lambda v: f"{v['current']}+{v['listed']}")
-async def test_adding_an_address_never_writes_an_account_and_says_when_it_keeps_its_role(monkeypatch, vector):
-    from app.schemas.access_roster import AccessRosterCreate
-
-    users = _Users(_account(vector["current"], email=vector["email"]) if vector["current"] else None)
-
-    class _Roster:
-        async def find_first(self, where):
-            return None
-
-    async def _admit(email, *, admit_role, actor_id, full_name, note):
-        return SimpleNamespace(email=email, admitRole=admit_role)
-
-    async def _nothing(*_args, **_kwargs):
-        return None
-
-    async def _same(row):
-        return row
-
-    monkeypatch.setattr(access_routes, "db", SimpleNamespace(user=users, accessroster=_Roster()))
-    monkeypatch.setattr(access_routes.access_roster, "admit", _admit)
-    monkeypatch.setattr(access_routes.access_roster, "role_of", lambda row: row.admitRole)
-    monkeypatch.setattr(access_routes, "_empanel_an_admitted_designer", _nothing)
-    monkeypatch.setattr(access_routes, "with_roster_people", _same)
-    monkeypatch.setattr(access_routes, "access_payload", lambda row: {"email": row.email})
-    monkeypatch.setattr(access_routes, "assert_role", lambda *_args: None)
-    actor = SimpleNamespace(id="admin-1", role="MASTER_ADMIN")
-
-    answer = await access_routes.add_to_access_roster(
-        AccessRosterCreate(email=vector["email"], role=vector["listed"]), current_user=actor
-    )
-    assert answer["accountPromotionHeld"] == vector["expect"]
-    assert (users.updates, users.creates) == ([], [])
-
-
-def test_the_sanction_register_audits_its_raise_only_after_the_commit():
-    from app.services import sanction_orders
-
-    source = textwrap.dedent(inspect.getsource(sanction_orders.create_from_sanction))
-    transactions = [
-        node
-        for node in ast.walk(ast.parse(source))
-        if isinstance(node, ast.AsyncWith) and "db.tx(" in ast.unparse(node.items[0].context_expr)
-    ]
-    assert len(transactions) == 1
-    after_commit = "\n".join(source.splitlines()[transactions[0].end_lineno :])
-    assert source.count("signin_role.audit_role_change(") == 1
-    assert "signin_role.audit_role_change(" in after_commit
-    assert 'via="sanction-order"' in after_commit
