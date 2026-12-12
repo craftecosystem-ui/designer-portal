@@ -45,7 +45,9 @@ The shared trees are edited here and copied to documentation-portal by `scripts/
 (which carries the Android questionnaire and recording trees), `scripts/transcript_android.py`,
 `scripts/explorer_android.py` and `scripts/sync_trace_engine.py`. Their manifests are
 `shared/android-questionnaire.sha256`, `shared/android-transcript.sha256`,
-`shared/android-explorer.sha256` and `shared/trace-engine.sha256`.
+`shared/android-explorer.sha256` and `shared/trace-engine.sha256`. Single files outside those trees
+that are the same in both portals are listed in `shared/android-common.sha256` and copied by
+`scripts/sync_common.py --manifest shared/android-common.sha256 --to ../documentation-portal`.
 
 ## Where the shared pieces are
 
