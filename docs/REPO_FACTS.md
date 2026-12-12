@@ -187,7 +187,7 @@ and this one asserted an absence it had never looked for.
 
 | Area | Tracked files | Tracked lines | Tree files | Tree lines |
 |---|---|---|---|---|
-| `backend/app` | 503 | 167,668 | 503 | 167,668 |
+| `backend/app` | 503 | 167,676 | 503 | 167,676 |
 | `frontend/app` | 140 | 37,089 | 140 | 37,089 |
 | `frontend/components` | 526 | 116,623 | 526 | 116,623 |
 | `frontend/lib` | 308 | 71,941 | 308 | 71,941 |
