@@ -356,7 +356,7 @@ async def list_artisans(
     completeness: str | None = None,
     page: int = Query(1, ge=1),
     pageSize: int = Query(20, ge=1, le=100),
-    request: Request = None,  # type: ignore[assignment]  # FastAPI injects it; direct calls may omit it
+    request: Request = None,  # type: ignore[assignment]
 ) -> dict[str, Any]:
     page, page_size, skip = normalize_pagination(page, pageSize)
     where: dict[str, Any] = {}
@@ -421,7 +421,7 @@ async def list_artisans(
 async def create_artisan(
     payload: ArtisanCreate,
     current_user: Any = Depends(require_record_creator),
-    request: Request = None,  # type: ignore[assignment]  # FastAPI injects it; direct calls may omit it
+    request: Request = None,  # type: ignore[assignment]
 ) -> dict[str, Any]:
     acknowledged = payload.duplicateAcknowledged
     data = clean_data(payload.model_dump(exclude={"duplicateAcknowledged"}))
