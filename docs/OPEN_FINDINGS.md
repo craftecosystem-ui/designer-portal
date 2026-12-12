@@ -1240,10 +1240,8 @@ in SES ap-south-1, request production access there, grant the backend IAM user `
 add `MAIL_FROM_ADDRESS` to `BACKEND_ENV` — [ENVIRONMENT.md](ENVIRONMENT.md), *E-mail (Amazon SES)*.
 
 Pinned by `tests/test_mailer.py` (the SES request and the retry classification, SES stubbed),
-`tests/test_email_outbox.py` (the seal, the drain, retries, expiry, the opt-out, the recipients, no
-link or address in a log line), `tests/test_review_note_triggers.py` (both inspection doors notify
-after their write, and a refused send-back notifies nobody) and `tests/test_email_db.py` (the
-preference routes, an e-mailed link against a real database, and the drain).
+`tests/test_email_outbox.py` (the seal, the drain, retries, expiry, the opt-out, no link or address
+in a log line) and `tests/test_review_note_triggers.py` (a refused send-back notifies nobody).
 
 And one sign-in gap the web admitted on its front door (item F3 of the same sweep), closed by building
 the two providers.
