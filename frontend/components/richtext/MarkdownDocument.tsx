@@ -7,18 +7,7 @@ import { Markdown } from "@/components/Markdown";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { asciiLeaf, fileName, splitExtension } from "@/lib/naming";
 import { PORTAL } from "@/lib/namingPortal";
-
-function saveBlob(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = name;
-  anchor.rel = "noopener";
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-}
+import { saveBlobToDevice } from "@/lib/saveToDevice";
 
 export function safeDocumentFileName(base: string, extension: string): string {
   const [stem] = splitExtension(base.replace(/-transcript$/i, "").trim());
@@ -78,7 +67,7 @@ export function MarkdownDocument({
   }, [text]);
 
   const save = useCallback(() => {
-    saveBlob(
+    saveBlobToDevice(
       new Blob([text], { type: "text/markdown;charset=utf-8" }),
       safeDocumentFileName(filenameBase, "md")
     );
