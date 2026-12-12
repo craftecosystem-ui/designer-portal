@@ -164,9 +164,14 @@ async def requeue_consent_refused(workshop_id: str, requested_by_id: str) -> int
     for row in rows:
         if not transcribe_choice.wanted(row) or str(getattr(row, "transcriptText", "") or "").strip():
             continue
-        if await enqueue_media_processing_jobs(
-            row, [TRANSCRIPTION], requested_by_id, design_workshop_id=workshop_id
-        ):
+        try:
+            created = await enqueue_media_processing_jobs(
+                row, [TRANSCRIPTION], requested_by_id, design_workshop_id=workshop_id
+            )
+        except Exception as exc:  # noqa: BLE001 - one bad clip must not lose the others
+            logger.warning("Could not re-queue transcription for media %s: %s", row.id, exc)
+            continue
+        if created:
             queued += 1
     return queued
 
