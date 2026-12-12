@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.ActionRow
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -85,8 +86,8 @@ internal fun DwSketchChooserUploadTab(
     val screeningStore = remember(workshopId) { DwScreeningStore(scope) }
 
     suspend fun read() {
-        val schema = runCatching { repository.designWorkshopSchema(appContext) }.getOrNull()
-        val draft = runCatching { WorkshopDraftStore.load(appContext, workshopId) }.getOrNull()
+        val schema = attempt { repository.designWorkshopSchema(appContext) }.getOrNull()
+        val draft = attempt { WorkshopDraftStore.load(appContext, workshopId) }.getOrNull()
         mediaIndex = draft?.media.orEmpty().associateBy { it.id }
 
         suspend fun half(entityKey: String): DwChooserHalf {
@@ -96,11 +97,11 @@ internal fun DwSketchChooserUploadTab(
                 return DwChooserHalf(entityKey = entityKey, stageKey = null, spec = null)
             }
             val local = draft?.stages?.get(stageKey)
-            return runCatching { repository.designWorkshopStage(workshopId, stageKey) }
+            return attempt { repository.designWorkshopStage(workshopId, stageKey) }
                 .fold(
                     onSuccess = { bucket ->
                         val folded = dwFoldServerStage(spec, local, bucket, stageKey)
-                        val saved = runCatching {
+                        val saved = attempt {
                             WorkshopDraftStore.updateStage(appContext, workshopId, folded.draft)
                         }.getOrNull()
                         if (saved != null) mediaIndex = saved.media.associateBy { it.id }
@@ -139,7 +140,7 @@ internal fun DwSketchChooserUploadTab(
     LaunchedEffect(workshopId, attempt) {
         loading = true
         problem = null
-        runCatching { read() }
+        attempt { read() }
             .onFailure { error ->
                 if (error is CancellationException) throw error
                 problem = error.apiErrorMessage(DW_SKETCH_CHOOSER_STAGE_REFUSED)
@@ -171,7 +172,7 @@ internal fun DwSketchChooserUploadTab(
                     val added = mutableMapOf<String, DraftMedia>()
                     var failures = 0
                     for (uri in uris) {
-                        runCatching {
+                        attempt {
                             WorkshopDraftStore.importMedia(
                                 context = appContext,
                                 workshopId = workshopId,
@@ -197,7 +198,7 @@ internal fun DwSketchChooserUploadTab(
             },
             detach = { id: String ->
                 scope.launch {
-                    val _ = runCatching { WorkshopDraftStore.removeMedia(appContext, workshopId, id) }
+                    val _ = attempt { WorkshopDraftStore.removeMedia(appContext, workshopId, id) }
                     mediaIndex = mediaIndex - id
                 }
             },
@@ -217,7 +218,7 @@ internal fun DwSketchChooserUploadTab(
             notice = null
             problem = null
             val row = dwChooserNewRow(half.entityKey, UUID.randomUUID().toString())
-            val written = runCatching {
+            val written = attempt {
                 val draft = WorkshopDraftStore.load(appContext, workshopId)
                 val next = dwChooserAppendRow(spec, draft?.stages?.get(stageKey), row)
                 WorkshopDraftStore.updateStage(appContext, workshopId, next)
@@ -230,7 +231,7 @@ internal fun DwSketchChooserUploadTab(
             select(dwChooserRowKey(row))
             notice = dwChooserSendingNote(half.what)
             attempt++
-            val push = runCatching {
+            val push = attempt {
                 WorkshopSyncEngine.pushStage(
                     context = appContext,
                     repository = repository,
@@ -248,9 +249,9 @@ internal fun DwSketchChooserUploadTab(
         scope.launch {
             notice = null
             problem = null
-            val written = runCatching {
+            val written = attempt {
                 val draft = WorkshopDraftStore.load(appContext, workshopId)
-                val stage = draft?.stages?.get(stageKey) ?: return@runCatching null
+                val stage = draft?.stages?.get(stageKey) ?: return@attempt null
                 val rows = dwChooserWriteMedia(
                     rows = dwChooserRows(stage, half.entityKey),
                     rowKey = rowKey,
@@ -275,7 +276,7 @@ internal fun DwSketchChooserUploadTab(
             }
             notice = dwChooserSendingNote("This file")
             attempt++
-            val push = runCatching {
+            val push = attempt {
                 WorkshopSyncEngine.pushStage(
                     context = appContext,
                     repository = repository,
@@ -293,9 +294,9 @@ internal fun DwSketchChooserUploadTab(
         scope.launch {
             notice = null
             problem = null
-            val written = runCatching {
+            val written = attempt {
                 val draft = WorkshopDraftStore.load(appContext, workshopId)
-                val stage = draft?.stages?.get(stageKey) ?: return@runCatching null
+                val stage = draft?.stages?.get(stageKey) ?: return@attempt null
                 val rows = dwChooserWriteScalar(
                     rows = dwChooserRows(stage, half.entityKey),
                     rowKey = rowKey,
@@ -319,7 +320,7 @@ internal fun DwSketchChooserUploadTab(
             }
             notice = dwChooserSendingNote("This measurement")
             attempt++
-            val push = runCatching {
+            val push = attempt {
                 WorkshopSyncEngine.pushStage(
                     context = appContext,
                     repository = repository,

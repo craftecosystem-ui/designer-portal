@@ -39,6 +39,7 @@ import com.designprototype.workshop.data.AccountAlreadyExists
 import com.designprototype.workshop.data.PasswordMode
 import com.designprototype.workshop.data.WorkshopRepository
 import com.designprototype.workshop.data.apiErrorMessage
+import com.designprototype.workshop.data.attempt
 import kotlinx.coroutines.launch
 
 @Composable
@@ -100,7 +101,7 @@ fun AddPersonCard(
                 ActionRow {
                     Button(
                         onClick = {
-                            copied = runCatching {
+                            copied = attempt {
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                 clipboard.setPrimaryClip(ClipData.newPlainText("Temporary password", secret))
                             }.isSuccess
@@ -191,7 +192,7 @@ fun AddPersonCard(
                             busy = true
                             error = null
                             existingId = null
-                            runCatching { repository.createAccount(body) }
+                            attempt { repository.createAccount(body) }
                                 .onSuccess { created ->
                                     done = addPersonDoneLine(
                                         created.name.ifBlank { body.name },

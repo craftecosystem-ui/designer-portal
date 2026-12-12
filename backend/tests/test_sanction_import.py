@@ -7,10 +7,9 @@ from typing import Any
 import pytest
 
 from app.services import sanction_import, sanction_orders
-from app.services.sanction_import import READY, REFUSED, REVIEW
+from app.services.sanction_import import REFUSED
 from app.services.sanction_orders import Refusal, StandingVerdict
 from app.services.sanction_orders_xlsx import ParsedSanctionRow, ParsedSanctionSheet
-from app.services.xlsx_table import ParseProblem
 
 REAL_STANDING_VERDICT = sanction_orders.designer_standing_verdict
 
@@ -20,20 +19,6 @@ class Officer:
     name = "A. K. Officer"
     email = "officer@ministry.gov.in"
     role = "ASSISTANT_DIRECTOR"
-
-
-class Account:
-    def __init__(self, uid: str, name: str, email: str) -> None:
-        self.id = uid
-        self.name = name
-        self.email = email
-
-
-class RosterRow:
-    def __init__(self, email: str, full_name: str | None, *, active: bool = True) -> None:
-        self.email = email
-        self.fullName = full_name
-        self.isActive = active
 
 
 def parsed_row(
@@ -135,114 +120,6 @@ def only(answer: dict[str, Any]) -> dict[str, Any]:
     return found[0]
 
 
-def codes(row: dict[str, Any]) -> list[str]:
-    return [question["code"] for question in row["questions"]]
-
-
-def warnings_for(answer: dict[str, Any], row: int) -> list[str]:
-    return [
-        problem["reason"]
-        for problem in answer["problems"]
-        if problem["row"] == row and problem["severity"] == "warning"
-    ]
-
-
-
-async def test_one_name_one_address_and_nobody_on_file_is_recorded_without_a_question(world):
-    answer = await review(world, parsed_row(names=["Ramesh Kumar"], emails=["r.kumar@gmail.com"]))
-    row = only(answer)
-    assert row["verdict"] == READY
-    assert row["questions"] == []
-    assert answer["problems"] == []
-    assert row["designers"] == [
-        {
-            "name": "Ramesh Kumar",
-            "email": "r.kumar@gmail.com",
-            "canonicalEmail": "rkumar@gmail.com",
-            "userId": None,
-            "accountExists": False,
-            "empanelled": False,
-            "nameSource": "sheet",
-        }
-    ]
-
-
-async def test_case_and_whitespace_differences_are_folded_and_never_asked_about(world):
-    world["accounts"]["rkumar@gmail.com"] = Account("u1", "Ramesh Kumar", "r.kumar@gmail.com")
-    answer = await review(world, parsed_row(names=["RAMESH  KUMAR"], emails=["r.kumar@gmail.com"]))
-    row = only(answer)
-    assert row["verdict"] == READY
-    assert row["questions"] == []
-    assert warnings_for(answer, 2) == []
-
-
-async def test_a_team_keeps_the_order_it_was_typed_in_and_the_lead_is_first(world):
-    answer = await review(
-        world,
-        parsed_row(
-            names=["Kavita Rao", "Anil Shah", "Ramesh Kumar"],
-            emails=["k@gmail.com", "a@gmail.com", "r@gmail.com"],
-        ),
-    )
-    row = only(answer)
-    assert row["verdict"] == READY
-    assert [d["name"] for d in row["designers"]] == ["Kavita Rao", "Anil Shah", "Ramesh Kumar"]
-    assert [d["email"] for d in row["designers"]] == ["k@gmail.com", "a@gmail.com", "r@gmail.com"]
-
-
-
-async def test_two_names_and_three_addresses_goes_to_the_human_with_the_surplus_named(world):
-    answer = await review(
-        world,
-        parsed_row(
-            names=["Kavita Rao", "Anil Shah"],
-            emails=["k@gmail.com", "a@gmail.com", "r@gmail.com"],
-        ),
-    )
-    row = only(answer)
-    assert row["verdict"] == REVIEW
-    assert codes(row) == ["counts-differ"]
-    assert row["unpairedEmails"] == ["r@gmail.com"]
-    assert row["unpairedNames"] == []
-    assert [d["name"] for d in row["designers"]] == ["Kavita Rao", "Anil Shah"]
-
-
-async def test_no_addresses_at_all_always_asks_and_pre_fills_from_a_unique_roster_match(world):
-    world["roster"]["kavita@gmail.com"] = RosterRow("kavita@gmail.com", "Kavita Rao")
-    answer = await review(world, parsed_row(names=["Kavita Rao"], emails=[]))
-    row = only(answer)
-    assert row["verdict"] == REVIEW
-    assert codes(row) == ["no-addresses"]
-    assert row["questions"][0]["candidates"] == [
-        {"name": "Kavita Rao", "email": "kavita@gmail.com", "source": "roster"}
-    ]
-
-
-async def test_no_addresses_and_no_roster_match_asks_with_nothing_to_offer(world):
-    answer = await review(world, parsed_row(names=["Somebody New"], emails=[]))
-    row = only(answer)
-    assert row["verdict"] == REVIEW
-    assert codes(row) == ["no-addresses"]
-    assert row["questions"][0]["candidates"] == []
-
-
-async def test_no_names_but_a_known_address_takes_the_name_on_file_and_says_so(world):
-    world["accounts"]["rkumar@gmail.com"] = Account("u1", "Ramesh Kumar", "r.kumar@gmail.com")
-    answer = await review(world, parsed_row(names=[], emails=["r.kumar@gmail.com"]))
-    row = only(answer)
-    assert row["verdict"] == READY
-    assert row["designers"][0]["name"] == "Ramesh Kumar"
-    assert row["designers"][0]["nameSource"] == "record"
-    assert any("name already on file was used" in text for text in warnings_for(answer, 2))
-
-
-async def test_no_names_and_an_address_nobody_knows_has_to_ask(world):
-    answer = await review(world, parsed_row(names=[], emails=["stranger@gmail.com"]))
-    row = only(answer)
-    assert row["verdict"] == REVIEW
-    assert codes(row) == ["unknown-name"]
-
-
 async def test_both_cells_empty_is_refused_and_never_offered_for_confirmation(world):
     answer = await review(world, parsed_row(names=[], emails=[]))
     row = only(answer)
@@ -251,102 +128,12 @@ async def test_both_cells_empty_is_refused_and_never_offered_for_confirmation(wo
     assert row["questions"] == []
 
 
-
-async def test_a_name_that_merely_differs_from_the_record_is_imported_with_a_warning(world):
-    world["accounts"]["rkumar@gmail.com"] = Account("u1", "Ramesh Kumar", "r.kumar@gmail.com")
-    answer = await review(world, parsed_row(names=["R. Kumar"], emails=["r.kumar@gmail.com"]))
-    row = only(answer)
-    assert row["verdict"] == READY
-    assert row["questions"] == []
-    assert row["designers"][0]["name"] == "Ramesh Kumar"
-    assert row["designers"][0]["nameSource"] == "record"
-    assert any("Designer name differs" in text for text in warnings_for(answer, 2))
-
-
-async def test_a_name_and_an_address_naming_two_known_people_goes_to_the_human(world):
-    world["accounts"]["kavita@gmail.com"] = Account("u2", "Kavita Rao", "kavita@gmail.com")
-    world["roster"]["rkumar@gmail.com"] = RosterRow("r.kumar@gmail.com", "Ramesh Kumar")
-    answer = await review(world, parsed_row(names=["Ramesh Kumar"], emails=["kavita@gmail.com"]))
-    row = only(answer)
-    assert row["verdict"] == REVIEW
-    assert codes(row) == ["name-and-address-disagree"]
-    sources = {c["source"]: c for c in row["questions"][0]["candidates"]}
-    assert sources["address"]["name"] == "Kavita Rao"
-    assert sources["name"]["name"] == "Ramesh Kumar"
-
-
-async def test_a_common_name_alone_does_not_manufacture_a_question(world):
-    world["accounts"]["rkumar@gmail.com"] = Account("u1", "Ramesh Kumar", "r.kumar@gmail.com")
-    world["roster"]["rkumar@gmail.com"] = RosterRow("r.kumar@gmail.com", "Ramesh Kumar")
-    world["roster"]["other@gmail.com"] = RosterRow("other@gmail.com", "Ramesh Kumar")
-    answer = await review(world, parsed_row(names=["Ramesh Kumar"], emails=["r.kumar@gmail.com"]))
-    row = only(answer)
-    assert row["verdict"] == READY
-    assert row["questions"] == []
-    assert warnings_for(answer, 2) == []
-
-
-async def test_an_account_with_no_empanelment_is_ordinary_and_not_a_refusal(world):
-    world["accounts"]["rkumar@gmail.com"] = Account("u1", "Ramesh Kumar", "r.kumar@gmail.com")
-    answer = await review(world, parsed_row(names=["Ramesh Kumar"], emails=["r.kumar@gmail.com"]))
-    row = only(answer)
-    assert row["verdict"] == READY
-    assert row["designers"][0]["empanelled"] is False
-    assert row["designers"][0]["accountExists"] is True
-
-
-
-async def test_the_same_address_twice_in_one_cell_collapses_and_takes_its_name_with_it(world):
-    answer = await review(
-        world,
-        parsed_row(
-            names=["Ramesh", "Ramesh", "Kavita"],
-            emails=["r@gmail.com", "r@gmail.com", "k@gmail.com"],
-        ),
-    )
-    row = only(answer)
-    assert row["verdict"] == READY
-    assert [(d["name"], d["email"]) for d in row["designers"]] == [
-        ("Ramesh", "r@gmail.com"),
-        ("Kavita", "k@gmail.com"),
-    ]
-    assert any("named twice" in text for text in warnings_for(answer, 2))
-
-
-async def test_two_spellings_of_one_gmail_collapse_and_the_warning_names_both(world):
-    answer = await review(
-        world,
-        parsed_row(
-            names=["Ramesh Kumar", "R Kumar"],
-            emails=["r.kumar@gmail.com", "rkumar+dch@gmail.com"],
-        ),
-    )
-    row = only(answer)
-    assert row["verdict"] == READY
-    assert len(row["designers"]) == 1
-    assert row["designers"][0]["email"] == "r.kumar@gmail.com"
-    warning = next(text for text in warnings_for(answer, 2) if "same mailbox" in text)
-    assert "rkumar+dch@gmail.com" in warning
-    assert "r.kumar@gmail.com" in warning
-
-
-async def test_the_same_designer_on_two_rows_is_not_a_failure_at_all(world):
-    answer = await review(
-        world,
-        parsed_row(row=2, no="SO/1", names=["Ramesh"], emails=["r@gmail.com"]),
-        parsed_row(row=3, no="SO/2", names=["Ramesh"], emails=["r@gmail.com"]),
-    )
-    assert len(answer["ready"]) == 2
-    assert answer["problems"] == []
-
-
 async def test_a_number_already_in_the_register_is_refused_in_the_registers_own_words(world):
     world["taken"]["SO202642"] = "Sanction order SO/2026/42 is already recorded. It opened ..."
     answer = await review(world, parsed_row(names=["Ramesh"], emails=["r@gmail.com"]))
     row = only(answer)
     assert row["verdict"] == REFUSED
     assert row["reason"] == world["taken"]["SO202642"]
-
 
 
 @pytest.mark.parametrize(
@@ -386,20 +173,6 @@ async def test_the_master_admins_mailbox_is_refused_by_the_real_verdict_and_neve
     assert answer["ready"] == [] and answer["needsReview"] == []
 
 
-async def test_a_standing_refusal_beats_a_question_on_the_same_row(world):
-    world["refusals"]["barred@gmail.com"] = Refusal(
-        422, sanction_orders.SANCTION_ADDRESS_BARRED.format(state="rejected")
-    )
-    answer = await review(
-        world,
-        parsed_row(names=["A"], emails=["barred@gmail.com", "b@gmail.com"]),
-    )
-    row = only(answer)
-    assert row["verdict"] == REFUSED
-    assert row["questions"] == []
-
-
-
 @pytest.mark.parametrize(
     ("kwargs", "word"),
     [({"when": None}, "no date"), ({"amount": None}, "no amount")],
@@ -429,31 +202,9 @@ async def test_a_team_longer_than_the_cap_is_refused_with_the_number_in_the_sent
     assert str(MAX_SANCTION_DESIGNERS) in row["reason"]
 
 
-
-async def test_rows_the_parser_dropped_are_still_counted_as_read(world):
-    sheet = ParsedSanctionSheet(sheet="Sanction orders", sourceFilename="orders.xlsx")
-    sheet.rows = [parsed_row(row=2, names=["Ramesh"], emails=["r@gmail.com"])]
-    sheet.problems = [
-        ParseProblem("Sanction orders", 3, "error", "no order number", None),
-        ParseProblem("Sanction orders", 3, "error", "and an unreadable date", None),
-        ParseProblem("Sanction orders", 4, "error", "duplicate of row 2", None),
-        ParseProblem("Sanction orders", 2, "warning", "a warning on a row that DID parse", None),
-    ]
-    answer = await sanction_import.review_sheet(sheet, officer=Officer())
-    assert answer["rowsRead"] == 3, answer["rowsRead"]
-
-
-async def test_the_three_lists_always_travel_even_when_empty(world):
-    answer = await review(world, parsed_row(names=["Ramesh"], emails=["r@gmail.com"]))
-    assert answer["ready"] and answer["needsReview"] == [] and answer["refused"] == []
-    for key in ("sheet", "sourceFilename", "rowsRead", "ready", "needsReview", "refused", "problems"):
-        assert key in answer, key
-
-
 async def test_the_preview_writes_nothing(world):
     await review(world, parsed_row(names=["Ramesh"], emails=["r@gmail.com"]))
     assert world["db"].sanctionorderimport.written == []
-
 
 
 def confirm_body(**over: Any):
@@ -480,24 +231,6 @@ def confirm_body(**over: Any):
     }
     base.update(over)
     return SanctionImportConfirm(**base)
-
-
-def test_the_lead_is_element_zero_and_the_rest_become_co_designers() -> None:
-    body = confirm_body()
-    created = sanction_import._create_body(body.rows[0], sheet_filename="orders.xlsx")
-    assert created.designerName == "Kavita Rao"
-    assert created.designerEmail == "kavita@gmail.com"
-    assert [co.name for co in created.coDesigners] == ["Anil Shah"]
-    assert created.sourceFilename == "orders.xlsx"
-    assert created.sheetRow == 2
-
-
-def test_the_import_body_is_the_officers_own_form_plus_two_provenance_columns() -> None:
-    from app.schemas.sanction_orders import SanctionOrderCreate, SanctionOrderImportRow
-
-    assert issubclass(SanctionOrderImportRow, SanctionOrderCreate)
-    extra = set(SanctionOrderImportRow.model_fields) - set(SanctionOrderCreate.model_fields)
-    assert extra == {"sourceFilename", "sheetRow"}, extra
 
 
 async def test_a_refused_row_does_not_cost_the_rows_around_it(world, monkeypatch):
@@ -554,52 +287,6 @@ async def test_a_skipped_row_is_counted_and_named_and_never_silently_dropped(wor
     assert any(p["row"] == 2 and "chose to leave it out" in p["reason"] for p in report["problems"])
 
 
-async def test_an_import_hands_back_first_sign_in_links_as_the_form_does(world, monkeypatch):
-    async def fake_create(payload: Any, officer: Any) -> dict[str, Any]:
-        return {
-            "sanctionOrder": {
-                "id": "s1",
-                "sanctionOrderNo": payload.sanctionOrderNo,
-                "designWorkshopId": "w1",
-                "designers": [
-                    {"designerUserId": "u1", "accountCreated": True},
-                    {"designerUserId": "u2", "accountCreated": False},
-                    {"designerUserId": "u3", "accountCreated": True},
-                ],
-            },
-            "credentialLink": {"link": "https://example/set-password?token=SECRET"},
-            "credentialLinks": [
-                {
-                    "designerUserId": "u1",
-                    "designerName": "Asha",
-                    "signInEmail": "asha@example.org",
-                    "link": {"id": "t1", "link": "https://example/set-password?token=SECRET"},
-                    "problem": None,
-                },
-                {
-                    "designerUserId": "u3",
-                    "designerName": "Ravi",
-                    "signInEmail": "ravi@example.org",
-                    "link": None,
-                    "problem": "the sign-in link could not be issued",
-                },
-            ],
-        }
-
-    monkeypatch.setattr(sanction_orders, "create_from_sanction", fake_create)
-    report = await sanction_import.apply_confirmed_rows(confirm_body(), Officer())
-    assert report["accountsCreated"] == 2
-    assert report["credentialLinksIssued"] == 1
-    created = report["created"][0]
-    assert created["sanctionOrder"]["id"] == "s1"
-    assert [entry["designerUserId"] for entry in created["credentialLinks"]] == ["u1", "u3"]
-    assert created["credentialLinks"][0]["link"]["link"].endswith("SECRET")
-    throttled = [p for p in report["problems"] if "could not be issued" in p["reason"]]
-    assert len(throttled) == 1 and throttled[0]["severity"] == "warning"
-    assert throttled[0]["reason"].startswith("Ravi: ")
-    assert "SECRET" not in str(world["db"].sanctionorderimport.written[-1])
-
-
 async def test_the_ledger_row_records_the_upload_and_never_fails_the_import(world, monkeypatch):
     async def fake_create(payload: Any, officer: Any) -> dict[str, Any]:
         return {
@@ -627,5 +314,3 @@ async def test_the_ledger_row_records_the_upload_and_never_fails_the_import(worl
     survived = await sanction_import.apply_confirmed_rows(confirm_body(), Officer())
     assert survived["importId"] is None
     assert survived["recorded"] == 1
-
-

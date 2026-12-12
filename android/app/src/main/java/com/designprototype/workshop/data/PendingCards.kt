@@ -19,7 +19,7 @@ fun substitutePendingCards(element: JsonElement, ids: Map<String, String>): Json
 }
 
 fun pendingCardsInPayload(payloadJson: String): Set<String> =
-    runCatching { pendingCardsIn(Json.parseToJsonElement(payloadJson)) }.getOrDefault(emptySet())
+    attempt { pendingCardsIn(Json.parseToJsonElement(payloadJson)) }.getOrDefault(emptySet())
 
 fun substitutePendingCardsInPayload(payloadJson: String, ids: Map<String, String>): String =
     substitutePendingCards(Json.parseToJsonElement(payloadJson), ids).toString()

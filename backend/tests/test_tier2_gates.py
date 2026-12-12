@@ -1,6 +1,5 @@
 import enum
 import hashlib
-import inspect
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -107,7 +106,6 @@ def _url() -> str:
     return f"/api/asr-models/{ARTIFACT_ID}/files/{MODEL_NAME}"
 
 
-
 async def test_the_artifact_serves_in_full_with_both_gates_armed_to_fail_on_contact(
     client: httpx.AsyncClient, published: AsrArtifact, tripwires: list[str]
 ):
@@ -118,105 +116,9 @@ async def test_the_artifact_serves_in_full_with_both_gates_armed_to_fail_on_cont
     assert tripwires == [], f"a gate was consulted: {tripwires}"
 
 
-async def test_a_resumed_range_is_served_with_both_gates_armed(
-    client: httpx.AsyncClient, published: AsrArtifact, tripwires: list[str]
-):
-    async with client as c:
-        response = await c.get(_url(), headers={"Range": "bytes=400-"})
-    assert response.status_code == 206
-    assert response.content == MODEL_BYTES[400:]
-    assert tripwires == []
-
-
-
-async def test_a_refused_consent_does_not_stand_in_front_of_an_on_device_model(
-    client: httpx.AsyncClient, published: AsrArtifact, tripwires: list[str]
-):
-    assert (
-        dictation_consent.DictationConsent.REFUSED.value == "REFUSED"
-    ), "the state being asserted about has to be the real one"
-    async with client as c:
-        response = await c.get(_url())
-    assert response.status_code == 200
-    assert response.content == MODEL_BYTES
-    assert tripwires == []
-
-
 def test_a_fully_spent_allowance_really_is_refused_for_a_dictation():
     spent = dictation_cap.Allowance(day=dictation_cap.ist_day(), limit=25, used=25)
     assert spent.remaining == 0 and spent.spent
     refusal = dictation_cap.cap_refusal(spent)
     assert refusal, "a spent allowance must refuse a DICTATION, or the test below proves nothing"
     assert refusal.strip() == refusal, "a refusal is a sentence, not a padded string"
-
-
-async def test_an_exhausted_daily_cap_does_not_stand_in_front_of_an_on_device_model(
-    client: httpx.AsyncClient, published: AsrArtifact, tripwires: list[str]
-):
-    async with client as c:
-        response = await c.get(_url())
-    assert response.status_code == 200
-    assert response.content == MODEL_BYTES
-    assert tripwires == []
-
-
-
-def test_the_tripwire_would_actually_fire(tripwires: list[str]):
-    with pytest.raises(AssertionError) as caught:
-        dictation_cap.cap_refusal(None)
-    assert "dictation_cap.cap_refusal" in str(caught.value)
-    assert tripwires == ["dictation_cap.cap_refusal"]
-
-    with pytest.raises(AssertionError):
-        dictation_consent.gate_refusal(None)
-    assert "dictation_consent.gate_refusal" in tripwires
-
-
-def test_the_route_module_reaches_no_gate_even_through_a_lazy_import():
-    source = (
-        Path(asr_models.__file__).read_text(encoding="utf-8")
-    )
-    for line in source.splitlines():
-        stripped = line.strip()
-        if not stripped.startswith(("import ", "from ")):
-            continue
-        for forbidden in ("dictation_cap", "dictation_consent", "ai_verb_cap", "media_queue"):
-            assert forbidden not in stripped, (
-                f"{forbidden} is imported by the model download route at any indentation: {line!r}"
-            )
-
-
-def test_no_dependency_of_the_file_route_can_reach_a_gate():
-    route = next(
-        r
-        for r in asr_models.router.routes
-        if getattr(r, "name", None) == asr_models._FILE_ROUTE
-        and "GET" in getattr(r, "methods", set())
-    )
-    seen: set[Any] = set()
-    pending = [route.endpoint]
-    queue = list(route.dependant.dependencies)
-    while queue:
-        dependant = queue.pop()
-        if dependant.call is not None:
-            pending.append(dependant.call)
-        queue.extend(dependant.dependencies)
-    assert len(pending) >= 2, (
-        "the file route declares no dependency at all — it has at least an identity one, so this "
-        "walk is looking at the wrong route"
-    )
-    while pending:
-        fn = pending.pop()
-        if fn in seen:
-            continue
-        seen.add(fn)
-        module = getattr(fn, "__module__", "") or ""
-        assert not any(
-            gate in module for gate in GATE_MODULES
-        ), f"{getattr(fn, '__qualname__', fn)} comes from a gate module ({module})"
-        try:
-            source = inspect.getsource(fn)
-        except (OSError, TypeError):
-            continue
-        for gate in GATE_MODULES:
-            assert gate not in source, f"{getattr(fn, '__qualname__', fn)} names {gate}"

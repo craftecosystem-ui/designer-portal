@@ -799,10 +799,8 @@ Settled 2026-08-31, after an audit found the field lists below had drifted from 
 of their eight steps** while nothing anywhere would have said so.
 
 **The field lists are a checked register, not a summary.** Each step's *What the screen asks for*
-line must name every field the in-app Walkthrough's own register declares for that step;
-`backend/tests/test_walkthrough_fields_parity.py` asserts it on every backend run and names the
-missing field when it fails. That test already held the handset's copy to the web's, so the three
-copies of these lists are now one guarded set rather than two guarded and one loose.
+line must name every field the in-app Walkthrough's own register declares for that step. No test has asserted this since 2026-12-12, when the backend
+parity test was removed; the three copies are kept in step by hand.
 
 **Where prose is still allowed to summarise, it says so in one place.** Four entries are worded as
 sentences rather than as labels — the artisan's two-part location, and the three *per step* / *per
@@ -823,7 +821,7 @@ omits, fix `steps.ts` — do not delete the sentence here.**
 
 | Section | Checked against |
 |---|---|
-| The field list on each step | **Asserted** by `backend/tests/test_walkthrough_fields_parity.py` against `GuideStep.fields` in `frontend/components/guide/steps.ts`. To check the register itself against the product, read the form component: `frontend/components/forms/ArtisanForm.tsx`, `ProductForm.tsx`, `ToolForm.tsx`, `ProcessForm.tsx`, and the `workshops`, `crafts`, `questionnaire` and `media` pages. `grep -oP 'label="[^"]+"'` gives most of a form's labels in one command, **but not all of them, and that is how this drifted**: `WorkshopSelect`, `DesignWorkshopSelect`, `LocationFields`, `MediaCaptureField`, `StatusField`, `DateRangeField`, `MultiNoteField`, `DosDontsField`, `AadhaarField`, `PehchanFields` and `PhoneField` each render their own label from inside the component, so a grep over the form file alone reports the workshop form as having no *Notes* box when it has one. Grep for those component names too. |
+| The field list on each step | **Not asserted since 2026-12-12**; compare it by hand with `GuideStep.fields` in `frontend/components/guide/steps.ts`. To check the register itself against the product, read the form component: `frontend/components/forms/ArtisanForm.tsx`, `ProductForm.tsx`, `ToolForm.tsx`, `ProcessForm.tsx`, and the `workshops`, `crafts`, `questionnaire` and `media` pages. `grep -oP 'label="[^"]+"'` gives most of a form's labels in one command, **but not all of them, and that is how this drifted**: `WorkshopSelect`, `DesignWorkshopSelect`, `LocationFields`, `MediaCaptureField`, `StatusField`, `DateRangeField`, `MultiNoteField`, `DosDontsField`, `AadhaarField`, `PehchanFields` and `PhoneField` each render their own label from inside the component, so a grep over the form file alone reports the workshop form as having no *Notes* box when it has one. Grep for those component names too. |
 | Which fields are **required** | The same components' validation, and the Pydantic schemas in `backend/app/schemas/records.py`. A field marked *(required)* here that is optional there is the error to look for — it makes the guide stricter than the product, which reads as a bug to the researcher. |
 | The route in each **Screen:** heading | The `(protected)` route tree. `docs/tools/check-docs.mjs` does not check these (they are app routes, not files), so they are the most likely thing here to be stale after a page moves. |
 | The twenty-two-step order | `frontend/components/guide/steps.ts`, which is what `frontend/app/(protected)/guide/page.tsx` renders — the in-app Walkthrough. **These two must not diverge**, because a researcher may read either. Eleven record steps then eleven workshop steps, matching Steps A–K below one for one. **Asserted** by `guide-walkthrough-unit` (removed 2026-12-13), which compares the arc as an exact tail of the deck and holds one printed-guide route per arc id. It has diverged twice — 2026-08-19 to 2026-08-26 at nine steps, and 2026-08-29 to 2026-08-31 when `scan`, `design-workshop-questionnaires` and `design-workshop-inspection` were added to the app and not here. The second time the spec was green throughout, because it filtered the deck down to the ids it already knew before comparing; that is fixed. Renaming or adding a step is an edit to both files in one commit. |
@@ -842,10 +840,9 @@ researchers actually read, and this one is the version that gets printed and car
 documentation workflow.
 
 **Known unverified — narrowed 2026-08-31, and the narrowing matters.** This note used to say that
-web/Android parity was not mechanically checked at all. That is no longer true of the *walkthroughs*:
-`backend/tests/test_walkthrough_fields_parity.py` holds the handset's `WALKTHROUGH_FIELDS` to the
-web's `GuideStep.fields` word for word and in order, and now holds this document to the same
-register. It runs in the backend job, which is the only one with both trees on disk.
+web/Android parity was not mechanically checked at all. From then until 2026-12-12 it was not true of the *walkthroughs*: a backend test held the
+handset's `WALKTHROUGH_FIELDS` to the web's `GuideStep.fields` word for word. That test was removed
+in the test prune, so nothing checks the walkthroughs now either.
 
 What is **still** unchecked is the claim underneath: that the Android *forms* ask for the same things
 as the web forms. The guard compares three descriptions of the product to each other, not any of them

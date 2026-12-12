@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.FieldCircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
@@ -76,7 +77,7 @@ fun InspectionAwaitingSection(
         } catch (e: Exception) {
             loadError = e.inspectionFailure(DwInspectionAttempt.READ)
         }
-        notes = runCatching { repository.queuedInspectionNotes(appContext) }.getOrDefault(emptyList())
+        notes = attempt { repository.queuedInspectionNotes(appContext) }.getOrDefault(emptyList())
         loading = false
     }
 

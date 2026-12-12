@@ -19,9 +19,13 @@ DEFAULT_STT_PROVIDER_ORDER = ("elevenlabs", "deepgram", "whisper", "muse")
 LATE_STT_PROVIDERS = ("muse",)
 
 
+async def read_app_settings() -> Any | None:
+    return await db.appsetting.find_unique(where={"id": SINGLETON_ID})
+
+
 async def load_app_settings() -> Any | None:
     try:
-        return await db.appsetting.find_unique(where={"id": SINGLETON_ID})
+        return await read_app_settings()
     except Exception:  # noqa: BLE001 - settings must never break the request/worker path
         return None
 

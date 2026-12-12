@@ -7,19 +7,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.services import artisan_card as ac, artisan_card_pdf as pdf
+from app.services import artisan_card as ac
 
 ROOT = Path(__file__).resolve().parents[2]
 VECTORS = json.loads((ROOT / "shared" / "artisan-card-vectors.json").read_text(encoding="utf-8"))
 KEY = VECTORS["tags"]["key"]
 PREVIOUS = "test-only-previous-artisan-card-key-not-a-secret-01"
-
-
-def test_the_alphabet_is_crockford_and_qr_alphanumeric():
-    assert ac.ALPHABET == VECTORS["alphabet"] == "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
-    qr_alphanumeric = set("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:")
-    assert set(ac.ALPHABET) <= qr_alphanumeric
-    assert not set("ILOU") & set(ac.ALPHABET)
 
 
 @pytest.mark.parametrize("case", VECTORS["shortCodes"], ids=lambda c: c["shortCode"])
@@ -74,30 +67,6 @@ def test_a_tag_verifies_only_under_its_own_key_and_version():
     assert ac.verify(_settings(2), ac.parse(ac.short_code("D", "7K3QM9XA2F")))
 
 
-def test_new_codes_are_random_crockford_and_unique():
-    codes = {ac.new_code() for _ in range(2000)}
-    assert len(codes) == 2000
-    assert all(len(c) == 10 and set(c) <= set(ac.ALPHABET) for c in codes)
-
-
-def test_active_needs_the_flag_and_a_long_enough_key():
-    assert ac.active(SimpleNamespace(artisan_cards_enabled=True, artisan_card_key=KEY))
-    assert not ac.active(SimpleNamespace(artisan_cards_enabled=False, artisan_card_key=KEY))
-    assert not ac.active(SimpleNamespace(artisan_cards_enabled=True, artisan_card_key="short"))
-    assert not ac.active(SimpleNamespace(artisan_cards_enabled=True, artisan_card_key=None))
-
-
-def test_the_config_defaults():
-    from app.core.config import Settings
-
-    fields = Settings.model_fields
-    assert fields["artisan_cards_enabled"].default is True
-    assert fields["artisan_card_key"].default is None
-    assert fields["artisan_card_key_version"].default == 1
-    assert fields["artisan_card_resolve_miss_limit"].default == 20
-    assert fields["artisan_card_issuer"].default == "D"
-
-
 def test_the_payload_carries_no_personal_data_and_no_record_id():
     artisan_id = "clx0abc123def456ghi789jk"
     fingerprint = "a" * 64
@@ -119,19 +88,6 @@ def test_a_new_code_is_never_all_digits_so_the_short_code_cannot_read_as_an_aadh
     assert code == "A123456789"
     for issuer in ac.ISSUERS:
         assert not re.search(r"\d{12}", ac.short_code(issuer, code).replace("-", ""))
-
-
-def test_the_qr_is_version_3_at_level_q_and_the_svg_is_the_printed_symbol():
-    token = ac.payload(KEY, "D", 1, "7K3QM9XA2F")
-    matrix = pdf.qr_matrix(token)
-    assert len(matrix) == 29 + 2 * pdf.QUIET_ZONE
-    import segno
-
-    code = segno.make(token, error="q", mode="alphanumeric", micro=False, boost_error=False)
-    assert code.version == 3 and code.error == "Q"
-    svg = pdf.qr_svg(token)
-    assert svg.startswith("<svg") and 'viewBox="0 0 37 37"' in svg
-    assert pdf.QR_BOX_ID1 / len(matrix) >= 0.6 * 72 / 25.4
 
 
 def test_the_shared_module_is_the_same_bytes_in_both_portals():

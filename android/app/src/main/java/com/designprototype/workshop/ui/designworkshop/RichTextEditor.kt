@@ -70,6 +70,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.designprototype.workshop.data.FieldDto
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.report.Align
 import com.designprototype.workshop.report.BlockKind
 import com.designprototype.workshop.report.IMAGE_MAX_WIDTH_PCT
@@ -350,7 +351,7 @@ fun RichTextEditor(
         val target = pendingFocus ?: return@LaunchedEffect
         val requester = focusRequesters[target.block] ?: return@LaunchedEffect
         pendingFocus = null
-        val _ = runCatching { requester.requestFocus() }
+        val _ = attempt { requester.requestFocus() }
         fields[target.block]?.show(
             doc.blocks.getOrNull(target.block)?.toAnnotatedString() ?: AnnotatedString(""),
             target.offset,

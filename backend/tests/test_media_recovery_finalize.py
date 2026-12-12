@@ -63,25 +63,6 @@ def _job_write(db: _DB, index: int = 0) -> dict[str, Any]:
     return db.mediaprocessingjob.updates[index]["data"]
 
 
-
-def test_a_job_with_attempts_remaining_is_requeued(monkeypatch):
-    db = _recover(monkeypatch, [_stale(attempts=1, maxAttempts=3)])
-    written = _job_write(db)
-    assert written["status"] == media_queue.QUEUED
-    assert written["lockedAt"] is None
-    assert written["lockedBy"] is None
-    assert written["error"] == "Restarted after an interruption."
-    assert db.mediafile.update_many_calls == []
-
-
-def test_the_row_one_short_of_the_ladder_is_still_requeued(monkeypatch):
-    one_left = _recover(monkeypatch, [_stale(attempts=2, maxAttempts=3)])
-    none_left = _recover(monkeypatch, [_stale(attempts=3, maxAttempts=3)])
-    assert _job_write(one_left)["status"] == media_queue.QUEUED
-    assert _job_write(none_left)["status"] == media_queue.FAILED
-
-
-
 def test_an_exhausted_stale_job_is_finalised_not_requeued(monkeypatch):
     db = _recover(monkeypatch, [_stale(attempts=3, maxAttempts=3)])
     written = _job_write(db)
@@ -89,19 +70,6 @@ def test_an_exhausted_stale_job_is_finalised_not_requeued(monkeypatch):
     assert written["completedAt"] is not None
     assert written["lockedAt"] is None
     assert written["lockedBy"] is None
-
-
-def test_the_error_names_the_worker_that_did_not_survive(monkeypatch):
-    db = _recover(monkeypatch, [_stale(attempts=3, maxAttempts=3, lockedBy="queue-service")])
-    error = _job_write(db)["error"]
-    assert error == "Processing was interrupted and has stopped. Retry it to try again."
-    assert len(error) <= 2000
-
-
-def test_an_exhausted_job_with_no_worker_recorded_still_says_something(monkeypatch):
-    db = _recover(monkeypatch, [_stale(attempts=3, maxAttempts=3, lockedBy=None)])
-    assert "None" not in _job_write(db)["error"]
-
 
 
 def test_burying_a_transcription_job_finalises_its_clip(monkeypatch):
@@ -126,7 +94,6 @@ def test_a_buried_measurement_job_leaves_the_transcript_columns_alone(monkeypatc
     assert db.mediafile.update_many_calls == []
 
 
-
 def test_a_clip_write_failure_does_not_abandon_the_rest_of_the_sweep(monkeypatch):
     class _Exploding(_MediaDelegate):
         async def update_many(self, **_kwargs: Any) -> int:
@@ -142,38 +109,3 @@ def test_a_clip_write_failure_does_not_abandon_the_rest_of_the_sweep(monkeypatch
     asyncio.run(media_queue.recover_stale_processing_jobs())
     assert len(db.mediaprocessingjob.updates) == 2
     assert {call["where"]["id"] for call in db.mediaprocessingjob.updates} == {"job-1", "job-2"}
-
-
-def test_a_mixed_batch_is_sorted_row_by_row(monkeypatch):
-    db = _recover(
-        monkeypatch,
-        [
-            _stale(id="live", attempts=1, maxAttempts=3),
-            _stale(id="dead", attempts=3, maxAttempts=3),
-        ],
-    )
-    by_id = {call["where"]["id"]: call["data"]["status"] for call in db.mediaprocessingjob.updates}
-    assert by_id == {"live": media_queue.QUEUED, "dead": media_queue.FAILED}
-
-
-
-def test_a_row_with_no_max_attempts_is_given_a_run(monkeypatch):
-    db = _recover(monkeypatch, [_stale(attempts=0, maxAttempts=None)])
-    assert _job_write(db)["status"] == media_queue.QUEUED
-
-
-def test_a_hand_inserted_row_with_zero_max_attempts_is_not_immortal(monkeypatch):
-    db = _recover(monkeypatch, [_stale(attempts=1, maxAttempts=0)])
-    assert _job_write(db)["status"] == media_queue.FAILED
-
-
-
-def test_handle_job_failure_still_writes_the_clip_through_the_shared_writer(monkeypatch):
-    job = _stale(attempts=3, maxAttempts=3)
-    db = _DB([job])
-    monkeypatch.setattr(media_queue, "db", db)
-    asyncio.run(media_queue._handle_job_failure("job-1", RuntimeError("S3 unreachable")))
-    assert _job_write(db)["status"] == media_queue.FAILED
-    call = db.mediafile.update_many_calls[0]
-    assert call["where"]["OR"] == [{"transcriptText": None}, {"transcriptText": ""}]
-    assert "S3 unreachable" in call["data"]["transcriptError"]

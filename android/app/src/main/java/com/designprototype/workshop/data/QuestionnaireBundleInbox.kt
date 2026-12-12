@@ -52,10 +52,10 @@ object QuestionnaireBundleInbox {
     private fun read(context: Context): List<ReceivedQuestionnaire> {
         val file = indexFile(context)
         if (!file.isFile) return emptyList()
-        val text = runCatching { file.readText() }.getOrNull() ?: return emptyList()
+        val text = attempt { file.readText() }.getOrNull() ?: return emptyList()
         if (text.isBlank()) return emptyList()
-        return runCatching { json.decodeFromString<List<ReceivedQuestionnaire>>(text) }.getOrElse {
-            val _ = runCatching {
+        return attempt { json.decodeFromString<List<ReceivedQuestionnaire>>(text) }.getOrElse {
+            val _ = attempt {
                 file.renameTo(File(file.parentFile, "index.damaged-${System.currentTimeMillis()}.json"))
             }
             emptyList()
@@ -74,7 +74,7 @@ object QuestionnaireBundleInbox {
             }
             if (!temp.renameTo(target)) throw IOException("Unable to replace ${target.name}")
         } catch (e: Throwable) {
-            val _ = runCatching { temp.delete() }
+            val _ = attempt { temp.delete() }
             throw e
         }
     }
@@ -130,7 +130,7 @@ object QuestionnaireBundleInbox {
     suspend fun bytes(context: Context, row: ReceivedQuestionnaire): ByteArray? =
         withContext(Dispatchers.IO) {
             val file = File(row.localPath)
-            if (!file.isFile) null else runCatching { file.readBytes() }.getOrNull()
+            if (!file.isFile) null else attempt { file.readBytes() }.getOrNull()
         }
 
     suspend fun remove(context: Context, id: String): Boolean = withContext(Dispatchers.IO) {
@@ -140,7 +140,7 @@ object QuestionnaireBundleInbox {
             write(context, current.filterNot { it.id == id })
             row
         } ?: return@withContext false
-        val _ = runCatching { File(doomed.localPath).delete() }
+        val _ = attempt { File(doomed.localPath).delete() }
         true
     }
 }

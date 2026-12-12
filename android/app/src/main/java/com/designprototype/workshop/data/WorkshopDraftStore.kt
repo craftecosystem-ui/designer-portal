@@ -181,7 +181,7 @@ object WorkshopDraftStore {
         val file = File(dir, "draft.json")
         if (!file.exists()) return null
 
-        val text = runCatching { file.readText() }.getOrElse { error ->
+        val text = attempt { file.readText() }.getOrElse { error ->
             quarantine(file, workshopId, "could not be read")
             return null
         }
@@ -190,14 +190,14 @@ object WorkshopDraftStore {
             return null
         }
 
-        val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrElse { error ->
+        val root = attempt { json.parseToJsonElement(text).jsonObject }.getOrElse { error ->
             quarantine(file, workshopId, "could not be read")
             return null
         }
-        val onDiskVersion = runCatching { root["schemaVersion"]?.jsonPrimitive?.int }.getOrNull() ?: 0
+        val onDiskVersion = attempt { root["schemaVersion"]?.jsonPrimitive?.int }.getOrNull() ?: 0
         val migrated = migrate(root, onDiskVersion)
 
-        return runCatching { json.decodeFromJsonElement(WorkshopDraft.serializer(), migrated) }.getOrElse { error ->
+        return attempt { json.decodeFromJsonElement(WorkshopDraft.serializer(), migrated) }.getOrElse { error ->
             quarantine(file, workshopId, "could not be opened by this version of the app")
             null
         }
@@ -220,7 +220,7 @@ object WorkshopDraftStore {
 
     private fun quarantine(file: File, workshopId: String, reason: String) {
         val kept = File(file.parentFile, "draft.corrupt-${System.currentTimeMillis()}.json")
-        val moved = runCatching { file.renameTo(kept) }.getOrDefault(false)
+        val moved = attempt { file.renameTo(kept) }.getOrDefault(false)
         alert.set(
             if (moved) {
                 "A workshop draft $reason. Nothing has been deleted — a copy is kept with all media. Ask your admin before uninstalling."
@@ -234,7 +234,7 @@ object WorkshopDraftStore {
         File(target.parentFile, "draft.newer-v$onDiskVersion-${System.currentTimeMillis()}.json")
 
     private fun quarantineFutureDraft(file: File, workshopId: String, onDiskVersion: Int, kept: File): Boolean {
-        val moved = runCatching { file.renameTo(kept) }.getOrDefault(false)
+        val moved = attempt { file.renameTo(kept) }.getOrDefault(false)
         alert.set(
             if (moved) {
                 "A workshop draft is from a newer app version. Nothing has been deleted — it's kept; Install the newer version again to recover it."
@@ -279,13 +279,13 @@ object WorkshopDraftStore {
             }
             Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
         } catch (e: Throwable) {
-            val _ = runCatching { temp.delete() }
+            val _ = attempt { temp.delete() }
             throw e
         }
     }
 
     private fun signedInUserId(context: Context): String? =
-        runCatching { TokenStore(context).getUser()?.id }.getOrNull()?.takeIf { it.isNotBlank() }
+        attempt { TokenStore(context).getUser()?.id }.getOrNull()?.takeIf { it.isNotBlank() }
 
     suspend fun load(context: Context, workshopId: String): WorkshopDraft? =
         withContext(Dispatchers.IO) { mutex.withLock { readLocked(context, workshopId) } }
@@ -473,7 +473,7 @@ object WorkshopDraftStore {
                 }
             }
         } catch (e: Throwable) {
-            val _ = runCatching { target.delete() }
+            val _ = attempt { target.delete() }
             throw e
         }
 
@@ -506,14 +506,14 @@ object WorkshopDraftStore {
     }
 
     private fun DraftMedia.withImageMetadata(file: File): DraftMedia {
-        val bounds = runCatching {
+        val bounds = attempt {
             BitmapFactory.Options().also { options ->
                 options.inJustDecodeBounds = true
                 BitmapFactory.decodeFile(file.absolutePath, options)
             }
         }.getOrNull()
 
-        val exif = runCatching { ExifInterface(file.absolutePath) }.getOrNull()
+        val exif = attempt { ExifInterface(file.absolutePath) }.getOrNull()
         val orientation = exif?.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
             ?: ExifInterface.ORIENTATION_NORMAL
 
@@ -529,7 +529,7 @@ object WorkshopDraftStore {
             orientation == ExifInterface.ORIENTATION_TRANSVERSE
 
         val coordinates = FloatArray(2)
-        val hasLocation = exif?.let { runCatching { it.getLatLong(coordinates) }.getOrDefault(false) } ?: false
+        val hasLocation = exif?.let { attempt { it.getLatLong(coordinates) }.getOrDefault(false) } ?: false
 
         return copy(
             width = bounds?.outWidth?.takeIf { it > 0 } ?: 0,
@@ -581,7 +581,7 @@ object WorkshopDraftStore {
         withContext(Dispatchers.IO) {
             val path = detachedFileToDelete(removedPath, doomed.media) ?: return@withContext
             val file = mediaFile(context, workshopId, path)
-            if (file.isFile) { val _ = runCatching { file.delete() } }
+            if (file.isFile) { val _ = attempt { file.delete() } }
         }
     }
 
@@ -610,7 +610,7 @@ object WorkshopDraftStore {
                 val file = mediaFile(context, workshopId, descriptor)
                 if (!file.isFile) return@forEach
                 val length = file.length()
-                if (runCatching { file.delete() }.getOrDefault(false)) {
+                if (attempt { file.delete() }.getOrDefault(false)) {
                     released++
                     bytes += length
                 }
@@ -655,7 +655,7 @@ object WorkshopDraftStore {
     }
 
     internal fun displayName(context: Context, uri: Uri): String? {
-        val _ = runCatching {
+        val _ = attempt {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                 val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                 if (index >= 0 && cursor.moveToFirst()) return cursor.getString(index)

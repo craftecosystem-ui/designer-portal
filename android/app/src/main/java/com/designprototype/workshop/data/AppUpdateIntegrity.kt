@@ -10,6 +10,6 @@ internal fun dwApkSizeMismatch(expectedBytes: Long?, actualBytes: Long): Boolean
 
 internal fun dwRequireWholeApk(file: File, expectedBytes: Long?): File {
     if (!dwApkSizeMismatch(expectedBytes, file.length())) return file
-    val _ = runCatching { file.delete() }
+    val _ = attempt { file.delete() }
     throw IllegalStateException(DW_UPDATE_DOWNLOAD_RETRY_MESSAGE)
 }

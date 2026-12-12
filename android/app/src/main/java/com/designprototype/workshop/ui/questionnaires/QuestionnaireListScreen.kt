@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.questionnaires
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.AppToggle
 import android.net.Uri
 import androidx.compose.foundation.clickable
@@ -102,7 +103,7 @@ fun QuestionnaireListScreen(
         uploading = true
         uploadReport = null
         scope.launch {
-            runCatching { repository.uploadQuestionnaireWorkbook(appContext, uri) }
+            attempt { repository.uploadQuestionnaireWorkbook(appContext, uri) }
                 .onSuccess { result ->
                     uploadReport = result.report
                     reload++
@@ -122,7 +123,7 @@ fun QuestionnaireListScreen(
         if (search.isNotBlank()) delay(SEARCH_DEBOUNCE_MS)
         loading = true
         cachedNote = null
-        runCatching {
+        attempt {
             if (search.isBlank() && narrowed.isEmpty) {
                 var listing: com.designprototype.workshop.data.PagedListing<CustomQuestionnaireSummaryDto>? = null
                 val read = ReadCache.read(
@@ -145,7 +146,7 @@ fun QuestionnaireListScreen(
             }
         }.onSuccess {
             val waiting = if (search.isBlank() && narrowed.isEmpty) {
-                runCatching { repository.pendingQuestionnaires(appContext) }.getOrDefault(emptyList()).map { queued ->
+                attempt { repository.pendingQuestionnaires(appContext) }.getOrDefault(emptyList()).map { queued ->
                     CustomQuestionnaireSummaryDto(
                         id = queued.id,
                         title = queued.title,
@@ -199,7 +200,7 @@ fun QuestionnaireListScreen(
             downloadingProForma = true
             proFormaSavedTo = null
             scope.launch {
-                runCatching {
+                attempt {
                     repository.downloadQuestionnaireArtefact(
                         context = appContext,
                         artefact = DwQuestionnaireArtefact.PRO_FORMA,
@@ -497,7 +498,7 @@ private fun CreateQuestionnaireDialog(
                 onClick = {
                     busy = true
                     scope.launch {
-                        runCatching {
+                        attempt {
                             repository.createCustomQuestionnaireOrQueue(
                                 context = appContext,
                                 title = title,

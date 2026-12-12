@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.CalendarField
 import com.designprototype.workshop.ui.ActionRow
 import com.designprototype.workshop.ui.destructiveAction
@@ -917,7 +918,7 @@ private fun DateField(
 ) {
     val parsed = remember(value) {
         val text = DwValues.text(value)
-        if (text.isBlank()) null else runCatching { LocalDate.parse(text.take(10)) }.getOrNull()
+        if (text.isBlank()) null else attempt { LocalDate.parse(text.take(10)) }.getOrNull()
     }
     FieldCaption(field)
     CalendarField(

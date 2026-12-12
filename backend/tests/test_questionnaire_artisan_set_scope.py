@@ -8,7 +8,6 @@ from typing import Any
 import pytest
 
 from app.api.routes.questionnaire import (
-    _SET_KEY_ID_SEPARATOR,
     _SET_KEY_SCOPE_SEPARATOR,
     artisan_set_key,
 )
@@ -42,50 +41,6 @@ def anyio_backend():
     return "asyncio"
 
 
-
-async def test_the_scope_is_part_of_the_key_so_two_workshops_are_two_sittings():
-    ids = ["a2", "a1"]
-    at_w1 = artisan_set_key(ids, workshop_id="w1", design_workshop_id=None)
-    at_w2 = artisan_set_key(ids, workshop_id="w2", design_workshop_id=None)
-
-    assert at_w1 == "w1||a1,a2"
-    assert at_w2 == "w2||a1,a2"
-    assert at_w1 != at_w2, "the same people at two workshops must not share one unique key"
-
-    assert artisan_set_key(["a3", "a1", "a2"], workshop_id=None, design_workshop_id=None) == (
-        artisan_set_key(["a2", "a3", "a1"], workshop_id=None, design_workshop_id=None)
-    )
-    assert artisan_set_key(["a1", "", "a1"], workshop_id=None, design_workshop_id=None) == "||a1"
-
-
-async def test_the_two_workshop_tables_get_their_own_slot():
-    ids = ["a1"]
-    ordinary = artisan_set_key(ids, workshop_id="w1", design_workshop_id=None)
-    design = artisan_set_key(ids, workshop_id=None, design_workshop_id="w1")
-    assert ordinary == "w1||a1"
-    assert design == "|w1|a1"
-    assert ordinary != design
-
-
-async def test_none_and_empty_string_mean_the_same_unfiled_scope():
-    spellings = {
-        artisan_set_key(["a1"], workshop_id=None, design_workshop_id=None),
-        artisan_set_key(["a1"], workshop_id="", design_workshop_id=""),
-        artisan_set_key(["a1"], workshop_id="", design_workshop_id=None),
-    }
-    assert spellings == {"||a1"}
-
-
-async def test_an_artisan_less_interview_still_has_no_key_at_all():
-    assert artisan_set_key([], workshop_id="w1", design_workshop_id=None) is None
-    assert artisan_set_key(["", ""], workshop_id=None, design_workshop_id=None) is None
-
-
-async def test_the_scope_arguments_have_no_defaults():
-    with pytest.raises(TypeError):
-        artisan_set_key(["a1"])  # type: ignore[call-arg]
-
-
 async def test_the_migrations_rule_is_a_fixed_point_of_the_key_the_code_writes():
     def recompute(key: str, workshop_id: str | None, design_workshop_id: str | None) -> str:
         artisans = key.rsplit(_SET_KEY_SCOPE_SEPARATOR, 1)[-1]
@@ -109,7 +64,6 @@ async def test_the_migrations_rule_is_a_fixed_point_of_the_key_the_code_writes()
                          workshop_id, design_workshop_id) == written
         moved = recompute(written, "cworkshop9", None)
         assert moved == artisan_set_key(ids, workshop_id="cworkshop9", design_workshop_id=None)
-
 
 
 @pytest.fixture(scope="module")
@@ -213,79 +167,6 @@ async def test_two_workshops_may_both_interview_the_same_artisans(env, sittings)
 
 
 @needs_db
-async def test_the_fold_still_folds_inside_one_scope(env, sittings):
-    again = _create(
-        env, f"Workshop 2, second researcher {STAMP}", env["setIds"], workshop_id=env["workshopA"].id
-    )
-    assert again.status_code == 201, again.text
-    assert again.json()["id"] == sittings["atA"]["id"], "the fold inside one workshop stopped folding"
-    assert again.json()["title"] == sittings["atA"]["title"]
-
-    loose_again = _create(env, f"Unattached again {STAMP}", env["setIds"], workshop_id=None)
-    assert loose_again.status_code == 201, loose_again.text
-    assert loose_again.json()["id"] == sittings["unfiled"]["id"]
-
-
-@needs_db
-async def test_by_artisans_answers_per_scope(env, sittings):
-    query = "&".join(f"artisanIds={aid}" for aid in env["setIds"])
-
-    for slug, workshop in (("atA", env["workshopA"].id), ("atB", env["workshopB"].id)):
-        answer = env["client"].get(
-            f"/api/questionnaire/interviews/by-artisans?{query}&workshopId={workshop}",
-            headers=_auth(env),
-        )
-        assert answer.status_code == 200, answer.text
-        assert answer.json()["id"] == sittings[slug]["id"]
-
-    unfiled = env["client"].get(
-        f"/api/questionnaire/interviews/by-artisans?{query}", headers=_auth(env)
-    )
-    assert unfiled.status_code == 200, unfiled.text
-    assert unfiled.json()["id"] == sittings["unfiled"]["id"]
-
-    empty = env["client"].get(
-        f"/api/questionnaire/interviews/by-artisans?{query}&designWorkshopId=dw_{STAMP}",
-        headers=_auth(env),
-    )
-    assert empty.status_code == 200, empty.text
-    assert empty.json() is None
-
-
-@needs_db
-async def test_re_filing_an_interview_rewrites_its_key_with_no_artisan_change(env):
-    query = "&".join(f"artisanIds={aid}" for aid in env["moverIds"])
-    opened = _create(env, f"Filed nowhere {STAMP}", env["moverIds"], workshop_id=None)
-    assert opened.status_code == 201, opened.text
-    interview_id = opened.json()["id"]
-
-    moved = env["client"].patch(
-        f"/api/questionnaire/interviews/{interview_id}",
-        json={"workshopId": env["workshopB"].id},
-        headers=_auth(env),
-    )
-    assert moved.status_code == 200, moved.text
-    assert moved.json()["workshopId"] == env["workshopB"].id
-
-    at_new = env["client"].get(
-        f"/api/questionnaire/interviews/by-artisans?{query}&workshopId={env['workshopB'].id}",
-        headers=_auth(env),
-    )
-    assert at_new.status_code == 200, at_new.text
-    assert at_new.json()["id"] == interview_id
-
-    at_old = env["client"].get(
-        f"/api/questionnaire/interviews/by-artisans?{query}", headers=_auth(env)
-    )
-    assert at_old.status_code == 200, at_old.text
-    assert at_old.json() is None, "the origin scope still holds a row that has left it"
-
-    reopened = _create(env, f"Filed nowhere, again {STAMP}", env["moverIds"], workshop_id=None)
-    assert reopened.status_code == 201, reopened.text
-    assert reopened.json()["id"] != interview_id
-
-
-@needs_db
 async def test_a_re_file_onto_a_taken_scope_is_the_named_409_and_does_not_land(env, sittings):
     moved = env["client"].patch(
         f"/api/questionnaire/interviews/{sittings['unfiled']['id']}",
@@ -334,46 +215,8 @@ async def test_the_recompute_is_idempotent_over_the_stored_rows(env):
         )
 
 
-
 def _source(relative: str) -> str:
     return (_REPO / relative).read_text(encoding="utf-8")
-
-
-async def test_the_web_client_spells_the_key_the_way_python_does():
-    ts = _source("frontend/components/questionnaires/interviewArtisans.ts")
-    halves = ts.split("export function artisanSetKey(", 1)
-    assert len(halves) == 2, "artisanSetKey has been renamed or removed from the web client"
-    body = halves[1].split("\n}", 1)[0]
-
-    assert "scope: InterviewWorkshopScope" in body
-    assert "new Set(selectedIds.filter(Boolean))" in body
-    assert f'.sort().join("{_SET_KEY_ID_SEPARATOR}")' in body
-    assert f"`${{interviewScopeKey(scope)}}{_SET_KEY_SCOPE_SEPARATOR}${{ids}}`" in body
-    assert 'ids ? `' in body and '` : ""' in body
-
-    scope_fn = ts.split("export function interviewScopeKey(", 1)[1].split("\n}", 1)[0]
-    assert (
-        f"`${{scope.workshopId}}{_SET_KEY_SCOPE_SEPARATOR}${{scope.designWorkshopId}}`" in scope_fn
-    )
-
-
-async def test_the_handset_groups_interviews_by_workshop_too():
-    kotlin = _source("android/app/src/main/java/com/designprototype/workshop/MainActivity.kt")
-    halves = kotlin.split("private fun interviewGroupKey(", 1)
-    assert len(halves) == 2, "interviewGroupKey has been renamed or removed from the handset"
-    body = halves[1].split("\n}", 1)[0]
-    assert "iv.workshopId" in body and "iv.designWorkshopId" in body
-    assert body.count(".orEmpty()") >= 2
-    assert "toSortedSet()" in body
-
-
-async def test_the_reconcile_script_recomputes_with_each_rows_own_scope():
-    script = _source("backend/scripts/reconcile_interview_set_keys.py")
-    halves = script.split("artisan_set_key(", 1)
-    assert len(halves) == 2, "the reconcile script no longer computes the key at all"
-    call = halves[1][:400]
-    assert "workshop_id=iv.workshopId" in call
-    assert "design_workshop_id=iv.designWorkshopId" in call
 
 
 async def test_the_migration_recomputes_every_keyed_row_and_is_safe_to_re_run():

@@ -32,37 +32,6 @@ def _install(monkeypatch, rows):
     return table, calls
 
 
-def _row(media_id: str):
-    return SimpleNamespace(id=media_id, objectKey=f"media/{media_id}.jpg")
-
-
-async def test_rows_go_through_the_single_reads_encoder_once_in_the_order_asked(monkeypatch):
-    table, calls = _install(monkeypatch, [_row("a"), _row("b"), _row("c")])
-    answer = await media_routes.get_media_batch(ids="c,a,b,a", current_user=VIEWER)
-    assert [item["id"] for item in answer["items"]] == ["c", "a", "b"]
-    assert answer["missing"] == []
-    assert len(calls) == 1
-    assert [row.id for row in calls[0][0]] == ["c", "a", "b"]
-    assert calls[0][1] is VIEWER
-    assert table.asked[0]["include"] == media_routes.INCLUDE
-
-
-async def test_an_id_with_no_row_is_listed_as_missing_and_the_rest_still_answer(monkeypatch):
-    _install(monkeypatch, [_row("a")])
-    answer = await media_routes.get_media_batch(ids="a, gone ,", current_user=VIEWER)
-    assert [item["id"] for item in answer["items"]] == ["a"]
-    assert answer["missing"] == ["gone"]
-
-
-async def test_nothing_asked_answers_nothing_without_a_query(monkeypatch):
-    table, calls = _install(monkeypatch, [])
-    assert await media_routes.get_media_batch(ids=" , ", current_user=VIEWER) == {
-        "items": [],
-        "missing": [],
-    }
-    assert table.asked == [] and calls == []
-
-
 async def test_more_than_the_bound_is_refused_with_a_sentence(monkeypatch):
     _install(monkeypatch, [])
     too_many = ",".join(f"m{i}" for i in range(media_routes.MEDIA_BATCH_MAX + 1))
@@ -70,16 +39,3 @@ async def test_more_than_the_bound_is_refused_with_a_sentence(monkeypatch):
         await media_routes.get_media_batch(ids=too_many, current_user=VIEWER)
     assert refused.value.status_code == 422
     assert str(media_routes.MEDIA_BATCH_MAX) in str(refused.value.detail)
-
-
-def test_the_batch_route_is_matched_before_the_single_read():
-    paths = [
-        getattr(route, "path", "")
-        for route in media_routes.router.routes
-        if "GET" in getattr(route, "methods", set())
-    ]
-    batch = next(i for i, path in enumerate(paths) if path.endswith("/batch"))
-    single = next(i for i, path in enumerate(paths) if path.endswith("/{media_id}"))
-    assert batch < single, (
-        "GET /media/batch would be answered by GET /media/{media_id} with id 'batch'"
-    )

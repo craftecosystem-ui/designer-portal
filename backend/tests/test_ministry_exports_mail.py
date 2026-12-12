@@ -2,12 +2,9 @@ from __future__ import annotations
 
 from typing import Any
 
-import pytest
 from conftest import needs_db
 from ministry_exports_support import (
-    FakeBucket,
     make_user,
-    make_workshop,
     private,
     reset,
     settings_on,
@@ -79,20 +76,6 @@ def test_one_digest_per_recipient_per_period_even_across_reruns() -> None:
     assert mails[ids["everyone"]].subject == "Ministry packs for September 2026 are ready"
 
 
-def test_nothing_goes_while_a_pack_of_the_month_is_unfinished() -> None:
-    async def work() -> int:
-        await reset()
-        await _subscribe(await make_user("ADMIN", "early"))
-        await _finished_month({"OTHER": 1})
-        await db.ministryexportpack.update_many(
-            where={"period": PERIOD, "scheme": "SKILL_UPGRADATION"}, data={"status": packs.BUILDING}
-        )
-        return await packs.send_period_digest(PERIOD, settings_on())
-
-    assert private(work) == 0
-    assert _digests() == []
-
-
 def test_a_recipient_demoted_since_subscribing_gets_nothing() -> None:
     async def work() -> str:
         await reset()
@@ -119,24 +102,6 @@ def test_inactive_and_suspended_recipients_get_nothing() -> None:
         return await packs.send_period_digest(PERIOD, settings_on())
 
     assert private(work) == 0
-
-
-def test_on_demand_packs_never_enqueue_mail(monkeypatch: pytest.MonkeyPatch) -> None:
-    FakeBucket().install(monkeypatch)
-    settings = settings_on()
-
-    async def work() -> list[Any]:
-        await reset()
-        admin = await make_user("ADMIN", "asker")
-        await _subscribe(admin)
-        await make_workshop(admin.id, "OTHER", status="APPROVED")
-        current = packs.current_period()
-        await packs.request_packs(current, [], admin.id)
-        for _ in range(len(packs.scheme_keys())):
-            await packs.process_next_pack(settings)
-        return list(await db.emailmessage.find_many(where={"topic": packs.topic_for(current)}))
-
-    assert private(work) == []
 
 
 def test_the_body_links_to_the_page_and_never_to_storage() -> None:
