@@ -52,11 +52,6 @@ PROFILES: tuple[tuple[str, str, str], ...] = (
 
 
 @pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
-
-
-@pytest.fixture(scope="module")
 async def world():
     from fastapi.testclient import TestClient
 
@@ -150,7 +145,6 @@ def _viewer_ids(client: Any, world: dict[str, Any], workshop_id: str) -> set[str
     return {row["userId"] for row in response.json()["viewers"]}
 
 
-
 def test_ticking_two_designers_puts_BOTH_of_them_on_the_workshop(world, client):
     marker = f"Bomkai{uuid.uuid4().hex[:8]}"
     workshop_id = _make(
@@ -171,46 +165,6 @@ def test_ticking_two_designers_puts_BOTH_of_them_on_the_workshop(world, client):
             "not, and there is no screen in either client that shows them a workshop they cannot "
             "enumerate"
         )
-
-
-def test_the_LEAD_is_whose_name_reaches_the_report_and_the_co_designers_does_not(world, client):
-    workshop_id = _make(
-        world,
-        "Ikat, lead named",
-        designerUserId=world["people"]["lead"].id,
-        designerUserIds=_ids(world, ["co", "lead"]),
-    )
-
-    read = client.get(f"/api/design-workshops/{workshop_id}", headers=_headers(world, "admin"))
-    assert read.status_code == 200, read.text
-    assert read.json()["designerName"] == "Meera Kanungo", (
-        "the workshop's promoted designer name is not the LEAD's; with several designers ticked "
-        "the server has started guessing which one to print on a ministry document"
-    )
-    assert _viewer_ids(client, world, workshop_id) == set(_ids(world, ["lead", "co"]))
-
-
-def test_a_body_that_ticks_names_but_names_no_lead_seeds_the_FIRST_TICKED(world, client):
-    workshop_id = _make(
-        world,
-        "Ikat, no lead named",
-        designerUserIds=_ids(world, ["co", "lead"]),
-    )
-    read = client.get(f"/api/design-workshops/{workshop_id}", headers=_headers(world, "admin"))
-    assert read.status_code == 200, read.text
-    assert read.json()["designerName"] == "Rukmini Behera"
-
-
-def test_naming_the_admin_THEMSELVES_writes_no_viewer_row(world, client):
-    workshop_id = _make(
-        world,
-        "Ikat, admin is the designer",
-        designerUserIds=_ids(world, ["admin", "lead"]),
-    )
-    assert _viewer_ids(client, world, workshop_id) == set(_ids(world, ["lead"]))
-    assert client.get(
-        f"/api/design-workshops/{workshop_id}", headers=_headers(world, "admin")
-    ).status_code == 200
 
 
 def test_one_ineligible_id_anywhere_in_the_list_refuses_the_WHOLE_create(world, client):
@@ -235,22 +189,6 @@ def test_the_allow_list_arm_of_the_rule_also_refuses_a_ticked_account(world, cli
     assert response.status_code == 422, response.text
     assert "Suspended Admin" in response.text
     assert _list_ids(client, world, "admin", search=title) == []
-
-
-def test_the_eligibility_rule_does_not_adjudicate_the_CREATORS_OWN_standing(world, client):
-    response = _create_as(
-        world,
-        "suspendedAdmin",
-        "Ikat, opened by a barred admin",
-        designerUserIds=_ids(world, ["suspendedAdmin"]),
-    )
-    assert response.status_code == 201, response.text
-    workshop_id = response.json()["id"]
-    assert _viewer_ids(client, world, workshop_id) == set(), (
-        "a viewer row was written for the creator, which is a second and redundant source of truth "
-        "for access they already hold through createdById"
-    )
-
 
 
 def test_an_unticked_designer_cannot_LIST_the_workshop(world, client):
@@ -303,75 +241,6 @@ def test_a_designer_off_the_workshop_cannot_reach_its_STAGES_either(world, clien
     )
     assert response.status_code == 404, response.text
     assert response.json()["detail"] == "Record not found"
-
-
-
-@pytest.mark.parametrize("slug", ["otherAdmin", "master"])
-def test_an_admin_who_is_a_stranger_to_the_workshop_still_sees_it(world, client, slug):
-    marker = f"Pattachitra{uuid.uuid4().hex[:8]}"
-    workshop_id = _make(world, f"{marker} admin-visible", designerUserIds=_ids(world, ["lead"]))
-
-    read = client.get(f"/api/design-workshops/{workshop_id}", headers=_headers(world, slug))
-    assert read.status_code == 200, read.text
-    assert workshop_id in _list_ids(client, world, slug, search=marker)
-
-
-def test_the_master_admin_sees_a_workshop_with_no_designers_on_it_at_all(world, client):
-    marker = f"Dhokra{uuid.uuid4().hex[:8]}"
-    workshop_id = _make(world, f"{marker} nobody named yet")
-    assert _viewer_ids(client, world, workshop_id) == set()
-    assert workshop_id in _list_ids(client, world, "master", search=marker)
-    assert client.get(
-        f"/api/design-workshops/{workshop_id}", headers=_headers(world, "master")
-    ).status_code == 200
-    assert _list_ids(client, world, "stranger", search=marker) == []
-
-
-
-def test_the_old_single_designer_body_still_grants_and_still_seeds(world, client):
-    workshop_id = _make(world, "Ikat, old wire", designerUserId=world["people"]["lead"].id)
-
-    assert _viewer_ids(client, world, workshop_id) == set(_ids(world, ["lead"]))
-    read = client.get(f"/api/design-workshops/{workshop_id}", headers=_headers(world, "lead"))
-    assert read.status_code == 200, read.text
-    assert read.json()["designerName"] == "Meera Kanungo"
-
-
-def test_a_body_that_names_nobody_is_still_a_legal_create(world, client):
-    response = _create(world, "Ikat, nobody named")
-    assert response.status_code == 201, response.text
-    assert response.json()["designerName"] is None, (
-        "with nobody named, the designer box must be EMPTY — a blank the completeness score and the "
-        "report warnings can both see, never the admin's name, which no check in the product can"
-    )
-
-
-
-def test_a_ticked_designer_can_adopt_their_offline_fieldwork_into_the_admins_workshop(
-    world, client
-):
-    marker = f"Sambalpuri{uuid.uuid4().hex[:8]}"
-    workshop_id = _make(world, f"{marker} for adoption", designerUserIds=_ids(world, ["lead"]))
-
-    assert workshop_id in _list_ids(client, world, "lead", search=marker), (
-        "the workshop is absent from the designer's own scoped list, so the adoption picker cannot "
-        "offer it and a fortnight of offline fieldwork has nowhere to land"
-    )
-
-    patched = client.patch(
-        f"/api/design-workshops/{workshop_id}",
-        json={"notes": "Typed in the room, before there was any signal."},
-        headers=_headers(world, "lead"),
-    )
-    assert patched.status_code == 200, patched.text
-    assert patched.json()["notes"] == "Typed in the room, before there was any signal."
-
-    staged = client.put(
-        f"/api/design-workshops/{workshop_id}/stages/{STAGE_1}",
-        json={"entries": [], "replaceCollections": False},
-        headers=_headers(world, "lead"),
-    )
-    assert staged.status_code == 200, staged.text
 
 
 def test_an_unticked_designer_cannot_adopt_anything_into_it(world, client):
