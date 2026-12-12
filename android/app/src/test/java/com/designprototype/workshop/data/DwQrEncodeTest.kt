@@ -4,99 +4,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * [DwQrEncode] against the two things a hand-written QR encoder has to agree with, PINNED BY VALUE.
- *
- * WHY A GOLDEN AND NOT A LIST OF PROPERTIES. Every property this module has — "the finders are in
- * three corners", "the matrix is square", "a long string is refused" — is one an encoder can satisfy
- * while producing a symbol that scans to nothing, or scans to the right thing only in a browser. The
- * bar is byte-for-byte identity with the web, because a designer prints a sheet of artisan cards from
- * a laptop in the morning and a replacement tag from a handset in the courtyard that afternoon, and
- * the two cards carry the same record. So this file recomputes fixed vectors and DIFFS them.
- *
- * THERE ARE TWO SOURCES, AND THEY ARE DIFFERENT KINDS OF EVIDENCE:
- *
- *  1. `REFERENCE_CASES.masks` is every module of all eight masks of ten symbols, produced by
- *     `reportlab.graphics.barcode.qrencoder`. That is a SECOND IMPLEMENTATION, in a third language,
- *     by different people, from the same ISO 18004. It is what makes this a check and not a
- *     restatement: a misread of the mode header, the character count, the padding, the
- *     Reed-Solomon, the block interleaving, the function patterns, the data placement, the mask
- *     patterns or the format information moves modules here and shows up as a diff.
- *
- *     SEVEN OF THE TEN ARE `frontend/e2e/fixtures/qr-reference.json` VERBATIM — every line can be
- *     grepped for in that file unchanged, and `frontend/e2e/workshop-codes.spec.ts` asserts the
- *     same strings against the TypeScript, so all three implementations are pinned to one document.
- *     The other three (5-Q, 5-H and 6-H) are the same oracle run over three more cases, because the
- *     seven leave a hole this port could have fallen straight into: 5-Q and 5-H are the ONLY rows
- *     in this app's range whose codewords are cut into blocks of two different sizes — where a
- *     naive interleaver drops or repeats a codeword — and no case in the fixture has more than two
- *     blocks, so four-block interleaving (6-H) went unexercised as well.
- *
- *  2. Everything else — the penalty scores, the mask [DwQrEncode.encode] settles on, the refusal
- *     sentences, the SVG paths — is the WEB'S OWN ANSWER, read out of `frontend/lib/qrEncode.ts` by
- *     running it. reportlab cannot supply these: `qr_oracle.py` deliberately dumps all eight masks
- *     and pins none of them as the winner, because reportlab's penalty scorer departs from the
- *     standard in two places (its vertical rule-3 pass compares a tuple against a list and so never
- *     fires, and it looks only for the dark-first finder-lookalike). Mask SELECTION is therefore the
- *     one part of the encoder with no independent oracle, and it is the part that decides which of
- *     eight legal symbols gets printed — so it is pinned against the browser directly, score by
- *     score rather than only by which score won. Two compensating errors in different penalty rules
- *     can agree on an argmin; they cannot agree on fifty-six scores.
- *
- * WHEN THIS FILE AND THE WEB DISAGREE, THE WEB IS RIGHT and this port is broken. Regenerating a
- * golden here until it matches the Kotlin would be regenerating the cards already glued to prototypes
- * in a workshop.
- *
- * THE GOLDEN IS ITSELF TESTED, by breaking each guard in the module in turn — in a copy of the
- * TypeScript, so the mutation is measured against the same frozen numbers this file holds — and
- * counting what moves. A guard nothing can break is a guard nobody can trust, and two of these
- * findings changed what is in this file:
- *
- *  * Scoring only the dark-first finder-lookalike in rule 3, which is reportlab's own departure from
- *    the standard: 59 of the 80 penalty scores move and 21 of the 58 chosen symbols do.
- *  * Interleaving only as far as group 1's length, which drops group 2's last codeword: 16 of the 80
- *    matrices move — and all 16 are the 5-Q and 5-H cases. The seven-case fixture on its own catches
- *    NOTHING here, which is why the three extra cases were generated.
- *  * `<=` instead of `<` when a mask ties the best score: 1 of the 58 chosen symbols moves. Masks do
- *    tie — the closest gap between the best two, over 12,000 generated payloads, was zero.
- *  * Integer division in rule 4, the trap this port was most likely to fall into, moves NOTHING in
- *    this table: the two spellings differ on about one mask in ninety-six thousand and never changed
- *    a winner in that sample. It is said here plainly so no reader assumes the golden covers it; the
- *    argument for the `.0` lives in [DwQrEncode.penalty], where it is made.
- *  * Zeroing the remainder-bit table moves nothing either, and for a reason worth writing down: a
- *    remainder bit is left light by the placement whether it is written or skipped, and the mask
- *    inverts it identically afterwards. The constant records the standard's intent; the data
- *    placement already satisfies it.
- *
- * THE CASES ARE CHOSEN FOR WHERE AN ENCODER GOES WRONG, not for coverage of the happy path:
- *
- *  * `HELLO WORLD` at 1-Q is the standard's own worked example, so a total misreading of the mode
- *    encoding shows up in the one string every QR reference in print agrees about.
- *  * 5-Q and 5-H are the two-block-size rows and 6-H is four equal blocks, for the reason above;
- *    6-L is the largest symbol this app will draw.
- *  * `CHOSEN` holds BOTH SIDES of all twenty version boundaries — a string of exactly
- *    `capacity(v, level)` characters and one of `capacity(v - 1, level) + 1` — so an off-by-one in
- *    [DwQrEncode.capacity] cannot pass as "fits", in either direction, at any level.
- *  * A no-break space and an astral emoji, because the alphanumeric test walks UTF-16 code units
- *    here and code points in the browser, and the two agree only by a property of this alphabet.
- */
 class DwQrEncodeTest {
 
-    /** `matrix[row][column]` rendered the way `qr-reference.json` renders it, so the two compare directly. */
     private fun render(matrix: Array<BooleanArray>): String =
         matrix.joinToString("/") { row -> row.joinToString("") { if (it) "1" else "0" } }
 
-    /* ────────────────────────────────────────────────────────────────────────
-     * The symbol, module by module
-     * ──────────────────────────────────────────────────────────────────────── */
-
-    /**
-     * Every module of every mask of every case, against reportlab.
-     *
-     * All mismatches are collected before failing. "Mask 5 of case 3 differs" is a finding somebody
-     * can act on; a stop at the first difference hides whether one rule is wrong or the whole
-     * codeword stream is, which is the difference between an afternoon and a week.
-     */
     @Test
     fun `every module of every mask matches an independent encoder`() {
         assertTrue("the reference fixture did not load", REFERENCE_CASES.size > 3)
@@ -113,7 +25,6 @@ class DwQrEncodeTest {
         assertEquals(emptyList<String>(), mismatches)
     }
 
-    /** Where two rendered matrices part company, as a row and column a reader can go and look at. */
     private fun firstDifference(mine: String, theirs: String): String {
         if (mine.length != theirs.length) return " (${mine.length} characters against ${theirs.length})"
         val at = mine.indices.firstOrNull { mine[it] != theirs[it] } ?: return ""
@@ -125,19 +36,6 @@ class DwQrEncodeTest {
     private fun abbreviate(text: String): String =
         if (text.length <= 40) text else text.take(20) + "…(${text.length})"
 
-    /* ────────────────────────────────────────────────────────────────────────
-     * Refusals
-     * ──────────────────────────────────────────────────────────────────────── */
-
-    /**
-     * A string the encoder cannot carry is refused, never truncated — with the browser's sentence.
-     *
-     * A truncated identifier scans cleanly and resolves to the wrong record or to none, silently, and
-     * that single failure is why this whole feature exists. The MESSAGE is pinned as well as the
-     * reason because a designer holding a card that will not print is told this sentence, and being
-     * told two different sentences by the laptop and the handset about one code reads as two
-     * different faults.
-     */
     @Test
     fun `a string the encoder cannot carry is refused, never truncated`() {
         val mismatches = ArrayList<String>()
@@ -154,18 +52,6 @@ class DwQrEncodeTest {
         assertEquals(emptyList<String>(), mismatches)
     }
 
-    /* ────────────────────────────────────────────────────────────────────────
-     * The SVG path
-     * ──────────────────────────────────────────────────────────────────────── */
-
-    /**
-     * The path replayed back into a grid and compared with the matrix it came from.
-     *
-     * A path that drew one module short, or one module offset, is invisible on screen and unreadable
-     * on paper. This is the web spec's own assertion, kept because it checks something the frozen
-     * string above cannot: that the string means what the matrix says, rather than that two
-     * implementations produce the same wrong string.
-     */
     @Test
     fun `the SVG path covers exactly the dark modules, offset by the quiet zone`() {
         val symbol = DwQrEncode.encode("DPW1:P:ABCDEFGH:0000", DwQrEccLevel.M)
@@ -180,8 +66,6 @@ class DwQrEncodeTest {
             for (offset in 0 until run) replay[row][column + offset] = true
             drawn += run
         }
-        // Nothing in the path that the regular expression above did not understand — a path with an
-        // unparsed command would compare equal here while drawing something else on paper.
         assertEquals("", command.replace(svg.path, ""))
         assertTrue("only $drawn modules drawn", drawn > 100)
 
@@ -197,25 +81,11 @@ class DwQrEncodeTest {
         }
     }
 
-    /* ────────────────────────────────────────────────────────────────────────
-     * The frozen vectors
-     *
-     * `masks` is `frontend/e2e/fixtures/qr-reference.json` verbatim — regenerate with
-     *
-     *     backend/.venv/Scripts/python.exe scripts/qr_oracle.py > frontend/e2e/fixtures/qr-reference.json
-     *
-     * and copy the strings across unchanged; any line here can be grepped for in that file. Every
-     * other number and string below is the browser's answer, read out of `frontend/lib/qrEncode.ts`
-     * by running it over these same inputs.
-     * ──────────────────────────────────────────────────────────────────────── */
-
     private class ReferenceCase(
         val text: String,
         val version: Int,
         val level: DwQrEccLevel,
-        /** All eight masks, from reportlab. */
         val masks: List<String>,
-        /** The four penalty rules summed, per mask, from the browser. */
         val scores: List<Int>,
     )
 
