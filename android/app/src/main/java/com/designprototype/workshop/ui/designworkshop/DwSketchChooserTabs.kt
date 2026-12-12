@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.Text
 import com.designprototype.workshop.ui.field
 
@@ -71,7 +72,7 @@ internal fun DwSketchChooserTabStrip(
     LaunchedEffect(selected, keyboardMove) {
         if (!keyboardMove) return@LaunchedEffect
         keyboardMove = false
-        val _ = runCatching { requesters[selected]?.requestFocus() }
+        val _ = attempt { requesters[selected]?.requestFocus() }
     }
 
     fun move(to: DwSketchChooserTab) {

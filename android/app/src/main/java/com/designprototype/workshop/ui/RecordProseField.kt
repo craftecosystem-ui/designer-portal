@@ -56,6 +56,7 @@ import com.designprototype.workshop.data.ConnectivityObserver
 import com.designprototype.workshop.data.DW_DICTATION_NOTHING_RECORDED
 import com.designprototype.workshop.data.DW_TIER1_CATALOGUE
 import com.designprototype.workshop.data.DwDictationRung
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.dwDictationLadder
 import com.designprototype.workshop.data.dwMayAsk
 import com.designprototype.workshop.data.dwModelWaitSentence
@@ -102,9 +103,9 @@ private object RecordSpeechServices {
 
     fun platformAvailable(context: Context): Boolean = cached ?: run {
         val answer =
-            runCatching { SpeechRecognizer.isRecognitionAvailable(context) }.getOrDefault(false) ||
+            attempt { SpeechRecognizer.isRecognitionAvailable(context) }.getOrDefault(false) ||
                 (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                    runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }
+                    attempt { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }
                         .getOrDefault(false))
         cached = answer
         answer
@@ -150,8 +151,8 @@ private fun RecordDictationButton(
         DW_DICTATION_LANGUAGES.firstOrNull { it.tag == chosen }?.label ?: chosen
 
     fun release() {
-        val _ = runCatching { recognizer?.stopListening() }
-        val _ = runCatching { recognizer?.destroy() }
+        val _ = attempt { recognizer?.stopListening() }
+        val _ = attempt { recognizer?.destroy() }
         recognizer = null
         pcm.stop()
         localJob?.cancel()
@@ -162,13 +163,13 @@ private fun RecordDictationButton(
 
     fun onDeviceAvailable(): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }.getOrDefault(false)
+            attempt { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }.getOrDefault(false)
 
     fun conditionsNow() = recordDictationConditions(
         languageLabel = labelOf(tag),
         packState = dwPackState(tag, packs.support),
         onDeviceEngine = onDeviceAvailable(),
-        networkRecogniser = runCatching { SpeechRecognizer.isRecognitionAvailable(context) }
+        networkRecogniser = attempt { SpeechRecognizer.isRecognitionAvailable(context) }
             .getOrDefault(false),
         online = ConnectivityObserver.isOnline(context),
         deviceRefusedLanguage = com.designprototype.workshop.data.DwDictationRun.engineHasRefused(tag),
@@ -195,7 +196,7 @@ private fun RecordDictationButton(
         onNetworkFailure: () -> Unit,
         onLanguageUnavailable: () -> Unit,
     ): SpeechRecognizer? {
-        val created = runCatching {
+        val created = attempt {
             if (onDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
             } else {
@@ -289,7 +290,7 @@ private fun RecordDictationButton(
         }
         recognizer = built
         state = RecordDictationState.WORKING
-        runCatching { built.startListening(intentFor()) }.onFailure {
+        attempt { built.startListening(intentFor()) }.onFailure {
             release()
             currentError("Couldn't start speech recognition.")
         }
@@ -378,8 +379,8 @@ private fun RecordDictationButton(
 
     DisposableEffect(Unit) {
         onDispose {
-            val _ = runCatching { recognizer?.cancel() }
-            val _ = runCatching { recognizer?.destroy() }
+            val _ = attempt { recognizer?.cancel() }
+            val _ = attempt { recognizer?.destroy() }
             localJob?.cancel()
             pcm.stop()
         }
@@ -391,7 +392,7 @@ private fun RecordDictationButton(
             onClick = {
                 when (state) {
                     RecordDictationState.LISTENING, RecordDictationState.WORKING -> {
-                        val _ = runCatching { recognizer?.stopListening() }
+                        val _ = attempt { recognizer?.stopListening() }
                     }
                     RecordDictationState.RECORDING_FOR_THIS_PHONE -> pcm.requestStop()
                     RecordDictationState.TRANSCRIBING_ON_THIS_PHONE -> Unit

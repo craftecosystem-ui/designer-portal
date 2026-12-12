@@ -52,6 +52,7 @@ import com.designprototype.workshop.data.AccessStatus
 import com.designprototype.workshop.data.UserDto
 import com.designprototype.workshop.data.WorkshopRepository
 import com.designprototype.workshop.data.apiErrorMessage
+import com.designprototype.workshop.data.attempt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -183,7 +184,7 @@ fun AccessRosterScreen(
         }
         busy = true
         scope.launch {
-            runCatching { block() }
+            attempt { block() }
                 .onSuccess { answer ->
                     onMessage(heldSentence(answer) ?: what)
                     reload++

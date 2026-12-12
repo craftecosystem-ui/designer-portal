@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.questionnaires
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.plural
 import com.designprototype.workshop.ui.ActionRow
 import androidx.compose.foundation.layout.Arrangement
@@ -94,7 +95,7 @@ fun QuestionnaireAnswerScreen(
         loading = true
         loadError = null
         cachedNotice = null
-        runCatching {
+        attempt {
             repository.customQuestionnaireCached(
                 context = appContext,
                 id = questionnaireId,
@@ -137,7 +138,7 @@ fun QuestionnaireAnswerScreen(
         while (cachedNotice != null) {
             delay(CACHED_COPY_RECHECK_MS)
             if (!repository.isOnline(appContext)) continue
-            val read = runCatching {
+            val read = attempt {
                 repository.customQuestionnaireCached(context = appContext, id = questionnaireId, includeRetired = false)
             }.getOrNull() ?: continue
             if (read.fromCache) continue
@@ -210,7 +211,7 @@ fun QuestionnaireAnswerScreen(
         }
         saving = true
         scope.launch {
-            runCatching { repository.saveCustomAnswers(questionnaireId, entryId, batch) }
+            attempt { repository.saveCustomAnswers(questionnaireId, entryId, batch) }
                 .onSuccess { result ->
                     val outcome = answerSaveOutcome(
                         result = result,
@@ -383,7 +384,7 @@ fun QuestionnaireAnswerScreen(
             onDismiss = { showEntryEditor = false },
             onSave = { title, respondent, entryNotes ->
                 scope.launch {
-                    runCatching {
+                    attempt {
                         repository.updateCustomEntry(
                             id = questionnaireId,
                             entryId = entryId,

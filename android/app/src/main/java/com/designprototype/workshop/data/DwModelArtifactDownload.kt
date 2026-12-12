@@ -37,7 +37,7 @@ fun dwSha256OfFile(file: File): String {
     return digest.digest().joinToString("") { "%02x".format(it) }
 }
 
-fun dwServerAcceptsRanges(client: OkHttpClient, url: String): Boolean = runCatching {
+fun dwServerAcceptsRanges(client: OkHttpClient, url: String): Boolean = attempt {
     client.newCall(Request.Builder().url(url).head().build()).execute().use { response ->
         response.isSuccessful &&
             response.header("Accept-Ranges")?.contains("bytes", ignoreCase = true) == true
@@ -59,7 +59,7 @@ suspend fun dwFetchResumable(
 
     val acceptsRanges = onDisk > 0L && dwServerAcceptsRanges(client, url)
     val askedFrom = dwResumeStartFrom(onDisk, expectedBytes, acceptsRanges)
-    if (askedFrom == 0L) { val _ = runCatching { part.delete() } }
+    if (askedFrom == 0L) { val _ = attempt { part.delete() } }
 
     val builder = Request.Builder().url(url).get()
     if (askedFrom > 0L) builder.header("Range", "bytes=$askedFrom-")
@@ -126,18 +126,18 @@ class DwImageModelStore(private val root: File) {
         if (!part.isFile || part.length() != model.file.bytes ||
             dwAsrVerify(model.file.sha256, dwSha256OfFile(part)) != DwAsrVerification.VERIFIED
         ) {
-            val _ = runCatching { part.delete() }
+            val _ = attempt { part.delete() }
             return DwImageModelInstallOutcome.DIGEST_MISMATCH
         }
         val out = fileFor(model)
-        val _ = runCatching { out.delete() }
+        val _ = attempt { out.delete() }
         check(part.renameTo(out)) { "the verified file could not be moved into place" }
         return DwImageModelInstallOutcome.INSTALLED
     }
 
     fun remove(model: DwImageModel) {
-        val _ = runCatching { fileFor(model).delete() }
-        val _ = runCatching { partFor(model).delete() }
+        val _ = attempt { fileFor(model).delete() }
+        val _ = attempt { partFor(model).delete() }
     }
 
     suspend fun install(

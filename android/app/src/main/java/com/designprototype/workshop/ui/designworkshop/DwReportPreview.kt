@@ -29,6 +29,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.report.Align
 import com.designprototype.workshop.report.Block
 import com.designprototype.workshop.report.BulletListBlock
@@ -55,7 +56,7 @@ import java.io.File
 
 internal fun dwAccentColor(hex: String?): Color? {
     val cleaned = hex?.trim()?.removePrefix("#")?.takeIf { it.length == 6 } ?: return null
-    return runCatching { Color(("ff$cleaned").toLong(16)) }.getOrNull()
+    return attempt { Color(("ff$cleaned").toLong(16)) }.getOrNull()
 }
 
 @Composable

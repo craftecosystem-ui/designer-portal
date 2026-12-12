@@ -57,6 +57,7 @@ import com.designprototype.workshop.data.repickEmptyLine
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import com.designprototype.workshop.data.attempt
 
 @Composable
 fun OfflineOutboxTray(
@@ -83,11 +84,11 @@ fun OfflineOutboxTray(
     LaunchedEffect(reload) {
         loading = true
         rows = outboxFailureRows(
-            runCatching { repository.outboxFailures(appContext) }.getOrDefault(emptyList()),
+            attempt { repository.outboxFailures(appContext) }.getOrDefault(emptyList()),
             repository.cachedUser()?.id,
         )
         waiting = outboxWaitingRows(
-            runCatching { repository.outboxEntries(appContext) }.getOrDefault(emptyList()),
+            attempt { repository.outboxEntries(appContext) }.getOrDefault(emptyList()),
             repository.cachedUser()?.id,
             online = online,
             serverReachable = serverReachable,
@@ -100,7 +101,7 @@ fun OfflineOutboxTray(
         busy = true
         note = null
         scope.launch {
-            runCatching { block() }
+            attempt { block() }
                 .onSuccess { message ->
                     note = message
                     reload++
@@ -557,7 +558,7 @@ private fun RepickDialog(
     var chosen by remember(row.entryId, field) { mutableStateOf("") }
 
     LaunchedEffect(row.entryId, field) {
-        choices = runCatching { repository.repickOptions(field) }
+        choices = attempt { repository.repickOptions(field) }
             .getOrDefault(RepickChoices(emptyList(), listed = false))
     }
 
@@ -633,7 +634,7 @@ private fun StaleCorrectionDialog(
     var review by remember(row.entryId) { mutableStateOf<StaleCorrectionReview?>(null) }
     var problem by remember(row.entryId) { mutableStateOf<String?>(null) }
     LaunchedEffect(row.entryId) {
-        runCatching { repository.reviewStaleCorrection(appContext, row.entryId) }
+        attempt { repository.reviewStaleCorrection(appContext, row.entryId) }
             .onSuccess { review = it; if (it == null) problem = "This entry can no longer be compared." }
             .onFailure { error ->
                 if (error is CancellationException) throw error
