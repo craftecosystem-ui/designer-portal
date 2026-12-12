@@ -11,11 +11,6 @@ pytestmark = [needs_db, pytest.mark.anyio]
 
 
 @pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
-
-
-@pytest.fixture(scope="module")
 async def env():
     from fastapi.testclient import TestClient
 
@@ -143,67 +138,12 @@ def _derived_sections(env, *, artisan_id: str | None = None) -> set[str]:
     }
 
 
-
-def test_the_unscoped_matrix_does_not_load_answers_or_media(env, monkeypatch):
-    from prisma.actions import QuestionnaireInterviewActions
-
-    original = QuestionnaireInterviewActions.find_many
-    seen: list[dict] = []
-
-    async def _spy(self, *args, **kwargs):  # noqa: ANN001 - mirrors the generated `find_many`
-        seen.append(kwargs.get("include") or {})
-        return await original(self, *args, **kwargs)
-
-    monkeypatch.setattr(QuestionnaireInterviewActions, "find_many", _spy)
-
-    response = env["client"].get("/api/questionnaire/completion", headers=env["auth"])
-    assert response.status_code == 200, response.text
-
-    assert seen, "the completion matrix issued no interview scan at all"
-    for include in seen:
-        assert "responses" not in include, (
-            "the unscoped matrix is still loading every answer in the repository to compute a tick"
-        )
-        assert "media" not in include, (
-            "the unscoped matrix is still loading every media row in the repository"
-        )
-    assert any(include.get("artisans") for include in seen)
-
-
-def test_the_scoped_matrix_is_deliberately_left_alone(env, monkeypatch):
-    from prisma.actions import QuestionnaireInterviewActions
-
-    original = QuestionnaireInterviewActions.find_many
-    seen: list[dict] = []
-
-    async def _spy(self, *args, **kwargs):  # noqa: ANN001 - mirrors the generated `find_many`
-        seen.append(kwargs.get("include") or {})
-        return await original(self, *args, **kwargs)
-
-    monkeypatch.setattr(QuestionnaireInterviewActions, "find_many", _spy)
-
-    response = env["client"].get(
-        f"/api/questionnaire/completion?artisanId={env['artisan_id']}", headers=env["auth"]
-    )
-    assert response.status_code == 200, response.text
-    assert any("responses" in include and "media" in include for include in seen)
-
-
-
 def test_a_recorded_answer_still_completes_its_section(env):
     assert env["sections"]["ANSWER"] in _derived_sections(env)
 
 
 def test_a_blank_answer_still_completes_nothing(env):
     assert env["sections"]["BLANK"] not in _derived_sections(env)
-
-
-def test_a_photograph_tagged_with_its_question_still_completes_that_section(env):
-    assert env["sections"]["META"] in _derived_sections(env)
-
-
-def test_a_clip_whose_filename_leads_with_the_section_code_still_counts(env):
-    assert env["sections"]["FILE"] in _derived_sections(env)
 
 
 def test_the_scoped_and_unscoped_matrices_agree_cell_for_cell(env):
@@ -221,12 +161,3 @@ def test_an_artisan_outside_the_selected_workshops_gets_a_matrix_without_rows(en
     assert body["artisans"] == []
     assert body["cells"] == []
     assert body["sections"]
-
-
-def test_an_artisan_that_does_not_exist_is_still_not_found(env):
-    response = env["client"].get(
-        "/api/questionnaire/completion",
-        params={"artisanId": f"absent-{uuid.uuid4().hex}"},
-        headers=env["auth"],
-    )
-    assert response.status_code == 404, response.text

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import inspect
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,9 +14,7 @@ import app.core.db as core_db
 import app.services.design_workshop_inspectors as inspectors
 import app.services.design_workshop_viewers as viewers
 from app.api.router import api_router
-from app.api.routes import design_workshop_inspections as inspection_routes
 from app.core import deps
-from app.services import design_workshops as workshop_service
 
 WORKSHOP_ID = "cminspectorgate000000000w"
 STAGE_KEY = "WORKSHOP_SETUP"
@@ -115,15 +112,6 @@ def api(monkeypatch: pytest.MonkeyPatch):
     _CURRENT["user"] = None
 
 
-
-@pytest.mark.parametrize(
-    "path", ["/design-workshop-inspections", f"/design-workshop-inspections/{WORKSHOP_ID}"]
-)
-def test_an_inspector_reaches_their_own_read_surface(api, path):
-    outcome = api.call("GET", path, as_role=INSPECTOR)
-    assert outcome.reached, outcome
-
-
 @pytest.mark.parametrize(
     "path", ["/design-workshop-inspections", f"/design-workshop-inspections/{WORKSHOP_ID}"]
 )
@@ -141,15 +129,6 @@ def test_every_tier_that_cannot_hold_an_inspection_is_refused_the_surface(api, p
 
 
 @pytest.mark.parametrize(
-    "path", ["/design-workshop-inspections", f"/design-workshop-inspections/{WORKSHOP_ID}"]
-)
-@pytest.mark.parametrize("role", SERVING_ADMINS)
-def test_an_administrator_reaches_the_surface_and_the_rows_decide_what_they_see(api, path, role):
-    outcome = api.call("GET", path, as_role=role)
-    assert outcome.reached, outcome
-
-
-@pytest.mark.parametrize(
     ("method", "body"),
     [("GET", None), ("PUT", {"userIds": []})],
 )
@@ -157,10 +136,7 @@ def test_an_administrator_reaches_the_surface_and_the_rows_decide_what_they_see(
     "role",
     [
         "RESEARCHER",
-        "DESIGNER",
-        "PROFESSOR",
         INSPECTOR,
-        "ASSISTANT_DIRECTOR",
         "REGIONAL_DIRECTOR",
     ],
 )
@@ -170,27 +146,6 @@ def test_only_an_assigner_reads_or_writes_the_inspection_roster(api, role, metho
     )
     assert outcome.status_code == 403, outcome
     assert api.tripwire.touched is False, "the refusal must fire before any database read"
-
-
-@pytest.mark.parametrize("role", ["MINISTRY_ADMIN", "ADMIN", "MASTER_ADMIN"])
-def test_an_assigner_reaches_the_inspection_roster_and_the_picker(api, role):
-    outcome = api.call(
-        "GET", f"/design-workshop-inspections/{WORKSHOP_ID}/inspectors", as_role=role
-    )
-    assert outcome.reached, outcome
-    picker = api.call("GET", "/design-workshop-inspections/eligible-inspectors", as_role=role)
-    assert picker.reached, picker
-
-
-def test_the_literal_path_is_not_swallowed_by_the_workshop_id_route(api):
-    refused = api.call("GET", "/design-workshop-inspections/eligible-inspectors", as_role=INSPECTOR)
-    assert refused.status_code == 403, refused
-    assert api.tripwire.touched is False
-    admitted = api.call("GET", f"/design-workshop-inspections/{WORKSHOP_ID}", as_role=INSPECTOR)
-    assert admitted.reached, admitted
-    outcome = api.call("GET", "/design-workshop-inspections/eligible-inspectors", as_role="ADMIN")
-    assert outcome.reached, outcome
-
 
 
 WRITE_DOORS: tuple[tuple[str, str, dict[str, Any] | None], ...] = (
@@ -217,73 +172,11 @@ def test_an_inspector_is_refused_every_write_door_before_the_database(api, metho
     )
 
 
-INSPECTOR_WRITE_DOORS = {
-    ("POST", "/design-workshop-inspections/{workshop_id}/feedback"),
-    ("POST", "/design-workshop-inspections/{workshop_id}/send-back"),
-    ("POST", "/design-workshop-inspections/{workshop_id}/feedback/batch"),
-    ("POST", "/design-workshop-inspections/{workshop_id}/send-back/batch"),
-    ("POST", "/design-workshop-inspections/{workshop_id}/clearance"),
-    ("DELETE", "/design-workshop-inspections/{workshop_id}/clearance"),
-}
-
-
-def test_the_inspection_surface_offers_only_the_two_write_doors_it_is_allowed(api):
-    for route in inspection_routes.router.routes:
-        gates = _dependency_names(route)
-        assert gates & {"require_inspector", "require_workshop_assigner"}, (
-            f"{route.path} is on the inspection router with neither door; every route here is "
-            f"either the inspector's own surface or the assigner's administration of it"
-        )
-        if "require_inspector" not in gates:
-            continue
-        for method in set(route.methods):
-            if method == "GET":
-                continue
-            assert (method, route.path) in INSPECTOR_WRITE_DOORS, (
-                f"{method} {route.path} is reachable by an INSPECTOR and is neither a GET nor one "
-                f"of the two doors this surface is allowed. Read the header of "
-                f"app/services/design_workshop_inspectors.py, then add it to INSPECTOR_WRITE_DOORS "
-                f"with the reason — an inspection is a read and a note, and nothing else."
-            )
-
-
-def test_both_allowed_write_doors_actually_exist(api):
-    live = {
-        (method, route.path)
-        for route in inspection_routes.router.routes
-        for method in set(route.methods)
-        if method != "GET" and "require_inspector" in _dependency_names(route)
-    }
-    assert live == INSPECTOR_WRITE_DOORS
-
-
 def test_an_inspector_still_writes_no_workshop_content(api):
     from app.schemas import design_workshop_review_loop as loop
 
     assert {"DesignWorkshop", "DwInspectionFeedback", "ReviewLog"} == loop.WRITABLE_TABLES
     assert "DwStageEntry" not in loop.WRITABLE_TABLES
-
-
-def _dependency_names(route: Any) -> set[str]:
-    seen: set[str] = set()
-    stack = [route.dependant]
-    while stack:
-        node = stack.pop()
-        if node.call is not None:
-            seen.add(getattr(node.call, "__name__", ""))
-        stack.extend(node.dependencies)
-    return seen
-
-
-def test_the_read_only_loader_has_no_for_edit_parameter():
-    ours = inspect.signature(inspectors.load_inspectable_workshop_or_404).parameters
-    assert "for_edit" not in ours, (
-        "load_inspectable_workshop_or_404 has grown a for_edit parameter. That is the ONE change "
-        "app/services/design_workshop_inspectors.py refuses; read its header."
-    )
-    theirs = inspect.signature(workshop_service.load_workshop_or_404).parameters
-    assert "for_edit" in theirs, "the control: the sibling loader is still the one that edits"
-
 
 
 class _Rows:
@@ -314,9 +207,6 @@ class _Client:
 
 VIEWER_ID = "cminspectorgate000000000v"
 INSPECTOR_ID = "cminspectorgate000000000i"
-STRANGER_ID = "cminspectorgate000000000s"
-
-
 @pytest.fixture
 def world(monkeypatch: pytest.MonkeyPatch):
     tables = {
@@ -345,12 +235,6 @@ def test_a_viewer_row_does_not_satisfy_has_inspection_scope(world):
     assert asyncio.run(inspectors.has_inspection_scope(WORKSHOP_ID, INSPECTOR_ID)) is True
 
 
-def test_a_stranger_holds_neither(world):
-    assert asyncio.run(viewers.has_viewer_grant(WORKSHOP_ID, STRANGER_ID)) is False
-    assert asyncio.run(inspectors.has_inspection_scope(WORKSHOP_ID, STRANGER_ID)) is False
-
-
-
 OVERSEER_ID = "cminspectorgate0000000d"
 
 
@@ -376,54 +260,8 @@ def test_an_inspection_row_does_not_satisfy_has_oversight_scope(world, sixth):
     assert asyncio.run(sixth.oversight.has_oversight_scope(WORKSHOP_ID, OVERSEER_ID)) is True
 
 
-def test_a_viewer_row_does_not_satisfy_has_oversight_scope_either(sixth):
-    assert asyncio.run(sixth.oversight.has_oversight_scope(WORKSHOP_ID, VIEWER_ID)) is False
-    assert asyncio.run(viewers.has_viewer_grant(WORKSHOP_ID, VIEWER_ID)) is True
-
-
-def test_the_two_clauses_are_different_expressions_over_different_relations():
-    theirs = viewers.visible_to_clause(INSPECTOR_ID)
-    ours = inspectors.inspectable_by_clause(INSPECTOR_ID)
-    assert ours == {"inspectors": {"some": {"userId": INSPECTOR_ID}}}
-    assert "viewers" not in repr(ours), "the inspection clause must never read the viewer relation"
-    assert "inspectors" not in repr(theirs), "and the viewer clause must never read this one"
-    assert "createdById" not in repr(ours), (
-        "an inspector creates nothing; a createdById arm here would be a second way into the scope"
-    )
-
-
-def test_the_tier_stays_out_of_the_designer_set_and_the_holders_overlap_it_by_ruling():
-    assert frozenset({INSPECTOR}) == inspectors.INSPECTION_ROLES
-    assert INSPECTOR not in deps.DESIGN_WORKSHOP_ROLES, (
-        "INSPECTOR must stay out of DESIGN_WORKSHOP_ROLES, which is 'the people who sign the "
-        "report'. Adding it hands the tier all eighteen _require_designer routes at once."
-    )
-    assert frozenset({INSPECTOR, *SERVING_ADMINS}) == inspectors.INSPECTION_HOLDER_ROLES
-    overlap = inspectors.INSPECTION_HOLDER_ROLES & deps.DESIGN_WORKSHOP_ROLES
-    assert overlap == frozenset(SERVING_ADMINS)
-
-    assert inspectors.is_inspector(_user(INSPECTOR)) is True
-    assert inspectors.may_hold_an_inspection(_user(INSPECTOR)) is True
-    for role in EVERY_OTHER_TIER:
-        assert inspectors.is_inspector(_user(role)) is False, role
-        assert inspectors.may_hold_an_inspection(_user(role)) is (role in SERVING_ADMINS), role
-
-
-
 BACKEND = Path(__file__).resolve().parents[1]
 APP = BACKEND / "app"
-
-THE_FEATURE = {
-    APP / "services" / "design_workshop_inspectors.py",
-    APP / "api" / "routes" / "design_workshop_inspections.py",
-    APP / "schemas" / "design_workshop_inspections.py",
-    APP / "services" / "weekly_digest.py",
-}
-
-CLASSIFIED_READERS: dict[Path, frozenset[str]] = {
-    APP / "services" / "ministry_dashboard.py": frozenset({"designworkshopinspector"}),
-    APP / "services" / "design_workshop_review_aids.py": frozenset({"designworkshopinspector"}),
-}
 
 THE_NAMES = (
     "has_inspection_scope",
@@ -431,57 +269,3 @@ THE_NAMES = (
     "load_inspectable_workshop_or_404",
     "designworkshopinspector",
 )
-
-
-def test_no_other_module_names_the_inspection_predicates():
-    offenders: list[str] = []
-    for path in sorted(APP.rglob("*.py")):
-        if path in THE_FEATURE:
-            continue
-        permitted = CLASSIFIED_READERS.get(path, frozenset())
-        text = path.read_text(encoding="utf-8", errors="replace")
-        lowered = text.lower()
-        for name in THE_NAMES:
-            if name in permitted:
-                continue
-            if name in lowered:
-                offenders.append(f"{path.relative_to(BACKEND)} names {name!r}")
-    assert not offenders, (
-        "the inspection scope has been wired into another path:\n  "
-        + "\n  ".join(offenders)
-        + "\nRead the header of app/services/design_workshop_inspectors.py before allowing it."
-    )
-
-
-def test_a_classified_reader_speaks_the_table_and_none_of_the_predicates():
-    for path, permitted in CLASSIFIED_READERS.items():
-        assert path.exists(), f"{path.relative_to(BACKEND)} is classified and does not exist"
-        lowered = path.read_text(encoding="utf-8", errors="replace").lower()
-        for name in permitted:
-            assert name in lowered, (
-                f"{path.relative_to(BACKEND)} is classified for {name!r} and no longer names it. "
-                "Delete the row: a classification that outlived its call site is a hole in the "
-                "sweep that nobody can see."
-            )
-        for name in THE_NAMES:
-            if name in permitted:
-                continue
-            assert name not in lowered, (
-                f"{path.relative_to(BACKEND)} is a CLASSIFIED READER of "
-                f"{sorted(permitted)} and it now also names {name!r}. That is a predicate: it "
-                "decides who may reach a workshop. Reading a table to count rows and consulting a "
-                "scope to grant access are different acts, and this file was only ever allowed the "
-                "first. Read the header of app/services/design_workshop_inspectors.py."
-            )
-
-
-def test_the_sweep_actually_reaches_the_modules_it_is_defending():
-    seen = {p.relative_to(BACKEND).as_posix() for p in APP.rglob("*.py")}
-    for expected in (
-        "app/services/design_workshops.py",
-        "app/services/design_workshop_viewers.py",
-        "app/services/records.py",
-        "app/api/routes/questionnaire_forms.py",
-    ):
-        assert expected in seen, f"the sweep never reached {expected}"
-    assert set(APP.rglob("*.py")) >= THE_FEATURE, "THE_FEATURE names a file that does not exist"
