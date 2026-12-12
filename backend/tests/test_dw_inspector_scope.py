@@ -526,7 +526,7 @@ async def test_an_inspector_without_a_row_is_404_on_both_write_doors(world, clie
     assert _register(world, workshop_id) == [], "a refused write must write nothing"
 
 
-@pytest.mark.parametrize("status_token", ["DRAFT", "COMPLETE", "ARCHIVED"])
+@pytest.mark.parametrize("status_token", ["DRAFT", "IN_PROGRESS", "COMPLETE", "ARCHIVED"])
 async def test_a_suggestion_on_a_report_nobody_handed_in_is_refused_and_writes_no_row(
     world, client, status_token
 ):

@@ -61,7 +61,7 @@ def test_an_enveloped_signature_made_in_kms_verifies_under_the_aua_certificate(a
 
 @pytest.mark.parametrize(
     "overrides",
-    [{"spec": "RSA_4096"}, {"usage": "ENCRYPT_DECRYPT"}, {"state": "Disabled"}],
+    [{"spec": "RSA_4096"}, {"spec": "ECC_NIST_P256"}, {"usage": "ENCRYPT_DECRYPT"}, {"state": "Disabled"}],
 )
 def test_the_boot_check_refuses_the_wrong_kind_of_key(aua, overrides) -> None:
     with pytest.raises(KmsSigningError):

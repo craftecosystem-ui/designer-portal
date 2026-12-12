@@ -223,7 +223,7 @@ def _body_without_docstring(func) -> str:
 
 @pytest.mark.parametrize(
     "closed",
-    ["PRE_SUBMISSION", "APPROVED", "ARCHIVED"],
+    ["PRE_SUBMISSION", "NEEDS_REVISION", "APPROVED", "SUBMITTED", "ARCHIVED"],
 )
 def test_a_workshop_whose_report_has_been_filed_refuses_a_designer_reassignment(closed):
     workshop = SimpleNamespace(id="w1", status=closed, createdById="c1")

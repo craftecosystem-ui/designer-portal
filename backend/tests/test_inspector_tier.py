@@ -46,7 +46,10 @@ def test_an_inspector_has_no_design_workshop_authority() -> None:
     "predicate",
     [
         "can_manage_questionnaire",
+        "can_manage_crafts",
+        "can_manage_workshops",
         "can_download_dataset",
+        "can_manage_designer_roster",
         "can_manage_access_roster",
     ],
 )

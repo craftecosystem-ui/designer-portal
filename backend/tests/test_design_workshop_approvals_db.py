@@ -187,7 +187,7 @@ def _post(world, slug: str, name: str, verb: str, body: dict[str, Any]):
     )
 
 
-@pytest.mark.parametrize("slug", ["admin", "rd", "professor"])
+@pytest.mark.parametrize("slug", ["admin", "designer", "inspector", "rd", "ad", "professor"])
 def test_every_role_outside_the_authority_is_refused_every_route(world, slug):
     from app.core.deps import APPROVAL_AUTHORITY_REFUSAL
 

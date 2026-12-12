@@ -64,7 +64,7 @@ def _inspect(monkeypatch, ids, *, appointing=None):
     return None
 
 
-@pytest.mark.parametrize("role", ["ASSISTANT_DIRECTOR", "PROFESSOR", "DESIGNER"])
+@pytest.mark.parametrize("role", ["ASSISTANT_DIRECTOR", "REGIONAL_DIRECTOR", "PROFESSOR", "DESIGNER"])
 def test_a_role_that_may_not_inspect_is_still_a_422(staffed, monkeypatch, role):
     refusal = _inspect(monkeypatch, {f"u-{role}"})
     assert refusal is not None and refusal.status_code == 422

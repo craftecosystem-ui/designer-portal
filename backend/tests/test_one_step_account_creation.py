@@ -167,8 +167,12 @@ def test_a_failure_adding_the_role_list_writes_nothing(world, client, monkeypatc
     ("actor", "role", "status", "detail"),
     [
         ("admin", "ADMIN", 403, account_provisioning.ONLY_MASTER_CREATES_ADMIN_DETAIL),
+        ("ministry", "ADMIN", 403, "You can only give a role at or below your own"),
         ("ministry", "MINISTRY_ADMIN", 403, account_provisioning.CREATE_BELOW_YOUR_OWN_DETAIL),
         ("ministry", "REGIONAL_DIRECTOR", 201, None),
+        ("admin", "MINISTRY_ADMIN", 201, None),
+        ("master", "ADMIN", 201, None),
+        ("professor", "RESEARCHER", 403, None),
     ],
 )
 def test_strictly_below_and_only_master_makes_an_admin(world, client, actor, role, status, detail):

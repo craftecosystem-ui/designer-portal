@@ -140,6 +140,7 @@ async def test_a_number_already_in_the_register_is_refused_in_the_registers_own_
     "sentence",
     [
         sanction_orders.SANCTION_EMPANELMENT_ENDED,
+        sanction_orders.SANCTION_SELF_NAMED,
         sanction_orders.SANCTION_ADDRESS_BARRED.format(state="suspended"),
         sanction_orders.SANCTION_AMBIGUOUS_ACCOUNTS.format(addresses="a@x.com, b@x.com"),
     ],

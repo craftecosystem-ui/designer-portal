@@ -144,11 +144,8 @@ def test_a_deleted_workshops_rows_never_reach_the_comparison(monkeypatch: pytest
     assert workshops.calls[0] == {"where": {"deletedAt": None}}
 
 
-@pytest.mark.parametrize("role", [
-    "DESIGNER",
-    "FIELD_CONTRIBUTOR",
-    "ASSISTANT_DIRECTOR",
-])
+@pytest.mark.parametrize("role", ["DESIGNER", "RESEARCHER", "PROFESSOR", "FIELD_CONTRIBUTOR",
+                                  "CROWDSOURCE_VOLUNTEER", "INSPECTOR", "ASSISTANT_DIRECTOR"])
 def test_everyone_below_admin_is_refused_by_the_ROUTE_and_not_only_by_the_menu(role):
     reached, status_code, detail = _call_as(role)
     assert reached is False, f"{role} reached the handler body"

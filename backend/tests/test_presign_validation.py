@@ -26,7 +26,11 @@ def _refusal(mime: str, size: int = 1024, ceiling: int = GIB) -> HTTPException:
     "mime",
     [
         "text/html",
+        "TEXT/HTML",
+        "text/html; charset=utf-8",
         "application/xhtml+xml",
+        "text/javascript",
+        "application/javascript",
         "application/hta",
     ],
 )
@@ -40,7 +44,7 @@ def test_the_deny_list_beats_the_family_it_sits_inside():
     _assert_ok("text/csv")
 
 
-@pytest.mark.parametrize("mime", ["", "not-a-mime-type", "application/x-shockwave-flash"])
+@pytest.mark.parametrize("mime", ["", "   ", "not-a-mime-type", "application/x-shockwave-flash"])
 def test_anything_outside_the_families_is_refused(mime):
     assert _refusal(mime).status_code == 422
 

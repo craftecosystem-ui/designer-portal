@@ -100,7 +100,13 @@ def wired(monkeypatch):
     [
         (["w0", "w1"], None, None),
         (["ghost"], 404, "Assignee not found"),
+        (["w0", "ghost"], 404, "Assignee not found"),
         (["admin"], 422, "You cannot assign a task to yourself"),
+        (["w0", "admin"], 422, "You cannot assign a task to yourself"),
+        (["peer"], 403, "You can only assign tasks to people with a role below your own"),
+        (["ghost", "admin"], 404, "Assignee not found"),
+        (["admin", "ghost"], 422, "You cannot assign a task to yourself"),
+        (["peer", "ghost"], 403, "You can only assign tasks to people with a role below your own"),
     ],
 )
 async def test_the_bulk_check_answers_exactly_as_the_per_assignee_one(wired, ids, code, detail):

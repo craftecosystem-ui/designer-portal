@@ -340,7 +340,7 @@ def test_a_spent_allowance_refuses_with_a_429_and_uploads_nothing_to_a_provider(
     assert dictation.seen.spends == []
 
 
-@pytest.mark.parametrize("provider_status", ["COMPLETED", "FAILED", "RATE_LIMITED"])
+@pytest.mark.parametrize("provider_status", ["COMPLETED", "EMPTY", "FAILED", "RATE_LIMITED"])
 def test_every_upload_that_reached_a_provider_is_counted(dictation, provider_status):
     dictation.state.result = {"status": provider_status, "text": "", "provider": "deepgram"}
     asyncio.run(
