@@ -2915,7 +2915,7 @@ def _block_payload(block: Any) -> dict[str, Any]:
 
     name = type(block).__name__
     payload: dict[str, Any] = {"type": name.replace("Block", "").upper()}
-    if is_dataclass(block):
+    if is_dataclass(block) and not isinstance(block, type):
         for key, value in asdict(block).items():
             payload[key] = value
     return payload
