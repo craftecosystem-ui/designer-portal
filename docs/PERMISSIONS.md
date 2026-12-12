@@ -813,6 +813,8 @@ decisions, workshop assignments, settings, secrets, app release and transcriptio
 approval, Aadhaar decisions, feedback acknowledgement. Separation-of-duty refusals stay for every role,
 admins included: the frozen workshop, the post-holder refusal and the sanctioning-officer refusal.
 
+Reading comments (`GET /data-access/comments`) takes exactly the record's own read rule, written down on 2026-12-13. Every signed-in account reads artisans, crafts, workshops, products, tools, processes and media rows (§2, "Sign in, read lists and search"; contributors edit others' records), so their comments are open to every signed-in account too. An interview is read through `records.require_live_record`, so the comments on a deleted interview are a 404, as the interview is. Adding a comment still needs the COMMENT tier.
+
 Clients: Delete controls — list rows, a record page's closing "Danger zone" card, files, comments,
 questionnaire sections and questions — are drawn for the content admins WHETHER OR NOT admin view is
 on (owner, 2026-10-21): `canDeleteRecords` on the web, `mayDelete` / `LocalMayDelete` (as
