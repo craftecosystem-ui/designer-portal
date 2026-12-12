@@ -106,7 +106,7 @@ jobs:
       - name: Give the owner's idle runners to the heaviest jobs of this run
         id: pick
         env:
-          CANDIDATES: ${{ steps.tier.outputs.tier != 'fast' && 'backend-integration:2 backend backend-integration:3 backend-integration:1 failing-first questionnaire-unify' || (steps.diff.outputs.backend != 'false' && 'backend' || '') }}
+          CANDIDATES: ${{ steps.tier.outputs.tier != 'fast' && 'backend-integration:2 backend backend-integration:3 backend-integration:1' || (steps.diff.outputs.backend != 'false' && 'backend' || '') }}
           LABEL: ${{ vars.EMULATOR_RUNNER }}
           EVENT: ${{ github.event_name }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
@@ -480,139 +480,6 @@ jobs:
           path: ${{ runner.temp }}/browser-results
           if-no-files-found: ignore
 
-  web-v2-stack:
-    name: Questionnaire client against a real stack
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.tier != 'fast' }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: backend
-
-    services:
-      postgres:
-        image: pgvector/pgvector:0.8.7-pg17-trixie
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: design_workshop
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
-
-    env:
-      PYTHONUTF8: "1"
-      DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/design_workshop"
-      JWT_SECRET: "ci-web-stack-not-a-secret-0123456789abcdef"
-      MASTER_ADMIN_EMAIL: "ci@example.invalid"
-      AWS_ACCESS_KEY_ID: "minioadmin"
-      AWS_SECRET_ACCESS_KEY: "minioadmin"
-      AWS_S3_BUCKET: "design-workshop"
-      AWS_S3_ENDPOINT: "http://127.0.0.1:9000"
-      AWS_S3_PUBLIC_BASE_URL: "http://127.0.0.1:9000/design-workshop"
-      AWS_REGION: "us-east-1"
-      AWS_S3_SSE_ALGORITHM: ""
-      QUESTIONNAIRE_V2: "true"
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.15"
-          check-latest: true
-          cache: pip
-          cache-dependency-path: |
-            backend/requirements.lock
-            backend/pyproject.toml
-
-      - name: Install the backend from the lock
-        run: |
-          set -euo pipefail
-          python -m pip install --upgrade pip
-          pip install -r requirements.lock
-          pip install -e . --no-deps
-
-      - name: Read the locked Prisma version
-        id: prisma_lock
-        run: echo "version=$(grep -iE '^prisma==' "$GITHUB_WORKSPACE/backend/requirements.lock" | head -1 | cut -d= -f3 | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-
-      - name: Restore the Prisma engines
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/prisma-python
-          key: prisma-engines-${{ runner.os }}-${{ runner.arch }}-${{ steps.prisma_lock.outputs.version }}
-
-      - name: Prisma client and migrations
-        run: |
-          set -euo pipefail
-          python -m prisma py fetch
-          python scripts/generate_prisma_client.py --schema prisma/schema.prisma
-          python -m prisma migrate deploy
-
-      - name: Start a throwaway bucket
-        run: |
-          set -euo pipefail
-          docker run -d --name qv2-minio -p 9000:9000 \
-            -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
-            docker.io/pgsty/silo:RELEASE.2026-12-07T07-00-00Z server /data
-          for i in $(seq 1 30); do
-            if docker exec qv2-minio mcli alias set local http://127.0.0.1:9000 minioadmin minioadmin >/dev/null 2>&1; then break; fi
-            sleep 2
-          done
-          docker exec qv2-minio mcli mb --ignore-existing local/design-workshop
-
-      - name: Seed the database
-        run: python ../scripts/ci/seed_qv2_stack.py "$RUNNER_TEMP/qv2-seed.json"
-
-      - name: Start the API
-        run: |
-          set -euo pipefail
-          nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 > "$RUNNER_TEMP/api.log" 2>&1 &
-          for i in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:8000/health >/dev/null; then echo "API is up."; exit 0; fi
-            sleep 2
-          done
-          echo "::error::the API did not answer /health within two minutes"
-          tail -n 200 "$RUNNER_TEMP/api.log"
-          exit 1
-
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: frontend/package.json
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install npm 12 and the web dependencies
-        working-directory: frontend
-        run: |
-          set -euo pipefail
-          npm install --global npm@12
-          npm ci
-
-      - name: The web client against the stack
-        working-directory: frontend
-        env:
-          QV2_STACK_API: "http://127.0.0.1:8000"
-        run: |
-          set -uo pipefail
-          export QV2_STACK_SEED="$RUNNER_TEMP/qv2-seed.json"
-          status=0
-          npx playwright test e2e/questionnaire-dr-v2-stack.spec.ts || status=$?
-          if [ "$status" -ne 0 ]; then
-            echo "--- API log (last 200 lines) ---"
-            tail -n 200 "$RUNNER_TEMP/api.log"
-          fi
-          exit "$status"
-
   docs:
     name: Docs check
     runs-on: ubuntu-24.04
@@ -700,7 +567,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.tier != 'fast' }}
     runs-on: ${{ fromJSON(needs.changes.outputs.routes || '{}')[format('backend-integration:{0}', matrix.shard)] || 'ubuntu-26.04' }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -736,6 +603,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: ${{ matrix.shard == 1 && '0' || '1' }}
 
       - name: Prepare the self-hosted runner
         if: ${{ runner.environment == 'self-hosted' }}
@@ -811,113 +680,221 @@ jobs:
           fi
           exit "$status"
 
-      - name: Remove the containers and volumes this job created
-        if: ${{ always() && runner.environment == 'self-hosted' }}
-        uses: ./.github/actions/bare-runner-cleanup
-        with:
-          services: ${{ toJSON(job.services) }}
-
-  failing-first:
-    name: Failing-first proofs
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.tier != 'fast' }}
-    runs-on: ${{ fromJSON(needs.changes.outputs.routes || '{}')['failing-first'] || 'ubuntu-26.04' }}
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: backend
-
-    services:
-      postgres:
-        image: pgvector/pgvector:0.8.7-pg17-trixie
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: design_workshop
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
-
-    env:
-      PYTHONUTF8: "1"
-      DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/design_workshop"
-      JWT_SECRET: "ci-integration-not-a-secret-0123456789abcdef"
-      AWS_ACCESS_KEY_ID: "ci-placeholder"
-      AWS_SECRET_ACCESS_KEY: "ci-placeholder"
-      AWS_S3_BUCKET: "ci-placeholder"
-      MASTER_ADMIN_EMAIL: "ci@example.invalid"
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Prepare the self-hosted runner
-        if: ${{ runner.environment == 'self-hosted' }}
-        uses: ./.github/actions/bare-runner
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.15"
-          check-latest: true
-          cache: pip
-          cache-dependency-path: |
-            backend/requirements.lock
-            backend/pyproject.toml
-
-      - name: Install from the lock
-        run: |
-          set -euo pipefail
-          python -m pip install --upgrade pip
-          pip install -r requirements.lock
-          pip install -e . --no-deps
-
       - name: Runner self-test
+        if: ${{ !cancelled() && matrix.shard == 1 }}
+        id: failing_first_0
         working-directory: .
         run: python scripts/ci/test_failing_first.py -v
 
-      - name: Read the locked Prisma version
-        id: prisma_lock
-        run: echo "version=$(grep -iE '^prisma==' "$GITHUB_WORKSPACE/backend/requirements.lock" | head -1 | cut -d= -f3 | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Each proof fails with its fix reverted and passes at this commit
+        if: ${{ !cancelled() && matrix.shard == 1 && steps.failing_first_0.outcome != 'failure' }}
+        id: failing_first_1
+        working-directory: .
+        run: python scripts/ci/failing_first.py --manifest backend/tests/failing_first.json --workdir backend
 
-      - name: Restore the Prisma engines
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/prisma-python
-          key: prisma-engines-${{ runner.os }}-${{ runner.arch }}-${{ steps.prisma_lock.outputs.version }}
+      - name: Create the empty migration database
+        if: ${{ !cancelled() && matrix.shard == 2 }}
+        id: questionnaire_unify_0
+        env:
+          QUESTIONNAIRE_UNIFY_DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_unify"
+          QUESTIONNAIRE_UNIFIED_DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_unified"
+          JWT_SECRET: "ci-unify-not-a-secret-0123456789abcdef"
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE dr_unify'
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE dr_unified'
 
-      - name: Fetch the Prisma engines and generate the client
+      - name: Dry run, apply, repeat, undo, deferred migrations
+        if: ${{ !cancelled() && matrix.shard == 2 && steps.questionnaire_unify_0.outcome != 'failure' }}
+        id: questionnaire_unify_1
+        env:
+          QUESTIONNAIRE_UNIFY_DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_unify"
+          QUESTIONNAIRE_UNIFIED_DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_unified"
+          JWT_SECRET: "ci-unify-not-a-secret-0123456789abcdef"
+        run: |
+          set -uo pipefail
+          status=0
+          python -m pytest -rs --durations=10 tests/test_questionnaire_unify.py tests/test_questionnaire_unified_authoring.py | tee unify.log || status=1
+          if grep -q '^SKIPPED' unify.log; then
+            echo "::error::the migration test skipped; QUESTIONNAIRE_UNIFY_DATABASE_URL must reach the empty database."
+            exit 1
+          fi
+          exit "$status"
+
+      - name: Create the real-stack database
+        if: ${{ !cancelled() && matrix.shard == 3 }}
+        id: web_v2_stack_0
+        env:
+          JWT_SECRET: "ci-web-stack-not-a-secret-0123456789abcdef"
+          AWS_ACCESS_KEY_ID: "minioadmin"
+          AWS_SECRET_ACCESS_KEY: "minioadmin"
+          AWS_S3_BUCKET: "design-workshop"
+          AWS_S3_ENDPOINT: "http://127.0.0.1:9000"
+          AWS_S3_PUBLIC_BASE_URL: "http://127.0.0.1:9000/design-workshop"
+          AWS_REGION: "us-east-1"
+          AWS_S3_SSE_ALGORITHM: ""
+          QUESTIONNAIRE_V2: "true"
+          DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_stack"
+        run: docker exec "${{ job.services.postgres.id }}" psql -U postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE dr_stack'
+
+      - name: Prisma client and migrations
+        if: ${{ !cancelled() && matrix.shard == 3 && steps.web_v2_stack_0.outcome != 'failure' }}
+        id: web_v2_stack_1
+        env:
+          JWT_SECRET: "ci-web-stack-not-a-secret-0123456789abcdef"
+          AWS_ACCESS_KEY_ID: "minioadmin"
+          AWS_SECRET_ACCESS_KEY: "minioadmin"
+          AWS_S3_BUCKET: "design-workshop"
+          AWS_S3_ENDPOINT: "http://127.0.0.1:9000"
+          AWS_S3_PUBLIC_BASE_URL: "http://127.0.0.1:9000/design-workshop"
+          AWS_REGION: "us-east-1"
+          AWS_S3_SSE_ALGORITHM: ""
+          QUESTIONNAIRE_V2: "true"
+          DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_stack"
         run: |
           set -euo pipefail
           python -m prisma py fetch
           python scripts/generate_prisma_client.py --schema prisma/schema.prisma
+          python -m prisma migrate deploy
 
-      - name: Apply the migrations to the service database
-        run: python -m prisma migrate deploy
-
-      - name: The other portal, for the shared-file parity tests
-        working-directory: .
+      - name: Start a throwaway bucket
+        if: ${{ !cancelled() && matrix.shard == 3 && steps.web_v2_stack_0.outcome != 'failure' && steps.web_v2_stack_1.outcome != 'failure' }}
+        id: web_v2_stack_2
         env:
-          PEER: ${{ github.repository_owner }}/documentation-portal
-          BRANCH: ${{ github.head_ref || github.ref_name }}
-          PEER_ENV_NAMES: CROSS_PORTAL_PEER_REPO SIBLING_REPO
-        run: bash scripts/ci/peer_checkout.sh
+          JWT_SECRET: "ci-web-stack-not-a-secret-0123456789abcdef"
+          AWS_ACCESS_KEY_ID: "minioadmin"
+          AWS_SECRET_ACCESS_KEY: "minioadmin"
+          AWS_S3_BUCKET: "design-workshop"
+          AWS_S3_ENDPOINT: "http://127.0.0.1:9000"
+          AWS_S3_PUBLIC_BASE_URL: "http://127.0.0.1:9000/design-workshop"
+          AWS_REGION: "us-east-1"
+          AWS_S3_SSE_ALGORITHM: ""
+          QUESTIONNAIRE_V2: "true"
+          DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_stack"
+        run: |
+          set -euo pipefail
+          docker run -d --name qv2-minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
+            docker.io/pgsty/silo:RELEASE.2026-12-07T07-00-00Z server /data
+          for i in $(seq 1 30); do
+            if docker exec qv2-minio mcli alias set local http://127.0.0.1:9000 minioadmin minioadmin >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          docker exec qv2-minio mcli mb --ignore-existing local/design-workshop
 
-      - name: Each proof fails with its fix reverted and passes at this commit
-        working-directory: .
-        run: python scripts/ci/failing_first.py --manifest backend/tests/failing_first.json --workdir backend
+      - name: Seed the database
+        if: ${{ !cancelled() && matrix.shard == 3 && steps.web_v2_stack_0.outcome != 'failure' && steps.web_v2_stack_1.outcome != 'failure' && steps.web_v2_stack_2.outcome != 'failure' }}
+        id: web_v2_stack_3
+        env:
+          JWT_SECRET: "ci-web-stack-not-a-secret-0123456789abcdef"
+          AWS_ACCESS_KEY_ID: "minioadmin"
+          AWS_SECRET_ACCESS_KEY: "minioadmin"
+          AWS_S3_BUCKET: "design-workshop"
+          AWS_S3_ENDPOINT: "http://127.0.0.1:9000"
+          AWS_S3_PUBLIC_BASE_URL: "http://127.0.0.1:9000/design-workshop"
+          AWS_REGION: "us-east-1"
+          AWS_S3_SSE_ALGORITHM: ""
+          QUESTIONNAIRE_V2: "true"
+          DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_stack"
+        run: python ../scripts/ci/seed_qv2_stack.py "$RUNNER_TEMP/qv2-seed.json"
+
+      - name: Start the API
+        if: ${{ !cancelled() && matrix.shard == 3 && steps.web_v2_stack_0.outcome != 'failure' && steps.web_v2_stack_1.outcome != 'failure' && steps.web_v2_stack_2.outcome != 'failure' && steps.web_v2_stack_3.outcome != 'failure' }}
+        id: web_v2_stack_4
+        env:
+          JWT_SECRET: "ci-web-stack-not-a-secret-0123456789abcdef"
+          AWS_ACCESS_KEY_ID: "minioadmin"
+          AWS_SECRET_ACCESS_KEY: "minioadmin"
+          AWS_S3_BUCKET: "design-workshop"
+          AWS_S3_ENDPOINT: "http://127.0.0.1:9000"
+          AWS_S3_PUBLIC_BASE_URL: "http://127.0.0.1:9000/design-workshop"
+          AWS_REGION: "us-east-1"
+          AWS_S3_SSE_ALGORITHM: ""
+          QUESTIONNAIRE_V2: "true"
+          DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_stack"
+        run: |
+          set -euo pipefail
+          nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8000/health >/dev/null; then echo "API is up."; exit 0; fi
+            sleep 2
+          done
+          echo "::error::the API did not answer /health within two minutes"
+          tail -n 200 "$RUNNER_TEMP/api.log"
+          exit 1
+
+      - name: Set up Node
+        if: ${{ !cancelled() && matrix.shard == 3 && steps.web_v2_stack_0.outcome != 'failure' && steps.web_v2_stack_1.outcome != 'failure' && steps.web_v2_stack_2.outcome != 'failure' && steps.web_v2_stack_3.outcome != 'failure' && steps.web_v2_stack_4.outcome != 'failure' }}
+        id: web_v2_stack_5
+        env:
+          JWT_SECRET: "ci-web-stack-not-a-secret-0123456789abcdef"
+          AWS_ACCESS_KEY_ID: "minioadmin"
+          AWS_SECRET_ACCESS_KEY: "minioadmin"
+          AWS_S3_BUCKET: "design-workshop"
+          AWS_S3_ENDPOINT: "http://127.0.0.1:9000"
+          AWS_S3_PUBLIC_BASE_URL: "http://127.0.0.1:9000/design-workshop"
+          AWS_REGION: "us-east-1"
+          AWS_S3_SSE_ALGORITHM: ""
+          QUESTIONNAIRE_V2: "true"
+          DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_stack"
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: frontend/package.json
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install npm 12 and the web dependencies
+        if: ${{ !cancelled() && matrix.shard == 3 && steps.web_v2_stack_0.outcome != 'failure' && steps.web_v2_stack_1.outcome != 'failure' && steps.web_v2_stack_2.outcome != 'failure' && steps.web_v2_stack_3.outcome != 'failure' && steps.web_v2_stack_4.outcome != 'failure' && steps.web_v2_stack_5.outcome != 'failure' }}
+        id: web_v2_stack_6
+        env:
+          JWT_SECRET: "ci-web-stack-not-a-secret-0123456789abcdef"
+          AWS_ACCESS_KEY_ID: "minioadmin"
+          AWS_SECRET_ACCESS_KEY: "minioadmin"
+          AWS_S3_BUCKET: "design-workshop"
+          AWS_S3_ENDPOINT: "http://127.0.0.1:9000"
+          AWS_S3_PUBLIC_BASE_URL: "http://127.0.0.1:9000/design-workshop"
+          AWS_REGION: "us-east-1"
+          AWS_S3_SSE_ALGORITHM: ""
+          QUESTIONNAIRE_V2: "true"
+          DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_stack"
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          npm install --global npm@12
+          npm ci
+
+      - name: The web client against the stack
+        if: ${{ !cancelled() && matrix.shard == 3 && steps.web_v2_stack_0.outcome != 'failure' && steps.web_v2_stack_1.outcome != 'failure' && steps.web_v2_stack_2.outcome != 'failure' && steps.web_v2_stack_3.outcome != 'failure' && steps.web_v2_stack_4.outcome != 'failure' && steps.web_v2_stack_5.outcome != 'failure' && steps.web_v2_stack_6.outcome != 'failure' }}
+        id: web_v2_stack_7
+        working-directory: frontend
+        env:
+          JWT_SECRET: "ci-web-stack-not-a-secret-0123456789abcdef"
+          AWS_ACCESS_KEY_ID: "minioadmin"
+          AWS_SECRET_ACCESS_KEY: "minioadmin"
+          AWS_S3_BUCKET: "design-workshop"
+          AWS_S3_ENDPOINT: "http://127.0.0.1:9000"
+          AWS_S3_PUBLIC_BASE_URL: "http://127.0.0.1:9000/design-workshop"
+          AWS_REGION: "us-east-1"
+          AWS_S3_SSE_ALGORITHM: ""
+          QUESTIONNAIRE_V2: "true"
+          DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_stack"
+          QV2_STACK_API: "http://127.0.0.1:8000"
+        run: |
+          set -uo pipefail
+          export QV2_STACK_SEED="$RUNNER_TEMP/qv2-seed.json"
+          status=0
+          npx playwright test e2e/questionnaire-dr-v2-stack.spec.ts || status=$?
+          if [ "$status" -ne 0 ]; then
+            echo "--- API log (last 200 lines) ---"
+            tail -n 200 "$RUNNER_TEMP/api.log"
+          fi
+          exit "$status"
 
       - name: Remove the containers and volumes this job created
         if: ${{ always() && runner.environment == 'self-hosted' }}
         uses: ./.github/actions/bare-runner-cleanup
         with:
           services: ${{ toJSON(job.services) }}
+          containers: qv2-minio
 
   questionnaire-parity:
     name: Questionnaire parity (both portals)
@@ -997,102 +974,6 @@ jobs:
             echo "::warning::the other portal's checkout has no shared/trace-engine.sha256 yet, so the cross-portal comparison was skipped."
           fi
           exit "$status"
-
-  questionnaire-unify:
-    name: Questionnaire unify migration
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.tier != 'fast' }}
-    runs-on: ${{ fromJSON(needs.changes.outputs.routes || '{}')['questionnaire-unify'] || 'ubuntu-26.04' }}
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: backend
-    services:
-      postgres:
-        image: pgvector/pgvector:0.8.7-pg17-trixie
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: design_workshop
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      PYTHONUTF8: "1"
-      DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/design_workshop"
-      QUESTIONNAIRE_UNIFY_DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_unify"
-      QUESTIONNAIRE_UNIFIED_DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_unified"
-      JWT_SECRET: "ci-unify-not-a-secret-0123456789abcdef"
-      AWS_ACCESS_KEY_ID: "ci-placeholder"
-      AWS_SECRET_ACCESS_KEY: "ci-placeholder"
-      AWS_S3_BUCKET: "ci-placeholder"
-      MASTER_ADMIN_EMAIL: "ci@example.invalid"
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Prepare the self-hosted runner
-        if: ${{ runner.environment == 'self-hosted' }}
-        uses: ./.github/actions/bare-runner
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.15"
-          check-latest: true
-          cache: pip
-          cache-dependency-path: |
-            backend/requirements.lock
-            backend/pyproject.toml
-
-      - name: Install from the lock
-        run: |
-          set -euo pipefail
-          python -m pip install --upgrade pip
-          pip install -r requirements.lock
-          pip install -e . --no-deps
-
-      - name: Read the locked Prisma version
-        id: prisma_lock
-        run: echo "version=$(grep -iE '^prisma==' "$GITHUB_WORKSPACE/backend/requirements.lock" | head -1 | cut -d= -f3 | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-
-      - name: Restore the Prisma engines
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/prisma-python
-          key: prisma-engines-${{ runner.os }}-${{ runner.arch }}-${{ steps.prisma_lock.outputs.version }}
-
-      - name: Fetch the Prisma engines and generate the client
-        run: |
-          set -euo pipefail
-          python -m prisma py fetch
-          python scripts/generate_prisma_client.py --schema prisma/schema.prisma
-
-      - name: Create the empty migration database
-        run: |
-          docker exec "${{ job.services.postgres.id }}" psql -U postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE dr_unify'
-          docker exec "${{ job.services.postgres.id }}" psql -U postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE dr_unified'
-
-      - name: Dry run, apply, repeat, undo, deferred migrations
-        run: |
-          set -uo pipefail
-          status=0
-          python -m pytest -rs --durations=10 tests/test_questionnaire_unify.py tests/test_questionnaire_unified_authoring.py | tee unify.log || status=1
-          if grep -q '^SKIPPED' unify.log; then
-            echo "::error::the migration test skipped; QUESTIONNAIRE_UNIFY_DATABASE_URL must reach the empty database."
-            exit 1
-          fi
-          exit "$status"
-
-      - name: Remove the containers and volumes this job created
-        if: ${{ always() && runner.environment == 'self-hosted' }}
-        uses: ./.github/actions/bare-runner-cleanup
-        with:
-          services: ${{ toJSON(job.services) }}
 
   deploy-scripts:
     name: Deploy scripts
@@ -1457,7 +1338,7 @@ jobs:
 
   gate:
     name: Checks gate
-    needs: [changes, browser, backend, web, web-v2-stack, docs, packaging, backend-integration, failing-first, questionnaire-parity, questionnaire-unify, deploy-scripts, report-budget, shared-manifests, comment-stripper, request-contract, commit-identity, conflict-markers]
+    needs: [changes, browser, backend, web, docs, packaging, backend-integration, questionnaire-parity, deploy-scripts, report-budget, shared-manifests, comment-stripper, request-contract, commit-identity, conflict-markers]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
