@@ -44,7 +44,7 @@ reconstruct it from a diff.
 > indistinguishable 'Withdrawn' pill and, through `hover:shadow-cta`, throw a saturated PURPLE
 > glow while doing it."
 
-**The test, whose name was the rule in one line.** `frontend/e2e/ministry-surface-unit.spec.ts`
+**The test, whose name was the rule in one line.** `ministry-surface-unit` (removed 2026-12-13)
 carried a case called
 
 > "the ministry accent is spent on no action control"
@@ -291,18 +291,18 @@ survivals are still absent from the block — and the table below. Both halves a
 
 | Claim | How to check |
 |---|---|
-| The accent reaches `.field-button`, `.field-button-secondary`, `.field-input` and `.file-trigger` | `frontend/e2e/ministry-surface-unit.spec.ts`, "the ministry accent reaches the action controls, and stops where it was told to" — asserted as PRESENCE, so a rule quietly dropped fails |
+| The accent reaches `.field-button`, `.field-button-secondary`, `.field-input` and `.file-trigger` | `ministry-surface-unit` (removed 2026-12-13), "the ministry accent reaches the action controls, and stops where it was told to" — asserted as PRESENCE, so a rule quietly dropped fails |
 | The hover glow is the hue-45 twin and never the purple one | The same test: `shadow-cta-ministry` present, and `shadow-cta` absent once the twin's name is deleted from the string |
 | Both button rules restate hover and disabled, so the (0,2,0) tie cannot erase the disabled affordance | The same test, over `.field-button`'s own rule rather than the whole block |
 | The secondary keeps `ink-900`, which is where ΔE 0.004 would have bitten | The same test: no `text-ministry-` inside the secondary's rule |
 | `:focus-visible`, `--purple-700`, `--bg-0` and `--card` are still never re-pointed | The same test's final loop, spelled with the trailing colon that makes it able to fire |
 | The mobile address bar argument still holds | `THEME_COLOR` and `applyPreferences` in `frontend/lib/preferences.ts`. If a navigation hook ever writes `theme-color`, §2.2 is reopened and an orange canvas becomes arguable |
 | The `cta-ministry` arithmetic is still the ramp's own | `boxShadow` in `frontend/tailwind.config.ts` against the `ministry` ramp above it: lightness 0.47 shared with `purple-700`, chroma 0.127 gamut-clipped at hue 45, alpha 0.29 |
-| Every ministry ink and ground carries its `dark:` pair, and the primary's absence is the argued one | `frontend/e2e/ministry-surface-unit.spec.ts`, "every ministry rule carries its dark pair" |
+| Every ministry ink and ground carries its `dark:` pair, and the primary's absence is the argued one | `ministry-surface-unit` (removed 2026-12-13), "every ministry rule carries its dark pair" |
 | AppShell stamps the surface only on a page it is serving | The same file, "AppShell stamps the attribute, and only on a page it is serving" — it pins the `!blocked` half by its source line |
 | A dialog raised from a ministry page carries the surface with it | The same file, "a dialog raised from a ministry page carries the surface with it", against `frontend/components/dialogs/FieldDialog.tsx` |
 | The desk card stays a SURFACE accent, and OQ-2 still forbids an action control on it | `frontend/e2e/ministry-desk-unit.spec.ts`, "the accent is a surface accent: the tiles turn, the focus ring does not" and "every ministry ink and ground on the card carries its dark pair" |
-| The block still targets recipe classes only | `frontend/e2e/ministry-surface-unit.spec.ts`, "the scoped block never reaches a utility class" |
+| The block still targets recipe classes only | `ministry-surface-unit` (removed 2026-12-13), "the scoped block never reaches a utility class" |
 | Which routes are ministry, and who may open them | `ROUTE_GUARDS` in `frontend/lib/permissions.ts`, and [PERMISSIONS.md](PERMISSIONS.md) — this document decides only what colour they are drawn in |
 
 **Review triggers:** any proposal to re-point `--purple-700`, `--bg-0` or `--card` inside the scoped

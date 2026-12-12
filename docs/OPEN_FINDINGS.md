@@ -3463,7 +3463,7 @@ per app run, at workshop, stage and registry level, in both drains; draft schema
 refusals already on disk; and the same policy is mirrored on the handset, which sends the same
 `merge` flag (`android/app/src/main/java/com/designprototype/workshop/data/WorkshopSync.kt`,
 `blocksRetry` + `ApiRefusal.schemaSkew`). Pinned by
-`frontend/e2e/schema-skew-retry-unit.spec.ts`, `frontend/e2e/design-workshop-schema-skew.spec.ts` and
+`frontend/e2e/schema-skew-retry-unit.spec.ts`, `design-workshop-schema-skew` (removed 2026-12-13) and
 `android/app/src/test/java/com/designprototype/workshop/data/DwSchemaSkewRetryTest.kt`.
 
 **VERIFIED 2026-08-09, and it was resolved in THREE halves, not two.** The browser spec above had

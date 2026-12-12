@@ -388,8 +388,8 @@ def _workshop_sheet(
                 _text(row.get("sponsor")),
                 _text(row.get("sanctionOrderNo")),
                 _day(row.get("sanctionOrderDate")),
-                float(_money(row.get("sanctionAmount")))
-                if _money(row.get("sanctionAmount")) is not None
+                float(amount)
+                if (amount := _money(row.get("sanctionAmount"))) is not None
                 else None,
                 _day(row.get("handedOnAt")),
             ]

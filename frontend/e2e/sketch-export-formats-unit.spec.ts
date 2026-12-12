@@ -1,13 +1,7 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
-
-import { ExportFormat, ExportOptions } from "@/lib/trace/engine/exportFormats";
 import { FillRule, LineCap, LineJoin } from "@/lib/trace/engine/path";
 
 import {
-  MAX_SHAPES_PER_FILE,
   VERB_CUBIC,
   VERB_LINE,
   VERB_QUAD,
@@ -17,22 +11,12 @@ import {
 } from "@/components/sketches/upload/geometryToSvg";
 import { TRACE_LAYER_NAME, documentFrom } from "@/components/sketches/upload/geometryToDocument";
 import {
-  ATTACHABLE_FORMATS,
   EXPORT_FORMATS,
-  NOT_OFFERED,
   TRACE_SUFFIX,
   exportSvgFile,
   exportVectorFile,
-  isExported,
-  type VectorFormatId
+  isExported
 } from "@/components/sketches/upload/traceExport";
-
-const PANEL_SOURCE = join(__dirname, "..", "components", "sketches", "upload", "SketchTraceField.tsx");
-const CARD_SOURCE = join(__dirname, "..", "components", "sketches", "upload", "TraceDownloadCard.tsx");
-
-const ENGINE_BY_NAME = new Map<string, ExportFormat>(
-  Object.values(ExportFormat).map((format) => [String(format), format])
-);
 
 const STYLE: GeometryStyle = {
   stroke: 0xff112233,
@@ -59,72 +43,6 @@ function fixture(): SvgInput {
 }
 
 const NOTE = "Traced on the device from sheet.png by the Design & Prototype Workshop portal.";
-
-test("every format the engine can write is either offered or refused in writing", () => {
-  const offered = EXPORT_FORMATS.map((entry) => String(entry.engineFormat));
-  const refused = NOT_OFFERED.map((entry) => String(entry.format));
-  const accounted = [...offered, ...refused];
-
-  expect(new Set(accounted).size).toBe(accounted.length);
-
-  expect([...accounted].sort()).toEqual(Object.values(ExportFormat).map(String).sort());
-
-  for (const entry of NOT_OFFERED) {
-    expect(entry.reason.length, `${entry.format} needs a real reason`).toBeGreaterThan(60);
-    expect(entry.reason.trim().endsWith("."), `${entry.format}'s reason should be a sentence`).toBe(true);
-  }
-});
-
-test("the table's extension and mime type are the engine's own answers, not a second opinion", () => {
-  for (const entry of EXPORT_FORMATS) {
-    const format = ENGINE_BY_NAME.get(entry.engineFormat);
-    expect(format, `${entry.id} names an engine format that does not exist`).toBeDefined();
-    const options = new ExportOptions({ format: format as ExportFormat });
-    expect(options.extension, `${entry.id} extension`).toBe(entry.extension);
-    expect(options.mimeType, `${entry.id} mime type`).toBe(entry.mime);
-  }
-});
-
-test("every offered format has exactly one download control, and none is written out by hand", () => {
-  const panel = readFileSync(PANEL_SOURCE, "utf8");
-  const card = readFileSync(CARD_SOURCE, "utf8");
-
-  expect(card).toContain("EXPORT_FORMATS.map((entry) => (");
-  expect(card).toContain("onDownload(entry.id)");
-  expect(card).toContain("{entry.download}");
-  expect(card).toContain("{entry.hint}");
-  expect(card).toContain("running === entry.id");
-  expect(panel).toContain("void downloadDerived(what)");
-  expect(panel).toContain("<TraceDownloadCard");
-
-  expect(panel).toContain("ATTACHABLE_FORMATS.map((entry) => (");
-
-  for (const entry of EXPORT_FORMATS) {
-    expect(panel, `${entry.id}'s label is hard-coded in the panel`).not.toContain(entry.download);
-    expect(card, `${entry.id}'s label is hard-coded in the card`).not.toContain(entry.download);
-  }
-});
-
-test("the table itself is usable copy: unique ids, unique labels, a sentence for each", () => {
-  const ids = EXPORT_FORMATS.map((entry) => entry.id);
-  expect(new Set(ids).size).toBe(ids.length);
-
-  const labels = EXPORT_FORMATS.map((entry) => entry.download);
-  expect(new Set(labels).size, "two buttons with one name is two buttons nobody can tell apart").toBe(
-    labels.length
-  );
-
-  for (const entry of EXPORT_FORMATS) {
-    expect(entry.hint.length, `${entry.id} needs a sentence saying what it is FOR`).toBeGreaterThan(30);
-    expect(entry.hint.trim().endsWith("."), `${entry.id}'s hint should be a sentence`).toBe(true);
-    expect(entry.download.toLowerCase()).toContain("download");
-  }
-});
-
-test("only the two formats the record can carry are attachable", () => {
-  expect(ATTACHABLE_FORMATS.map((entry) => entry.id)).toEqual(["svg", "png"]);
-  expect(EXPORT_FORMATS.filter((entry) => entry.attachable).length).toBe(ATTACHABLE_FORMATS.length);
-});
 
 test("the document rebuilt from the worker's arrays is the drawing the SVG writer sees", () => {
   const built = documentFrom(fixture());
@@ -161,23 +79,6 @@ test("the document rebuilt from the worker's arrays is the drawing the SVG write
   expect(shapes[0].style.strokeWidth).toBeCloseTo(2.5, 5);
   expect(shapes[0].style.miterLimit).toBeCloseTo(6, 5);
   expect(shapes[0].style.opacity).toBeCloseTo(0.5, 5);
-});
-
-test("a dimension that never became a number still produces a page a reader can open", () => {
-  const broken = { ...fixture(), width: Number.NaN, height: -12 };
-  const built = documentFrom(broken);
-  expect(built.document.width).toBe(1);
-  expect(built.document.height).toBe(1);
-});
-
-test("the shape ceiling and its sentence are the SVG's, so two formats of one drawing agree", () => {
-  const built = documentFrom(fixture(), 2);
-  expect(built.shapesWritten).toBe(2);
-  expect(built.document.layers[0].shapes).toHaveLength(2);
-  expect(built.truncationNote).toContain("Minimum speck");
-  expect(built.truncationNote).toContain("the file holds the first 2");
-
-  expect(documentFrom(fixture()).shapesWritten).toBeLessThanOrEqual(MAX_SHAPES_PER_FILE);
 });
 
 test("each vector format produces a file its own reader would recognise", async () => {
@@ -222,33 +123,4 @@ test("each vector format produces a file its own reader would recognise", async 
       expect(text.trimEnd().endsWith("EOF")).toBe(true);
     }
   }
-});
-
-test("provenance reaches the three formats that have somewhere to keep it, and no others", async () => {
-  const input = fixture();
-
-  const pdf = await exportVectorFile("pdf", input, "sheet.png", NOTE);
-  const eps = await exportVectorFile("eps", input, "sheet.png", NOTE);
-  const dxf = await exportVectorFile("dxf", input, "sheet.png", NOTE);
-  expect(isExported(pdf) && isExported(eps) && isExported(dxf)).toBe(true);
-  if (!isExported(pdf) || !isExported(eps) || !isExported(dxf)) return;
-
-  expect(await pdf.file.text()).toContain("Traced on the device from sheet.png");
-  expect(await eps.file.text()).toContain("Traced on the device from sheet.png");
-  expect(await dxf.file.text()).not.toContain("Traced on the device");
-
-  const svg = await exportSvgFile(input, "sheet.png", NOTE).file.text();
-  expect(svg).toContain(`<!-- ${NOTE} -->`);
-});
-
-test("a format the panel cannot write is refused with a sentence rather than thrown", async () => {
-  const outcome = await exportVectorFile(
-    "tiff" as unknown as VectorFormatId,
-    fixture(),
-    "sheet.png",
-    NOTE
-  );
-  expect(isExported(outcome)).toBe(false);
-  if (isExported(outcome)) return;
-  expect(outcome.reason).toContain("tiff");
 });

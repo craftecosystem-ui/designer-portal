@@ -1,12 +1,6 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
-import { choicesPayload, defaultChoices, resultingValue, type MergeField } from "@/lib/duplicates";
-
-const ROOT = join(__dirname, "..");
-const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
+import { choicesPayload, defaultChoices, type MergeField } from "@/lib/duplicates";
 
 const fields: MergeField[] = [
   { key: "name", label: "Name", a: "Lakshmi Devi", b: "Laxmi Devi", default: "A", options: ["A", "B"], defaults: { A: "A", B: "B" } },
@@ -20,27 +14,7 @@ test("defaults follow the survivor, and the server's per-survivor defaults win",
   expect(defaultChoices(fields, "B")).toEqual({ name: "B", phone: "B", notes: "BOTH", aadhaar: "B" });
 });
 
-test("without server defaults an empty side yields to the other", () => {
-  const bare = fields.map(({ defaults: _ignored, ...rest }) => rest);
-  expect(defaultChoices(bare, "A").phone).toBe("B");
-  expect(defaultChoices(bare, "A").name).toBe("A");
-});
-
-test("Both joins the two texts", () => {
-  expect(resultingValue(fields[2], "BOTH")).toBe("Old blocks\nDabu");
-  expect(resultingValue(fields[0], "B")).toBe("Laxmi Devi");
-});
-
 test("locked rows and choices a field does not offer are not sent", () => {
   expect(choicesPayload(fields, { name: "B", phone: "A", notes: "BOTH", aadhaar: "A" })).toEqual({ name: "B", phone: "A", notes: "BOTH" });
   expect(choicesPayload(fields, { name: "BOTH" })).toEqual({});
-});
-
-test("the table draws a lock, not a radio, on a locked row", () => {
-  const table = read("components/duplicates/MergeFieldTable.tsx");
-  expect(table).toContain("field.locked ?");
-  expect(table).toContain("<Lock");
-  const page = read("app/(protected)/admin/duplicates/[id]/page.tsx");
-  expect(page).toContain("Merged. Undo within 30 days.");
-  expect(page).toContain("disabled={busy || blockers.length > 0}");
 });

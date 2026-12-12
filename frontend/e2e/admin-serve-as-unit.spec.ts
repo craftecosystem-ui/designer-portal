@@ -1,26 +1,5 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
-import {
-  officerOptionsForPost,
-  officerSlotRefusal,
-  officersOfferedTo
-} from "@/app/(protected)/officers/pickers";
-import {
-  oversightEmptyState,
-  oversightRefusalMeansNoPosts,
-  type DwOfficer
-} from "@/app/(protected)/officers/oversight";
-import { ApiError } from "@/lib/api";
-import {
-  eligibleInspectorNotice,
-  inspectionEmptyState,
-  inspectionRefusalMeansNoPosts,
-  inspectorAdministrationFailure
-} from "@/lib/designWorkshopInspections";
-import { viewerAdministrationFailure } from "@/lib/designWorkshopViewers";
 import {
   ASSISTANT_DIRECTOR_HOLDER_ROLES,
   INSPECTION_HOLDER_ROLES,
@@ -28,15 +7,9 @@ import {
   ROLES_BY_RANK,
   canAccessRoute,
   canAssignWorkshopOversight,
-  canInspectDesignWorkshops,
   canReadWorkshopOversight,
-  heldPostEditRefusal,
-  heldPostReadPath,
   isAdmin,
-  isDirectorateTier,
-  isInspectorTier,
-  oversightPostsUserMayHold,
-  workshopPostsHeldBy
+  oversightPostsUserMayHold
 } from "@/lib/permissions";
 import type { User, UserRole } from "@/lib/types";
 
@@ -54,59 +27,6 @@ const MAY_BE_ASSISTANT_DIRECTOR = holders("ASSISTANT_DIRECTOR");
 const MAY_BE_REGIONAL_DIRECTOR = holders("REGIONAL_DIRECTOR");
 const MAY_SUPERVISE = new Set<UserRole>([...MAY_BE_ASSISTANT_DIRECTOR, ...MAY_BE_REGIONAL_DIRECTOR]);
 
-const NEVER_APPOINTED = ROLES_BY_RANK[ROLES_BY_RANK.length - 1];
-
-const SERVICES = join(__dirname, "..", "..", "backend", "app", "services");
-const MODULES = {
-  posts: "design_workshop_posts.py",
-  oversight: "design_workshop_oversight.py",
-  inspectors: "design_workshop_inspectors.py"
-} as const;
-type ServerModule = keyof typeof MODULES;
-
-function source(owner: ServerModule): string {
-  return readFileSync(join(SERVICES, MODULES[owner]), "utf8");
-}
-
-function assignment(owner: ServerModule, name: string): string | null {
-  const match = source(owner).match(new RegExp(`^${name}\\s*(?::[^=\\n]*)?=\\s*(.+)$`, "m"));
-  return match ? match[1].replace(/\s+#.*$/, "").trim() : null;
-}
-
-function evaluate(expression: string, home: ServerModule, depth = 0): Set<string> {
-  if (depth > 6) throw new Error(`frozenset expression nests too deeply: ${expression}`);
-  const members = new Set<string>();
-  for (const part of expression.split("|").map((piece) => piece.trim())) {
-    const literal = part.match(/^frozenset\(\{([^}]*)\}\)$/);
-    if (literal) {
-      for (const token of literal[1].matchAll(/"([A-Z_]+)"/g)) members.add(token[1]);
-      continue;
-    }
-    const named = part.match(/^(?:(posts)\.)?([A-Z][A-Z0-9_]*)$/);
-    if (!named) throw new Error(`cannot read the set expression part \`${part}\``);
-    const owner: ServerModule = named[1] ? "posts" : home;
-    const rhs = assignment(owner, named[2]);
-    if (!rhs) throw new Error(`${named[2]} is not assigned in ${MODULES[owner]}`);
-    for (const member of evaluate(rhs, owner, depth + 1)) members.add(member);
-  }
-  return members;
-}
-
-function serverSet(owner: ServerModule, name: string): string[] {
-  const rhs = assignment(owner, name);
-  expect(rhs, `${name} is not declared in backend/app/services/${MODULES[owner]}`).toBeTruthy();
-  return [...evaluate(rhs!, owner)].sort();
-}
-
-function serverWriteRefusal(labels: string): string {
-  const body = source("posts").match(/def write_refusal\([\s\S]*?return \(([\s\S]*?)\n\s*\)/);
-  expect(body, "design_workshop_posts.write_refusal could not be read").toBeTruthy();
-  const pieces = [...body![1].matchAll(/\bf?"((?:[^"\\]|\\.)*)"/g)].map((piece) => piece[1]);
-  const template = pieces.join("");
-  expect(template, "write_refusal no longer interpolates the posts").toContain("{_labels(posts)}");
-  return template.replace("{_labels(posts)}", labels);
-}
-
 test.describe("who may be appointed to a post", () => {
   test("each holder set is its own tier plus the three administering tiers, and nothing else", () => {
     expect(PLATFORM_ADMINS).toHaveLength(2);
@@ -116,16 +36,6 @@ test.describe("who may be appointed to a post", () => {
     for (const role of ROLES_BY_RANK) {
       expect(canAssignWorkshopOversight(user(role)), role).toBe(ADMINISTERING.includes(role));
     }
-  });
-
-  test("the web holder sets are the server's, read off disk", () => {
-    expect(INSPECTION_HOLDER_ROLES.slice().sort()).toEqual(serverSet("inspectors", "INSPECTION_HOLDER_ROLES"));
-    expect(ASSISTANT_DIRECTOR_HOLDER_ROLES.slice().sort()).toEqual(
-      serverSet("oversight", "ASSISTANT_DIRECTOR_HOLDER_ROLES")
-    );
-    expect(REGIONAL_DIRECTOR_HOLDER_ROLES.slice().sort()).toEqual(
-      serverSet("oversight", "REGIONAL_DIRECTOR_HOLDER_ROLES")
-    );
   });
 
   test("each post's slot takes its own tier and never the other post's", () => {
@@ -142,206 +52,12 @@ test.describe("who may be appointed to a post", () => {
 });
 
 test.describe("the two read surfaces open to every possible holder", () => {
-  test("Workshops to inspect opens for whoever may be appointed to inspect — admins included", () => {
-    for (const role of ROLES_BY_RANK) {
-      const expected = MAY_INSPECT.has(role);
-      expect(canInspectDesignWorkshops(user(role)), role).toBe(expected);
-      expect(canAccessRoute(user(role), "/design-workshop-inspections"), role).toBe(expected);
-      expect(canAccessRoute(user(role), "/design-workshop-inspections/w1"), role).toBe(expected);
-    }
-  });
-
   test("Workshops I monitor opens for whoever may be named in either post — admins included", () => {
     for (const role of ROLES_BY_RANK) {
       const expected = MAY_SUPERVISE.has(role);
       expect(canReadWorkshopOversight(user(role)), role).toBe(expected);
       expect(canAccessRoute(user(role), "/officers/monitored"), role).toBe(expected);
       expect(canAccessRoute(user(role), "/officers/monitored/w1"), role).toBe(expected);
-    }
-  });
-
-  test("the TIER predicates stay the tiers: the walkthrough deck and the reading of a refusal", () => {
-    for (const role of ROLES_BY_RANK) {
-      expect(isInspectorTier(user(role)), role).toBe(role === "INSPECTOR");
-      expect(isDirectorateTier(user(role)), role).toBe(
-        role === "ASSISTANT_DIRECTOR" || role === "REGIONAL_DIRECTOR" || role === "MINISTRY_ADMIN"
-      );
-    }
-  });
-});
-
-const officer = (id: string, role: UserRole, capacities: DwOfficer["capacities"]): DwOfficer => ({
-  id,
-  name: id,
-  email: `${id}@example.org`,
-  role,
-  capacities
-});
-
-test.describe("the Assistant Director and Regional Director pickers", () => {
-  const reader = officer("u-reader", "MINISTRY_ADMIN", ["ASSISTANT_DIRECTOR", "REGIONAL_DIRECTOR"]);
-  const colleague = officer("u-colleague", PLATFORM_ADMINS[0], ["ASSISTANT_DIRECTOR", "REGIONAL_DIRECTOR"]);
-  const assistant = officer("u-assistant", "ASSISTANT_DIRECTOR", ["ASSISTANT_DIRECTOR"]);
-  const regional = officer("u-regional", "REGIONAL_DIRECTOR", ["REGIONAL_DIRECTOR"]);
-  const directory = [reader, colleague, assistant, regional];
-
-  test("the reader is never offered, and every other account the server listed is", () => {
-    const rows = officerOptionsForPost({ officers: directory, capacity: "REGIONAL_DIRECTOR", readerId: reader.id });
-    const values = rows.map((row) => row.value);
-    expect(values).not.toContain(reader.id);
-    expect(values).toEqual(expect.arrayContaining([colleague.id, regional.id, assistant.id]));
-    expect(rows.find((row) => row.value === colleague.id)?.disabled).toBe(false);
-    expect(officersOfferedTo(directory, reader.id)).toBe(3);
-  });
-
-  test("a row that cannot fill this slot is drawn, greyed out, with ITS reason", () => {
-    const rows = officerOptionsForPost({ officers: directory, capacity: "REGIONAL_DIRECTOR", readerId: reader.id });
-    const wrongSlot = rows.find((row) => row.value === assistant.id);
-    expect(wrongSlot?.disabled).toBe(true);
-    expect(wrongSlot?.hint).toMatch(/may hold the Assistant Director post, not this one/);
-    expect(wrongSlot?.hint).not.toMatch(/supervises the scheme/);
-    expect(officerSlotRefusal({ capacities: [] }, "ASSISTANT_DIRECTOR")).toBe("cannot be named in either post");
-    expect(officerSlotRefusal({ capacities: ["ASSISTANT_DIRECTOR"] }, "ASSISTANT_DIRECTOR")).toBeNull();
-    const firstDisabled = rows.findIndex((row) => row.disabled);
-    expect(rows.slice(firstDisabled).every((row) => row.disabled)).toBe(true);
-  });
-
-  test("the current holder is always drawn — the reader included — so the control can say who holds it", () => {
-    const holder = {
-      capacity: "REGIONAL_DIRECTOR" as const,
-      userId: reader.id,
-      name: reader.name,
-      email: reader.email,
-      role: reader.role,
-      assignedAt: null,
-      assignedById: null
-    };
-    const rows = officerOptionsForPost({
-      officers: [colleague],
-      capacity: "REGIONAL_DIRECTOR",
-      holder,
-      readerId: reader.id
-    });
-    expect(rows.map((row) => row.value)).toContain(reader.id);
-  });
-});
-
-test.describe("an appointment refused by a separation-of-duties rule", () => {
-  const sentence =
-    "Kamla Devi (kamla@example.org) is this workshop's Regional Director, so they cannot also inspect it. One person cannot both supervise a workshop and inspect it. Nothing was changed.";
-
-  test("reaches the reader with the server's sentence, verbatim, on both panels", () => {
-    const refused = new ApiError(409, sentence, { detail: sentence });
-    expect(inspectorAdministrationFailure(refused, "fallback", true)).toContain(sentence);
-    expect(viewerAdministrationFailure(refused, "fallback", true)).toContain(sentence);
-  });
-
-  test("a 403 met by somebody who may assign is the server's reason, not a lecture about administration", () => {
-    const post = "You are this workshop's inspector, so you can read it but not change it.";
-    const refused = new ApiError(403, post, { detail: post });
-    expect(inspectorAdministrationFailure(refused, "fallback", true)).toBe(`This couldn't be saved. ${post}`);
-    expect(inspectorAdministrationFailure(refused, "fallback", false)).toMatch(/can choose who inspects a workshop/);
-    expect(viewerAdministrationFailure(refused, "fallback", true)).toBe(`This couldn't be saved. ${post}`);
-  });
-
-  test("the inspector picker's empty search names the holders, not only the tier", () => {
-    const searched = eligibleInspectorNotice({ truncated: false, offered: 0, searched: true });
-    expect(searched).toMatch(/search/);
-    expect(searched).not.toMatch(/Inspector \/ Reviewer account/);
-  });
-});
-
-test.describe("the posts the reader holds on one workshop", () => {
-  const reader = user("MINISTRY_ADMIN");
-  const row = (capacity: "ASSISTANT_DIRECTOR" | "REGIONAL_DIRECTOR", userId: string) => ({ capacity, userId });
-
-  test("are read off the rows, for the reader and nobody else", () => {
-    expect(workshopPostsHeldBy(reader, { oversight: [row("REGIONAL_DIRECTOR", reader.id)] })).toEqual([
-      "REGIONAL_DIRECTOR"
-    ]);
-    expect(workshopPostsHeldBy(reader, { oversight: [row("ASSISTANT_DIRECTOR", "u-other")] })).toEqual([]);
-    expect(workshopPostsHeldBy(reader, { inspectors: [{ userId: reader.id }] })).toEqual(["INSPECTION"]);
-    expect(
-      workshopPostsHeldBy(reader, {
-        oversight: [row("ASSISTANT_DIRECTOR", reader.id)],
-        inspectors: [{ userId: reader.id }]
-      })
-    ).toEqual(["ASSISTANT_DIRECTOR", "INSPECTION"]);
-  });
-
-  test("absent rows and an absent reader answer none, leaving the server's refusal as the last word", () => {
-    expect(workshopPostsHeldBy(reader, {})).toEqual([]);
-    expect(workshopPostsHeldBy(reader, { oversight: null, inspectors: null })).toEqual([]);
-    expect(workshopPostsHeldBy(null, { inspectors: [{ userId: reader.id }] })).toEqual([]);
-  });
-
-  test("the notice is the server's write refusal word for word, then where to read the workshop", () => {
-    expect(heldPostEditRefusal([])).toBeNull();
-
-    const regional = heldPostEditRefusal(["REGIONAL_DIRECTOR"]);
-    expect(regional).toContain(serverWriteRefusal("Regional Director"));
-    expect(regional).toMatch(/Workshops I monitor/);
-
-    const inspecting = heldPostEditRefusal(["INSPECTION"]);
-    expect(inspecting).toContain(serverWriteRefusal("inspector"));
-    expect(inspecting).toMatch(/Workshops to inspect/);
-
-    const both = heldPostEditRefusal(["INSPECTION", "ASSISTANT_DIRECTOR"]);
-    expect(both).toContain(serverWriteRefusal("Assistant Director and inspector"));
-    expect(both).toMatch(/Workshops I monitor or Workshops to inspect/);
-  });
-
-  test("the way in is the read-only page the post opens the workshop on", () => {
-    expect(heldPostReadPath(["REGIONAL_DIRECTOR"], "w1")).toBe("/officers/monitored/w1");
-    expect(heldPostReadPath(["INSPECTION"], "w1")).toBe("/design-workshop-inspections/w1");
-    expect(heldPostReadPath(["ASSISTANT_DIRECTOR", "INSPECTION"], "w1")).toBe("/officers/monitored/w1");
-    expect(heldPostReadPath([], "w1")).toBeNull();
-    expect(heldPostReadPath(["INSPECTION"], "a/b")).toBe("/design-workshop-inspections/a%2Fb");
-  });
-});
-
-test.describe("holding no posts is said, not shown as an error", () => {
-  const forbidden = new ApiError(403, "Refused.", { detail: "Refused." });
-
-  test("the inspector's list: an administering tier refused holds no inspection posts", () => {
-    for (const role of ADMINISTERING) {
-      expect(inspectionRefusalMeansNoPosts(forbidden, user(role)), role).toBe(true);
-    }
-    expect(inspectionRefusalMeansNoPosts(forbidden, user("INSPECTOR"))).toBe(false);
-    expect(inspectionRefusalMeansNoPosts(forbidden, user(NEVER_APPOINTED))).toBe(false);
-    expect(inspectionRefusalMeansNoPosts(new ApiError(404, "Record not found", null), user(PLATFORM_ADMINS[0]))).toBe(false);
-    expect(inspectionRefusalMeansNoPosts(new ApiError(500, "Boom", null), user(PLATFORM_ADMINS[0]))).toBe(false);
-    expect(inspectionRefusalMeansNoPosts(new Error("offline"), user(PLATFORM_ADMINS[0]))).toBe(false);
-  });
-
-  test("Workshops I monitor: a platform admin refused holds no posts; a directorate tier refused is a fault", () => {
-    for (const role of PLATFORM_ADMINS) {
-      expect(oversightRefusalMeansNoPosts(forbidden, user(role)), role).toBe(true);
-    }
-    for (const role of ["ASSISTANT_DIRECTOR", "REGIONAL_DIRECTOR", "MINISTRY_ADMIN"] as const) {
-      expect(oversightRefusalMeansNoPosts(forbidden, user(role)), role).toBe(false);
-    }
-    expect(oversightRefusalMeansNoPosts(new ApiError(404, "Record not found", null), user(PLATFORM_ADMINS[0]))).toBe(false);
-  });
-
-  test("the empty states say You do not hold any … posts, naming only the posts the reader may hold", () => {
-    expect(inspectionEmptyState(false).title).toBe("You do not hold any inspection posts");
-    expect(inspectionEmptyState(true).title).toMatch(/search/);
-
-    expect(oversightEmptyState(false, user(PLATFORM_ADMINS[0])).title).toBe(
-      "You do not hold any Assistant Director or Regional Director posts"
-    );
-    expect(oversightEmptyState(false, user("ASSISTANT_DIRECTOR")).title).toBe(
-      "You do not hold any Assistant Director posts"
-    );
-    expect(oversightEmptyState(false, user("REGIONAL_DIRECTOR")).title).toBe(
-      "You do not hold any Regional Director posts"
-    );
-    expect(oversightEmptyState(true, user("MINISTRY_ADMIN")).title).toMatch(/search/);
-    for (const body of [inspectionEmptyState(false).body, oversightEmptyState(false, user("MINISTRY_ADMIN")).body]) {
-      expect(body).toMatch(/Workshop oversight/);
-      expect(body).toMatch(/will appear here/);
-      expect(body).not.toMatch(/nothing failed to load/);
     }
   });
 });

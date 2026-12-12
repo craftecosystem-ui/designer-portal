@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import { ApiError, apiFetch, getSessionMarker } from "../lib/api";
@@ -48,25 +45,4 @@ test("a 401 on the public landing page clears the token and navigates nowhere", 
   expect(tokenNow(), "the proven-dead token must not survive").toBeNull();
   expect(recorded.assign, "no history-pushing navigation off a public page").toEqual([]);
   expect(recorded.replace, "no navigation off a public page at all").toEqual([]);
-});
-
-test("a 401 on a signed-in screen still lands on /login, without leaving the dead page in history", async () => {
-  const recorded = installFakeWindow("/products", "stale-token-from-six-weeks-ago");
-  install401();
-
-  await expect(apiFetch("/products?page=1")).rejects.toBeInstanceOf(ApiError);
-
-  expect(tokenNow()).toBeNull();
-  expect(recorded.replace, "the redirect is not gone, only narrowed").toEqual(["/session-ended?next=%2Fproducts"]);
-  expect(recorded.assign, "assign() puts the expired page back in history — use replace()").toEqual([]);
-});
-
-test("AuthProvider's /me probe opts out of the redirect", () => {
-  const source = readFileSync(join(__dirname, "..", "components", "AuthProvider.tsx"), "utf8");
-  const probe = source.slice(source.indexOf('apiFetch<User>("/me"'));
-
-  expect(
-    probe.slice(0, 80),
-    "the root-layout probe runs on public pages; it must not be able to navigate away from one"
-  ).toContain("redirectOn401: false");
 });

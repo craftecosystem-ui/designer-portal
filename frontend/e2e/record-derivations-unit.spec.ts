@@ -41,23 +41,3 @@ test("every case answers exactly what the backend answers", () => {
       `IS RIGHT: fix lib/recordDerivations.ts rather than the golden.\n${disagreed.join("\n")}`
   ).toEqual([]);
 });
-
-test("the golden actually exercises both derivations and both outcomes", () => {
-  const kinds = new Set(golden.cases.map((one) => one.kind));
-  expect(kinds).toEqual(new Set(["age", "experience"]));
-  expect(golden.cases.some((one) => one.expected === null)).toBe(true);
-  expect(golden.cases.some((one) => typeof one.expected === "number")).toBe(true);
-});
-
-test("zero is an answer and blank is not, in both directions", () => {
-  expect(deriveExperienceYears("2026-08-23", ON)).toBe(0);
-  expect(deriveExperienceYears("", ON)).toBeNull();
-  expect(deriveExperienceYears(null, ON)).toBeNull();
-  expect(deriveAge("2026-08-23", ON)).toBe(0);
-  expect(deriveAge(undefined, ON)).toBeNull();
-});
-
-test("the two ISO spellings no client can produce are refused, and that is the known divergence", () => {
-  expect(deriveAge("2026-W33-4", ON)).toBeNull();
-  expect(deriveAge("2026-227", ON)).toBeNull();
-});

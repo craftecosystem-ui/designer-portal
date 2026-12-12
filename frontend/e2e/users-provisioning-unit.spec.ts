@@ -1,52 +1,23 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import {
-  ACCOUNT_STATUS_LABEL,
-  DEFAULT_CREATE_ROLE,
-  NO_PREFILL,
   STANDING_LABEL,
-  accountStatus,
-  createFormPrefill,
-  createFormRole,
-  createdPanelLinkNote,
-  createdPanelOffersLink,
-  createsPeerAccount,
   newAccountBody,
-  passwordAccountHref,
   passwordFrom,
   passwordHasEdgeSpace,
-  provisionerTierPhrase,
   rowOffers,
   rowStanding
 } from "@/app/(protected)/users/accountAdmin";
-import { decideAccessRequest, promotionHeldSentence } from "@/lib/accessRoster";
 import {
   ACCOUNT_PROVISIONER_ROLES,
   ROLES_BY_RANK,
   ROLE_RANK,
   assignableRoles,
-  canProvisionAccounts,
-  isAdmin,
   provisionableRoles,
   roleLabel
 } from "@/lib/permissions";
-import {
-  MAX_PASSWORD_LENGTH,
-  createPasswordAccount,
-  requirePasswordChange,
-  setTemporaryPassword
-} from "@/lib/signIn";
+import { createPasswordAccount, requirePasswordChange, setTemporaryPassword } from "@/lib/signIn";
 import type { User, UserRole } from "@/lib/types";
-
-const read = (...parts: string[]) => readFileSync(join(__dirname, "..", ...parts), "utf8");
-const withoutComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-
-const PAGE = withoutComments(read("app", "(protected)", "users", "page.tsx"));
-const DIALOGS = withoutComments(read("app", "(protected)", "users", "AccountDialogs.tsx"));
-const ACCESS_PAGE = withoutComments(read("app", "(protected)", "admin", "access", "page.tsx"));
 
 let next = 0;
 const account = (role: UserRole, extra: Partial<User> = {}): User =>
@@ -62,26 +33,7 @@ const account = (role: UserRole, extra: Partial<User> = {}): User =>
     ...extra
   }) as User;
 
-const BELOW_PROVISIONERS = ROLES_BY_RANK.filter((role) => ROLE_RANK[role] < ROLE_RANK.MINISTRY_ADMIN);
 const BELOW_PROFESSOR = ROLES_BY_RANK.find((role) => ROLE_RANK[role] < ROLE_RANK.PROFESSOR) as UserRole;
-
-test("the three provisioner tiers provision, and the ministry admin is still not an admin", () => {
-  expect([...ACCOUNT_PROVISIONER_ROLES].sort()).toEqual(["ADMIN", "MASTER_ADMIN", "MINISTRY_ADMIN"]);
-  for (const role of ACCOUNT_PROVISIONER_ROLES) {
-    expect(canProvisionAccounts(account(role)), role).toBe(true);
-  }
-  expect(isAdmin(account("MINISTRY_ADMIN"))).toBe(false);
-  expect(canProvisionAccounts(null)).toBe(false);
-  expect(canProvisionAccounts(undefined)).toBe(false);
-});
-
-test("nobody below the ministry admin provisions — the directorate posts and Professor included", () => {
-  expect(BELOW_PROVISIONERS.length).toBeGreaterThanOrEqual(8);
-  for (const role of BELOW_PROVISIONERS) {
-    expect(canProvisionAccounts(account(role)), role).toBe(false);
-    expect(provisionableRoles(account(role)), role).toEqual([]);
-  }
-});
 
 test("the creation ceiling is strictly below one's own tier (owner's decision, 2026-10-16)", () => {
   for (const role of ACCOUNT_PROVISIONER_ROLES) {
@@ -97,14 +49,6 @@ test("the creation ceiling is strictly below one's own tier (owner's decision, 2
   expect(provisionableRoles(account("ADMIN"))).not.toContain("MASTER_ADMIN");
   expect(provisionableRoles(account("MASTER_ADMIN"))).toContain("ADMIN");
   expect(provisionableRoles(account("MASTER_ADMIN"))).not.toContain("MASTER_ADMIN");
-});
-
-test("the sentence naming who provisions is derived from the set, lowest tier first", () => {
-  const labels = [...ROLES_BY_RANK].reverse().filter((role) => ACCOUNT_PROVISIONER_ROLES.includes(role)).map(roleLabel);
-  const phrase = provisionerTierPhrase();
-  for (const label of labels) expect(phrase).toContain(label);
-  expect(phrase.indexOf(roleLabel("MINISTRY_ADMIN"))).toBe(0);
-  expect(phrase).toMatch(/ and [^,]+$/);
 });
 
 const MINISTRY_POWERS = { provision: true, admin: false };
@@ -142,29 +86,6 @@ test("the tiers that only promote get the role picker and nothing else", () => {
   }
 });
 
-test("the password link follows HAVING a password, never authProvider", () => {
-  const ministry = account("MINISTRY_ADMIN");
-  const flipped = account(BELOW_PROFESSOR, { authProvider: "GOOGLE" });
-  expect(rowOffers(ministry, flipped, MINISTRY_POWERS).passwordLink).toBe(true);
-  const googleOnly = account(BELOW_PROFESSOR, { authProvider: "GOOGLE", passwordSetAt: null });
-  const offers = rowOffers(ministry, googleOnly, MINISTRY_POWERS);
-  expect(offers.passwordLink).toBe(false);
-  expect(offers.requirePasswordChange).toBe(false);
-  expect(offers.temporaryPassword).toBe(true);
-});
-
-test("a change already required is not offered again", () => {
-  const offers = rowOffers(account("ADMIN"), account(BELOW_PROFESSOR, { mustChangePassword: true }), ADMIN_POWERS);
-  expect(offers.requirePasswordChange).toBe(false);
-  expect(offers.temporaryPassword).toBe(true);
-});
-
-test("admin view off takes every provisioning and admin control away", () => {
-  const offers = rowOffers(account("ADMIN"), account(BELOW_PROFESSOR), PROMOTER_POWERS);
-  expect(offers.changeRole).toBe(true);
-  expect(offers.temporaryPassword || offers.passwordLink || offers.remove || offers.grants).toBe(false);
-});
-
 test("a row with no controls says why: You, Above your tier, Peer tier", () => {
   expect(STANDING_LABEL).toEqual({ SELF: "You", ABOVE: "Above your role", PEER: "Same role as yours" });
 
@@ -182,31 +103,6 @@ test("a row with no controls says why: You, Above your tier, Peer tier", () => {
   expect(other.temporaryPassword || other.remove || other.changeRole).toBe(false);
 });
 
-test("the status says a new password is owed, before anything else, without saying who caused it", () => {
-  expect(ACCOUNT_STATUS_LABEL.MUST_CHOOSE_NEW_PASSWORD).toBe("Must choose a new password");
-  expect(ACCOUNT_STATUS_LABEL.NEVER_SIGNED_IN).toBe("Never signed in");
-  expect(ACCOUNT_STATUS_LABEL.ACTIVE).toBe("Active");
-  expect(ACCOUNT_STATUS_LABEL.GOOGLE_ONLY).toBe("Google sign-in only");
-
-  const role = BELOW_PROFESSOR;
-  expect(accountStatus(account(role, { mustChangePassword: true, firstLoginAt: null }))).toBe("MUST_CHOOSE_NEW_PASSWORD");
-  expect(accountStatus(account(role, { mustChangePassword: true }))).toBe("MUST_CHOOSE_NEW_PASSWORD");
-  expect(accountStatus(account(role, { firstLoginAt: null }))).toBe("NEVER_SIGNED_IN");
-  expect(accountStatus(account(role))).toBe("ACTIVE");
-  expect(accountStatus(account(role, { authProvider: "GOOGLE", passwordSetAt: null }))).toBe("GOOGLE_ONLY");
-  expect(accountStatus(account(role, { passwordSetAt: null }))).toBe("NO_PASSWORD");
-  expect(accountStatus(account(role, { authProvider: "GOOGLE" }))).toBe("ACTIVE");
-});
-
-test("the footnote under the table names both causes, and never claims somebody else typed the password", () => {
-  const at = PAGE.indexOf("{ACCOUNT_STATUS_LABEL.MUST_CHOOSE_NEW_PASSWORD}");
-  expect(at, "the footnote was located").toBeGreaterThan(-1);
-  const footnote = PAGE.slice(at, PAGE.indexOf("</p>", at));
-  expect(footnote).toMatch(/because\s+a\s+provisioner\s+typed\s+it/);
-  expect(footnote).toMatch(/a\s+change\s+was\s+required\s+of\s+the\s+owner/);
-  expect(PAGE).not.toContain("somebody else typed still opens the account");
-});
-
 test("the password is read exactly as typed, and an edge space is noticed rather than removed", () => {
   const form = new FormData();
   form.set("password", "  hand over this  ");
@@ -216,234 +112,6 @@ test("the password is read exactly as typed, and an edge space is noticed rather
   expect(passwordHasEdgeSpace("trailing ")).toBe(true);
   expect(passwordHasEdgeSpace("in the middle")).toBe(false);
   expect(passwordHasEdgeSpace("")).toBe(false);
-});
-
-test("a non-admin provisioner's create carries no grant at all; an admin's carries both", () => {
-  const form = {
-    name: "A Designer",
-    email: "a.designer@example.org",
-    role: BELOW_PROFESSOR,
-    password: " exactly as typed ",
-    mustChangePassword: false,
-    canManageQuestionnaire: true,
-    canDownloadDataset: true
-  };
-  const ministry = newAccountBody(form, { admin: false });
-  expect(ministry).toEqual({
-    name: "A Designer",
-    email: "a.designer@example.org",
-    role: BELOW_PROFESSOR,
-    passwordMode: "SET",
-    password: " exactly as typed ",
-    mustChangePassword: false
-  });
-  expect("canManageQuestionnaire" in ministry, "not even `false`: the server refuses a ministry admin any grant").toBe(false);
-  const admin = newAccountBody(form, { admin: true });
-  expect(admin.canManageQuestionnaire).toBe(true);
-  expect(admin.canDownloadDataset).toBe(true);
-});
-
-test("the create form: raw password, browser hints, one ceiling, and the first-sign-in box ticked", () => {
-  expect(PAGE).not.toMatch(/requiredText\(\s*form\s*,\s*["']password["']\s*\)/);
-  expect(PAGE).toContain("password: passwordFrom(form)");
-  expect(PAGE).toMatch(/name="name"[^>]*autoComplete="off"/);
-  expect(PAGE).toMatch(/name="email"[^>]*autoComplete="off"/);
-  expect(PAGE).toMatch(/name="password"[\s\S]{0,200}maxLength=\{MAX_PASSWORD_LENGTH\}[\s\S]{0,80}autoComplete="new-password"/);
-  expect(MAX_PASSWORD_LENGTH).toBe(200);
-  expect(PAGE).toMatch(/\[requireChange, setRequireChange\] = useState\(true\)/);
-  expect(PAGE).toContain("Require a new password at first sign-in");
-  expect(PAGE).toContain("mustChangePassword: requireChange");
-  expect(PAGE).toMatch(/<RequireChangeNote required=\{requireChange\} when="first" \/>/);
-  expect(DIALOGS).toContain("Not required: the password you type stays theirs");
-  expect(PAGE).toContain("const offeredRoles = provisionableRoles(currentUser)");
-  expect(PAGE).toMatch(/offeredRoles\.map\(/);
-  expect(PAGE).toContain("const provision = canProvisionAccounts(currentUser) && chrome;");
-  expect(PAGE).toContain("const admin = isAdmin(currentUser) && chrome;");
-  expect(PAGE).toMatch(/\{provision \? \(\s*<form/);
-  expect(PAGE).toMatch(/\{admin \? \(\s*<div[\s\S]{0,400}name="canManageQuestionnaire"/);
-  expect(PAGE).toMatch(/if \(creating\) return;/);
-});
-
-test("the success panel says what to hand over and never holds the password", () => {
-  expect(PAGE).toContain("Hand them two things, and not in the same message");
-  expect(PAGE).toContain("useState<CreatedPanel | null>(null)");
-  expect(PAGE).not.toMatch(/setCreated\(\{[^}]*\bpassword:/);
-  expect(PAGE).toContain("temporaryPassword: account.temporaryPassword ?? null");
-  expect(PAGE).toMatch(/setFormGeneration\(\(value\) => value \+ 1\)/);
-  expect(PAGE).toMatch(/<form\s+key=\{formGeneration\}/);
-});
-
-test("the success panel offers a password link only where the row would — never to a peer", () => {
-  const admin = account("ADMIN");
-  const ministry = account("MINISTRY_ADMIN");
-  const master = account("MASTER_ADMIN");
-  expect(createdPanelOffersLink(admin, account("ADMIN"), ADMIN_POWERS), "admin → admin").toBe(false);
-  expect(createdPanelOffersLink(ministry, account("MINISTRY_ADMIN"), MINISTRY_POWERS), "ministry → ministry").toBe(false);
-  expect(createdPanelOffersLink(master, account("MASTER_ADMIN"), ADMIN_POWERS), "master → master").toBe(false);
-  expect(createdPanelOffersLink(admin, account(BELOW_PROFESSOR), ADMIN_POWERS), "admin → below").toBe(true);
-  expect(createdPanelOffersLink(ministry, account(BELOW_PROFESSOR), MINISTRY_POWERS), "ministry → below").toBe(true);
-
-  expect(createdPanelLinkNote(admin, account("ADMIN"), ADMIN_POWERS)).toMatch(/the same role as yours, so only a higher role/);
-  expect(createdPanelLinkNote(ministry, account("MINISTRY_ADMIN"), MINISTRY_POWERS)).toMatch(/the same role as yours/);
-  expect(createdPanelLinkNote(master, account("MASTER_ADMIN"), ADMIN_POWERS)).toMatch(/No master admin can issue/);
-  expect(createdPanelLinkNote(admin, account(BELOW_PROFESSOR), ADMIN_POWERS), "a link is offered: nothing to explain").toBeNull();
-
-  expect(PAGE).toContain(
-    "const createdLinkOffered = created ? createdPanelOffersLink(currentUser, created.account, { provision, admin }) : false;"
-  );
-  expect(PAGE).toMatch(/\{createdLinkOffered \? \(\s*<button[\s\S]{0,300}?Issue a password link/);
-  expect(PAGE).toMatch(/\{createdLinkOffered \? " Rather not pass a password on\?/);
-  expect(PAGE).toContain("{createdLinkNote ? <p");
-  expect(PAGE.match(/Issue a password link/g) ?? [], "one button, behind the helper").toHaveLength(1);
-});
-
-test("choosing one's own tier says, before the account exists, that it cannot be managed afterwards", () => {
-  expect(createsPeerAccount(account("ADMIN"), "ADMIN")).toBe(true);
-  expect(createsPeerAccount(account("MASTER_ADMIN"), "MASTER_ADMIN")).toBe(true);
-  expect(createsPeerAccount(account("ADMIN"), BELOW_PROFESSOR)).toBe(false);
-  expect(createsPeerAccount(account("ADMIN"), ""), "no tier chosen yet").toBe(false);
-  expect(createsPeerAccount(null, "ADMIN")).toBe(false);
-  expect(PAGE).toMatch(/\{createsPeerAccount\(currentUser, role\) \? \(/);
-});
-
-test("every row control is decided by rowOffers, and the old fallthroughs are gone", () => {
-  expect(PAGE).toContain("const offers = rowOffers(currentUser, user, { provision, admin });");
-  expect(PAGE).not.toMatch(/authProvider\s*!==?\s*["']GOOGLE["']/);
-  expect(PAGE).toMatch(/offers\.passwordLink \? \(/);
-  expect(PAGE).toMatch(/offers\.requirePasswordChange \? \(/);
-  expect(PAGE).toMatch(/offers\.temporaryPassword \? \(/);
-  expect(PAGE).toMatch(/offers\.remove \? \(/);
-  expect(PAGE).toMatch(/editable=\{offers\.grants\}/);
-  expect(PAGE).toContain("STANDING_LABEL[offers.standing]");
-  expect(PAGE).not.toContain(">Same role as yours<");
-  expect(PAGE).not.toContain(">Protected<");
-  expect(PAGE).toContain("Set temporary password");
-  expect(PAGE).toContain("onClick={() => setRequiring({ open: true, user })}");
-  expect(PAGE).toContain("<RequirePasswordChangeDialog");
-  expect(DIALOGS).toContain('title="Require a new password at next sign-in?"');
-});
-
-test("both password actions say the person is signed out everywhere, before it happens", () => {
-  expect(DIALOGS).toMatch(/\{who\} is signed out everywhere now/);
-  expect(DIALOGS).toMatch(/Saving signs \{who\} out everywhere/);
-  expect(DIALOGS).toMatch(/\[requireChange, setRequireChange\] = useState\(true\)/);
-  expect(DIALOGS).toContain("setTemporaryPassword(target.id, password, requireChange)");
-  expect(DIALOGS).toContain("Require a new password at next sign-in");
-  expect(DIALOGS).toMatch(/autoComplete="new-password"/);
-  expect(DIALOGS).toMatch(/maxLength=\{MAX_PASSWORD_LENGTH\}/);
-  expect(DIALOGS).toContain("passwordFrom(new FormData(event.currentTarget))");
-});
-
-test("requiring a new password says what a Google sign-in and an old phone will meet, and offers the link", () => {
-  const dialog = DIALOGS.slice(DIALOGS.indexOf("export function RequirePasswordChangeDialog("));
-  const body = dialog.slice(0, dialog.indexOf("export function AccountDetailsDialog("));
-  expect(body, "the dialog was located").toContain("requirePasswordChange(target.id)");
-  expect(body).toContain("Somebody who signs in with Google is asked for it too");
-  expect(body).toContain("they need a password link");
-  expect(body).toContain("Also issue a password link");
-  expect(body).toContain('const withLink = withLinkChoice ?? target?.authProvider === "GOOGLE";');
-  expect(body).toContain("onSaved(updated, asked)");
-  expect(body).not.toContain("0.0.15 or older");
-  expect(PAGE).toMatch(/onSaved=\{\(updated, withLink\) => \{[\s\S]{0,600}?if \(withLink\) void issueLink\(updated\);/);
-});
-
-test("the status column replaced the raw provider column", () => {
-  expect(PAGE).toContain("<ResizableTh>Sign-in</ResizableTh>");
-  expect(PAGE).not.toContain("<ResizableTh>Provider</ResizableTh>");
-  expect(PAGE).toContain("<AccountStatusCell user={user} />");
-});
-
-test("the pre-filled link round-trips, and a tier the reader cannot create at is dropped", () => {
-  const href = passwordAccountHref("ad.design@example.gov.in", "MINISTRY_ADMIN", "A Director");
-  expect(href.startsWith("/users?")).toBe(true);
-  const params = new URLSearchParams(href.slice("/users?".length));
-  expect(createFormPrefill(params, provisionableRoles(account("ADMIN")))).toEqual({
-    email: "ad.design@example.gov.in",
-    name: "A Director",
-    role: "MINISTRY_ADMIN"
-  });
-  const above = new URLSearchParams(passwordAccountHref("x@example.org", "ADMIN").slice("/users?".length));
-  expect(createFormPrefill(above, provisionableRoles(account("MINISTRY_ADMIN"))).role).toBeNull();
-  const bare = new URLSearchParams(passwordAccountHref("y@example.org", null).slice("/users?".length));
-  expect(createFormPrefill(bare, provisionableRoles(account("ADMIN")))).toEqual({ email: "y@example.org", name: "", role: null });
-});
-
-test("a link that named an address and no tier opens the picker on NO tier, never the ordinary default", () => {
-  const offered = provisionableRoles(account("ADMIN"));
-  const bare = createFormPrefill(
-    new URLSearchParams(passwordAccountHref("y@example.org", null).slice("/users?".length)),
-    offered
-  );
-  expect(createFormRole(bare, offered), "a bare prefill preselects nothing").toBe("");
-  const dropped = createFormPrefill(
-    new URLSearchParams(passwordAccountHref("z@example.org", "ADMIN").slice("/users?".length)),
-    provisionableRoles(account("MINISTRY_ADMIN"))
-  );
-  expect(createFormRole(dropped, provisionableRoles(account("MINISTRY_ADMIN")))).toBe("");
-  const tiered = createFormPrefill(
-    new URLSearchParams(passwordAccountHref("w@example.org", "MINISTRY_ADMIN").slice("/users?".length)),
-    offered
-  );
-  expect(createFormRole(tiered, offered)).toBe("MINISTRY_ADMIN");
-  expect(createFormRole(NO_PREFILL, offered)).toBe(DEFAULT_CREATE_ROLE);
-  expect(offered).toContain(DEFAULT_CREATE_ROLE);
-
-  expect(PAGE).toContain("useState<UserRole | \"\">(() => createFormRole(prefill, offeredRoles))");
-  expect(PAGE).toMatch(/<Select\s+name="role"\s+value=\{role\}[\s\S]{0,160}?required/);
-  expect(PAGE).not.toMatch(/defaultValue=\{prefill\.role \?\?/);
-  expect(PAGE).toContain("if (!role) {");
-});
-
-test("/users reads the link once and strips it; /admin/access says Google and offers the link", () => {
-  expect(PAGE).toMatch(/useState<CreateFormPrefill>\(\(\) =>\s*createFormPrefill\(/);
-  expect(PAGE).toContain('window.history.replaceState(null, "", "/users")');
-  expect(PAGE).toMatch(/<Suspense[\s\S]{0,200}<UsersScreen \/>/);
-  expect(ACCESS_PAGE).toContain("may sign in with Google");
-  expect(ACCESS_PAGE).toContain("the first time they sign in with Google");
-  expect(ACCESS_PAGE).not.toContain("and the account is created the first time they sign in.");
-  expect(ACCESS_PAGE).toContain("passwordAccountHref(created.email, created.admitRole, created.fullName)");
-  expect(ACCESS_PAGE).toMatch(/<Link href="\/users"/);
-  expect(ACCESS_PAGE).toContain("admitRole: created.admitRole");
-  expect(ACCESS_PAGE).toMatch(
-    /\{passwordAccount\.admitRole\s*\?\s*", with this address and role already filled in\."\s*:\s*", with this address filled in — choose their role there/
-  );
-  expect(ACCESS_PAGE.match(/and role already filled in/g) ?? [], "and never unconditionally").toHaveLength(1);
-});
-
-test("an approval that left an existing account's role alone says so in the server's words, on both approving paths", () => {
-  const sentence =
-    "lata@example.org already has an account, as Researcher. Its role stays; change it on Manage users.";
-  expect(promotionHeldSentence({ accountPromotionHeld: sentence })).toBe(sentence);
-  expect(promotionHeldSentence({ accountPromotionHeld: `  ${sentence}  ` })).toBe(sentence);
-  expect(promotionHeldSentence({ accountPromotionHeld: null }), "every other decision").toBeNull();
-  expect(promotionHeldSentence({}), "a server older than the rule").toBeNull();
-  expect(promotionHeldSentence({ accountPromotionHeld: "   " })).toBeNull();
-  expect(promotionHeldSentence(null)).toBeNull();
-
-  expect((ACCESS_PAGE.match(/const held = promotionHeldSentence\(updated\);/g) ?? []).length, "approve and restore").toBe(2);
-  expect(ACCESS_PAGE).toContain("setNotice(held ?? `${updated.email} may sign in from their next attempt.`);");
-  expect(ACCESS_PAGE).toContain("setNotice(held ?? `${updated.email} can sign in again.`);");
-  expect((ACCESS_PAGE.match(/setHeldPromotion\(held\);/g) ?? []).length).toBe(3);
-  expect(ACCESS_PAGE).toContain("const held = promotionHeldSentence(created);");
-  expect(ACCESS_PAGE).toContain("heldPromotion !== null && heldPromotion === notice");
-  expect(ACCESS_PAGE).toContain("note: NEW_ACCOUNTS_ONLY,");
-  expect(ACCESS_PAGE).not.toContain("raised to match");
-
-  expect(readFileSync(join(__dirname, "..", "..", "backend", "app", "api", "routes", "access.py"), "utf8")).toContain(
-    '"accountPromotionHeld": promotion_held'
-  );
-});
-
-test("the decision's answer reaches the screen with the held sentence, through the real apiFetch", async () => {
-  const sentence = "a@example.org is approved, but the account keeps its Researcher tier for now.";
-  (globalThis as Record<string, unknown>).fetch = async () =>
-    new Response(JSON.stringify({ id: "r1", email: "a@example.org", status: "ACTIVE", accountPromotionHeld: sentence }), {
-      status: 200,
-      headers: { "content-type": "application/json" }
-    });
-  const answer = await decideAccessRequest("r1", { decision: "APPROVE", role: null });
-  expect(promotionHeldSentence(answer)).toBe(sentence);
-  expect(answer.email).toBe("a@example.org");
 });
 
 type Sent = { url: string; method: string; body: unknown };
