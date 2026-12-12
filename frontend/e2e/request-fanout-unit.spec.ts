@@ -5,6 +5,15 @@ import { expect, test } from "@playwright/test";
 
 import { getWorkshopOversight, putWorkshopOversight } from "@/app/(protected)/officers/oversight";
 import { listDesignWorkshopInspectors, putDesignWorkshopInspectors } from "@/lib/designWorkshopInspections";
+import {
+  BADGES_PATH,
+  BADGES_POLL_MS,
+  NO_BADGES,
+  adoptBadgeOwner,
+  badgePollRunning,
+  refreshBadges,
+  watchBadges
+} from "@/lib/badges";
 import { inFlightCount, shareInFlight, startNewReadGeneration } from "@/lib/inFlight";
 import {
   FRESH_MS,
@@ -293,11 +302,40 @@ test("the task board's chip counts come with the list instead of four more reque
   expect(page).toContain("if (data.statusCounts) setCounts(data.statusCounts);");
 });
 
-test("the unread count polls once for the tab, not once per subscriber", () => {
+test("the unread count polls once for the tab, not once per subscriber", async () => {
   const hook = read("components", "hooks", "useUnreadNotifications.ts");
-  expect(hook).toContain("let pollTimer: number | null = null;");
-  expect(hook).toContain("startPolling();");
-  expect(hook.match(/window\.setInterval\(/g) ?? []).toHaveLength(1);
+  expect(hook).toContain("return useBadges(enabled)?.unreadNotifications ?? 0;");
+  expect(hook).not.toContain("setInterval(");
+  const realSetInterval = globalThis.setInterval;
+  const timers: number[] = [];
+  (globalThis as Record<string, unknown>).setInterval = (handler: () => void, ms: number) => {
+    const timer = realSetInterval(handler, ms);
+    timers.push(ms);
+    return timer;
+  };
+  (globalThis as Record<string, unknown>).window = {
+    location: { pathname: "/dashboard", search: "", protocol: "http:", assign: () => undefined, replace: () => undefined },
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined
+  };
+  (globalThis.document as unknown as Record<string, unknown>).visibilityState = "visible";
+  const asked = serve(() => ({ status: 200, body: NO_BADGES }));
+  adoptBadgeOwner(admin.id);
+  const stops = [watchBadges(), watchBadges(), watchBadges()];
+  try {
+    await refreshBadges();
+    expect(asked.filter((url) => url.endsWith(BADGES_PATH))).toHaveLength(1);
+    expect(timers).toEqual([BADGES_POLL_MS]);
+    stops.pop()?.();
+    stops.pop()?.();
+    expect(badgePollRunning()).toBe(true);
+  } finally {
+    stops.forEach((stop) => stop());
+    adoptBadgeOwner(null);
+    (globalThis as Record<string, unknown>).setInterval = realSetInterval;
+  }
+  expect(badgePollRunning()).toBe(false);
+  expect(timers).toEqual([BADGES_POLL_MS]);
 });
 
 test("with the Failed pill on, the jobs panel does not ask for the failed count twice", () => {

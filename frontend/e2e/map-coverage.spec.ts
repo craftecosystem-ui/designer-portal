@@ -2,6 +2,8 @@ import fs from "node:fs";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { presentSessionCookies } from "./support/fakeSessionCookie";
+
 const SHOTS = process.env.E2E_SHOT_DIR ?? "test-results/map-coverage";
 const API = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
@@ -64,6 +66,7 @@ async function stub(page: Page, options: { dark?: boolean } = {}) {
   let unmatched = [
     { model: "DesignWorkshop", rawState: "Rajastan", rawDistrict: "Barmer", rows: 3, suggestion: null }
   ];
+  await presentSessionCookies(page.context(), "e2e-coverage-fixture");
   await page.addInitScript((theme) => {
     window.localStorage.setItem("field_repo_token", "e2e-coverage-fixture");
     window.localStorage.setItem(
