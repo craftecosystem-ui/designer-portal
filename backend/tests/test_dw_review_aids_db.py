@@ -125,6 +125,14 @@ async def _seed() -> dict[str, Any]:
         await db.disconnect()
 
 
+_OPEN_CLIENTS: list[Any] = []
+
+
+def _release_clients() -> None:
+    while _OPEN_CLIENTS:
+        _OPEN_CLIENTS.pop().__exit__(None, None, None)
+
+
 @pytest.fixture(scope="module")
 def world():
     from fastapi.testclient import TestClient
@@ -134,9 +142,10 @@ def world():
     seeded = asyncio.run(_seed())
     client = TestClient(app)
     client.__enter__()
+    _OPEN_CLIENTS.append(client)
     seeded["client"] = client
     yield seeded
-    seeded["client"].__exit__(None, None, None)
+    _release_clients()
 
 
 def _as(world: dict[str, Any], slug: str) -> dict[str, str]:
@@ -282,6 +291,8 @@ def test_the_approver_reads_the_workshops_files(world):
 
 
 def _with_db(work):
+    _release_clients()
+
     async def run():
         await db.connect()
         try:
