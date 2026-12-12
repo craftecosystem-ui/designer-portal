@@ -194,7 +194,7 @@ neither gates a merge.** \`Backend tests\` — the job that runs the whole pytes
 typecheck, lint and unit specs\`, which runs \`npm run test:unit\`, are two of the three names in the
 \`GATING_JOBS\` list that \`deploy-backend.yml\` and \`deploy-frontend.yml\` each poll for at the SHA
 being shipped, and neither workflow hands over to its \`deploy\` job until all three have concluded
-green. The web one is only **half** a gate because \`test:unit\` is every \`*-unit.spec.ts\` bar two
+green. The web one is only **half** a gate because \`test:unit\` is every \`*-unit.spec.ts\` bar one
 excluded by name for wanting a dev server: the specs that drive a real screen are gated by nothing.
 Merging is a separate question with a separate answer — required status checks live in branch
 protection, which no file in a checkout can prove — so a red Checks still merges to \`main\`. See

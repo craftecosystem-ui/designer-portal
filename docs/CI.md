@@ -1224,7 +1224,7 @@ same value in two places. Change one there and re-run this workflow (or push) to
   now loads anyio's plugin first (`addopts`), which `backend/tests/conftest.py` enforces at
   startup; [OPEN_FINDINGS.md](OPEN_FINDINGS.md) has the measurement.
 - **The Playwright suite is HALF a gate — corrected 2026-08-20.** `checks.yml` runs
-  `npm run test:unit`, the `*-unit.spec.ts` selection minus two files excluded by name: pure-function
+  `npm run test:unit`, the `*-unit.spec.ts` selection minus one file excluded by name: pure-function
   specs, no dev server, no browser download, seconds rather than minutes. **No count and no duration
   is written down here, deliberately, and putting one back is the repair to refuse** — Playwright
   prints "N passed" in the step's own log on every run, so a total kept in prose can only ever be
