@@ -23,6 +23,11 @@ pytestmark = [
 STAMP = uuid.uuid4().hex[:8]
 
 
+@pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
 async def _section(code: str, title: str) -> Any:
     found = await db.questionnairesection.find_first(where={"code": code})
     if found:

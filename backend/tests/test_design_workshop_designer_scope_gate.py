@@ -19,6 +19,11 @@ ADMIN = SimpleNamespace(id="admin-1", role="ADMIN")
 INSPECTOR = SimpleNamespace(id="inspector-1", role="INSPECTOR")
 
 
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
+
+
 class _ListTripwire:
     def __init__(self) -> None:
         self.wheres: list[dict[str, Any]] = []

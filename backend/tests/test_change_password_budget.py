@@ -34,6 +34,11 @@ SAME_PASSWORD_DETAIL = (
 
 
 @pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
+@pytest.fixture(scope="module")
 async def world():
     from fastapi.testclient import TestClient
 

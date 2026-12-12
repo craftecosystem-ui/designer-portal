@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import sys
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -258,14 +257,3 @@ def test_an_inspection_row_does_not_satisfy_has_oversight_scope(world, sixth):
     assert world.designworkshopinspector.rows, "the fixture must actually hold an inspection"
     assert asyncio.run(sixth.oversight.has_oversight_scope(WORKSHOP_ID, INSPECTOR_ID)) is False
     assert asyncio.run(sixth.oversight.has_oversight_scope(WORKSHOP_ID, OVERSEER_ID)) is True
-
-
-BACKEND = Path(__file__).resolve().parents[1]
-APP = BACKEND / "app"
-
-THE_NAMES = (
-    "has_inspection_scope",
-    "inspectable_by_clause",
-    "load_inspectable_workshop_or_404",
-    "designworkshopinspector",
-)

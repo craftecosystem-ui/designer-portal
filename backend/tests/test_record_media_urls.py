@@ -18,6 +18,11 @@ pytestmark = [
 ]
 
 
+@pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
 async def _media(uploader_id: str, stamp: str, name: str, **links):
     key = f"media/{uploader_id}/{stamp}-{name}"
     return await db.mediafile.create(data={

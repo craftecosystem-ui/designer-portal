@@ -20,6 +20,11 @@ KEY = "k" * 40
 URL = "https://api.docs.example/api"
 
 
+@pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
 def _valid_aadhaar() -> str:
     for last in range(10):
         candidate = f"23412341234{last}"

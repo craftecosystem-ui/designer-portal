@@ -24,6 +24,11 @@ from app.services import records as records_service
 pytestmark = pytest.mark.anyio
 
 
+@pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
 async def _nothing_found(*_args: Any, **_kwargs: Any) -> None:
     return None
 

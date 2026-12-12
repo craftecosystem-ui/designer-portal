@@ -20,6 +20,11 @@ STAGE_6 = "EXISTING_PRODUCTS_BASELINE"
 
 
 @pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
+@pytest.fixture(scope="module")
 async def world():
     if not _LOCAL:
         pytest.skip("needs a LOCAL database; refuses to run against a remote DATABASE_URL")
