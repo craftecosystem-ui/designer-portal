@@ -4,8 +4,6 @@ import com.designprototype.workshop.ui.CalendarField
 import com.designprototype.workshop.ui.ActionRow
 import com.designprototype.workshop.ui.destructiveAction
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,9 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -79,7 +75,6 @@ import com.designprototype.workshop.ui.workshopListNotice
 import com.designprototype.workshop.ui.Text
 import com.designprototype.workshop.ui.requiredMarked
 import com.designprototype.workshop.ui.dwWithoutRequiredMark
-import com.designprototype.workshop.ui.FieldDateField
 import com.designprototype.workshop.ui.FieldTimeField
 import com.designprototype.workshop.ui.ArtisanPhoneField
 import com.designprototype.workshop.ui.NumberedListInput
