@@ -81,6 +81,7 @@ flowchart TD
 |---|---|
 | [ENVIRONMENT.md](ENVIRONMENT.md) | Every environment variable, per service: required? default? secret? what breaks without it? |
 | [CI.md](CI.md) | What happens on a push to `main`, in what order, and why the order is a dependency |
+| [WAY_OF_WORKING.md](WAY_OF_WORKING.md) | Who merges, cancels and reruns; how commits look; how a release lands; the incident behind each rule |
 | [DEPLOYMENT_VERCEL.md](DEPLOYMENT_VERCEL.md) | The web deploy, and the two traps that ship a green pipeline over a broken site |
 | [CDN.md](CDN.md) | CloudFront caching, the origin timeout that has already broken this system, and the invalidation runbook |
 | [INFRA_ORIGIN_LOCK.md](INFRA_ORIGIN_LOCK.md) | Why the API box answers CloudFront and nothing else: the security group, the origin header, the ids, how to change the secret and how to roll it back |
@@ -120,6 +121,7 @@ purpose and the difference decides which one you write in.
 | [AUDIT-2026-08-30.md](AUDIT-2026-08-30.md) | A dated snapshot taken against a MOVING tree: the 2026-08-30 scalability, ergonomics, concurrency and offline audit, ranked by severity from data loss down. Unlike [AUDIT-2026-08-15.md](AUDIT-2026-08-15.md) its line pins are re-pinned rather than frozen, because they were made into files that five lanes were rewriting as it was drafted — see its own "How this document is kept true". §7's fourteen-row asymmetry table is the most actionable part: a fix on either client is a specification for the other |
 | [ANDROID_OFFLINE_AUDIT.md](ANDROID_OFFLINE_AUDIT.md) | A dated snapshot of 2026-10-16: every Android screen checked against the owner's rule that whatever a person enters or captures is kept on the phone until there is a signal and then sent, and that a read-only screen shows its last copy instead of failing — what each screen writes, where pending work lives, whether it survives the app being killed, how it syncs (now also with the app closed), what is cached, and the decisions taken where the rule must not apply. What it left is in OPEN_FINDINGS.md |
 | [UX_AUDIT_2026-10-16.md](UX_AUDIT_2026-10-16.md) | The 2026-10-16 UI/UX audit of the web app and the Android client: 65 findings ranked P0 to P2, each with its screenshot, its `file:line` at `c13bf5be` and the fix it proposed, and under each one a dated status saying whether it was fixed or skipped and why. Its line pins are the record of that tree and are not re-pinned |
+| [quality/web.md](quality/web.md) | A dated snapshot of 2026-12-12: the code quality audit of `frontend/` (dead code, duplication within and across the portals, oversized units, casts, effects, bundle weight, accessibility, copy and tokens), ranked, each finding with its `file:line` at `ff4bccd8` and whether it was fixed or left open
 
 ### Decisions
 

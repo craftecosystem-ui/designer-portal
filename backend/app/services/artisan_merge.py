@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import HTTPException
 
@@ -551,7 +552,7 @@ def default_survivor(a: dict[str, Any], b: dict[str, Any], ca: dict[str, int], c
 
 async def _display_maps(client: Any, rows: list[dict[str, Any]]) -> dict[str, dict[str, str]]:
     def ids(col: str) -> list[str]:
-        return sorted({r.get(col) for r in rows if r.get(col)})
+        return sorted({value for r in rows if (value := r.get(col))})
 
     crafts = await client.craft.find_many(where={"id": {"in": ids("craftId")}}) if ids("craftId") else []
     locations = await client.location.find_many(where={"id": {"in": ids("locationId")}}) if ids("locationId") else []
@@ -780,7 +781,7 @@ async def _repoint_stage_entries(tx: Any, merged: str, survivor: str) -> list[di
 async def _recompute_set_keys(tx: Any, interview_ids: list[str]) -> list[dict[str, Any]]:
     from app.api.routes.questionnaire import artisan_set_key
 
-    changed = []
+    changed: list[dict[str, Any]] = []
     if not interview_ids:
         return changed
     interviews = await tx.questionnaireinterview.find_many(
@@ -831,7 +832,7 @@ async def merge(
     *,
     survivor: str,
     choices: dict[str, str],
-    expected_updated_at: dict[str, Any] | None,
+    expected_updated_at: Mapping[Literal["a", "b"], datetime | None] | None,
     reason: str | None,
     user: Any,
     settings: Any,
@@ -945,7 +946,7 @@ async def _merge_tx(
     keep_id: str,
     gone_id: str,
     choices: dict[str, str],
-    expected_updated_at: dict[str, Any] | None,
+    expected_updated_at: Mapping[Literal["a", "b"], datetime | None] | None,
     reason: str | None,
     user: Any,
     cross: dict[str, Any] | None,
@@ -957,7 +958,8 @@ async def _merge_tx(
             raise _http(409, {"code": "record_changed", "message": "One of these records no longer exists."})
         a, b = rows[a_id], rows[b_id]
         if expected_updated_at:
-            for side, row in (("a", a), ("b", b)):
+            sides: tuple[tuple[Literal["a", "b"], dict[str, Any]], ...] = (("a", a), ("b", b))
+            for side, row in sides:
                 want = expected_updated_at.get(side)
                 if want and not _same_instant(want, row.get("updatedAt")):
                     raise _http(409, {"code": "record_changed", "message": "One of these records changed. Review it again."})
@@ -1058,7 +1060,13 @@ async def undo(merge_id: str, *, user: Any, settings: Any) -> dict[str, Any]:
     if record.undoneAt is not None:
         raise _http(409, {"code": "merge_undo_expired", "message": "This merge was already undone."})
     now = datetime.now(UTC)
-    if record.snapshot is None or record.snapshotPurgedAt is not None or _parse_ts(record.undoUntil) < now:
+    undo_until = _parse_ts(record.undoUntil)
+    if (
+        record.snapshot is None
+        or record.snapshotPurgedAt is not None
+        or undo_until is None
+        or undo_until < now
+    ):
         raise _http(409, {"code": "merge_undo_expired", "message": "Merges can be undone for 30 days."})
     later = await db.artisanmerge.find_first(where={"mergedId": record.survivorId, "undoneAt": None})
     if later is not None:
@@ -1272,8 +1280,8 @@ def can_undo(record: Any, *, now: datetime | None = None) -> bool:
         record.undoneAt is None
         and record.snapshot is not None
         and record.snapshotPurgedAt is None
-        and _parse_ts(record.undoUntil) is not None
-        and _parse_ts(record.undoUntil) > now
+        and (undo_until := _parse_ts(record.undoUntil)) is not None
+        and undo_until > now
     )
 
 

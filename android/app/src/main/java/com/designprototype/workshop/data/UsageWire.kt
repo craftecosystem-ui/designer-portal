@@ -248,7 +248,7 @@ class UsageNoticeStore(context: Context) {
 
     fun read(): UsageNoticeDto? {
         val raw = store.getString(KEY_NOTICE, null) ?: return null
-        val decoded = runCatching {
+        val decoded = attempt {
             ApiClient.json.decodeFromString(UsageNoticeDto.serializer(), raw)
         }.getOrNull()
         return decoded?.takeIf { it.isUsable }
@@ -290,20 +290,20 @@ fun usageCount(value: Int): String {
 
 fun usageMoment(value: String?): String? {
     if (value.isNullOrBlank()) return null
-    val moment = runCatching { OffsetDateTime.parse(value).toInstant() }.getOrNull()
-        ?: runCatching { Instant.parse(value) }.getOrNull()
+    val moment = attempt { OffsetDateTime.parse(value).toInstant() }.getOrNull()
+        ?: attempt { Instant.parse(value) }.getOrNull()
         ?: return null
-    return runCatching {
+    return attempt {
         DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a").format(moment.atZone(ZoneId.systemDefault()))
     }.getOrNull()
 }
 
 fun usageDay(value: String?): String? {
     if (value.isNullOrBlank()) return null
-    val moment = runCatching { OffsetDateTime.parse(value).toInstant() }.getOrNull()
-        ?: runCatching { Instant.parse(value) }.getOrNull()
+    val moment = attempt { OffsetDateTime.parse(value).toInstant() }.getOrNull()
+        ?: attempt { Instant.parse(value) }.getOrNull()
         ?: return null
-    return runCatching {
+    return attempt {
         DateTimeFormatter.ofPattern("dd MMM yyyy").format(moment.atZone(ZoneId.systemDefault()))
     }.getOrNull()
 }

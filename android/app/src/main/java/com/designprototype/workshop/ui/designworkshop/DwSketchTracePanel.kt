@@ -1,6 +1,7 @@
 package com.designprototype.workshop.ui.designworkshop
 
 import androidx.compose.material3.SliderState
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.AppToggle
 import com.designprototype.workshop.ui.ActionRow
 import android.graphics.Bitmap
@@ -557,11 +558,11 @@ private fun DwSketchTraceOpen(
                 mmPerPx = dwTraceResultMmPerPx(source.item.id, traced),
             )
             val written = withContext(Dispatchers.IO) {
-                runCatching { file.writeText(attachedSvg, Charsets.UTF_8) }.isSuccess
+                attempt { file.writeText(attachedSvg, Charsets.UTF_8) }.isSuccess
             }
             attaching = false
             if (!written) {
-                val _ = runCatching { file.delete() }
+                val _ = attempt { file.delete() }
                 onError("Couldn't save the line art.")
                 return@launch
             }
@@ -572,7 +573,7 @@ private fun DwSketchTraceOpen(
                     memory.recordAttachment(field.label)
                     onMessage("Attached as ${field.label}. Original photo unchanged.")
                 }
-                val _ = runCatching { file.delete() }
+                val _ = attempt { file.delete() }
             }
         }
     }

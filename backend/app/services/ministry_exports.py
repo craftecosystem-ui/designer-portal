@@ -392,8 +392,8 @@ async def _load(pack: Any, settings: Settings) -> dict[str, Any]:
         row["participants"] = participants.get(str(row["id"]), 0)
 
     progress: dict[str, dict[str, Any]] = {}
-    for start in range(0, len(ids), PROGRESS_SCORE_CAP):
-        progress.update(await progress_for(ids[start : start + PROGRESS_SCORE_CAP]))
+    for first in range(0, len(ids), PROGRESS_SCORE_CAP):
+        progress.update(await progress_for(ids[first : first + PROGRESS_SCORE_CAP]))
 
     feedback: dict[str, dict[str, Any]] = {}
     if ids:

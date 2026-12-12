@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.occurrenceDate
 import com.designprototype.workshop.data.workshopDisplayTitle
 import com.designprototype.workshop.data.DesignWorkshopDto
@@ -101,7 +102,7 @@ internal fun readableStamp(iso: String?): String {
         else -> java.util.TimeZone.getTimeZone("GMT" + tail.takeLast(6))
     }
     val parser = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.UK).apply { timeZone = zone }
-    val parsed = runCatching { parser.parse(instant) }.getOrNull() ?: return ""
+    val parsed = attempt { parser.parse(instant) }.getOrNull() ?: return ""
     return java.text.SimpleDateFormat("d MMM yyyy, HH:mm", java.util.Locale.UK).format(parsed)
 }
 

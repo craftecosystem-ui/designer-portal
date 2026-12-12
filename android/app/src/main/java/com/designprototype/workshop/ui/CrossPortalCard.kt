@@ -31,7 +31,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.data.CrossPortalCardAnswer
 import com.designprototype.workshop.data.CrossPortalClient
 import com.designprototype.workshop.data.CrossPortalCopy
@@ -40,6 +39,7 @@ import com.designprototype.workshop.data.CrossPortalLinkDto
 import com.designprototype.workshop.data.CrossPortalMatchDto
 import com.designprototype.workshop.data.CrossPortalPrefill
 import com.designprototype.workshop.data.apiRefusal
+import com.designprototype.workshop.data.attempt
 import kotlinx.coroutines.launch
 
 data class CrossPortalUiState(val enabled: Boolean = false, val sharedFields: String? = null)
@@ -132,7 +132,7 @@ fun CrossPortalFindCard(
                             note = null
                             existingId = null
                             scope.launch {
-                                runCatching { client.lookupByCard(cardInput) }
+                                attempt { client.lookupByCard(cardInput) }
                                     .onSuccess { answer ->
                                         when (answer) {
                                             is CrossPortalCardAnswer.Match -> match = answer.match
@@ -155,7 +155,7 @@ fun CrossPortalFindCard(
                         busy = true
                         note = null
                         scope.launch {
-                            runCatching { client.lookup(aadhaar, pehchanNumber) }
+                            attempt { client.lookup(aadhaar, pehchanNumber) }
                                 .onSuccess { answer ->
                                     if (answer != null) match = answer else note = CrossPortalCopy.NOT_FOUND
                                 }
@@ -188,7 +188,7 @@ fun CrossPortalLinkCard(artisanId: String, onRefreshed: (CrossPortalFieldsDto, L
     var note by remember { mutableStateOf<String?>(null) }
     var confirmUnlink by remember { mutableStateOf(false) }
     LaunchedEffect(status.enabled, artisanId) {
-        if (status.enabled) link = runCatching { client.link(artisanId) }.getOrDefault(CrossPortalLinkDto())
+        if (status.enabled) link = attempt { client.link(artisanId) }.getOrDefault(CrossPortalLinkDto())
     }
     val current = link
     if (!status.enabled || current == null) return
@@ -197,7 +197,7 @@ fun CrossPortalLinkCard(artisanId: String, onRefreshed: (CrossPortalFieldsDto, L
         busy = true
         note = null
         scope.launch {
-            runCatching { action() }.onFailure { note = it.apiRefusal(CrossPortalCopy.UNREACHABLE).message }
+            attempt { action() }.onFailure { note = it.apiRefusal(CrossPortalCopy.UNREACHABLE).message }
             busy = false
         }
     }

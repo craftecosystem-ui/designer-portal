@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.plural
 import com.designprototype.workshop.ui.AppToggle
 import com.designprototype.workshop.ui.ActionRow
@@ -13,9 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -39,7 +38,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -165,7 +163,7 @@ private fun identityScratchDir(context: Context): File =
     File(context.filesDir, "identity-scratch").apply { mkdirs() }
 
 private fun sweepIdentityScratch(context: Context) {
-    val _ = runCatching { identityScratchDir(context).listFiles()?.forEach { it.delete() } }
+    val _ = attempt { identityScratchDir(context).listFiles()?.forEach { it.delete() } }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -203,7 +201,7 @@ internal fun DwIdentityCardControl(
     }
 
     fun discardPhoto() {
-        pending?.let { file -> val _ = runCatching { file.delete() } }
+        pending?.let { file -> val _ = attempt { file.delete() } }
         pending = null
     }
 
@@ -217,7 +215,7 @@ internal fun DwIdentityCardControl(
             val keep = keepPhotograph && onKeepPhotograph != null
             var keptMediaId: String? = null
             if (keep) {
-                runCatching { onKeepPhotograph!!.invoke(source) }
+                attempt { onKeepPhotograph!!.invoke(source) }
                     .onSuccess { mediaId ->
                         keptMediaId = mediaId
                         keptNote = if (mediaId.isNullOrBlank()) {
@@ -235,7 +233,7 @@ internal fun DwIdentityCardControl(
             }
 
             keptMediaId?.takeIf { it.isNotBlank() }?.let { mediaId ->
-                runCatching { repository.decideIdentityPhotograph(mediaId, DW_RETENTION_STORE) }
+                attempt { repository.decideIdentityPhotograph(mediaId, DW_RETENTION_STORE) }
                     .onSuccess { keptNote = retentionOutcomeSentence(it) }
                     .onFailure { error ->
                         if (error is CancellationException) throw error
@@ -243,7 +241,7 @@ internal fun DwIdentityCardControl(
                     }
             }
 
-            val localReading = runCatching { IdentityCardText.read(recognizer.scan(context, source)) }
+            val localReading = attempt { IdentityCardText.read(recognizer.scan(context, source)) }
             val local = localReading.getOrNull()?.let { identityChoices(it, kind) }.orEmpty()
             if (local.isNotEmpty()) {
                 working = false
@@ -259,7 +257,7 @@ internal fun DwIdentityCardControl(
                 return@launch
             }
 
-            runCatching {
+            attempt {
                 repository.designWorkshopIdentityOcr(
                     context = context,
                     uri = source,

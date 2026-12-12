@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.ActionRow
 import com.designprototype.workshop.ui.destructiveAction
 import androidx.compose.foundation.background
@@ -39,7 +40,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.data.DW_INSPECTOR_LIMIT
 import com.designprototype.workshop.data.DwEligibleInspectorDto
 import com.designprototype.workshop.data.DwEligibleInspectors
@@ -123,7 +123,7 @@ fun WorkshopInspectorsScreen(
         }
         onServer = true
 
-        runCatching { repository.designWorkshop(remoteId) }
+        attempt { repository.designWorkshop(remoteId) }
             .onSuccess { title = it.title }
             .onFailure { error ->
                 loadError = error.inspectionFailure(DwInspectionAttempt.READ)
@@ -132,7 +132,7 @@ fun WorkshopInspectorsScreen(
             }
 
         val term = dwInspectorSearchTerm(query)
-        runCatching { repository.eligibleDesignWorkshopInspectors(term) }
+        attempt { repository.eligibleDesignWorkshopInspectors(term) }
             .onSuccess { answered ->
                 offer = answered
                 seenEligible = answered.users.associateBy { it.id }
@@ -153,7 +153,7 @@ fun WorkshopInspectorsScreen(
                 return@LaunchedEffect
             }
 
-        runCatching { repository.designWorkshopInspectors(remoteId) }
+        attempt { repository.designWorkshopInspectors(remoteId) }
             .onSuccess { served ->
                 rows = served
                 selection = DwInspectorSelection.adopt(served)
@@ -170,7 +170,7 @@ fun WorkshopInspectorsScreen(
         if (rows == null || term == offer.search) return@LaunchedEffect
         if (term != null) delay(SEARCH_DEBOUNCE_MS)
         searching = true
-        val answered = runCatching { repository.eligibleDesignWorkshopInspectors(term) }
+        val answered = attempt { repository.eligibleDesignWorkshopInspectors(term) }
         searching = false
         answered
             .onSuccess { served ->
@@ -199,7 +199,7 @@ fun WorkshopInspectorsScreen(
                 saving = false
                 return@launch
             }
-            runCatching { repository.setDesignWorkshopInspectors(remoteId, selection.payload()) }
+            attempt { repository.setDesignWorkshopInspectors(remoteId, selection.payload()) }
                 .onSuccess { served ->
                     rows = served
                     selection = DwInspectorSelection.adopt(served)

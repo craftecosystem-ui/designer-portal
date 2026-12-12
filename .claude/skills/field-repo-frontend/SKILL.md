@@ -2441,15 +2441,14 @@ group renders nothing at all — no heading, no empty card — because a heading
 a section that failed to load. Grid geometry is unchanged (`grid-cols-2 md:grid-cols-3`), because it
 is Android's. **A tile's `group` may be edited freely. Its POSITION may not.**
 
-⚠ **Nested arrays are the obvious shape for this and are refused, because THREE PARSERS IN THREE
+⚠ **Nested arrays are the obvious shape for this and are refused, because TWO PARSERS IN TWO
 LANGUAGES read the array as text.** `frontend/e2e/dashboard-tile-parity-unit.spec.ts` (TypeScript)
 and `android/…/DashboardTileParityTest.kt` (Kotlin, reaching out of `android/` into `frontend/`)
 both scan from the declaration and split on depth-zero commas; the Kotlin one additionally asserts
 every element `startsWith("{")`, and the TypeScript one keeps only elements whose `label` is a
 double-quoted string — a nested array would parse as one label-less element, be DROPPED, and take
 `TILES.length > 15` down with it, failing every assertion in that file with a misleading "the tile is
-missing" story. `backend/tests/test_annual_plan_web_surface.py` (Python) is the third, asserting an
-ABSENCE over the raw file.
+missing" story.
 
 ⚠ **AND THE DECLARATION MUST NOT BE QUOTED IN PROSE ANYWHERE ABOVE THE ARRAY.** Both scanners find
 it with a plain `indexOf` over the RAW file and strip comments only afterwards, so a comment
@@ -2876,8 +2875,9 @@ think to check are the ones that have shipped as "the feature is still not there
 - [ ] both clients gate on the same predicate, mirroring `deps.py`
 - [ ] platform differences are recorded in the parity registry or this document, not paraphrased
 - [ ] no comments or docstrings added (`python scripts/tools/strip_comments.py --check`)
-- [ ] `npm run typecheck && npm run lint` (frontend) · `ruff check app && pytest -q` (backend) ·
-      `./gradlew.bat :app:compileDebugKotlin` (Android)
+- [ ] static checks only on your machine: `npm run typecheck && npm run lint` (frontend) ·
+      `ruff check .` (backend). Suites, the Android build and the emulator run on GitHub Actions
+- [ ] no new test unless `testing-practices` allows one
 
 ---
 

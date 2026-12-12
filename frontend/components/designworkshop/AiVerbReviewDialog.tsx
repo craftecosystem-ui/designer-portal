@@ -12,7 +12,6 @@ import {
   deleteDesignWorkshopAiLayer,
   layerKindLabel,
   layerKindNote,
-  layerKindNoun,
   layerLanguagePair,
   layerProvenance,
   readAiPayload,

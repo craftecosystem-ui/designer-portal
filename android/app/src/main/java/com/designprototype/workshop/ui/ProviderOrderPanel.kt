@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.explorer.ui.ExplorerIdentity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -115,7 +116,7 @@ class ProviderOrderState internal constructor(
         scope.launch {
             loading = true
             actionTrouble = null
-            runCatching { api.providerOrder() }
+            attempt { api.providerOrder() }
                 .onSuccess { apply(it) }
                 .onFailure { error ->
                     providers = BUILT_IN_STT_PROVIDERS
@@ -150,7 +151,7 @@ class ProviderOrderState internal constructor(
             actionTrouble = null
             notice = null
             warning = null
-            runCatching { api.setProviderOrder(SttProviderOrderBody(providers.map { it.id })) }
+            attempt { api.setProviderOrder(SttProviderOrderBody(providers.map { it.id })) }
                 .onSuccess { updated ->
                     apply(updated)
                     val note = updated.normalisedNote
@@ -173,7 +174,7 @@ class ProviderOrderState internal constructor(
             actionTrouble = null
             notice = null
             warning = null
-            runCatching { api.testProvider(provider.id) }
+            attempt { api.testProvider(provider.id) }
                 .onSuccess { updated ->
                     mergeVerdicts(updated)
                     val after = updated.providers.firstOrNull { it.id == provider.id }

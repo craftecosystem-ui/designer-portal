@@ -394,7 +394,7 @@ def reject_outliers(
 
     from app.services.market_analysis import quantile
 
-    logs = sorted(math.log(item.price) for item in priced)  # type: ignore[arg-type]
+    logs = sorted(math.log(price) for item in priced if (price := item.price) is not None)
     p25 = quantile(logs, 0.25)
     p75 = quantile(logs, 0.75)
     spread = p75 - p25

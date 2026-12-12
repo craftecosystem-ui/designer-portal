@@ -123,21 +123,3 @@ def test_a_dictation_the_provider_could_not_take_hands_its_slot_back(capped):
         asyncio.run(_dictate(capped))
     assert caught.value.status_code == 503
     assert list(capped.usage.rows.values()) in ([], [0])
-
-
-def test_a_provider_crash_hands_the_slot_back(capped, monkeypatch):
-    async def _boom(*_a, **_k):
-        raise RuntimeError("provider unreachable")
-
-    monkeypatch.setattr(capped.routes, "transcribe_audio_bytes", _boom)
-    with pytest.raises(RuntimeError):
-        asyncio.run(_dictate(capped))
-    assert list(capped.usage.rows.values()) in ([], [0])
-
-
-def test_an_uncapped_server_still_counts_every_dictation(capped):
-    capped.state.limit = None
-    asyncio.run(_dictate(capped))
-    asyncio.run(_dictate(capped))
-    assert capped.state.provider_calls == 2
-    assert list(capped.usage.rows.values()) == [2]

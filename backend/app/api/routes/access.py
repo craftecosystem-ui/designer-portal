@@ -229,7 +229,9 @@ async def _admit_with_a_password(payload: AccessRosterCreate, email: str, actor:
     note = _clean(payload.notes)
     if row is not None and note:
         row = await db.accessroster.update(where={"id": row.id}, data={"notes": note})
-    answer = access_payload(await with_roster_people(row)) if row is not None else {"email": email}
+    if row is None:
+        return {"email": email, "accountCreated": True}
+    answer = access_payload(await with_roster_people(row))
     answer["accountCreated"] = True
     return answer
 

@@ -7,6 +7,7 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import androidx.core.app.ActivityCompat
+import com.designprototype.workshop.data.attempt
 
 enum class DwCameraUse(
     internal val subject: String,
@@ -49,7 +50,7 @@ private fun Context.dwCameraHostActivity(): Activity? {
 }
 
 internal fun Context.dwOpenAppPermissionSettings() {
-    val _ = runCatching {
+    val _ = attempt {
         startActivity(
             Intent(
                 android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,

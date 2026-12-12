@@ -88,6 +88,7 @@ import com.designprototype.workshop.data.DwQrFrameRead
 import com.designprototype.workshop.data.DwQrFrameReader
 import com.designprototype.workshop.data.MlKitQrFrameReader
 import com.designprototype.workshop.data.ReferenceQrFrameReader
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.dwQrReticleFraction
 import com.designprototype.workshop.ui.designworkshop.hasPermission
 import kotlinx.coroutines.CancellationException
@@ -290,8 +291,8 @@ fun DwQrLiveScannerDialog(
         if (boxSize.width <= 0 || boxSize.height <= 0) return@LaunchedEffect
         if (hitSink.get() != null) return@LaunchedEffect
 
-        val hasBack = runCatching { provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) }.getOrDefault(false)
-        val hasFront = runCatching { provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) }.getOrDefault(false)
+        val hasBack = attempt { provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) }.getOrDefault(false)
+        val hasFront = attempt { provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) }.getOrDefault(false)
         if (!hasBack && !hasFront) {
             onRefusal(dwQrCameraUnavailable(rearLensMissing = true))
             return@LaunchedEffect
@@ -346,7 +347,7 @@ fun DwQrLiveScannerDialog(
             .addUseCase(analysis)
             .build()
 
-        val camera = runCatching {
+        val camera = attempt {
             provider.unbindAll()
             provider.bindToLifecycle(lifecycleOwner, selector, group)
         }.getOrNull()
@@ -354,21 +355,21 @@ fun DwQrLiveScannerDialog(
             onRefusal(dwQrCameraUnavailable(rearLensMissing = false))
             return@LaunchedEffect
         }
-        torchAvailable = runCatching { camera.cameraInfo.hasFlashUnit() }.getOrDefault(false)
+        torchAvailable = attempt { camera.cameraInfo.hasFlashUnit() }.getOrDefault(false)
         cameraSink.set(camera)
         cameraGeneration++
     }
 
     DisposableEffect(Unit) {
         onDispose {
-            val _ = runCatching { analysisSink.get()?.clearAnalyzer() }
-            val _ = runCatching { providerSink.get()?.unbindAll() }
+            val _ = attempt { analysisSink.get()?.clearAnalyzer() }
+            val _ = attempt { providerSink.get()?.unbindAll() }
             val closeReaders = Runnable {
-                val _ = runCatching { mlKitReader.close() }
-                val _ = runCatching { referenceReader.close() }
+                val _ = attempt { mlKitReader.close() }
+                val _ = attempt { referenceReader.close() }
             }
-            runCatching { analysisExecutor.execute(closeReaders) }.onFailure { closeReaders.run() }
-            val _ = runCatching { analysisExecutor.shutdown() }
+            attempt { analysisExecutor.execute(closeReaders) }.onFailure { closeReaders.run() }
+            val _ = attempt { analysisExecutor.shutdown() }
         }
     }
 
@@ -399,9 +400,9 @@ fun DwQrLiveScannerDialog(
 
     LaunchedEffect(hit) {
         val text = hit ?: return@LaunchedEffect
-        val _ = runCatching { analysisSink.get()?.clearAnalyzer() }
-        val _ = runCatching { providerSink.get()?.unbindAll() }
-        val _ = runCatching { haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
+        val _ = attempt { analysisSink.get()?.clearAnalyzer() }
+        val _ = attempt { providerSink.get()?.unbindAll() }
+        val _ = attempt { haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
         if (!reduceMotion) delay(220)
         onText(text)
     }
@@ -515,7 +516,7 @@ fun DwQrLiveScannerDialog(
                 }
                 if (torchAvailable) {
                     TextButton(
-                        onClick = { val _ = runCatching { cameraSink.get()?.cameraControl?.enableTorch(!torchOn) } },
+                        onClick = { val _ = attempt { cameraSink.get()?.cameraControl?.enableTorch(!torchOn) } },
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Icon(
@@ -612,13 +613,13 @@ private class DwQrFrameAnalyzer(
         } catch (_: Throwable) {
         } finally {
             onFrame(System.currentTimeMillis())
-            val _ = runCatching { image.close() }
+            val _ = attempt { image.close() }
         }
     }
 }
 
 @Suppress("DEPRECATION")
-private fun dwDisplayRotation(context: Context): Int = runCatching {
+private fun dwDisplayRotation(context: Context): Int = attempt {
     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
         context.display.rotation
     } else {

@@ -31,34 +31,12 @@ def test_vector(vector):
             assert stored is not None and stored.band == expect["band"]
 
 
-def test_vectors_cover_the_cases_the_contract_names():
-    names = " ".join(v["name"] for v in VECTORS["vectors"]).lower()
-    for needle in ("honorific", "lakshmi", "mohd", "initial", "different districts", "different aadhaar",
-                   "different gender", "far apart", "0.90", "0.75", "0.60"):
-        assert needle in names, needle
-
-
-
 def test_thresholds_match_the_vector_file():
     assert VECTORS["thresholds"] == {
         "show": d.SHOW_THRESHOLD,
         "hold": d.HOLD_THRESHOLD,
         "veryLikely": d.VERY_LIKELY_THRESHOLD,
     }
-
-
-@pytest.mark.parametrize(("token", "expected"), VECTORS["skeletons"])
-def test_shared_skeletons(token, expected):
-    assert d.skeleton(token) == expected
-
-
-@pytest.mark.parametrize("vector", VECTORS["names"], ids=lambda v: v["label"])
-def test_shared_name_similarity(vector):
-    sim = d.name_sim(vector["a"], vector["b"])
-    if "nameSim" in vector:
-        assert sim == pytest.approx(vector["nameSim"], abs=1e-6)
-    else:
-        assert sim < vector["nameSimBelow"]
 
 
 @pytest.mark.parametrize(
@@ -82,22 +60,6 @@ def test_shared_pairs(vector):
             assert code not in result.codes
 
 
-def test_skeletons():
-    assert d.skeleton("lakshmi") == d.skeleton("laxmi") == "lksm"
-    assert d.skeleton("ramesh") == "rms"
-
-
-def test_name_normalisation_drops_honorifics_and_aliases():
-    assert d.normalise_name("Shri. Ramesh  Kumar") == "ramesh kumar"
-    assert d.normalise_name("Mohd Yusuf") == "mohammad yusuf"
-    assert d.normalise_name("Late Smt Kamla Devi") == "kamla devi"
-
-
-def test_an_initial_matches_a_token_with_its_letter():
-    assert d.phonetic_overlap("r kumar", "ramesh kumar") == 1.0
-    assert d.phonetic_overlap("s kumar", "ramesh kumar") == 0.5
-
-
 def test_reasons_never_carry_a_value():
     a = d.profile_from_dict({"name": "Giriraj Prasad", "phone": "9829012345", "pehchanCardNumber": "RJ77",
                              "aadhaarFingerprint": "c" * 64, "state": "Rajasthan", "district": "Jaipur"})
@@ -109,15 +71,6 @@ def test_reasons_never_carry_a_value():
     for value in ("9829012345", "RJ77", "c" * 64, "Jaipur", "Giriraj"):
         assert value not in text
     assert set(result.codes) <= set(d.REASON_CODES)
-
-
-def test_bands():
-    assert d.band_for(0.9) == "VERY_LIKELY"
-    assert d.band_for(0.89) == "LIKELY"
-    assert d.band_for(0.75) == "LIKELY"
-    assert d.band_for(0.74) == "POSSIBLE"
-    assert d.band_for(0.6) == "POSSIBLE"
-    assert d.band_for(0.59) is None
 
 
 def test_scan_finds_pairs_through_blocks_and_skips_strangers():

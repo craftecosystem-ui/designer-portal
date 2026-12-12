@@ -9,6 +9,7 @@ import android.net.Network
 import android.net.Uri
 import androidx.annotation.VisibleForTesting
 import com.designprototype.workshop.data.TokenStore
+import com.designprototype.workshop.data.attempt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -39,7 +40,7 @@ object DwInductionFlusher {
         val app = context.applicationContext
         flushNow(app)
         if (!watching.compareAndSet(false, true)) return
-        val _ = runCatching {
+        val _ = attempt {
             val manager = app.getSystemService(ConnectivityManager::class.java) ?: return
             manager.registerDefaultNetworkCallback(
                 object : ConnectivityManager.NetworkCallback() {
@@ -81,8 +82,8 @@ object DwInductionFlusher {
 class DwInductionFlushProvider : ContentProvider() {
 
     override fun onCreate(): Boolean {
-        val _ = runCatching { context?.let { DwInductionFlusher.watch(it) } }
-        val _ = runCatching { context?.let { com.designprototype.workshop.data.BackgroundSync.ensureScheduled(it) } }
+        val _ = attempt { context?.let { DwInductionFlusher.watch(it) } }
+        val _ = attempt { context?.let { com.designprototype.workshop.data.BackgroundSync.ensureScheduled(it) } }
         return true
     }
 

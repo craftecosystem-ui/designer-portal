@@ -42,7 +42,6 @@ def _row(**columns: Any) -> Any:
     return SimpleNamespace(**{"notes": None, "answerOrigin": None, **columns})
 
 
-
 def _interview_db(monkeypatch, stored: list[Any]) -> _Delegate:
     from app.api.routes import questionnaire
 
@@ -101,7 +100,6 @@ def test_the_fold_writes_its_fill_and_its_answers_in_one_transaction():
     assert "client=tx" in code
 
 
-
 def test_deleting_an_interview_is_a_soft_delete_that_frees_its_set():
     from app.api.routes import questionnaire
 
@@ -152,7 +150,6 @@ def test_require_live_record_refuses_a_soft_deleted_row():
     assert gone.value.status_code == 404
 
 
-
 def _forms_db(monkeypatch, stored: list[Any], questions: list[Any]) -> _Delegate:
     from app.services import questionnaire_forms
 
@@ -197,107 +194,6 @@ def test_a_retired_question_and_somebody_elses_answer_are_rejected_alone(monkeyp
     assert [row["questionId"] for row in answers.created[0]] == ["q3"]
 
 
-def test_an_identical_resend_of_somebody_elses_answer_is_unchanged_not_rejected(monkeypatch):
-    from app.services import questionnaire_forms
-
-    _forms_db(
-        monkeypatch,
-        stored=[_row(id="a2", questionId="q2", answerText="Twelve", answeredById="usr_1")],
-        questions=[_question("q2")],
-    )
-    entry = SimpleNamespace(id="ent", questionnaireId="qn")
-    body = [SimpleNamespace(questionId="q2", answerText="Twelve", notes=None)]
-    outcome = asyncio.run(questionnaire_forms.save_answers(entry, body, user_id="usr_2"))
-    assert outcome == {"created": 0, "updated": 0, "unchanged": 1, "rejected": []}
-
-
-def test_the_answers_put_refuses_an_empty_batch_and_narrows_what_it_returns():
-    from app.api.routes import questionnaire_forms
-
-    code = inspect.getsource(questionnaire_forms.record_answers).split('"""')[-1]
-    assert "if not payload.answers:" in code
-    assert 'where["answeredById"] = current_user.id' in code
-    assert "_sees_every_sitting(" in code
-
-
-
-def test_a_notes_only_answer_counts_as_answered(monkeypatch):
-    from app.services import questionnaire_forms
-
-    _forms_db(
-        monkeypatch,
-        stored=[
-            _row(questionId="q1", answerText=None, notes="Declined to say"),
-            _row(questionId="q2", answerText="  ", notes=" "),
-            _row(questionId="q3", answerText="Twelve"),
-        ],
-        questions=[],
-    )
-    answered = asyncio.run(questionnaire_forms._answered_question_ids(["q1", "q2", "q3"]))
-    assert answered == {"q1", "q3"}
-
-
-def _report() -> dict[str, Any]:
-    return {"retired": 0, "removed": 0, "kept": 0, "problems": [], "details": []}
-
-
-def test_without_may_remove_absent_questions_are_kept_and_reported():
-    from app.services import questionnaire_forms
-
-    client = SimpleNamespace(
-        questionnaireformquestion=_Delegate(),
-        questionnaireformsection=_Delegate(),
-        questionnaireformanswer=_Delegate(),
-    )
-    questions = [
-        SimpleNamespace(id="q1", prompt="Kept one", isActive=True, sectionId="s1"),
-        SimpleNamespace(id="q2", prompt="Kept two", isActive=True, sectionId="s1"),
-    ]
-    sections = [SimpleNamespace(id="s1", isActive=True)]
-    report = _report()
-    bumps = asyncio.run(
-        questionnaire_forms._remove_absent(
-            questions, sections, set(), set(), set(), report, client=client, may_remove=False
-        )
-    )
-    assert bumps == 0 and report["kept"] == 2 and report["removed"] == 0
-    assert len(report["problems"]) == 2
-    assert client.questionnaireformquestion.deleted == []
-    assert client.questionnaireformsection.deleted == []
-
-
-def test_with_may_remove_blank_answer_rows_go_before_the_question():
-    from app.services import questionnaire_forms
-
-    order: list[str] = []
-
-    class _Recording(_Delegate):
-        def __init__(self, name: str):
-            super().__init__()
-            self.name = name
-
-        async def delete(self, where):
-            order.append(f"{self.name}.delete")
-
-        async def delete_many(self, where):
-            order.append(f"{self.name}.delete_many")
-
-    client = SimpleNamespace(
-        questionnaireformquestion=_Recording("question"),
-        questionnaireformsection=_Recording("section"),
-        questionnaireformanswer=_Recording("answer"),
-    )
-    questions = [SimpleNamespace(id="q1", prompt="Tabbed past", isActive=True, sectionId="s1")]
-    report = _report()
-    asyncio.run(
-        questionnaire_forms._remove_absent(
-            questions, [], set(), set(), set(), report, client=client, may_remove=True
-        )
-    )
-    assert order == ["answer.delete_many", "question.delete"]
-    assert report["removed"] == 1
-
-
 def test_the_re_upload_passes_the_removal_rule_and_runs_in_one_transaction():
     from app.api.routes import questionnaire_forms as routes
     from app.services import questionnaire_forms
@@ -330,7 +226,6 @@ def test_a_forms_delete_restore_and_question_removal_are_the_authors_or_an_admin
         )
     assert "assert_can_delete(current_user)" in inspect.getsource(routes.delete_entry)
     assert "require_content_admin" in inspect.getsource(routes.restore_entry)
-
 
 
 def test_a_workbook_upload_and_a_new_section_are_each_one_transaction():

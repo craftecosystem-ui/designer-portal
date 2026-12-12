@@ -112,11 +112,11 @@ object DwReferenceStore {
             mutex.withLock {
                 val file = fileFor(root, key)
                 if (!file.exists()) return@withLock null
-                val text = runCatching { file.readText() }.getOrNull()
+                val text = attempt { file.readText() }.getOrNull()
                 if (text.isNullOrBlank()) return@withLock null
-                runCatching { json.decodeFromString(DwReferenceList.serializer(), text) }
+                attempt { json.decodeFromString(DwReferenceList.serializer(), text) }
                     .onSuccess { memory[key] = it }
-                    .onFailure { val _ = runCatching { file.delete() } }
+                    .onFailure { val _ = attempt { file.delete() } }
                     .getOrNull()
             }
         }
@@ -133,11 +133,11 @@ object DwReferenceStore {
             mutex.withLock {
                 val file = fileFor(root, key)
                 val temp = File(file.parentFile, "${file.name}.tmp")
-                runCatching {
+                attempt {
                     temp.writeText(json.encodeToString(DwReferenceList.serializer(), stamped))
                     if (file.exists()) file.delete()
                     temp.renameTo(file)
-                }.onFailure { val _ = runCatching { temp.delete() } }
+                }.onFailure { val _ = attempt { temp.delete() } }
             }
         }
         memory[key] = stamped
@@ -160,10 +160,10 @@ object DwReferenceStore {
         if (whole != null) return whole
         val prefix = safeName(model) + "__" + safeName(cacheOwner(scope, workshopId)) + "__"
         val merged = withContext(Dispatchers.IO) {
-            runCatching { root.listFiles() }.getOrNull().orEmpty()
+            attempt { root.listFiles() }.getOrNull().orEmpty()
                 .filter { it.name.startsWith(prefix) }
                 .mapNotNull { file ->
-                    runCatching {
+                    attempt {
                         json.decodeFromString(DwReferenceList.serializer(), file.readText())
                     }.getOrNull()
                 }

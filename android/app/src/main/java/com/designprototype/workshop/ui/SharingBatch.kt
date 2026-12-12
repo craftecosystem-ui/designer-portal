@@ -28,12 +28,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.data.DataAccessGrantDto
 import com.designprototype.workshop.data.DataAccessScopeItemDto
 import com.designprototype.workshop.data.WorkshopRepository
 import com.designprototype.workshop.data.UserDto
 import com.designprototype.workshop.data.apiErrorMessage
+import com.designprototype.workshop.data.attempt
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 
@@ -64,7 +64,7 @@ private suspend fun runShareBatch(
             outcomes += ShareOutcome(person.id, person.name, ShareStatus.NOT_ATTEMPTED, linkDown)
             continue
         }
-        runCatching { call(person) }
+        attempt { call(person) }
             .onSuccess { outcomes += ShareOutcome(person.id, person.name, ShareStatus.POSTED) }
             .onFailure { error ->
                 val reason = error.apiErrorMessage("This one was not accepted.")
@@ -259,7 +259,7 @@ fun GrantAccessFields(
     fun loadMine() {
         if (myRecords != null) return
         scope.launch {
-            runCatching {
+            attempt {
                 val recs = mutableListOf<SelectOption>()
                 repository.artisans(createdBy = myId).filter { it.createdById == myId }
                     .forEach { recs += SelectOption("artisan::${it.id}", "Artisan · ${it.name}") }

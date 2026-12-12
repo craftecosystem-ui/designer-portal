@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.FieldCircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
@@ -30,7 +31,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.data.ReadCache
 import com.designprototype.workshop.data.readCacheNotice
 import com.designprototype.workshop.data.DW_PROVENANCE_ALL_MATCH
@@ -98,11 +98,11 @@ fun DwProvenanceScreen(
         }
         onServer = true
 
-        runCatching { repository.designWorkshopSchema(appContext) }
+        attempt { repository.designWorkshopSchema(appContext) }
             .onSuccess { registry = it }
 
         cachedNote = null
-        runCatching {
+        attempt {
             ReadCache.read(appContext, "provenance:$remoteId", DwProvenanceReportDto.serializer()) {
                 repository.designWorkshopProvenance(remoteId)
             }.also { read -> cachedNote = if (read.fromCache) readCacheNotice(read.cachedAt) else null }.value
