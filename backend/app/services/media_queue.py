@@ -794,6 +794,12 @@ async def _process_insights_job(job: Any, media: Any) -> None:
     if not verdict.may_send:
         await _finalize_refused_job(job, verdict)
         return
+    if requested_by is not None:
+        try:
+            await ai_verb_cap.load_allowance(requested_by)
+        except ai_verb_cap.CapUnavailable as exc:
+            await _hold_insights_job(job, exc.detail, exc.retry_after_seconds)
+            return
     try:
         outcome = await transcript_pipeline.generate(media, user_id=requested_by)
     except transcript_insights.InsightsUnavailable as exc:
@@ -815,7 +821,8 @@ async def _process_insights_job(job: Any, media: Any) -> None:
 async def _spend_insights_allowance(user_id: str | None) -> None:
     if not user_id:
         return
-    await ai_verb_cap.spend(user_id, ai_verb_cap.ist_day(), transcript_insights.CAP_VERB)
+    with contextlib.suppress(ai_verb_cap.CapUnavailable):
+        await ai_verb_cap.spend(user_id, ai_verb_cap.ist_day(), transcript_insights.CAP_VERB)
 
 
 
