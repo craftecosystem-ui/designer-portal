@@ -26,10 +26,6 @@ export type MarketRow = Record<string, unknown>;
 
 const PY_SPACE = /\p{White_Space}/u;
 
-function countOf(count: number, noun: string): string {
-  return count === 1 ? `${count} ${noun}` : `${count} ${noun}s`;
-}
-
 function isPySpace(character: string): boolean {
   const code = character.charCodeAt(0);
   if (code >= 28 && code <= 31) return true;

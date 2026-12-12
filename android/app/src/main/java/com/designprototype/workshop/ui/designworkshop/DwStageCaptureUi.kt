@@ -32,7 +32,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.data.DwAssistSittingDto
 import com.designprototype.workshop.data.DwAssistSuggestionDto
 import com.designprototype.workshop.data.DwAutoNumber

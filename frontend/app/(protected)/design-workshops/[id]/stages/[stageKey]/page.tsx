@@ -693,7 +693,6 @@ function DesignWorkshopStagePageBody({
       const draft = target ? await loadDraft(target) : null;
       const draftStage = draft?.stages[stageKey] ?? emptyStage(stageKey);
       const sinceDirtyAt = draftStage.dirtyAt;
-      const sinceRemovedFrom = draftStage.removedFrom;
 
       const localScore = localStageCompleteness(stage, draftStage, customFieldsFor(draft, stageKey));
 

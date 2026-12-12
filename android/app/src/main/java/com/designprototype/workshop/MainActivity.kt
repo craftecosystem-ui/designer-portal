@@ -8,25 +8,20 @@ import com.designprototype.workshop.questionnaire.portal.sessionLocationCard
 import com.designprototype.workshop.questionnaire.ui.LocalSessionLocationCard
 import com.designprototype.workshop.transcript.data.SpokenLanguageChoices
 import com.designprototype.workshop.transcript.data.TranscribeChoices
-import com.designprototype.workshop.ui.FieldRadioButton
 import com.designprototype.workshop.transcript.ui.TranscribeChoiceItem
 import com.designprototype.workshop.transcript.ui.TranscribeChoiceRows
 import com.designprototype.workshop.data.workshopDisplayTitle
 import com.designprototype.workshop.data.toolRowLabel
 import com.designprototype.workshop.data.toolArtisanNames
 import com.designprototype.workshop.data.toolArtisanLabel
-import com.designprototype.workshop.data.toolArtisanIds
 import com.designprototype.workshop.data.toolArtisanName
 import com.designprototype.workshop.data.plural
-import com.designprototype.workshop.data.interviewAnswersToSend
 import com.designprototype.workshop.ui.ActionRow
 import com.designprototype.workshop.ui.destructiveAction
 import android.Manifest
 import android.app.DownloadManager
-import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.content.pm.PackageManager
@@ -98,8 +93,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.Timeline
 import com.designprototype.workshop.ui.CachedCopyNote
 import com.designprototype.workshop.ui.FormDraftHandle
 import com.designprototype.workshop.ui.FormDraftRestoredNote
@@ -107,7 +100,6 @@ import com.designprototype.workshop.ui.draftDate
 import com.designprototype.workshop.ui.draftList
 import com.designprototype.workshop.ui.parseDraftList
 import com.designprototype.workshop.ui.rememberFormDraft
-import com.designprototype.workshop.ui.FieldDateField
 import com.designprototype.workshop.ui.parseFieldDate
 import com.designprototype.workshop.ui.FieldIslandNav
 import com.designprototype.workshop.ui.accountLastSignIn
@@ -233,10 +225,8 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -248,7 +238,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -268,7 +257,6 @@ import com.designprototype.workshop.data.ReadCache
 import com.designprototype.workshop.data.CompletenessDto
 import com.designprototype.workshop.data.CompletenessFilter
 import com.designprototype.workshop.data.CompletenessKind
-import com.designprototype.workshop.data.RecordCompletenessStore
 import com.designprototype.workshop.data.completenessSentence
 import com.designprototype.workshop.data.evaluateCompleteness
 import com.designprototype.workshop.data.liveCompletenessCounts
@@ -288,7 +276,6 @@ import com.designprototype.workshop.data.workshopUnfiledReasons
 import com.designprototype.workshop.data.DwReferenceStore
 import com.designprototype.workshop.data.DwReferenceList
 import com.designprototype.workshop.data.DwReferenceOption
-import com.designprototype.workshop.data.interviewArtisanScope
 import com.designprototype.workshop.data.loadAllottedFieldWorkshops
 import com.designprototype.workshop.data.OutboxCounts
 import com.designprototype.workshop.data.offlineSavedMessage
@@ -322,8 +309,6 @@ import com.designprototype.workshop.data.CraftCatalogueCache
 import com.designprototype.workshop.data.CraftCreateRequest
 import com.designprototype.workshop.data.catalogueCraftDto
 import com.designprototype.workshop.ui.CraftPickerField
-import com.designprototype.workshop.data.DataAccessGrantDto
-import com.designprototype.workshop.data.DataAccessScopeItemDto
 import com.designprototype.workshop.data.DataAccessTierInfo
 import com.designprototype.workshop.data.DwMeasurementMarkers
 import com.designprototype.workshop.data.DwMeasurementReading
@@ -348,18 +333,9 @@ import com.designprototype.workshop.data.oidcCallbackErrorMessage
 import com.designprototype.workshop.ui.OidcProviderMark
 import com.designprototype.workshop.data.LocationRequest
 import com.designprototype.workshop.data.ProductCreateRequest
-import com.designprototype.workshop.data.QuestionnaireInterviewCreateRequest
 import com.designprototype.workshop.data.QuestionnaireInterviewDetailDto
-import com.designprototype.workshop.data.QuestionnaireInterviewUpdateRequest
 import com.designprototype.workshop.data.isQuestionnaireBundleDelivery
-import com.designprototype.workshop.data.QuestionnaireQuestionCreateRequest
-import com.designprototype.workshop.data.QuestionnaireQuestionDto
-import com.designprototype.workshop.data.QuestionnaireQuestionUpdateRequest
-import com.designprototype.workshop.data.QuestionnaireResponseRequest
-import com.designprototype.workshop.data.QuestionnaireSectionCreateRequest
 import com.designprototype.workshop.data.QuestionnaireSectionDto
-import com.designprototype.workshop.data.questionnaireSaveRefusal
-import com.designprototype.workshop.data.QuestionnaireSectionUpdateRequest
 import com.designprototype.workshop.data.TokenStore
 import com.designprototype.workshop.data.LocalAlerts
 import com.designprototype.workshop.data.NotificationInboxRules
@@ -394,8 +370,6 @@ import com.designprototype.workshop.ui.CAMERA_REFUSED_SENTENCE
 import com.designprototype.workshop.ui.MICROPHONE_PERMISSION
 import com.designprototype.workshop.ui.MICROPHONE_REFUSED_SENTENCE
 import com.designprototype.workshop.ui.LoadFailedCard
-import com.designprototype.workshop.data.DW_DICTATION_MAX_BYTES
-import com.designprototype.workshop.data.dwDictationServerAnswerSentence
 import com.designprototype.workshop.data.signInErrorMessage
 import com.designprototype.workshop.data.PasswordChangeSignal
 import com.designprototype.workshop.data.SessionEndedSignal
@@ -480,10 +454,6 @@ import com.designprototype.workshop.ui.workshopListNotice
 import com.designprototype.workshop.ui.listIsAnswerable
 import com.designprototype.workshop.ui.fieldWorkshopOptions
 import com.designprototype.workshop.ui.unscopedEmptyLine
-import com.designprototype.workshop.ui.loadingListLine
-import com.designprototype.workshop.ui.couldNotListLine
-import com.designprototype.workshop.ui.offlineListLine
-import com.designprototype.workshop.ui.atWorkshopEmptyLine
 import com.designprototype.workshop.ui.RegisterLoad
 import com.designprototype.workshop.ui.RegisterSource
 import com.designprototype.workshop.ui.registerListNotice
@@ -504,7 +474,6 @@ import com.designprototype.workshop.data.ScanTarget
 import com.designprototype.workshop.data.dispatchScan
 import com.designprototype.workshop.ui.RecordCodeSection
 import com.designprototype.workshop.ui.RecordOpen
-import com.designprototype.workshop.ui.OpenableCard
 import com.designprototype.workshop.ui.openable
 import com.designprototype.workshop.ui.RecordEditHistorySection
 import com.designprototype.workshop.ui.RecordProseField
@@ -543,31 +512,12 @@ import com.designprototype.workshop.questionnaire.ui.QuestionnaireV2Nav
 import com.designprototype.workshop.questionnaire.ui.LocalScreenMemory
 import com.designprototype.workshop.questionnaire.ui.ScreenMemories
 import com.designprototype.workshop.questionnaire.ui.rememberKept
-import com.designprototype.workshop.ui.questionnaires.QuestionnaireAnswerBox
 import com.designprototype.workshop.ui.questionnaires.QuestionnaireAnswerScreen
 import com.designprototype.workshop.ui.questionnaires.questionnaireAnswerPlain
 import com.designprototype.workshop.ui.questionnaires.QUESTIONNAIRE_CLIP_MAX_MILLIS
-import com.designprototype.workshop.ui.questionnaires.QuestionnaireQuickTranscript
 import com.designprototype.workshop.ui.questionnaires.QuestionnaireTranscriptActions
 import com.designprototype.workshop.ui.questionnaires.TRANSCRIPT_DOCUMENT_MIME
-import com.designprototype.workshop.ui.questionnaires.QuestionnaireTranscriptOutcome
-import com.designprototype.workshop.ui.questionnaires.QUESTIONNAIRE_RECORDED_ANSWER_HINT
-import com.designprototype.workshop.ui.questionnaires.QuestionnaireAnswerDisplay
-import com.designprototype.workshop.ui.questionnaires.QuestionnaireMergeConflictReport
-import com.designprototype.workshop.ui.questionnaires.QuestionnaireMergeOffer
-import com.designprototype.workshop.ui.questionnaires.questionnaireAcceptOffer
-import com.designprototype.workshop.ui.questionnaires.questionnaireAnswerDisplay
-import com.designprototype.workshop.ui.questionnaires.questionnaireCaptionBelongsToSection
-import com.designprototype.workshop.ui.questionnaires.questionnaireMergeConflictReport
-import com.designprototype.workshop.ui.questionnaires.questionnaireMergeOffer
-import com.designprototype.workshop.ui.questionnaires.questionnaireMergedSentence
-import com.designprototype.workshop.ui.questionnaires.questionnaireSectionsToReveal
 import com.designprototype.workshop.ui.questionnaires.questionnaireClipCapLine
-import com.designprototype.workshop.ui.questionnaires.questionnaireClipTooLongLine
-import com.designprototype.workshop.ui.questionnaires.questionnaireClipTooLongToDictate
-import com.designprototype.workshop.ui.questionnaires.questionnaireNoWorkshopLine
-import com.designprototype.workshop.ui.questionnaires.questionnaireSectionClipKey
-import com.designprototype.workshop.ui.questionnaires.questionnaireTranscriptOutcome
 import com.designprototype.workshop.ui.questionnaires.QuestionnaireDetailScreen
 import com.designprototype.workshop.ui.questionnaires.QuestionnaireListScreen
 import com.designprototype.workshop.ui.DesignWorkshopTheme
@@ -610,10 +560,8 @@ import com.designprototype.workshop.ui.WalkthroughDialog
 import com.designprototype.workshop.ui.markWalkthroughSeen
 import com.designprototype.workshop.ui.walkthroughSeen
 import kotlinx.coroutines.launch
-import coil3.compose.AsyncImage
 import retrofit2.HttpException
 import androidx.activity.compose.BackHandler
-import com.designprototype.workshop.ui.FieldCheckbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DrawerValue
@@ -638,7 +586,6 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Gesture
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Architecture
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.LockOpen
@@ -646,9 +593,6 @@ import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DesignServices
@@ -659,7 +603,6 @@ import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.GridView
@@ -684,7 +627,6 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import com.designprototype.workshop.data.ArtisanDto
 import com.designprototype.workshop.data.artisanCardData
 import com.designprototype.workshop.data.withCardData
@@ -694,17 +636,13 @@ import com.designprototype.workshop.data.ArtisanAnswerDto
 import com.designprototype.workshop.data.ArtisanDetailDto
 import com.designprototype.workshop.data.ArtisanQuestionnaireDto
 import com.designprototype.workshop.data.CraftDto
-import com.designprototype.workshop.data.AnswerDrafts
-import com.designprototype.workshop.ui.AnswerDraftsCard
 import com.designprototype.workshop.data.CrossPortalClient
 import com.designprototype.workshop.data.CrossPortalCopy
 import com.designprototype.workshop.data.CrossPortalMatchDto
 import com.designprototype.workshop.data.CrossPortalPrefill
 import com.designprototype.workshop.ui.CrossPortalFindCard
 import com.designprototype.workshop.ui.CrossPortalLinkCard
-import com.designprototype.workshop.data.CreatedRecordDto
 import com.designprototype.workshop.data.AppScope
-import com.designprototype.workshop.data.AddressReferenceDto
 import com.designprototype.workshop.data.LocationDto
 import com.designprototype.workshop.data.AppReleaseDto
 import com.designprototype.workshop.data.DW_UPDATE_DOWNLOAD_RETRY_MESSAGE
@@ -726,7 +664,6 @@ import com.designprototype.workshop.data.TaskDto
 import com.designprototype.workshop.data.WorkshopAccessLevelDto
 import com.designprototype.workshop.data.WorkshopAssignmentDto
 import com.designprototype.workshop.data.DW_INTERVIEW_LANGUAGE_PLACEHOLDER
-import com.designprototype.workshop.data.DW_INTERVIEW_LANGUAGES
 import com.designprototype.workshop.data.StandardValues
 import com.designprototype.workshop.data.dwInterviewLanguageOptions
 import com.designprototype.workshop.data.WorkshopMappingRowDto
@@ -742,7 +679,6 @@ import kotlinx.coroutines.CompletableDeferred
 import com.designprototype.workshop.recording.MicBusyException
 import com.designprototype.workshop.recording.MicFailure
 import com.designprototype.workshop.recording.MicLock
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -751,7 +687,6 @@ import kotlinx.coroutines.async
 import com.designprototype.workshop.data.ProductDetailDto
 import com.designprototype.workshop.data.ProcessCreateRequest
 import com.designprototype.workshop.data.ProcessDetailDto
-import com.designprototype.workshop.data.ProcessStepDto
 import com.designprototype.workshop.data.ProcessStepRequest
 import com.designprototype.workshop.data.ToolDetailDto
 import com.designprototype.workshop.data.WorkshopDetailDto
@@ -765,7 +700,6 @@ import com.designprototype.workshop.ui.MediaViewerDialog
 import com.designprototype.workshop.ui.ProvenanceSection
 import com.designprototype.workshop.ui.RecordingIndicator
 import java.io.File
-import java.io.FileOutputStream
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -4624,8 +4558,6 @@ private fun UserDto.isMasterAdminUser(): Boolean = role == "MASTER_ADMIN"
 
 private fun UserDto.canCreateRecords(): Boolean = roleRank(role) >= RANK_RESEARCHER
 
-private fun UserDto.canManageDesignerRoster(): Boolean = roleRank(role) >= RANK_ADMIN
-
 private fun UserDto.canAccessReview(): Boolean = roleRank(role) >= RANK_FIELD_CONTRIBUTOR || canReview
 
 private fun UserDto.canDownloadTheDataset(): Boolean = roleRank(role) >= RANK_PROFESSOR || canDownloadDataset
@@ -6260,68 +6192,6 @@ internal fun MediaStagingEffect(repository: WorkshopRepository, media: MediaCapt
         media.uris.forEach { uri ->
             if (!media.stagedDeferred.containsKey(uri)) {
                 startEagerUpload(repository, context, media, uri, scope)
-            }
-        }
-    }
-}
-
-@Composable
-private fun AttachedUploadsCard(
-    context: Context,
-    media: MediaCaptureState,
-    label: String,
-    repository: WorkshopRepository,
-    uris: List<Uri> = media.uris,
-    onRemove: (Uri) -> Unit
-) {
-    if (uris.isEmpty()) return
-    val scope = rememberCoroutineScope()
-    val doneCount = uris.count { media.staged.containsKey(it) }
-    val failedCount = uris.count { it in media.stagedFailed && !media.staged.containsKey(it) }
-    val tileInk = MaterialTheme.field.onBrandTile
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(color = MaterialTheme.field.brandTile, shape = RoundedCornerShape(12.dp))
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Text("${plural(uris.size, label)} attached", color = tileInk, fontWeight = FontWeight.SemiBold)
-        val overall = uris.map { (media.stagedProgress[it] ?: 0f).coerceIn(0f, 1f) }.average().toFloat()
-        val status = attachedUploadsStatus(total = uris.size, done = doneCount, failed = failedCount, fraction = overall)
-        if (status.showProgress) {
-            FieldLinearProgressIndicator(
-                progress = { overall },
-                modifier = Modifier.fillMaxWidth().height(6.dp),
-                color = FieldProgressDefaults.onBrandTileIndicator,
-                trackColor = FieldProgressDefaults.onBrandTileTrack
-            )
-        }
-        AttachedUploadsLine(status, if (status.failed) MaterialTheme.field.errorOnBrandTile else MaterialTheme.field.onBrandTileMuted)
-        var expanded by remember { mutableStateOf(false) }
-        val cap = 8
-        val shown = if (expanded) uris else uris.take(cap)
-        shown.forEach { uri ->
-            AndroidUriPreview(
-                context = context,
-                uri = uri,
-                progress = media.stagedProgress[uri],
-                failed = uri in media.stagedFailed,
-                onRetry = { startEagerUpload(repository, context, media, uri, scope) },
-                downloadable = true,
-                onTile = tileInk,
-                onRemove = { onRemove(uri) }
-            )
-        }
-        if (uris.size > cap) {
-            ActionRow {
-                OutlinedButton(
-                    onClick = { expanded = !expanded },
-                    colors = onTileButtonColors(tileInk),
-                    border = onTileBorder(tileInk)
-                ) {
-                    Text(if (expanded) "Show fewer" else "+${uris.size - cap} more")
-                }
             }
         }
     }
@@ -15484,8 +15354,6 @@ private fun SaveButton(
     }
 }
 
-private const val SAVED_CONFIRM_MS = 750L
-
 @Composable
 private fun TitleCaseHint(value: String) {
     val normalised = titleCasePreview(value) ?: return
@@ -15711,25 +15579,6 @@ private fun openUri(context: Context, uri: Uri, mimeType: String?) {
     }
 }
 
-private fun questionnaireClipBaseName(
-    sectionCode: String?,
-    questionNumber: String?,
-    interviewName: String?,
-): String {
-    val sequence = if (questionNumber == null || questionNumber == "SEC") {
-        com.designprototype.workshop.data.Naming.sectionSequence(sectionCode)
-    } else {
-        com.designprototype.workshop.data.Naming.questionSequence(sectionCode, questionNumber)
-    }
-    return com.designprototype.workshop.data.Naming.recordingFilename(
-        entity = "Interview",
-        ext = "",
-        capturedAt = java.time.Instant.now(),
-        subject = interviewName,
-        sequence = sequence,
-    )
-}
-
 internal object LegacyMic {
     private val stoppers = java.util.concurrent.ConcurrentHashMap<Any, () -> Unit>()
 
@@ -15811,16 +15660,6 @@ private fun readLastKnownLocation(context: Context): LocationRequest? {
             altitude = it.altitude.takeIf { _ -> it.hasAltitude() },
             accuracy = it.accuracy.toDouble().takeIf { _ -> it.hasAccuracy() }
         )
-    }
-}
-
-private fun moveIds(ids: List<String>, index: Int, direction: Int): List<String> {
-    val nextIndex = index + direction
-    if (nextIndex !in ids.indices) return ids
-    return ids.toMutableList().also {
-        val item = it[index]
-        it[index] = it[nextIndex]
-        it[nextIndex] = item
     }
 }
 

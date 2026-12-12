@@ -41,7 +41,7 @@ import type { DwSummary } from "@/lib/designWorkshops";
 import { formatDateTime } from "@/lib/format";
 import { canViewDesignWorkshopData } from "@/lib/permissions";
 import { RECORD_VIEW_HREF } from "@/lib/recordView";
-import type { Artisan, Craft, MediaFile, ProductDocumentation, ToolDocumentation, Workshop } from "@/lib/types";
+import type { Artisan, MediaFile, ProductDocumentation, ToolDocumentation, Workshop } from "@/lib/types";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { UnifiedResults } from "@/components/search/UnifiedResults";
 import { RecordingSearchGroup } from "@/components/questionnaire/RecordingSearchGroup";
@@ -271,9 +271,10 @@ export default function SearchPage() {
       />
       <RecordCodeScanPanel />
       <form onSubmit={submit} className="panel mb-5 grid gap-3 p-4 md:grid-cols-[1fr_220px_auto]">
-        <input className="field-input" placeholder="Search repository" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <input className="field-input" aria-label="Search repository" placeholder="Search repository" value={query} onChange={(event) => setQuery(event.target.value)} />
         <input
           className="field-input"
+          aria-label="Place filter"
           placeholder="Place filter"
           value={filters.place}
           onChange={(event) => setFilters({ ...filters, place: event.target.value })}

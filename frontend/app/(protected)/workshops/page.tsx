@@ -10,7 +10,7 @@ import { deleteConfirm, useConfirm } from "@/components/dialogs/ConfirmDialog";
 import { FieldDialog } from "@/components/dialogs/FieldDialog";
 import { EmptyState } from "@/components/EmptyState";
 import { FieldProvenance } from "@/components/FieldProvenance";
-import { Field, MultiNoteField, Select, TextArea, TextInput } from "@/components/FormControls";
+import { Field, MultiNoteField, Select } from "@/components/FormControls";
 import { DictatedTextArea } from "@/components/richtext/DictatedTextArea";
 import { DictatedTextInput } from "@/components/richtext/DictatedTextInput";
 import { DateRangeField } from "@/components/forms/DateRangeField";
@@ -62,7 +62,6 @@ import { UploadsProvider, useUploads } from "@/lib/uploads";
 import { WORKSHOP_TYPE_LABELS } from "@/lib/types";
 import type {
   Artisan,
-  Craft,
   PageResult,
   RecordStatus,
   User,

@@ -2876,8 +2876,9 @@ think to check are the ones that have shipped as "the feature is still not there
 - [ ] both clients gate on the same predicate, mirroring `deps.py`
 - [ ] platform differences are recorded in the parity registry or this document, not paraphrased
 - [ ] no comments or docstrings added (`python scripts/tools/strip_comments.py --check`)
-- [ ] `npm run typecheck && npm run lint` (frontend) · `ruff check app && pytest -q` (backend) ·
-      `./gradlew.bat :app:compileDebugKotlin` (Android)
+- [ ] static checks only on your machine: `npm run typecheck && npm run lint` (frontend) ·
+      `ruff check .` (backend). Suites, the Android build and the emulator run on GitHub Actions
+- [ ] no new test unless `testing-practices` allows one
 
 ---
 
