@@ -795,11 +795,10 @@ File: `android/app/src/main/java/com/designprototype/workshop/data/DwReportHisto
 
 ### [LOW] Handset copy pinned word for word to the web still carries backend wording (android, frontend) — opened 2026-10-10
 
-Three registers are held to the web by tests and so could not change on the Android side alone: the
-walkthrough's "What the screen asks for" chips (`backend/tests/test_walkthrough_fields_parity.py`;
-for example "…already in the repository…", "…with no deployment", "there is no filter by designer,
+Three registers were held to the web by tests (the two backend ones were removed on 2026-12-12), so they did not change on the Android side alone: the
+walkthrough's "What the screen asks for" chips (for example "…already in the repository…", "…with no deployment", "there is no filter by designer,
 district or date on this list"), the dashboard group notes (`DashboardTileParityTest`), and one
-workshop-code sentence ("…once it has reached the server…", `backend/tests/test_workshop_code_letters.py`).
+workshop-code sentence ("…once it has reached the server…").
 They change together with `frontend/components/guide/steps.ts`, `frontend/components/guide/inspectorSteps.ts`,
 `docs/WALKTHROUGH.md`, `frontend/app/(protected)/dashboard/page.tsx` and `frontend/lib/workshopCodes.ts`.
 
@@ -1001,8 +1000,7 @@ first in a scratch venv, with a probe recording which plugin drove the fixture a
 database work is one `asyncio.run` each, which leaves neither plugin anything to own. The toolchain
 upgrade pins the order for everything else: `addopts = ["-p", "anyio"]` in `backend/pyproject.toml`
 makes pytest-asyncio register last however site-packages is listed, a `pytest_configure` in
-`backend/tests/conftest.py` refuses the other order at startup, and
-`backend/tests/test_async_plugin_order.py` fails under the old order (measured both ways). The pin
+`backend/tests/conftest.py` refuses the other order at startup. The pin
 is what protects the forty-nine modules that still connect `db` in an async fixture.
 
 ### [HIGH] `docker compose up`, and with it e2e-live.yml, could not start: no MinIO image could be pulled (infra) — **CLOSED 2026-10-09**
@@ -1140,7 +1138,7 @@ PLY, 3MF, FBX and USDZ — mounted on the web by `components/media/ModelViewer.t
 downloaded until *Show in 3D* is pressed. The report names the attachment through
 `report_builder.MODEL_3D_FIELD_KEYS` — "1 3D model attached" — and adds the number of “360° capture”
 photographs on the same row, which are the pictures the document does place; Android's `displayValue`
-and `dwModelPreviewNote` print the same line. Pinned by `backend/tests/test_report_attachments.py`,
+and `dwModelPreviewNote` print the same line. Pinned by
 `ReportEntityParityTest` and `DwModelViewerTest` on the handset, and
 `frontend/e2e/model-viewer-unit.spec.ts`, which also fails when the handset's bundle is older than the
 viewer's sources.
@@ -2320,8 +2318,7 @@ reaches `load_workshop_or_404`. Pinned by `backend/tests/test_viewer_grant_role_
 ### [MEDIUM] `registry_version()` recomputed a SHA-256 over the whole registry on every call (backend) — **CLOSED 2026-09-03**
 
 Memoised against a fingerprint of the installed registry, so a mutation still invalidates it and an
-`_install` cannot leave a stale digest behind. Pinned by
-`backend/tests/test_registry_version_memo.py`.
+`_install` cannot leave a stale digest behind. The schema ETag test in `backend/tests/test_schema_conditional_get.py` still sees the version move.
 
 ### [MEDIUM] The report image prefetch was serial, and one unbounded object read sat inside the budget (backend) — **CLOSED 2026-09-03**
 
