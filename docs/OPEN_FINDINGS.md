@@ -3491,7 +3491,7 @@ gaps were found and closed in the same pass:
    `APIModel`, so `extra_forbidden` is reachable there exactly as it is for a stage. `PendingEntry`
    now carries `skewRun`, `replayEntry` reads the error body once through `apiRefusal`, and both
    queues on the handset use one `blocksRetry` and one `skewSentence`. Pinned by
-   `android/app/src/test/java/com/designprototype/workshop/data/OutboxSchemaSkewRetryTest.kt`.
+   `OutboxSchemaSkewRetryTest.kt` (deleted on 2026-12-13 with the Android test prune; it is in git history at ff4bccd8; `data/DwSchemaSkewRetryTest.kt` keeps the stage retry).
 
 **Both halves are now closed.**
 
