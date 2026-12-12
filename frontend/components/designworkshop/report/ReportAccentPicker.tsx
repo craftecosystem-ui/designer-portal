@@ -237,7 +237,7 @@ export function ReportAccentPicker({
               className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm transition ${
                 selected
                   ? "border-purple-700 bg-purple-50 font-medium text-ink-900"
-                  : "border-line-200 text-ink-700 hover:border-line-300 hover:bg-surface-50"
+                  : "border-line-200 text-ink-700 hover:border-ink-300 hover:bg-surface-50"
               }`}
             >
               <span
