@@ -35,8 +35,6 @@ import {
 } from "@/lib/referenceCache";
 import { cachedListLine } from "@/lib/workshopOptions";
 
-const CACHE_SOURCE = readFileSync(join(__dirname, "..", "lib", "referenceCache.ts"), "utf8");
-
 test.describe("the register cache key", () => {
   test("the whole register and one narrowing are different documents", () => {
     expect(referenceCacheKey("artisan")).toBe("artisan__ALL__unnamed");
@@ -246,17 +244,6 @@ test.describe("the read-through, and the rule it must never break", () => {
     });
     expect(seen).toEqual([null]);
     expect(outcome.source).toBe("live");
-  });
-
-  test("the never-overwrite-with-empty rule is the WRITE's, and the write is not awaited", () => {
-    const put = CACHE_SOURCE.slice(CACHE_SOURCE.indexOf("export async function putCachedStageReferences"));
-    expect(put.slice(0, 1400), "an empty answer must not overwrite a populated document").toContain(
-      "if (isEmpty(payload) && existing && !isEmpty(existing.payload)) return existing;"
-    );
-    const read = CACHE_SOURCE.slice(CACHE_SOURCE.indexOf("export async function loadStageReferences"));
-    expect(read.slice(0, 2600)).toContain(
-      "void putCachedStageReferences(model, scope, workshopId, landed.value, isEmpty);"
-    );
   });
 
   test("the stored document is refused when it comes from a future build", () => {

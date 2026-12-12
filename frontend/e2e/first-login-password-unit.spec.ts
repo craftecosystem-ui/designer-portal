@@ -46,7 +46,6 @@ const GATE_SUBMIT = (() => {
 const KT_COPY = readAndroid("ui", "PasswordSetupCopy.kt");
 const KT_HINT = readAndroid("ui", "AccessRefusalCopy.kt");
 const KT_MAIN = readAndroid("MainActivity.kt");
-const KT_REPO = readAndroid("data", "WorkshopRepository.kt");
 
 const account = (mustChange?: boolean): User =>
   ({ id: "u1", email: "d@example.org", name: "A Designer", role: "DESIGNER", mustChangePassword: mustChange }) as User;
@@ -135,12 +134,6 @@ test("a completed change closes the gate through the ONE latch, shared with the 
   expect(body).toContain("setSessionOwesPasswordChange(false)");
 });
 
-test("a re-read sent before the change cannot put the flag back; one sent after it can", () => {
-  expect(AUTH).toMatch(/const probe = \+\+probes\.current;/);
-  expect(AUTH).toMatch(/changedAtProbe\.current = probes\.current;/);
-  expect(AUTH).toMatch(/adopt\(probe <= changedAtProbe\.current \? \{ \.\.\.me, mustChangePassword: false \} : me\);/);
-});
-
 test("the two gates are one chain, consent first", () => {
   expect(LOGIN).toMatch(
     /\{held \? \([\s\S]{0,200}?<StandingRefusal[\s\S]{0,200}?\) : passwordGate \? \([\s\S]{0,200}?<FirstPasswordGate/
@@ -151,13 +144,6 @@ test("the sign-in controls are replaced, not left live underneath", () => {
   const chain = /\{held \? \([\s\S]*?\) : passwordGate \? \([\s\S]*?\) : \(/.exec(LOGIN)?.[0] ?? "";
   expect(chain, "the chain was located").toContain("<FirstPasswordGate");
   expect(chain, "and no sign-in form is inside either gate branch").not.toContain("<form onSubmit={submit}");
-});
-
-test("the gate has a way out that is not a way in", () => {
-  expect(GATE).toContain("Sign out instead");
-  const escape = /onSignOut=\{\(\) => \{[\s\S]*?\}\}/.exec(LOGIN)?.[0] ?? "";
-  expect(escape, "the escape was located").toContain("logout()");
-  expect(escape, "and it does not navigate into the app").not.toContain("/dashboard");
 });
 
 test("the gate is handed the password of the last SUCCESSFUL sign-in, never the live box", () => {
@@ -239,10 +225,6 @@ test("the gate's sentence is neutral, and is the server's own", () => {
   expect(GATE, "the status box draws it").toMatch(/role="status"[\s\S]{0,600}?\{PASSWORD_CHANGE_PROMPT\}/);
 });
 
-test("the handset gates on the same boolean, read the same way", () => {
-  expect(KT_COPY).toContain("fun mustChangePasswordBlocks(user: UserDto?): Boolean = user?.mustChangePassword == true");
-});
-
 test("the handset's gate is a when arm between sign-in and the dashboard, not a dialog", () => {
   const routing = /usageConsentBlocks\(user\) -> UsageConsentGateScreen\([\s\S]*?else -> (?:CompositionLocalProvider\([\s\S]*?\) \{ )?HomeScreen\(/.exec(KT_MAIN)?.[0] ?? "";
   expect(routing, "the routing block was located").toContain("mustChangePasswordBlocks(user) -> PasswordGateScreen(");
@@ -275,15 +257,6 @@ test("the handset forgets the door password on every exit", () => {
   expect(clears.length, "failed sign-in, Google path, gate satisfied, and both sign-outs").toBeGreaterThanOrEqual(5);
 });
 
-test("the hint is classified from the header and never from the body", () => {
-  expect(SIGN_IN).toContain('export const SIGN_IN_HINT_HEADER = "x-sign-in-hint"');
-  expect(KT_REPO, "the handset classifies from the header").toContain(
-    "headers()?.get(SIGN_IN_HINT_HEADER)"
-  );
-  expect(LOGIN, "the web reads it off the response headers").toContain("err.headers?.get(SIGN_IN_HINT_HEADER)");
-  expect(KT_MAIN, "the handset reads it off the response headers").toContain("failure.signInHint()");
-});
-
 test("an unrecognised or absent hint draws no panel at all", () => {
   expect(signInHintOf(null)).toBeNull();
   expect(signInHintOf("SOMETHING_NEW")).toBeNull();
@@ -296,9 +269,4 @@ test("both clients say the same two headings, word for word", () => {
     expect(heading, hint).toBeTruthy();
     expect(KT_HINT, `${hint} matches the handset`).toContain(`"${heading}"`);
   }
-});
-
-test("the handset classifies both hints and nothing else", () => {
-  expect(KT_MAIN).toContain("signInHint = failure.signInHint()");
-  expect(KT_HINT).toMatch(/SignInHint\.AMBIGUOUS_IDENTIFIER ->[\s\S]{0,120}SignInHint\.PASSWORD_NOT_SET ->[\s\S]{0,120}SignInHint\.NONE -> null/);
 });

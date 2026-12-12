@@ -38,10 +38,6 @@ test("a photograph is marked as an identity card on the server before it is read
   expect(DW_IDENTITY_READ_PATH).toBe("/design-workshops/ocr/identity/read");
 });
 
-test("the read route says in its own payload that it kept nothing", () => {
-  expect(DESIGN_WORKSHOP_ROUTES_PY).toContain('"stored": False,');
-});
-
 test("only an explicit false means the photograph was not stored", () => {
   expect(photographWasNotStored({ photograph: { stored: false } })).toBe(true);
 

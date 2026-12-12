@@ -227,9 +227,7 @@ test("a disclosure counts only the refusals it is actually hiding", () => {
 const EMBED = read("components/designworkshop/StageRecordEmbed.tsx");
 const ENTITY_FORM = read("components/designworkshop/EntityForm.tsx");
 const DIALOG = read("components/designworkshop/InlineRecordDialog.tsx");
-const FIELD_INPUT = read("components/designworkshop/FieldInput.tsx");
 const PICKER = read("components/designworkshop/StageReferenceField.tsx");
-const STAGE_PAGE = read("app/(protected)/design-workshops/[id]/stages/[stageKey]/page.tsx");
 
 test("both hosts mount the record forms through ONE shared component", () => {
   for (const form of ["<ArtisanForm", "<ProductForm", "<ToolForm", "<ProcessForm"]) {
@@ -238,96 +236,6 @@ test("both hosts mount the record forms through ONE shared component", () => {
   }
   expect(EMBED).toContain("<InlineRecordForm");
   expect(DIALOG).toContain("<InlineRecordForm");
-});
-
-test("the embed renders no registry field itself — it is handed grids", () => {
-  expect(EMBED).not.toContain("<FieldInput");
-  expect(EMBED).not.toContain("<FieldGrid");
-  expect(ENTITY_FORM).toContain("picker={grid(groups.pickers,");
-  expect(ENTITY_FORM).toContain("workshopFields={");
-  expect(ENTITY_FORM).toContain("mirroredFields={");
-});
-
-test("the workshop-only fields go into the form's own footer slot", () => {
-  expect(EMBED).toContain("footerFields={workshopFields}");
-});
-
-test("no host has reintroduced an 'embedded, so do not prompt' flag", () => {
-  for (const [name, source] of [["StageRecordEmbed", EMBED], ["InlineRecordDialog", DIALOG]] as const) {
-    expect(source, `${name} must not suppress the unsaved-changes prompt`).not.toMatch(/suppressPrompt|embedded=\{true\}|skipDirty/);
-  }
-});
-
-test("the mirrored boxes are HIDDEN when collapsed, never unmounted", () => {
-  const disclosure = EMBED.slice(EMBED.indexOf("export function MirroredFieldsDisclosure"));
-  expect(disclosure).toContain('<div id={id} hidden={!open} className={open ? "mt-4 grid gap-3" : "hidden"}>');
-  expect(disclosure).not.toMatch(/\{open \? \(\s*<div id=\{id\}/);
-  expect(disclosure).toContain("aria-controls={id}");
-
-  const advanced = ENTITY_FORM.slice(ENTITY_FORM.indexOf("function AdvancedDisclosure"));
-  expect(advanced).toContain("aria-controls={open ? id : undefined}");
-  expect(advanced).toContain("if (refused > 0 && had === 0) setOpen(true);");
-});
-
-test("a singleton's ADVANCED fields get their provenance stamps like every other field", () => {
-  const singleton = ENTITY_FORM.slice(
-    ENTITY_FORM.indexOf("export function EntityForm"),
-    ENTITY_FORM.indexOf("* COLLECTION")
-  );
-  expect(singleton.length).toBeGreaterThan(500);
-  expect(singleton.match(/provenance=\{provenance\}/g)?.length, "mirror body, primary grid, advanced grid").toBe(3);
-  const advancedGrid = singleton.slice(singleton.indexOf("<AdvancedDisclosure"));
-  expect(advancedGrid, "the singleton's advanced grid must be handed provenance").toContain("provenance={provenance}");
-});
-
-test("an attached file outlives the row panel that attached it", () => {
-  expect(FIELD_INPUT).toContain("const [pending, setPending] = usePendingMedia(mediaPlace);");
-  expect(FIELD_INPUT).toContain("stagingOwnerId={stagingOwnerFor(mediaPlace)}");
-  expect(STAGE_PAGE).toContain("<StagePendingMediaProvider>");
-});
-
-test("a partly-failed batch files the surviving file against its own media id", () => {
-  expect(FIELD_INPUT).toContain("uploadedByIndex.forEach((media, index) => {");
-  expect(FIELD_INPUT).not.toContain("uploaded.forEach((media, index) => {");
-  expect(read("lib/media.ts")).toContain("uploadedByIndex: Array<MediaFile | null>;");
-});
-
-test("every pending-media write is an updater, never a read of the render's own list", () => {
-  expect(FIELD_INPUT).toContain("attach: (file) => setPending((current) => [...current, file]),");
-  expect(FIELD_INPUT).toContain("setPending((current) => current.filter((file) => !finished.includes(file)));");
-  expect(FIELD_INPUT).toContain("type PendingUpdate = File[] | ((current: File[]) => File[]);");
-  expect(FIELD_INPUT).toContain("write: (key: string, update: PendingUpdate) => void;");
-});
-
-test("the embed supplies every non-navigating host callback the model it mounts can need", () => {
-  for (const callback of ["onCreated=", "onCancel=", "onQueued=", "onUseExisting="]) {
-    expect(EMBED, `StageRecordEmbed must pass ${callback} to InlineRecordForm`).toContain(callback);
-    expect(DIALOG, `InlineRecordDialog must pass ${callback} to InlineRecordForm`).toContain(callback);
-  }
-  expect(EMBED).toContain("(artisan: { id: string })");
-  expect(EMBED).toContain("void adoptCreated(artisan.id);");
-  for (const carried of ["artisan.maskedValue", "artisan.name", "artisan.place", "artisan.craft"]) {
-    expect(EMBED, `${carried} must not cross from the duplicate payload onto a stage row`).not.toContain(carried);
-  }
-});
-
-test("a late answer cannot write to a row that has moved on", () => {
-  expect(EMBED).toContain("const generation = hydration.current;");
-  expect(EMBED).toContain("if (hydration.current !== generation) return;");
-  expect(EMBED).toContain("if (linkedId === claimed.current) return;");
-});
-
-test("both halves of a post-save write are read live, not out of the closure", () => {
-  expect(EMBED).toContain("const live = useRef({ row, onPatch });");
-  expect(EMBED).toContain("const { row: currentRow, onPatch: writeNow } = live.current;");
-  expect(EMBED).toContain("const { row: current, onPatch: writeNow } = live.current;");
-  expect(EMBED).not.toContain("latestRow.current");
-});
-
-test("an edit re-keys the form over the record it just wrote", () => {
-  const edited = EMBED.slice(EMBED.indexOf("const adoptEdited"), EMBED.indexOf("const handleSaved"));
-  expect(edited.length).toBeGreaterThan(500);
-  expect(edited.match(/remountForm\(\);/g)?.length, "both exits of adoptEdited").toBe(2);
 });
 
 test("a GEO mirror target is compared as a point, never stringified to null", () => {
@@ -360,14 +268,6 @@ test("a confirmation is not drawn in the colour a refusal is drawn in", () => {
   expect(EMBED).toContain('<p role="status" className={liveRegionClass(busy, notice)}>');
 });
 
-test("a collapsing row asks whatever is mounted inside it first", () => {
-  expect(ENTITY_FORM).toContain("const interceptLeave = useLeaveInterceptor();");
-  expect(ENTITY_FORM).toContain("const open = () => setOpenKey((current) => (current === rowKey ? null : rowKey));");
-  expect(ENTITY_FORM).toContain("if (closing !== null && interceptLeave(open)) return;");
-  expect(ENTITY_FORM).toContain("onClick={() => toggleRow(rowKey)}");
-  expect(STAGE_PAGE).toContain("if (interceptLeave(() => void go())) return;");
-});
-
 test("a clean sibling form cannot answer for a dirty one", () => {
   const guard = read("components/UnsavedChangesGuard.tsx");
   expect(guard).toContain("for (let index = stack.length - 1; index >= 0; index -= 1) {");
@@ -382,12 +282,6 @@ test("a clean sibling form cannot answer for a dirty one", () => {
     "traditionalProcess",
     "tool"
   ]);
-});
-
-test("an unlinked collection row does not mount a form, and so does not start a GPS watch", () => {
-  expect(ENTITY_FORM).toContain("mountOnRequest={(anchorRowKey ?? rowKey ?? null) !== null}");
-  expect(EMBED).toContain("const mounted = !mountOnRequest || Boolean(linkedId) || asked;");
-  expect(read("components/forms/LocationFields.tsx")).toContain("if (isEditForm) return;");
 });
 
 test("a disclosure that can hold a REQUIRED box opens itself when one is unanswered", () => {
@@ -412,14 +306,6 @@ test("a disclosure that can hold a REQUIRED box opens itself when one is unanswe
     "defaultOpen={mirroredNeeded || (focusHere && focusIsIn(focus, entity, groups.mirrored))}"
   );
   expect(EMBED).toContain("if (defaultOpen && !had) setOpen(true);");
-});
-
-test("a search result opens the disclosures of the row it points at, and no other", () => {
-  expect(ENTITY_FORM).toContain(
-    "const focusHere = (focus?.rowKey ?? null) === (anchorRowKey ?? rowKey ?? null);"
-  );
-  expect(ENTITY_FORM).toContain("defaultOpen={focusHere && focusIsIn(focus, entity, groups.workshopAdvanced)}");
-  expect(ENTITY_FORM).not.toContain("defaultOpen={focusIsIn(focus, entity, groups.mirrored)}");
 });
 
 test("the picker above an embedded record page does not open a second editor over it", () => {

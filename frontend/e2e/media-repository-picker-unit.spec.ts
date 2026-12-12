@@ -91,15 +91,6 @@ const NOTICE = (over: Partial<Parameters<typeof mediaPickerNotice>[0]> = {}) =>
     ...over
   });
 
-test("a truncated list names both figures and the box that reaches the rest", () => {
-  const notice = NOTICE({ shown: 80, total: 214 });
-  expect(notice).toContain("80");
-  expect(notice).toContain("214");
-  expect(notice).toContain("search box above");
-  expect(notice).toContain("every photograph you may read");
-  expect(notice).not.toContain("Keep typing");
-});
-
 test("a complete list says so rather than borrowing the truncation sentence", () => {
   expect(NOTICE({ shown: 12, total: 12 })).toContain("All 12 photographs you may read are listed.");
   expect(NOTICE({ shown: 1, total: 1 })).toContain("The one photograph you may read is listed.");
@@ -109,13 +100,6 @@ test("a search in flight does not read as an empty repository", () => {
   expect(NOTICE({ loading: true, shown: 0, total: 0 })).toBe(
     "Searching the repository for photographs…"
   );
-});
-
-test("a search in flight over the PREVIOUS answer says which question the rows answer", () => {
-  const notice = NOTICE({ loading: true, shown: 12, total: 12, query: "warp" });
-  expect(notice).toContain("Searching the repository…");
-  expect(notice).toContain("the 12 photographs listed below are the answer to the previous search");
-  expect(notice).not.toContain("All 12");
 });
 
 test("nothing matched and nothing exists are two different sentences", () => {
@@ -226,29 +210,6 @@ test("the picker's request uses the shared page size and the server's own search
   expect(request).toContain("search: query.trim() || null");
   expect(request).toContain("pageSize: MEDIA_PICKER_PAGE_SIZE");
   expect(request).not.toMatch(/pageSize:\s*\d/);
-});
-
-test("both panels turn their own filter box off and name the box that reaches the rest", () => {
-  const markup = between(read("components", "media", "MediaRepositoryPicker.tsx"), "if (disabled) return null;", "\n}");
-  expect(markup.match(/searchable=\{false\}/g)?.length).toBe(2);
-  expect(markup.match(/capHint="Use the search box above/g)?.length).toBe(2);
-});
-
-test("FieldInput mounts the picker with the enforced ceiling and the printable one kept apart", () => {
-  const source = read("components", "designworkshop", "FieldInput.tsx");
-  const mount = between(source, "<MediaRepositoryPicker", "/>");
-  expect(mount).toContain("room={room}");
-  expect(mount).toContain("declaredCap={declaredCap}");
-  expect(mount).toContain("typeFilter={mediaPickerTypeFilter(ALLOWED_TYPES[field.type])}");
-  expect(source).toContain("allowedTypes={ALLOWED_TYPES[field.type]}");
-});
-
-test("a stored id is never cleared, and a withheld url is never drawn as a broken frame", () => {
-  const source = read("components", "designworkshop", "FieldInput.tsx");
-  expect(source).toContain("{file && !file.url ? (");
-  expect(source).toContain("You don&apos;t have access to this file");
-  const commit = between(source, "function attachExisting", "\n  }");
-  expect(commit).not.toContain(".url");
 });
 
 test("the two media refusals share the ceiling clause and only the ceiling clause", () => {

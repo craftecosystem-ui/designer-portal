@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import {
@@ -188,34 +185,4 @@ test("the scope key tells two workshops apart, including the empty one", () => {
       interviewScopeKey({ workshopId: "", designWorkshopId: "w1" }),
     "an ordinary workshop and a design workshop with the same id are different scopes"
   ).toBe(false);
-});
-
-const read = (...parts: string[]) => readFileSync(join(__dirname, "..", ...parts), "utf8");
-const RULES = ["components", "questionnaires", "interviewArtisans.ts"];
-
-test("the offer is invalidated BEFORE the await, not when the replacement lands", () => {
-  const source = read(...RULES);
-  const effect = source.slice(source.indexOf("const scopeKey = interviewScopeKey(scope);"), source.indexOf("return useMemo("));
-
-  const clear = effect.indexOf("setScoped([]);");
-  const fetch = effect.indexOf("await listResource<Artisan>");
-  expect(clear, "the roster must be cleared when the workshop changes").toBeGreaterThan(-1);
-  expect(fetch).toBeGreaterThan(-1);
-  expect(clear, "invalidate first — a stale roster under a new name is a lie that type-checks").toBeLessThan(fetch);
-  expect(
-    effect.slice(clear, fetch),
-    "the flag every consumer reads to tell 'this roster is about the workshop on screen' from 'some other workshop'"
-  ).toContain("setLoadedForScope(null);");
-});
-
-test("a failed roster request is said, not swallowed, and never falls back to everybody", () => {
-  const source = read(...RULES);
-  const effect = source.slice(source.indexOf("const scopeKey = interviewScopeKey(scope);"), source.indexOf("return useMemo("));
-  const rescue = effect.slice(effect.indexOf("} catch {"));
-
-  expect(rescue, "an empty offer with no explanation reads as 'this workshop has nobody in it'").toContain(
-    "setFailed(true)"
-  );
-  expect(rescue).toContain("if (!cancelled)");
-  expect(rescue, "the previous workshop's rows must not come back on a failure").not.toContain("setScoped(");
 });

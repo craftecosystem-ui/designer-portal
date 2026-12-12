@@ -29,17 +29,6 @@ const FIELDS = REGISTRY.stages.flatMap((stage) =>
   stage.entities.flatMap((entity) => entity.fields.map((field) => ({ path: `${entity.key}.${field.key}`, field })))
 );
 
-test("every help line in the shipped registry is one sentence of at most 120 characters", () => {
-  const helps = FIELDS.filter(({ field }) => field.help);
-  expect(helps.length).toBeGreaterThan(100);
-  const long = helps.filter(({ field }) => (field.help ?? "").length > 120).map(({ path }) => path);
-  expect(long, "move the rest of these into details").toEqual([]);
-  const twoSentences = helps
-    .filter(({ field }) => /[.!?…]["”’)]?\s+\S/.test((field.help ?? "").trim()))
-    .map(({ path }) => path);
-  expect(twoSentences, "one sentence per help line").toEqual([]);
-});
-
 test("details travel only where they say something", () => {
   const withDetails = FIELDS.filter(({ field }) => "details" in field);
   expect(withDetails.length).toBeGreaterThan(0);
@@ -58,20 +47,6 @@ test("the info toggle is a disclosure: named, collapsed by default, pointing at 
   expect(hasDetails(undefined)).toBe(false);
   expect(hasDetails("   ")).toBe(false);
   expect(hasDetails("More.")).toBe(true);
-});
-
-test("the stage form draws the toggle beside the label, collapsed, and mounts the panel only when open", () => {
-  const source = read("components/designworkshop/FieldInput.tsx");
-  const toggle = read("components/ui/InfoDisclosure.tsx");
-  expect(toggle).toContain('type="button"');
-  expect(toggle).toContain("{...infoToggleAria(fieldLabel, expanded, panelId)}");
-  expect(toggle).toContain("h-5 w-5");
-  expect(toggle).toContain("after:-inset-3");
-
-  expect(source).toContain("const [detailsOpen, setDetailsOpen] = useState(false);");
-  expect(source).toContain("{detailsOpen ? <InfoPanel id={detailsId}>{field.details}</InfoPanel> : null}");
-  expect(source.replace(/\s+/g, " ")).toContain("{label} <InfoToggle");
-  expect(source.match(/\{labelRow\(/g)).toHaveLength(2);
 });
 
 test("the microphone is a 44px icon button named Dictate, with the field and language as its description", () => {

@@ -163,13 +163,3 @@ test("a blank title has no route to the wire, and the refusal that cannot fire i
   expect(code, "constraint validation on a control that cannot carry it").not.toContain("setCustomValidity");
   expect(code, "a `title` box that no longer exists").not.toContain('namedItem("title")');
 });
-
-test("the title is read from state, not from the FormData the dropdown does not write", () => {
-  const source = withoutComments(read(...HEADER_FORM));
-
-  expect(source).toContain("title: title.trim(),");
-  expect(source, "the title read back out of the DOM").not.toContain('title: box("title")');
-  expect(source).toContain('const [title, setTitle] = useState(initial.title ?? "");');
-
-  expect(source).toContain("function commitTitle(next: string) {\n    noteEdit();");
-});

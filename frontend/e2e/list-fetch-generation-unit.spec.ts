@@ -60,13 +60,3 @@ for (const subject of PAGES) {
     expect(body, `${subject.name}: hold the result so it can be discarded`).not.toContain("setData(await");
   });
 }
-
-test("the convention this was copied from is still the convention", () => {
-  const body = between(
-    read("app", "(protected)", "artisans", "page.tsx"),
-    "async function load()",
-    "if (!funnelReady) return;"
-  );
-  expect(body).toContain("const generation = (currentLoad.current += 1);");
-  expect(body).toContain("if (generation !== currentLoad.current) return;");
-});

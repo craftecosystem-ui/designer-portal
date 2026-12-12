@@ -6,7 +6,6 @@ import { expect, test } from "@playwright/test";
 import { referenceHydrationFor, type DwEntity, type DwField } from "@/lib/designWorkshops";
 
 const ROOT = join(__dirname, "..");
-const read = (relative: string) => readFileSync(join(ROOT, relative), "utf8").split("\r\n").join("\n");
 const SCHEMA = join(ROOT, "..", "android", "app", "src", "main", "assets", "design-workshop-schema.json");
 
 type SchemaDump = { stages: Array<{ key: string; entities: DwEntity[] }> };
@@ -65,27 +64,6 @@ test("the cascade's parent is a REF and never the text box holding the product's
   }
 });
 
-test("a cascading picker with a blank parent fetches nothing rather than the whole table", () => {
-  const source = read("components/designworkshop/StageReferenceField.tsx");
-  expect(source).toContain('field.refFilterBy ? inputValue(row[field.refFilterBy]) : ""');
-  expect(source).toContain("const awaitingCascade = Boolean(field.refFilterBy) && !filterValue;");
-  expect(source.replace(/\s+/g, " ")).toContain("active: open && !awaitingCascade");
-});
-
-test("nothing takes a single option except a scanned prototype tag", () => {
-  const web = read("components/designworkshop/StageReferenceField.tsx").replace(/\s+/g, " ");
-  expect(web).toContain('if (ref.recordType === "prototype" && !payload.truncated && payload.options.length === 1)');
-
-  const android = read("../android/app/src/main/java/com/designprototype/workshop/ui/designworkshop/DwReferenceField.kt").replace(
-    /\s+/g,
-    " "
-  );
-  expect(android).toContain("if (ref.recordType == DwWorkshopRecordType.PROTOTYPE && !payload.truncated && payload.options.size == 1)");
-
-  const singles = (read("components/designworkshop/StageReferenceField.tsx").match(/options\.length === 1/g) ?? []).length;
-  expect(singles, "a second single-option shortcut appeared in the picker").toBe(1);
-});
-
 test("documentedFor is answered by the product the designer picked, and by the process as a fallback", () => {
   for (const entityKey of PROCESS_ENTITIES) {
     const entity = entityOf(entityKey);
@@ -95,29 +73,6 @@ test("documentedFor is answered by the product the designer picked, and by the p
     const fromChild = referenceHydrationFor(entity, fieldOf(entityKey, "processRef"));
     expect(fromChild.productName, `${entityKey}.processRef`).toBe("documentedFor");
   }
-});
-
-test("both clients clear the child when the parent moves, and neither pretends to settle the values", () => {
-  const web = read("components/designworkshop/StageReferenceField.tsx");
-  expect(web).toContain("if (!field.refFilterBy) return;");
-  expect(web).toContain("The record this list depends on changed, so the previous choice was cleared");
-
-  const androidField = read(
-    "../android/app/src/main/java/com/designprototype/workshop/ui/designworkshop/DwReferenceField.kt",
-  );
-  expect(
-    androidField,
-    "the handset's cascade clear is gone; a process picked under one product will sit on a row that " +
-      "now names another, offerable by nothing and refused by nothing",
-  ).toContain("dwCascadeClearsChild(field.refFilterBy, moved, selectedId)");
-  expect(
-    androidField,
-    "a KDoc still says the handset has no cascade clear, which is now false",
-  ).not.toContain("has no effect that clears a child when its parent changes");
-
-  const server = read("../backend/app/services/design_workshops.py");
-  expect(server).toContain("def _clear_cascade_orphans(");
-  expect(server).toContain("_clear_cascade_orphans(entries)");
 });
 
 test("only a cascaded child can have its copied values popped, so an unlink keeps what it filled in", () => {

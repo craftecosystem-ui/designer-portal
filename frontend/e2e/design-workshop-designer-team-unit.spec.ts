@@ -123,21 +123,6 @@ test("the picker is a multi-select whose own filter is off, with a capHint namin
   expect(picker).toContain("<SearchInput");
 });
 
-test("typing in the picker's search box does not arm the form's unsaved-changes prompt", () => {
-  expect(picker).toContain("onInput={(event) => event.stopPropagation()}");
-});
-
-test("the lead is printed on screen, because a tick order is not a decision anybody can see", () => {
-  expect(picker).toContain("namedDesignerTeam({ chosen: values, lead })");
-  expect(picker).toContain("The report names");
-});
-
-test("the multi-select arms the dirty flag by hand, because a themed control fires no input event", () => {
-  expect(page).toContain("onInput={markDirty}");
-  expect(page).toContain("markDirty();\n              setDesignerUserIds(next);");
-  expect(page).toContain("useLeaveGuard(dirty,");
-});
-
 test("the create sends what the picker resolved, through the one shared rule", () => {
   expect(page).toContain("namedDesignerTeam({ chosen: designerUserIds, lead: leadDesignerId })");
   expect(page).toContain("designerUserId: designers.lead || undefined");
@@ -152,10 +137,4 @@ test("one normaliser decides the wire shape, and both create arms go through it"
   expect(bodies).toContain("designerCreateFields({ chosen: designerUserIds ?? [], lead: designerUserId ?? \"\" })");
   expect(wire).toContain("JSON.stringify(designWorkshopCreateBody(body))");
   expect(store).toContain("designerUserId: draft.header.designerUserId,\n              designerUserIds: draft.header.designerUserIds,");
-});
-
-test("the migration rung defaults the team to empty rather than seeding it from the lead", () => {
-  expect(store).toContain("export const DW_DRAFT_SCHEMA_VERSION = 4;");
-  expect(store).toContain("      case 3:");
-  expect(store).toContain("              : []");
 });

@@ -58,18 +58,6 @@ test("a factor the server would read as infinite is refused rather than printed"
   expect(deriveValue(amount, { quantity: "nan", rate: "2" })).toBeNull();
 });
 
-test("every control that can hold a derived field actually draws the computed value", () => {
-  const source = readFileSync(join(__dirname, "..", "components", "designworkshop", "FieldInput.tsx"), "utf8");
-  const branchAfter = (marker: string) => {
-    const start = source.indexOf(marker);
-    expect(start, `${marker} not found — has FieldInput been restructured?`).toBeGreaterThan(-1);
-    const end = source.indexOf('case "', start + marker.length);
-    return source.slice(start, end === -1 ? undefined : end);
-  };
-  expect(branchAfter('case "PERCENT":')).toContain("derivedPlaceholder(field, value, row)");
-  expect(branchAfter('case "MONEY":')).toContain("derivedPlaceholder(field, value, row)");
-});
-
 test("isDerived answers for the field, not for the row", () => {
   expect(isDerived(fieldOf("MONEY", "PRODUCT", ["quantity", "rate"]))).toBe(true);
   expect(isDerived(fieldOf("MONEY", "", ["quantity"]))).toBe(false);

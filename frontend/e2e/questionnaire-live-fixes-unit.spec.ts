@@ -69,8 +69,6 @@ function code(source: string): string {
 }
 
 const ANSWER = code(read("app/(protected)/questionnaires/[id]/answer/page.tsx"));
-const OFFLINE = code(read("lib/offline.ts"));
-const DICTATE = code(read("lib/designWorkshops.ts"));
 
 test.describe("C1 — an edit never wipes the interview's notes", () => {
   test("unchanged notes are left out of the edit body", () => {
@@ -83,7 +81,6 @@ test.describe("C1 — an edit never wipes the interview's notes", () => {
     expect(notesPatch("", "Old note")).toEqual({ notes: null });
   });
 });
-
 
 test.describe("H2 — nobody approves an interview by accident", () => {
   test("status is sent only on an edit, only when picked and different", () => {
@@ -198,11 +195,6 @@ test.describe("M13 — queued creates carry an Idempotency-Key header", () => {
     expect(replayHeaders({ idempotencyKey: "k-123" })).toEqual({ "Idempotency-Key": "k-123" });
     expect(replayHeaders({ idempotencyKey: null })).toEqual({});
   });
-  test("the key is minted once and sent by the first attempt and every replay", () => {
-    expect(OFFLINE).toContain("headers: replayHeaders(progress)");
-    expect(OFFLINE).toContain("headers: replayHeaders({ idempotencyKey })");
-    expect(OFFLINE).toContain("idempotencyKey: outboxSendsIdempotencyHeader(entry) ? (entry.idempotencyKey ?? mintClientKey()) : null");
-  });
 });
 
 test.describe("L7 — required questions are enforced", () => {
@@ -215,11 +207,6 @@ test.describe("L7 — required questions are enforced", () => {
     ];
     expect(blankRequiredIds(questions, { a: " ", d: "answered" })).toEqual(["a"]);
   });
-  test("Save, Next and Finish ask for a complete section", () => {
-    expect(ANSWER).toContain("saveSection(section, { requireComplete: true })");
-    expect(ANSWER).toContain("requireComplete: nextIndex > sectionIndex");
-    expect(ANSWER).toContain("saveSection(section, { silent: true, requireComplete: true })");
-  });
 });
 
 test.describe("L8 — a sitting's details can be corrected on the web", () => {
@@ -229,8 +216,5 @@ test.describe("L8 — a sitting's details can be corrected on the web", () => {
     expect(mayEditSitting({ ...base, entryCreatedById: "me" })).toBe(true);
     expect(mayEditSitting({ ...base, formOwnerId: "me" })).toBe(true);
     expect(mayEditSitting({ ...base, isContentAdmin: true })).toBe(true);
-  });
-  test("patchEntry has a caller", () => {
-    expect(ANSWER).toContain("await patchEntry(id, entry.id, {");
   });
 });

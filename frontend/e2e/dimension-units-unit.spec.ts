@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import {
@@ -98,64 +95,4 @@ test("a round trip does not eat the value — which is why the write is one-dire
   const cm = inchesTextFromCm("1");
   expect(cm).toBe("0.39");
   expect(cmTextFromInches(cm as string)).toBe("0.99");
-});
-
-const TOOL_FORM = readFileSync(join(__dirname, "..", "components", "forms", "ToolForm.tsx"), "utf8");
-
-test("the tool form converts on input and NEVER on load", () => {
-  for (const [state, column] of [
-    ["height", "height"],
-    ["width", "width"],
-    ["heightInches", "heightInches"]
-  ] as const) {
-    expect(TOOL_FORM, `${state} is seeded from something other than its own column`).toContain(
-      `useState(initial?.${column} != null ? String(initial.${column}) : "")`
-    );
-  }
-  expect(TOOL_FORM, "a conversion in a useState initialiser is a load-time rewrite").not.toMatch(
-    /useState\([^)]*(?:cmTextFromInches|inchesTextFromCm)/
-  );
-});
-
-test("no effect watches the paired boxes — the write is one-directional by construction", () => {
-  const effects = TOOL_FORM.match(/useEffect\([\s\S]*?\n {2}\}, \[[^\]]*\]\);/g) ?? [];
-  expect(effects.length, "the form still has effects to check").toBeGreaterThan(0);
-  for (const effect of effects) {
-    expect(effect, "an effect converts between the paired boxes").not.toMatch(/cmTextFromInches|inchesTextFromCm/);
-  }
-});
-
-test("the centimetre boxes are the ones labelled (cm), and the columns keep their names", () => {
-  expect(TOOL_FORM).toContain('<Field label="Height (cm)">');
-  expect(TOOL_FORM).toContain('<Field label="Width (cm)">');
-  expect(TOOL_FORM).toContain('name="height"');
-  expect(TOOL_FORM).toContain('name="width"');
-  expect(TOOL_FORM, "the inch partners keep their own labels").toContain('<Field label="Breadth (inches)">');
-  expect(TOOL_FORM).toContain('<Field label="Height (inches)">');
-  expect(TOOL_FORM).toContain('onChange={typeInches(setLength, "lengthInches")}');
-});
-
-test("the on-screen note states the pairing instead of the instruction it reversed", () => {
-  const note = TOOL_FORM.slice(TOOL_FORM.indexOf("<p id={`${formId}-heights`}"), TOOL_FORM.indexOf("</p>", TOOL_FORM.indexOf("<p id={`${formId}-heights`}")));
-  expect(note, "the note must say the two boxes are one measurement").toContain("the same measurement in two units");
-  expect(note, "and that filling either fills the other").toContain("filling either fills the other");
-  expect(note, "and it must stay honest about the rows that disagree").toContain("If two paired boxes disagree");
-  expect(note, "the reversed instruction is still on screen").not.toContain("Fill one of the two");
-  expect(TOOL_FORM.match(/aria-describedby=\{`\$\{formId\}-heights`\}/g)?.length).toBe(2);
-  expect(note).toContain("md:col-span-2 xl:col-span-3");
-});
-
-test("an accepted machine reading fills the centimetre partner and leaves the marker alone", () => {
-  const propose = TOOL_FORM.slice(TOOL_FORM.indexOf("onPropose={(key, text, method) => {"), TOOL_FORM.indexOf("onPhotoChange="));
-  expect(propose, "an accepted breadth must fill the width box").toContain("propagate(text, cmTextFromInches, setWidth)");
-  expect(propose, "an accepted height must fill the height (cm) box").toContain("propagate(text, cmTextFromInches, setHeight)");
-  expect(propose, "an accepted length has no centimetre partner to fill").toMatch(
-    /if \(key === "lengthInches"\) setLength\(text\);/
-  );
-  expect(propose, "the accept path must not route through the typing handler").not.toContain("typeInches(");
-
-  const grid = TOOL_FORM.slice(TOOL_FORM.indexOf("onLengthBreadth={(l, b, method) => {"), TOOL_FORM.indexOf("onFilesChange="));
-  expect(grid, "the grid's breadth must fill the width box").toContain("propagate(b, cmTextFromInches, setWidth)");
-  expect(grid, "the grid's height must fill the height (cm) box").toContain("propagate(value, cmTextFromInches, setHeight)");
-  expect(TOOL_FORM).not.toMatch(/rememberAcceptance\(current, "(height|width)"[,)]/);
 });

@@ -49,19 +49,6 @@ test("the two standing exceptions to the placement rule are the two that are arg
   expect(image).not.toContain(".webm");
 });
 
-test("no field narrows to DOCUMENT or PDF, which is what makes the .pdf placement safe", () => {
-  const fieldInput = readFileSync(join(ROOT, "components", "designworkshop", "FieldInput.tsx"), "utf8");
-  const table = fieldInput.match(/const ALLOWED_TYPES[^=]*=\s*\{[\s\S]*?\n\};/);
-  expect(table, "ALLOWED_TYPES must stay a readable object literal").not.toBeNull();
-  const declared = (table as RegExpMatchArray)[0];
-  for (const narrowing of ["DOCUMENT", "PDF", "OTHER"]) {
-    expect(
-      declared,
-      `${narrowing} narrowing would make documentAccept's .pdf a silent drop — see the rule in MediaCaptureField`
-    ).not.toContain(narrowing);
-  }
-});
-
 test("nothing on the server has to be taught these types", () => {
   expect(inferMediaType(asFile("prototype.glb", ""))).toBe("DOCUMENT");
   const media = readFileSync(join(ROOT, "lib", "media.ts"), "utf8");

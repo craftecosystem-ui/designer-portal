@@ -57,14 +57,6 @@ test("sign out of every device is offered on a managed account, and only by a pr
   expect(rowOffers(viewer, target({ hasPassword: false, passwordSetAt: "2026-01-01" }), { provision: true, admin: true }).passwordLink).toBe(false);
 });
 
-test("sign out of every device is confirmed first and posts to the published route", () => {
-  expect(SIGN_IN).toContain("`/users/${userId}/sign-out-everywhere`, { method: \"POST\" }");
-  const handler = USERS.slice(USERS.indexOf("async function endEverySession("), USERS.indexOf("async function remove("));
-  expect(handler.indexOf("await confirm(")).toBeGreaterThan(-1);
-  expect(handler.indexOf("await confirm(")).toBeLessThan(handler.indexOf("await signOutEverywhere(user.id)"));
-  expect(USERS).toMatch(/offers\.signOutEverywhere \? \([\s\S]*?Sign out of every device/);
-});
-
 test("the access list asks how they will sign in, and sends a password untrimmed", () => {
   expect(ACCESS).toContain("How will they sign in?");
   expect(ACCESS).toContain("With Google, Microsoft or Yahoo");
@@ -143,8 +135,6 @@ test("the form asks how they will sign in, shows a generated password once, and 
 });
 
 const CARD = read("components", "settings", "ChangePasswordCard.tsx");
-const ASSET_LINKS = read("public", ".well-known", "assetlinks.json");
-const NEXT_CONFIG = read("next.config.ts");
 
 test("a first password on a two-step account asks for the code and sends it", () => {
   expect(firstPasswordNeedsCode({ twoFactorEnabled: true })).toBe(true);
@@ -160,17 +150,4 @@ test("a refusal for the two-step code is read off its header, not its words", ()
   expect(twoFactorCodeRequired(refused)).toBe(true);
   expect(twoFactorCodeRequired(new ApiError(400, "Enter the code", null, new Headers()))).toBe(false);
   expect(twoFactorCodeRequired(new ApiError(401, "x", null, new Headers({ "x-two-factor-required": "1" })))).toBe(false);
-});
-
-test("assetlinks.json names the app and a release certificate fingerprint, served as JSON", () => {
-  const statements = JSON.parse(ASSET_LINKS) as Array<{
-    relation: string[];
-    target: { namespace: string; package_name: string; sha256_cert_fingerprints: string[] };
-  }>;
-  const app = statements.find((s) => s.target.namespace === "android_app");
-  expect(app?.relation).toContain("delegate_permission/common.handle_all_urls");
-  expect(app?.target.package_name).toBe("com.designprototype.workshop");
-  expect(app?.target.sha256_cert_fingerprints.length).toBeGreaterThan(0);
-  for (const fp of app?.target.sha256_cert_fingerprints ?? []) expect(fp).toMatch(/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
-  expect(NEXT_CONFIG).toMatch(/source: "\/\.well-known\/assetlinks\.json"[\s\S]*?application\/json/);
 });

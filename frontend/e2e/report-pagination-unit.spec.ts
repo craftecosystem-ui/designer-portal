@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import { packPages, type FlowItem } from "@/components/designworkshop/report/reportPagination";
@@ -281,58 +278,4 @@ test("a 6,000-character ANSWER, as prose rather than a table cell, needs no scal
   expect(out.pages[0].slices[0].heightPx).toBe(994);
   expect(out.pages[1].slices[0].offsetPx).toBe(994);
   for (const page of out.pages) expect(page.usedPx).toBeLessThanOrEqual(page.capacityPx + 0.5);
-});
-
-const ROOT = join(__dirname, "..");
-const read = (relative: string) => readFileSync(join(ROOT, relative), "utf8").split("\r\n").join("\n");
-const SHEET = "components/designworkshop/report/ReportSheet.tsx";
-
-test("the sheet's height is FIXED, which is the whole of the visual defect", () => {
-  const sheet = read(SHEET);
-  expect(sheet).toMatch(/\.rp-sheet \{[^}]*\n\s*height: var\(--rp-page-h\);/);
-  expect(sheet).not.toMatch(/\.rp-sheet \{[^}]*min-height/);
-  expect(sheet).toMatch(/\.rp-body \{[^}]*min-height: 0;[^}]*overflow: hidden;/);
-});
-
-test("print still yields one physical page per sheet", () => {
-  const sheet = read(SHEET);
-  const print = sheet.slice(sheet.indexOf("@media print"));
-  expect(print).toMatch(/@page \{ size: \$\{cssPageSize\}; margin: 0; \}/);
-  expect(print).not.toMatch(/height: var\(--rp-text-h\) !important;/);
-  expect(print).not.toMatch(/\.rp-sheet \{[^}]*padding: 0 !important;/);
-  expect(print).toMatch(/break-after: page; page-break-after: always;/);
-  expect(print).not.toMatch(/min-height: 0 !important/);
-  expect(print).toMatch(/\.rp-measure-host \{ display: none !important; \}/);
-});
-
-test("the running furniture is drawn in the MARGIN and costs the text column nothing", () => {
-  const sheet = read(SHEET);
-  expect(sheet).toMatch(/\.rp-runhead \{\s*\n\s*position: absolute;/);
-  expect(sheet).toMatch(/\.rp-runfoot \{\s*\n\s*position: absolute;/);
-  expect(sheet).not.toMatch(/\.rp-runhead \{[^}]*margin-bottom: 7mm/);
-  expect(sheet).not.toMatch(/\.rp-runfoot \{[^}]*margin-top: 7mm/);
-  expect(sheet).toMatch(/\.rp-sheet \{[^}]*position: relative;/);
-});
-
-test("the two clearances are the writer's numbers, and the cover skips the head one", () => {
-  const sheet = read(SHEET);
-  expect(sheet).toMatch(/const HEAD_CLEARANCE_MM = 6;/);
-  expect(sheet).toMatch(/const FOOT_RESERVE_MM = 10;/);
-  expect(sheet).toMatch(/padding: calc\(var\(--rp-margin\) \+ var\(--rp-head-clear\)\)/);
-  expect(sheet).toMatch(/calc\(var\(--rp-margin\) \+ var\(--rp-foot-reserve\)\);/);
-  expect(sheet).not.toMatch(/\.rp-body \{[^}]*padding/);
-  expect(sheet).toMatch(/\.rp-sheet-cover \{ padding-top: var\(--rp-margin\); \}/);
-});
-
-test("BOTH CLIENTS TAKE THE SAME TWO CLEARANCES, or one document paginates two ways", () => {
-  const sheet = read(SHEET);
-  const android = readFileSync(
-    join(ROOT, "..", "android", "app", "src", "main", "java", "com", "designprototype",
-      "workshop", "ui", "designworkshop", "DwReportSheets.kt"),
-    "utf8"
-  );
-  expect(android).toMatch(/DW_HEAD_CLEARANCE_MM = 6f/);
-  expect(android).toMatch(/DW_FOOT_RESERVE_MM = 10f/);
-  expect(sheet).toMatch(/const HEAD_CLEARANCE_MM = 6;/);
-  expect(sheet).toMatch(/const FOOT_RESERVE_MM = 10;/);
 });

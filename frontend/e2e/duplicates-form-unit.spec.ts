@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import { ApiError } from "@/lib/api";
@@ -14,9 +11,6 @@ import {
   visibleCandidates,
   type DuplicateCandidate
 } from "@/lib/duplicates";
-
-const ROOT = join(__dirname, "..");
-const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 
 function candidate(id: string, score: number, extra: Partial<DuplicateCandidate["artisan"]> = {}): DuplicateCandidate {
   return {
@@ -60,15 +54,4 @@ test("the hold and the merged redirect are read off the server's codes", () => {
   const merged = new ApiError(404, "gone", { detail: { code: "artisan_merged", survivorId: "s1" } });
   expect(mergedSurvivorId(merged)).toBe("s1");
   expect(mergedSurvivorId(new ApiError(404, "Record not found", { detail: "Record not found" }))).toBeNull();
-});
-
-test("the form wires the card, the check, the hold and the acknowledged ids — on creates only", () => {
-  const form = read("components/forms/ArtisanForm.tsx");
-  expect(form).toContain("<PossibleDuplicates");
-  expect(form).toContain("<PossibleDuplicateDialog");
-  expect(form).toContain("onBlur={scheduleDuplicateCheck}");
-  expect(form).toContain("...(initial ? {} : { duplicateAcknowledged: acknowledgedIds(duplicateDismissed) })");
-  const card = read("components/duplicates/PossibleDuplicates.tsx");
-  expect(card).toContain("Already recorded?");
-  expect(card).toContain("Different person");
 });

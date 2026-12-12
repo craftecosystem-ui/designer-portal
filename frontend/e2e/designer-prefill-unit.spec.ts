@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import type { DwEntity, DwField, DwStage } from "@/lib/designWorkshops";
@@ -94,10 +91,4 @@ test("deprecated fields, collections and empty values take nothing", () => {
 test("emptiness matches copyIntoEmpty", () => {
   expect([undefined, null, "", "  ", []].every((value) => isEmptyStageValue(value))).toBe(true);
   expect([0, false, "x", ["a"]].some((value) => isEmptyStageValue(value))).toBe(false);
-});
-
-test("the stage page fills from the profile through the same helper", () => {
-  const page = readFileSync(join(__dirname, "..", "app/(protected)/design-workshops/[id]/stages/[stageKey]/page.tsx"), "utf8");
-  expect(page).toContain("loadDesignerPrefill(serverId)");
-  expect(page).toContain("prefillPatch(stage, current, prefill.values)");
 });

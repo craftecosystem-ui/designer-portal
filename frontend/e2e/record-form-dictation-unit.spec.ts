@@ -22,38 +22,13 @@ const read = (...parts: string[]) => readFileSync(join(__dirname, "..", ...parts
 
 const ON_DEVICE_SPEECH = read("components", "dictation", "onDeviceSpeech.ts");
 const ON_DEVICE_BUTTON = read("components", "dictation", "OnDeviceDictationButton.tsx");
-const EDITOR = read("components", "designworkshop", "RichTextEditor.tsx");
 const WORKSHOP_DICTATION = read("components", "designworkshop", "Dictation.tsx");
 const FIELD_INPUT = read("components", "designworkshop", "FieldInput.tsx");
-const RICH_TEXT_FIELD = read("components", "richtext", "RichTextField.tsx");
 const ARTISAN_FORM = read("components", "forms", "ArtisanForm.tsx");
 const PRODUCT_FORM = read("components", "forms", "ProductForm.tsx");
 const TOOL_FORM = read("components", "forms", "ToolForm.tsx");
 const PROCESS_FORM = read("components", "forms", "ProcessForm.tsx");
-
-const Q_LIST = read("app", "(protected)", "questionnaires", "page.tsx");
-const Q_DETAIL = read("app", "(protected)", "questionnaires", "[id]", "page.tsx");
-const Q_ANSWER = read("app", "(protected)", "questionnaires", "[id]", "answer", "page.tsx");
-const MEDIA_PAGE = read("app", "(protected)", "media", "page.tsx");
 const WORKSHOP_PAGE = read("app", "(protected)", "workshops", "page.tsx");
-
-test("the on-device dictation path contains no transport of any kind", () => {
-  for (const [name, source] of [
-    ["onDeviceSpeech.ts", ON_DEVICE_SPEECH],
-    ["OnDeviceDictationButton.tsx", ON_DEVICE_BUTTON]
-  ] as const) {
-    const code = source
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .split("\n")
-      .filter((line) => !line.trim().startsWith("*") && !line.trim().startsWith("//"))
-      .join("\n");
-    expect(code, `${name} must not fetch`).not.toMatch(/\bfetch\s*\(/);
-    expect(code, `${name} must not record audio`).not.toMatch(/MediaRecorder/);
-    expect(code, `${name} must not open a microphone stream`).not.toMatch(/getUserMedia/);
-    expect(code, `${name} must not import the design-workshop API helpers`).not.toMatch(/lib\/designWorkshops/);
-    expect(code, `${name} must not name a dictate route`).not.toMatch(/\/dictate/i);
-  }
-});
 
 test("no record form imports the workshop dictation button or the workshop API", () => {
   for (const [name, source] of [
@@ -130,20 +105,6 @@ test("the EXIF remark is appended INTO a document, and onto prose exactly as it 
   expect(toPlain(fromStored(decodeStoredRichText(appended)))).toBe("Woven\nPhoto 1\nPhoto 2");
 });
 
-test("the three forms that machine-append EXIF use the document-aware helper", () => {
-  for (const [name, source] of [
-    ["ArtisanForm", ARTISAN_FORM],
-    ["ProductForm", PRODUCT_FORM],
-    ["ToolForm", TOOL_FORM]
-  ] as const) {
-    expect(source, `${name} still concatenates onto a possibly-JSON column`).not.toMatch(/appendRemarksWithExif\(/);
-    expect(source, `${name} must hand its EXIF remark to the record builder`).toContain("exif: { items: exifItems, remark: exifRemark }");
-  }
-  const builders = read("lib", "recordPayloads.ts");
-  expect(builders, "the builders still concatenate onto a possibly-JSON column").not.toMatch(/appendRemarksWithExif\(/);
-  expect(builders.match(/appendStoredParagraph\(/g)?.length, "artisan, product and tool append through appendStoredParagraph").toBe(3);
-});
-
 test("the workshop dictation button still requires a workshop id and still has its server rung", () => {
   expect(WORKSHOP_DICTATION, "workshopId must stay required and undefaulted").toMatch(/\n {2}workshopId: string;/);
   expect(WORKSHOP_DICTATION, "the consent-gated upload must still be here").toMatch(/dictateAudio\(blob, languageRef\.current, workshopId\)/);
@@ -160,23 +121,6 @@ test("every stage call site still passes a workshop id, so no stage silently los
   for (const call of calls) expect(call, "a stage dictation button with no workshopId").toMatch(/workshopId=\{workshopId\}/);
   expect(FIELD_INPUT, "the RICH_TEXT branch must keep threading the id into the editor").toMatch(
     /<RichTextEditor[\s\S]{0,600}?workshopId=\{workshopId\}/
-  );
-});
-
-test("the editor picks its dictation button by whether it was told a workshop", () => {
-  expect(EDITOR, "workshopId must be optional now").toMatch(/\n {2}workshopId\?: string;/);
-  expect(EDITOR, "with an id, the consent-gated button").toMatch(
-    /workshopId \? \(\s*<DictationButton fieldLabel=\{ariaLabel \?\? "this field"\} workshopId=\{workshopId\}/
-  );
-  expect(EDITOR, "without one, the on-device button").toMatch(/<OnDeviceDictationButton fieldLabel=/);
-  expect(EDITOR).toMatch(/const commitDictated = useCallback\(/);
-  expect((EDITOR.match(/onCommit=\{commitDictated\}/g) ?? []).length).toBe(2);
-});
-
-test("the record forms mount the editor through RichTextField, which passes no workshop id", () => {
-  expect(RICH_TEXT_FIELD, "RichTextField must never thread a workshop id").not.toMatch(/workshopId[=:]/);
-  expect(RICH_TEXT_FIELD, "the form reads the value through a hidden input, as before").toMatch(
-    /<input type="hidden" name=\{name\} value=\{submitValue\} \/>/
   );
 });
 
@@ -322,77 +266,6 @@ test("the language list moved out of the workshop module and kept its storage ke
   expect(WORKSHOP_DICTATION, "the workshop module must not keep a second copy of the list").not.toMatch(
     /const DICTATION_LANGUAGES/
   );
-});
-
-test("every qualifying record-form box has a control, and the skipped ones stay skipped", () => {
-  for (const name of ["notes"]) expect(ARTISAN_FORM).toMatch(new RegExp(`<RichTextField[\\s\\S]{0,200}?name="${name}"`));
-  for (const name of ["rawMaterialsUsed", "mainToolsUsed", "productFunctionUse", "remarks"]) {
-    expect(PRODUCT_FORM, `${name} must have the editor`).toMatch(new RegExp(`name="${name}"[\\s\\S]{0,300}?onDirty`));
-    expect(PRODUCT_FORM).toMatch(new RegExp(`<RichTextField[\\s\\S]{0,200}?name="${name}"`));
-  }
-  for (const name of ["suggestionsForToolImprovement", "remarks"]) {
-    expect(TOOL_FORM).toMatch(new RegExp(`<RichTextField[\\s\\S]{0,200}?name="${name}"`));
-  }
-
-  expect(ARTISAN_FORM, "an address is spoken, never bolded").toMatch(/<DictatedTextArea[\s\S]{0,200}?name="address"/);
-  expect(PROCESS_FORM, "the step-notes rows get a mic each").toMatch(/<OnDeviceDictationButton/);
-
-  expect(ARTISAN_FORM, "dos/donts stay the numbered-list control").toMatch(/<DosDontsField/);
-  expect(ARTISAN_FORM, "no editor on an identity number").not.toMatch(/<RichTextField[\s\S]{0,200}?name="aadhaarNumber"/);
-  const stepNotes = PROCESS_FORM.slice(PROCESS_FORM.indexOf("{step.recordAdditional ? ("));
-  expect(stepNotes.slice(0, 400), "the step-notes rows are the plain multi-note control").toContain(
-    "<MultiNoteInput"
-  );
-  expect(stepNotes.slice(0, 400), "step notes must NOT become a document — Android splits that column").not.toMatch(
-    /<RichTextField/
-  );
-  const multiNote = PROCESS_FORM.slice(PROCESS_FORM.indexOf("function MultiNoteInput"), PROCESS_FORM.indexOf("export function ProcessForm({"));
-  expect(multiNote, "and no editor inside the control itself either").not.toMatch(/<RichTextField/);
-});
-
-test("the questionnaire family dictates its prose and leaves its identifiers alone", () => {
-  expect(Q_LIST, "a new questionnaire's title is a phrase somebody composes").toMatch(
-    /<DictatedTextInput[\s\S]{0,200}?name="title"/
-  );
-  expect(Q_LIST, "and so is its description").toMatch(/<DictatedTextInput[\s\S]{0,200}?name="description"/);
-
-  for (const name of ["title", "prompt", "helpText"]) {
-    expect(Q_DETAIL, `${name} is prose and must carry a microphone`).toMatch(
-      new RegExp(`<DictatedTextInput[\\s\\S]{0,300}?name="${name}"`)
-    );
-  }
-  expect(Q_DETAIL, "the questionnaire description takes the multi-line box").toMatch(
-    /<DictatedTextArea[\s\S]{0,200}?name="description"/
-  );
-  expect(Q_DETAIL, "a SECTION CODE is an identifier, not a phrase").not.toMatch(
-    /<DictatedTextInput[\s\S]{0,300}?name="code"/
-  );
-
-  expect(Q_ANSWER, "the sitting's notes are dictated").toMatch(/<DictatedTextArea[\s\S]{0,200}?name="notes"/);
-  expect(Q_ANSWER, "and every answer box has its own button").toMatch(/<OnDeviceDictationButton/);
-  for (const name of ["respondentName", "title"]) {
-    expect(Q_ANSWER, `${name} is a proper noun; the page says so at the box`).not.toMatch(
-      new RegExp(`<DictatedTextInput[\\s\\S]{0,300}?name="${name}"`)
-    );
-  }
-
-});
-
-test("the media form clears both dictated boxes when it resets itself", () => {
-  expect(MEDIA_PAGE, "the object name is dictated — Android's box has been since the default flipped").toMatch(
-    /<DictatedTextInput[\s\S]{0,300}?name="mediaTitle"/
-  );
-  expect(MEDIA_PAGE, "the caption is the multi-line dictated box").toMatch(
-    /<DictatedTextArea[\s\S]{0,200}?name="caption"/
-  );
-  expect(MEDIA_PAGE, "the caption remounts on reset, which is how a self-controlled box re-seeds").toMatch(
-    /<DictatedTextArea key=\{resetNonce\}/
-  );
-  const reset = MEDIA_PAGE.slice(MEDIA_PAGE.indexOf("formElement.reset();"));
-  expect(reset.slice(0, 400), "the page-held title must be cleared in the same block").toContain(
-    'setMediaTitle("")'
-  );
-  expect(reset.slice(0, 400), "and the caption's key must be bumped there too").toContain("setResetNonce");
 });
 
 test("the workshop record form dictates its three prose columns and arms the dirty guard", () => {

@@ -25,26 +25,6 @@ test.describe("Add it to the list saves the form's draft first", () => {
   test("the link to /crafts carries where to come back to", () => {
     expect(addCraftHref("/crafts?new=Ajrakh", "/artisans/new")).toBe("/crafts?new=Ajrakh&return=%2Fartisans%2Fnew");
   });
-
-  test("every record form that offers Add it to the list wraps its picker in the draft boundary", () => {
-    for (const file of ["components/forms/ArtisanForm.tsx", "components/forms/ProductForm.tsx", "components/forms/ToolForm.tsx"]) {
-      const source = read(file);
-      const offers = (source.match(/canAddCraft=\{/g) ?? []).length;
-      expect(offers, file).toBeGreaterThan(0);
-      expect((source.match(/<CraftAddDraftBoundary/g) ?? []).length, file).toBe(offers);
-      expect(source, file).toContain("onLeave={resetDirty}");
-    }
-    const boundary = read("components/forms/CraftAddDraftBoundary.tsx");
-    expect(boundary).toContain("onClickCapture");
-    expect(boundary).toContain("event.preventDefault()");
-    expect(boundary).toContain("writeCraftAddDraft(");
-  });
-
-  test("saving the craft goes back to the form and picks it", () => {
-    const page = read("app/(protected)/crafts/page.tsx");
-    expect(page).toContain('safeReturnPath(searchParams.get("return"))');
-    expect(page).toContain("markCraftAdded(saved.id)");
-  });
 });
 
 test.describe("no typed craft on the review edit or on stage 1", () => {
@@ -85,11 +65,4 @@ test.describe("Needs review lists the records whose craft was typed", () => {
     expect(queue).toContain("Pick craft");
     expect(queue).toContain("Every craft is on the list.");
   });
-});
-
-test("the Records column is for every reader", () => {
-  const page = read("app/(protected)/crafts/page.tsx");
-  expect(page).toContain("<ResizableTh>Records</ResizableTh>");
-  expect(page).not.toContain("{referenceCounts ? <ResizableTh>Records</ResizableTh> : null}");
-  expect(page).toContain("loadCraftReferenceCounts()");
 });

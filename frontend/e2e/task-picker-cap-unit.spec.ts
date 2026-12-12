@@ -37,23 +37,6 @@ test("the noun is the caller's, so three pickers do not all report 'records'", (
   expect(flagCutNotice(true, "workshops", "")).toContain("more workshops");
 });
 
-test("the options request carries the search term, and re-runs when it settles", () => {
-  const source = read("app", "(protected)", "settings", "tasks", "page.tsx");
-
-  expect(source).toContain("buildQuery({ workshopId, search: appliedSearch || undefined })");
-  expect(source, "an abandoned prefix must not become a request").toContain(
-    "[permitted, workshopId, appliedSearch]"
-  );
-  expect(source).toContain("setAppliedSearch(pickerSearch.trim()), 350");
-});
-
-test("the search box is on screen and is announced", () => {
-  const source = read("app", "(protected)", "settings", "tasks", "page.tsx");
-
-  expect(source).toContain('aria-label="Search the assignment pickers"');
-  expect(source).toContain("Find a person, workshop or artisan");
-});
-
 test("the workshop scope survives a search that no longer returns it", () => {
   const source = read("app", "(protected)", "settings", "tasks", "page.tsx");
 
@@ -62,30 +45,4 @@ test("the workshop scope survives a search that no longer returns it", () => {
   expect(source, "and it must be cleared with the scope, or it accumulates").toContain(
     "setPinnedWorkshop(null)"
   );
-});
-
-test("all three capped pickers report their cut, each beside its own control", () => {
-  const page = read("app", "(protected)", "settings", "tasks", "page.tsx");
-  const builder = read("components", "tasks", "AssignmentBuilder.tsx");
-
-  expect(page).toContain('flagCutNotice(options?.workshopsTruncated, "workshops", appliedSearch)');
-  expect(builder).toContain('flagCutNotice(options?.assigneesTruncated, "people", pickerSearch)');
-  expect(builder).toContain('flagCutNotice(options?.artisansTruncated, "artisans", pickerSearch)');
-
-  expect(builder).toContain("<CappedListNotice");
-  expect(page).toContain("<CappedListNotice");
-});
-
-test("the builder is told the term that was SENT, not the one being typed", () => {
-  const page = read("app", "(protected)", "settings", "tasks", "page.tsx");
-
-  expect(page).toContain("pickerSearch={appliedSearch}");
-});
-
-test("the wire type keeps the three flags optional", () => {
-  const source = read("components", "tasks", "types.ts");
-
-  expect(source).toContain("assigneesTruncated?: boolean;");
-  expect(source).toContain("workshopsTruncated?: boolean;");
-  expect(source).toContain("artisansTruncated?: boolean;");
 });

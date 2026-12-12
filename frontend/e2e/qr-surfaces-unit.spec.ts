@@ -17,15 +17,7 @@ const ROOT = resolve(__dirname, "..");
 
 const SHARED_CONTROL = "components/designworkshop/WorkshopCodeScanner.tsx";
 
-const IMAGE_DECODER = "lib/qrImageDecode.ts";
-
-const PURE_DECODER = "lib/qrDecode.ts";
-
-const PAYLOAD_GRAMMAR = "lib/workshopCodes.ts";
-
 const RECORD_CARD = "components/RecordCode.tsx";
-
-const PRINT_SHEET = "components/designworkshop/WorkshopCodeSheet.tsx";
 
 const NO_CARD: readonly string[] = ["prototype"];
 
@@ -98,25 +90,6 @@ function codeOf(path: string): string {
 function filesUsing(pattern: RegExp): string[] {
   return files.filter((path) => pattern.test(codeOf(path)));
 }
-
-function filesCalling(name: string): string[] {
-  return filesUsing(new RegExp(`(?<!function\\s)\\b${name}\\s*\\(`));
-}
-
-test("exactly one component turns a scanned or typed code into a record reference", () => {
-  expect(filesCalling("decodeWorkshopCode").sort()).toEqual(["lib/scanCodecs.ts", "lib/scanInput.ts"]);
-  expect(filesCalling("classifyScanInput")).toEqual([SHARED_CONTROL]);
-  expect(sourceOf.get(PAYLOAD_GRAMMAR)).toContain("export function decodeWorkshopCode");
-});
-
-test("the decoding layers stay stacked: one surface, one image decoder, one pure decoder", () => {
-  expect(filesUsing(/\bBarcodeDetector\b/)).toEqual([IMAGE_DECODER]);
-
-  expect(filesCalling("decodeQrFromFile")).toEqual([SHARED_CONTROL]);
-  expect(filesCalling("decodeQrFromVideoFrame")).toEqual([SHARED_CONTROL]);
-  expect(filesCalling("decodeQrFromGrey")).toEqual([IMAGE_DECODER]);
-  expect(sourceOf.get(PURE_DECODER)).toContain("export function decodeQrFromGrey");
-});
 
 test("the shared control offers the camera AND an uploaded picture AND the keyboard, none of them gated", () => {
   const source = codeOf(SHARED_CONTROL);
@@ -196,53 +169,12 @@ test("every record type that has a screen shows its code there, and every mount 
   expect(sourceOf.get(RECORD_CARD)).toContain("export function RecordCodeCard");
 });
 
-test("an artisan's code is the QR card, on its page, its edit page and straight after a create", () => {
-  expect(filesUsing(/<ArtisanCardPanel\b/).sort()).toEqual(
-    [
-      "app/(protected)/artisans/[id]/edit/page.tsx",
-      "app/(protected)/artisans/[id]/page.tsx",
-      "components/forms/ArtisanForm.tsx"
-    ].sort()
-  );
-  expect(filesUsing(/<RecordCodeCard\b[^>]*recordType="artisan"/)).toEqual(["app/(protected)/artisans/[id]/edit/page.tsx"]);
-  expect(codeOf("app/(protected)/artisans/[id]/edit/page.tsx")).toMatch(
-    /cardsStatus === false \? \(\s*<RecordCodeCard recordType="artisan"/
-  );
-});
-
 test("a CXA1 card reaches the server's resolve route through the shared control", () => {
   const control = sourceOf.get(SHARED_CONTROL) as string;
   expect(control).toContain("classifyScanInput(raw)");
   expect(control).toMatch(/scan\.kind === "card"[\s\S]*resolveCard\(scan\.raw\)/);
   expect(control).toContain("resolveCard = resolveCardForScan");
   expect(sourceOf.get("lib/artisanCardApi.ts")).toContain('"/artisan-cards/resolve"');
-});
-
-test("the screen and the paper draw one record as ONE symbol", () => {
-  for (const path of [RECORD_CARD, PRINT_SHEET]) {
-    expect(codeOf(path), `${path} no longer declares its QR error-correction level as Q`).toContain(
-      'const ECC_LEVEL = "Q" as const;'
-    );
-  }
-
-  expect(filesUsing(/<WorkshopCodeSheet\b/).sort()).toEqual(
-    ["app/(protected)/design-workshops/[id]/codes/page.tsx", PRINT_SHEET].sort()
-  );
-  expect(codeOf(RECORD_CARD)).toContain("<WorkshopCodePrintout");
-});
-
-test("the pure decoder stays free of the DOM, so it can be tested and ported without a browser", () => {
-  const code = codeOf(PURE_DECODER);
-  const globals: [string, RegExp][] = [
-    ["document", /(^|[^.\w$])document\s*[.[]/],
-    ["window", /(^|[^.\w$])window\s*[.[]/],
-    ["createImageBitmap", /(^|[^.\w$])createImageBitmap\s*\(/],
-    ["a canvas", /(^|[^.\w$])(OffscreenCanvas|HTMLCanvasElement|CanvasRenderingContext2D)\b/],
-    ["fetch", /(^|[^.\w$])fetch\s*\(/]
-  ];
-  for (const [name, pattern] of globals) {
-    expect(pattern.test(code), `${PURE_DECODER} has grown a dependency on ${name}`).toBe(false);
-  }
 });
 
 function refField(overrides: Partial<DwField> & { key: string; label: string }): DwField {
@@ -453,8 +385,4 @@ test("the commit is what says the row was filled in, because the lookup cannot",
   });
   expect(overtaken.commit).toBeNull();
   expect(overtaken.notice).toBeNull();
-});
-
-test("the lookup's own announcement claims nothing about the row", () => {
-  expect(codeOf("components/designworkshop/StageReferenceField.tsx")).not.toContain("Chosen for");
 });

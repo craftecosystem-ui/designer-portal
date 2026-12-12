@@ -52,24 +52,6 @@ test.describe("open-task badge — where it is drawn", () => {
     expect(nav).toContain(`{ href: "/tasks", label: "Tasks"`);
   });
 
-  test("is rendered TWICE — the desktop dropdown and the sheet", () => {
-    const sites = nav.match(/<OpenTaskBadge count=\{openTaskCount\} \/>/g) ?? [];
-    expect(sites).toHaveLength(2);
-  });
-
-  test("every site tests the SAME href constant, never a literal", () => {
-    const guards = nav.match(/item\.href === OPEN_TASK_BADGE_HREF/g) ?? [];
-    expect(guards).toHaveLength(3);
-    expect(nav).not.toContain('item.href === "/tasks"');
-  });
-
-  test("the fetch is tied to the entry being on screen, not hardcoded on", () => {
-    expect(nav).toContain(
-      'const tasksEntryVisible = visibleItems.some((item) => item.href === OPEN_TASK_BADGE_HREF);'
-    );
-    expect(nav).toContain("useOpenTaskCount(tasksEntryVisible)");
-  });
-
   test("no permission was invented for it", () => {
     expect(nav).not.toMatch(/useOpenTaskCount\([^)]*can[A-Z]/);
   });

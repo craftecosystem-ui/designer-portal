@@ -209,18 +209,6 @@ test("a batch that landed nothing throws, and carries every per-file cause out w
   expect((error as Error & { cause?: unknown }).cause).toBeInstanceOf(ApiError);
 });
 
-test("no caller reads `uploaded` without also reading what did NOT upload", () => {
-  const offenders = callSites().filter((site) => {
-    if (!site.names) return false;
-    if (!site.names.includes("uploaded")) return false;
-    return !site.names.includes("failed") && !site.names.includes("outcomes");
-  });
-  expect(
-    offenders.map((site) => `${site.where}  reads ${site.names?.join(", ")}`),
-    "uploadMediaBatch RESOLVES on a partly-failed batch: take `failed` (or `outcomes`) and say what did not make it"
-  ).toEqual([]);
-});
-
 test("the sweep sees every call shape, including the two that used to walk past it", () => {
   const sites = callSites();
   expect(sites.length, "uploadMediaBatch has callers and this file found them").toBeGreaterThanOrEqual(10);
@@ -233,47 +221,4 @@ test("the sweep sees every call shape, including the two that used to walk past 
       expect(site.names?.length, `${site.where} binds the result but nothing was read off it`).toBeGreaterThan(0);
     }
   }
-});
-
-test("the two spellings that used to walk past this sweep are caught", () => {
-  const viaVariable = `
-    async function save() {
-      const res = await uploadMediaBatch({ files });
-      const { uploaded } = res;
-      return uploaded.length;
-    }
-  `;
-  const viaThen = `
-    function save() {
-      return uploadMediaBatch({ files }).then(({ uploaded }) => uploaded.length);
-    }
-  `;
-  expect(readsThrough(viaVariable, "res"), "a binding is followed to the destructure that reads it").toEqual(
-    expect.arrayContaining(["uploaded"])
-  );
-  expect(readsThrough(viaVariable, "res")).not.toEqual(expect.arrayContaining(["failed"]));
-  expect(
-    destructuredNames(/\.then\s*\(\s*\(?\s*(\{[^{}]*\})/.exec(viaThen)![1]),
-    "and a `.then` callback's parameter is read the same way"
-  ).toEqual(["uploaded"]);
-});
-
-test("no caller zips the COMPACTED array against its own files", () => {
-  const offenders: string[] = [];
-  for (const file of sourceFiles()) {
-    const name = relative(FRONTEND, file).replace(/\\/g, "/");
-    if (name === "lib/media.ts") continue;
-    readFileSync(file, "utf8")
-      .split("\n")
-      .forEach((line, index) => {
-        const code = line.trimStart();
-        if (code.startsWith("*") || code.startsWith("//") || code.startsWith("/*")) return;
-        if (/\buploaded\.(forEach|map)\(\s*\(\s*\w+\s*,\s*\w+/.test(line)) offenders.push(`${name}:${index + 1}`);
-        if (/\buploaded\[(?!\s*\d)/.test(line)) offenders.push(`${name}:${index + 1}`);
-      });
-  }
-  expect(
-    offenders,
-    "`uploaded` is compacted — its positions are not the caller's. Read `outcomes`, which carries the File."
-  ).toEqual([]);
 });

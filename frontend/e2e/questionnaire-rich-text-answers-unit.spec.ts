@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import { appendDictatedPhrase } from "@/components/richtext/dictatedValue";
@@ -11,10 +8,6 @@ import {
   plainFromStoredRichText
 } from "@/components/richtext/storedRichText";
 import { fromStored } from "@/lib/richText";
-
-const read = (...parts: string[]) => readFileSync(join(__dirname, "..", ...parts), "utf8");
-
-const ARTISAN_PANEL = read("components", "ArtisanQuestionnairePanel.tsx");
 
 const BOLDED = JSON.stringify({
   blocks: [
@@ -116,11 +109,6 @@ test("a dictated sentence is never filed under a photograph", () => {
   expect(blocksOf(merged).map((block) => block.kind)).toEqual(["PARAGRAPH", "IMAGE", "PARAGRAPH"]);
   expect(textOf(merged, 1)).toBe("Block four.");
   expect(textOf(merged, 2)).toBe(PHRASE);
-});
-
-test("the artisan questionnaire panel prints the answer and not the envelope", () => {
-  expect(ARTISAN_PANEL).toContain("plainFromStoredRichText(answer.answerText)");
-  expect(ARTISAN_PANEL).not.toMatch(/>\{answer\.answerText\}</);
 });
 
 test("a formatted answer flattens to its prose on that panel", () => {

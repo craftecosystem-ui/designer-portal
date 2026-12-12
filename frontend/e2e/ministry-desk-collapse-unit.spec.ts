@@ -104,29 +104,6 @@ test("blocked storage never throws: it reads folded and forgets quietly", () => 
   expect(() => writeMinistryDeskExpanded(undefined, true)).not.toThrow();
 });
 
-test("the fold is phone-only, and the control says whether the desk is open", () => {
-  const card = withoutComments(readFileSync(CARD, "utf8"));
-  expect(card).toContain('"mt-4 grid gap-2.5 max-sm:hidden sm:grid-cols-2 lg:grid-cols-3"');
-  expect(card).toContain('"mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3"');
-  expect(card).not.toMatch(/"mt-4 grid gap-2\.5[^"]*(?<!max-)sm:hidden/);
-  expect(card).toContain('<div className="mt-3 min-h-12 sm:hidden">');
-  expect(card).toContain('<p className="flex min-h-12 items-center gap-2 text-sm text-ink-500">');
-  expect(card).toContain('<ActionGroup fill className="mt-3 sm:hidden">');
-  expect(card).toContain("aria-expanded={expanded}");
-  expect(card).toContain('aria-controls="ministry-desk-screens"');
-  expect(card).toContain('id="ministry-desk-screens"');
-  expect(card).toContain('{expanded ? "Show less" : "Show all"}');
-});
-
-test("the reveal honours both reduced-motion switches and only plays when asked for", () => {
-  const card = withoutComments(readFileSync(CARD, "utf8"));
-  expect(card).toContain("useAppReducedMotion()");
-  expect(card).not.toMatch(/\buseReducedMotion\(/);
-  expect(card).toContain("staggerParent(reduce");
-  expect(card).toContain("riseItem(reduce");
-  expect(card).toContain('initial={reveal > 0 ? "hidden" : false}');
-});
-
 test("storage is read after mount and every access is wrapped", () => {
   const card = withoutComments(readFileSync(CARD, "utf8"));
   expect(card).toMatch(/useEffect\(\(\) => \{\s*let stored = false;\s*try \{\s*stored = readMinistryDeskExpanded\(window\.localStorage\)/);

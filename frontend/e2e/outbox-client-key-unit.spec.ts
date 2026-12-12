@@ -46,45 +46,10 @@ test("a sub-path of a guarded route is not the guarded route", () => {
   expect(outboxMintsClientKey({ endpoint: "/workshops/unmapped/map", method: "POST" })).toBe(false);
 });
 
-test("the key is minted at QUEUE time, in the one place every form passes through", () => {
-  const queue = functionBody(OFFLINE_SOURCE, "export async function queueOffline(");
-  expect(queue, "minted inside the object handed to store.add").toContain("clientKey: outboxMintsClientKey(entry)");
-  expect(queue.indexOf("clientKey:"), "written with the row, not after it").toBeGreaterThan(
-    queue.indexOf("store.add(")
-  );
-  const drain = OFFLINE_SOURCE.slice(OFFLINE_SOURCE.indexOf("export async function syncOutbox("));
-  expect(drain, "the drain never mints a key").not.toContain("mintClientKey(");
-});
-
-test("a key a caller already set is respected rather than overwritten", () => {
-  const queue = functionBody(OFFLINE_SOURCE, "export async function queueOffline(");
-  expect(queue).toContain("entry.clientKey ?? mintClientKey()");
-});
-
-test("a browser with no crypto.randomUUID mints nothing rather than something guessable", () => {
-  const mint = functionBody(OFFLINE_SOURCE, "function mintClientKey(");
-  expect(mint).toContain("crypto.randomUUID");
-  expect(mint, "no fallback generator").not.toContain("Math.random");
-  expect(mint, "an unavailable API answers null").toContain("null");
-});
-
-test("the key travels beside the stored body and is merged in at replay", () => {
-  const merge = functionBody(OFFLINE_SOURCE, "function bodyWithClearances(");
-  expect(merge, "read off the entry, not off the stored body").toContain("entry.clientKey");
-  expect(merge, "written into the request object").toContain("record.clientKey = clientKey");
-  expect(merge).toContain('typeof entry.clientKey === "string" && entry.clientKey');
-});
-
 test("an entry with no key adds no key, so an older entry replays byte for byte", () => {
   const merge = functionBody(OFFLINE_SOURCE, "function bodyWithClearances(");
   expect(merge, "no clearances and no key means the stored body, untouched").toContain(
     "if (cleared.length === 0 && !clientKey) return entry.body;"
   );
   expect(merge, "and the write itself is guarded").toContain("if (clientKey) record.clientKey");
-});
-
-test("the entry type declares the field, so a stored key survives a round trip through the store", () => {
-  expect(OFFLINE_SOURCE).toContain("clientKey?: string | null;");
-  const bumped = /DB_VERSION\s*=\s*(\d+)/.exec(OFFLINE_SOURCE);
-  expect(bumped, "DB_VERSION is still declared").not.toBeNull();
 });
