@@ -1525,9 +1525,6 @@ internal fun coverRows(keyed: List<Triple<String, String, String>>): List<Pair<S
     return printed
 }
 
-private fun visibleFields(entity: EntityDto, template: ReportTemplate): List<FieldDto> =
-    entity.liveFields.filter { DwTier.of(it.tier).ordinal <= template.maxTier.ordinal }
-
 internal data class RenderOptions(
     val maxTier: DwTier = DwTier.ADVANCED,
     val includePhotos: Boolean = true,

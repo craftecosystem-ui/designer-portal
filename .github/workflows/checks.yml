@@ -2,6 +2,7 @@ name: Checks
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches: [main]
   workflow_dispatch:
@@ -10,8 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: checks-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:
@@ -20,6 +21,9 @@ jobs:
     timeout-minutes: 5
     outputs:
       beyond_android: ${{ steps.diff.outputs.beyond_android }}
+      frontend: ${{ steps.diff.outputs.frontend }}
+      backend: ${{ steps.diff.outputs.backend }}
+      tier: ${{ steps.tier.outputs.tier }}
       routes: ${{ steps.pick.outputs.routes }}
     steps:
       - name: Checkout
@@ -39,6 +43,8 @@ jobs:
         run: |
           set -uo pipefail
           verdict=true
+          frontend=true
+          backend=true
           if [ "$EVENT" != "pull_request" ]; then
             echo "${EVENT} runs every job."
           elif [[ "$HEAD_REF" == release/* ]]; then
@@ -50,15 +56,57 @@ jobs:
               verdict=false
               echo "Only android/ changed: the backend database suites and the browser jobs skip."
             fi
+            if ! printf '%s\n' "$files" | grep -qE '^(frontend/|shared/|scripts/|\.github/(workflows/checks\.yml$|actions/))'; then
+              frontend=false
+              echo "Nothing the web client builds from changed: in the fast tier the web job skips."
+            fi
+            if ! printf '%s\n' "$files" | grep -qE '^(backend/|shared/|scripts/|\.github/(workflows/checks\.yml$|actions/))'; then
+              backend=false
+              echo "Nothing the backend builds from changed: in the fast tier the backend job skips."
+            fi
           else
             echo "::warning::could not diff ${BASE_SHA:-<none>}...${HEAD_SHA:-<none>}, so every job runs."
           fi
           echo "beyond_android=${verdict}" >> "$GITHUB_OUTPUT"
+          echo "frontend=${frontend}" >> "$GITHUB_OUTPUT"
+          echo "backend=${backend}" >> "$GITHUB_OUTPUT"
+
+      - name: Which tier runs
+        id: tier
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BASE_REF: ${{ github.base_ref }}
+          FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+        run: |
+          set -uo pipefail
+          tier=fast
+          why="a pull request into ${BASE_REF:-an unknown base} without the full-ci label"
+          case "$EVENT" in
+            workflow_dispatch)
+              tier=full
+              why="a manual dispatch"
+              ;;
+            push)
+              why="a push to ${REF#refs/heads/}"
+              ;;
+            pull_request)
+              if [ "$BASE_REF" = main ]; then
+                tier=full
+                why="a pull request into main"
+              elif [ "$FULL_LABEL" = true ]; then
+                tier=full
+                why="a pull request labelled full-ci"
+              fi
+              ;;
+          esac
+          echo "tier=${tier}" >> "$GITHUB_OUTPUT"
+          echo "The ${tier} tier runs for ${why}. See docs/CI.md." | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Give the owner's idle runners to the heaviest jobs of this run
         id: pick
         env:
-          CANDIDATES: ${{ steps.diff.outputs.beyond_android != 'false' && 'backend-integration:2 backend backend-integration:3 backend-integration:1 failing-first questionnaire-unify' || 'backend' }}
+          CANDIDATES: ${{ steps.tier.outputs.tier != 'fast' && 'backend-integration:2 backend backend-integration:3 backend-integration:1' || (steps.diff.outputs.backend != 'false' && 'backend' || '') }}
           LABEL: ${{ vars.EMULATOR_RUNNER }}
           EVENT: ${{ github.event_name }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
@@ -92,7 +140,7 @@ jobs:
   backend:
     name: Backend tests
     needs: changes
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (needs.changes.outputs.tier != 'fast' || needs.changes.outputs.backend != 'false') }}
     runs-on: ${{ fromJSON(needs.changes.outputs.routes || '{}')['backend'] || 'ubuntu-26.04' }}
     defaults:
       run:
@@ -120,10 +168,17 @@ jobs:
         with:
           python-version: "3.15"
           check-latest: true
-          cache: pip
+          cache: ${{ runner.environment == 'github-hosted' && 'pip' || '' }}
           cache-dependency-path: |
             backend/requirements.lock
             backend/pyproject.toml
+
+      - name: Create this job's Python environment
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/api-venv"
+          echo "$RUNNER_TEMP/api-venv/bin" >> "$GITHUB_PATH"
+          echo "VIRTUAL_ENV=$RUNNER_TEMP/api-venv" >> "$GITHUB_ENV"
 
       - name: Say whether production runs the patch this job tests
         continue-on-error: true
@@ -219,6 +274,8 @@ jobs:
 
   web:
     name: Web typecheck, lint and unit specs
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.outputs.tier != 'fast' || needs.changes.outputs.frontend != 'false') }}
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -271,11 +328,12 @@ jobs:
       - name: Unit specs
         run: npm run test:unit
 
-  map-coverage:
-    name: Map coverage view in a browser
+  browser:
+    name: Browser specs
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.beyond_android != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.tier != 'fast' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: frontend
@@ -297,7 +355,7 @@ jobs:
         run: npm ci
 
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        uses: ./.github/actions/playwright-chromium
 
       - name: Build
         env:
@@ -316,387 +374,118 @@ jobs:
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Run the spec against the built site
-        env:
-          NEXT_PUBLIC_API_URL: http://localhost:8000
-          E2E_SHOT_DIR: test-results/map-coverage
+      - name: Serve the build
+        id: serve
         run: |
           set -euo pipefail
           npx next start --port 3000 > next.log 2>&1 &
+          echo $! > "$RUNNER_TEMP/next.pid"
           for _ in $(seq 1 60); do
             if curl -fsS -o /dev/null http://localhost:3000/login; then break; fi
             sleep 2
           done
           curl -fsS -o /dev/null http://localhost:3000/login || { cat next.log; exit 1; }
-          npx playwright test e2e/map-coverage.spec.ts
 
-      - name: Keep the screenshots
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: map-coverage
-          path: frontend/test-results
-          if-no-files-found: ignore
+      - name: Map coverage view in a browser
+        if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8000
+          E2E_SHOT_DIR: test-results/map-coverage
+        run: |
+          set -uo pipefail
+          status=0
+          npx playwright test e2e/map-coverage.spec.ts || status=$?
+          mkdir -p "$RUNNER_TEMP/browser-results"
+          if [ -d test-results ]; then mv test-results "$RUNNER_TEMP/browser-results/map-coverage"; fi
+          exit "$status"
 
-  questionnaire-web:
-    name: Questionnaire screens in a browser
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.beyond_android != 'false' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Transcript viewer in a browser
+        if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8000
+          E2E_SHOT_DIR: test-results/transcript-web
+        run: |
+          set -uo pipefail
+          mkdir -p "$E2E_SHOT_DIR"
+          status=0
+          npx playwright test e2e/transcript-web.spec.ts || status=$?
+          mkdir -p "$RUNNER_TEMP/browser-results"
+          if [ -d test-results ]; then mv test-results "$RUNNER_TEMP/browser-results/transcript-web"; fi
+          exit "$status"
 
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: frontend/package.json
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
+      - name: Data explorer in a browser
+        if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8000
+          E2E_SHOT_DIR: test-results/data-explorer
+        run: |
+          set -uo pipefail
+          mkdir -p "$E2E_SHOT_DIR"
+          status=0
+          npx playwright test e2e/data-explorer.spec.ts e2e/data-explorer-sort.spec.ts e2e/data-explorer-filters.spec.ts e2e/data-explorer-ticks.spec.ts || status=$?
+          mkdir -p "$RUNNER_TEMP/browser-results"
+          if [ -d test-results ]; then mv test-results "$RUNNER_TEMP/browser-results/data-explorer"; fi
+          exit "$status"
 
-      - name: Install npm 12
-        run: npm install --global npm@12 && npm --version
+      - name: Back to the list in a browser
+        if: ${{ !cancelled() && steps.serve.outcome == 'success' }}
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8000
+          E2E_SHOT_DIR: test-results/list-back-nav
+        run: |
+          set -uo pipefail
+          mkdir -p "$E2E_SHOT_DIR"
+          status=0
+          npx playwright test e2e/list-back-nav.spec.ts e2e/page-width.spec.ts e2e/record-edit-refusal.spec.ts || status=$?
+          mkdir -p "$RUNNER_TEMP/browser-results"
+          if [ -d test-results ]; then mv test-results "$RUNNER_TEMP/browser-results/list-back-nav"; fi
+          exit "$status"
 
-      - name: Install
-        run: npm ci
-
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
-
-      - name: Build
+      - name: Stop the server and build again with the place-search key
+        if: ${{ !cancelled() }}
         env:
           NEXT_PUBLIC_API_URL: http://localhost:8000
           NEXT_PUBLIC_APP_URL: http://localhost:3000
           NEXT_PUBLIC_MAPTILER_API_KEY: e2e-place-search
           NEXT_TELEMETRY_DISABLED: "1"
-        run: npm run build
+        run: |
+          set -euo pipefail
+          kill "$(cat "$RUNNER_TEMP/next.pid")" 2>/dev/null || true
+          npm run build
 
-      - name: Run the specs against the built site
+      - name: Serve the place-search build
+        id: serve_place
+        run: |
+          set -euo pipefail
+          npx next start --port 3000 > next.log 2>&1 &
+          echo $! > "$RUNNER_TEMP/next.pid"
+          for _ in $(seq 1 60); do
+            if curl -fsS -o /dev/null http://localhost:3000/login; then break; fi
+            sleep 2
+          done
+          curl -fsS -o /dev/null http://localhost:3000/login || { cat next.log; exit 1; }
+
+      - name: Questionnaire screens in a browser
+        if: ${{ !cancelled() && steps.serve_place.outcome == 'success' }}
         env:
           NEXT_PUBLIC_API_URL: http://localhost:8000
           E2E_SHOT_DIR: test-results/questionnaire-dr-web
         run: |
-          set -euo pipefail
-          mkdir -p "$E2E_SHOT_DIR"
-          npx next start --port 3000 > next.log 2>&1 &
-          for _ in $(seq 1 60); do
-            if curl -fsS -o /dev/null http://localhost:3000/login; then break; fi
-            sleep 2
-          done
-          curl -fsS -o /dev/null http://localhost:3000/login || { cat next.log; exit 1; }
-          npx playwright test e2e/questionnaire-dr-web.spec.ts e2e/questionnaire-r006-web.spec.ts e2e/questionnaire-session-place.spec.ts e2e/questionnaire-bottom-actions.spec.ts
-
-      - name: Keep the screenshots and traces
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: questionnaire-dr-web
-          path: frontend/test-results
-          if-no-files-found: ignore
-
-  transcript-web:
-    name: Transcript viewer in a browser
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.beyond_android != 'false' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: frontend/package.json
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install npm 12
-        run: npm install --global npm@12 && npm --version
-
-      - name: Install
-        run: npm ci
-
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
-
-      - name: Build
-        env:
-          NEXT_PUBLIC_API_URL: http://localhost:8000
-          NEXT_PUBLIC_APP_URL: http://localhost:3000
-          NEXT_TELEMETRY_DISABLED: "1"
-        run: npm run build
-
-      - name: Run the specs against the built site
-        env:
-          NEXT_PUBLIC_API_URL: http://localhost:8000
-          E2E_SHOT_DIR: test-results/transcript-web
-        run: |
-          set -euo pipefail
-          mkdir -p "$E2E_SHOT_DIR"
-          npx next start --port 3000 > next.log 2>&1 &
-          for _ in $(seq 1 60); do
-            if curl -fsS -o /dev/null http://localhost:3000/login; then break; fi
-            sleep 2
-          done
-          curl -fsS -o /dev/null http://localhost:3000/login || { cat next.log; exit 1; }
-          npx playwright test e2e/transcript-web.spec.ts
-
-      - name: Keep the screenshots and traces
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: transcript-web
-          path: frontend/test-results
-          if-no-files-found: ignore
-
-  data-explorer:
-    name: Data explorer in a browser
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.beyond_android != 'false' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: frontend/package.json
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install npm 12
-        run: npm install --global npm@12 && npm --version
-
-      - name: Install
-        run: npm ci
-
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
-
-      - name: Build
-        env:
-          NEXT_PUBLIC_API_URL: http://localhost:8000
-          NEXT_PUBLIC_APP_URL: http://localhost:3000
-          NEXT_TELEMETRY_DISABLED: "1"
-        run: npm run build
-
-      - name: Run the specs against the built site
-        env:
-          NEXT_PUBLIC_API_URL: http://localhost:8000
-          E2E_SHOT_DIR: test-results/data-explorer
-        run: |
-          set -euo pipefail
-          mkdir -p "$E2E_SHOT_DIR"
-          npx next start --port 3000 > next.log 2>&1 &
-          for _ in $(seq 1 60); do
-            if curl -fsS -o /dev/null http://localhost:3000/login; then break; fi
-            sleep 2
-          done
-          curl -fsS -o /dev/null http://localhost:3000/login || { cat next.log; exit 1; }
-          npx playwright test e2e/data-explorer.spec.ts e2e/data-explorer-sort.spec.ts e2e/data-explorer-filters.spec.ts e2e/data-explorer-ticks.spec.ts
-
-      - name: Keep the screenshots and traces
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: data-explorer
-          path: frontend/test-results
-          if-no-files-found: ignore
-
-  list-back-nav:
-    name: Back to the list in a browser
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.beyond_android != 'false' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: frontend/package.json
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install npm 12
-        run: npm install --global npm@12 && npm --version
-
-      - name: Install
-        run: npm ci
-
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
-
-      - name: Build
-        env:
-          NEXT_PUBLIC_API_URL: http://localhost:8000
-          NEXT_PUBLIC_APP_URL: http://localhost:3000
-          NEXT_TELEMETRY_DISABLED: "1"
-        run: npm run build
-
-      - name: Run the spec against the built site
-        env:
-          NEXT_PUBLIC_API_URL: http://localhost:8000
-          E2E_SHOT_DIR: test-results/list-back-nav
-        run: |
-          set -euo pipefail
-          mkdir -p "$E2E_SHOT_DIR"
-          npx next start --port 3000 > next.log 2>&1 &
-          for _ in $(seq 1 60); do
-            if curl -fsS -o /dev/null http://localhost:3000/login; then break; fi
-            sleep 2
-          done
-          curl -fsS -o /dev/null http://localhost:3000/login || { cat next.log; exit 1; }
-          npx playwright test e2e/list-back-nav.spec.ts e2e/page-width.spec.ts e2e/record-edit-refusal.spec.ts
-
-      - name: Keep the screenshots and traces
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: list-back-nav
-          path: frontend/test-results
-          if-no-files-found: ignore
-
-  web-v2-stack:
-    name: Questionnaire client against a real stack
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.beyond_android != 'false' }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: backend
-
-    services:
-      postgres:
-        image: pgvector/pgvector:0.8.7-pg17-trixie
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: design_workshop
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
-
-    env:
-      PYTHONUTF8: "1"
-      DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/design_workshop"
-      JWT_SECRET: "ci-web-stack-not-a-secret-0123456789abcdef"
-      MASTER_ADMIN_EMAIL: "ci@example.invalid"
-      AWS_ACCESS_KEY_ID: "minioadmin"
-      AWS_SECRET_ACCESS_KEY: "minioadmin"
-      AWS_S3_BUCKET: "design-workshop"
-      AWS_S3_ENDPOINT: "http://127.0.0.1:9000"
-      AWS_S3_PUBLIC_BASE_URL: "http://127.0.0.1:9000/design-workshop"
-      AWS_REGION: "us-east-1"
-      AWS_S3_SSE_ALGORITHM: ""
-      QUESTIONNAIRE_V2: "true"
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.15"
-          check-latest: true
-          cache: pip
-          cache-dependency-path: |
-            backend/requirements.lock
-            backend/pyproject.toml
-
-      - name: Install the backend from the lock
-        run: |
-          set -euo pipefail
-          python -m pip install --upgrade pip
-          pip install -r requirements.lock
-          pip install -e . --no-deps
-
-      - name: Prisma client and migrations
-        run: |
-          set -euo pipefail
-          python -m prisma py fetch
-          python scripts/generate_prisma_client.py --schema prisma/schema.prisma
-          python -m prisma migrate deploy
-
-      - name: Start a throwaway bucket
-        run: |
-          set -euo pipefail
-          docker run -d --name qv2-minio -p 9000:9000 \
-            -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
-            docker.io/pgsty/silo:RELEASE.2026-12-07T07-00-00Z server /data
-          for i in $(seq 1 30); do
-            if docker exec qv2-minio mcli alias set local http://127.0.0.1:9000 minioadmin minioadmin >/dev/null 2>&1; then break; fi
-            sleep 2
-          done
-          docker exec qv2-minio mcli mb --ignore-existing local/design-workshop
-
-      - name: Seed the database
-        run: python ../scripts/ci/seed_qv2_stack.py "$RUNNER_TEMP/qv2-seed.json"
-
-      - name: Start the API
-        run: |
-          set -euo pipefail
-          nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 > "$RUNNER_TEMP/api.log" 2>&1 &
-          for i in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:8000/health >/dev/null; then echo "API is up."; exit 0; fi
-            sleep 2
-          done
-          echo "::error::the API did not answer /health within two minutes"
-          tail -n 200 "$RUNNER_TEMP/api.log"
-          exit 1
-
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: frontend/package.json
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install npm 12 and the web dependencies
-        working-directory: frontend
-        run: |
-          set -euo pipefail
-          npm install --global npm@12
-          npm ci
-
-      - name: The web client against the stack
-        working-directory: frontend
-        env:
-          QV2_STACK_API: "http://127.0.0.1:8000"
-        run: |
           set -uo pipefail
-          export QV2_STACK_SEED="$RUNNER_TEMP/qv2-seed.json"
+          mkdir -p "$E2E_SHOT_DIR"
           status=0
-          npx playwright test e2e/questionnaire-dr-v2-stack.spec.ts || status=$?
-          if [ "$status" -ne 0 ]; then
-            echo "--- API log (last 200 lines) ---"
-            tail -n 200 "$RUNNER_TEMP/api.log"
-          fi
+          npx playwright test e2e/questionnaire-dr-web.spec.ts e2e/questionnaire-r006-web.spec.ts e2e/questionnaire-session-place.spec.ts e2e/questionnaire-bottom-actions.spec.ts || status=$?
+          mkdir -p "$RUNNER_TEMP/browser-results"
+          if [ -d test-results ]; then mv test-results "$RUNNER_TEMP/browser-results/questionnaire-web"; fi
           exit "$status"
+
+      - name: Keep the screenshots and traces
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-specs
+          path: ${{ runner.temp }}/browser-results
+          if-no-files-found: ignore
 
   docs:
     name: Docs check
@@ -783,9 +572,9 @@ jobs:
   backend-integration:
     name: Backend integration tests (${{ matrix.shard }} of 3)
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.beyond_android != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.tier != 'fast' }}
     runs-on: ${{ fromJSON(needs.changes.outputs.routes || '{}')[format('backend-integration:{0}', matrix.shard)] || 'ubuntu-26.04' }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -821,6 +610,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: ${{ matrix.shard == 1 && '0' || '1' }}
 
       - name: Prepare the self-hosted runner
         if: ${{ runner.environment == 'self-hosted' }}
@@ -831,10 +622,17 @@ jobs:
         with:
           python-version: "3.15"
           check-latest: true
-          cache: pip
+          cache: ${{ runner.environment == 'github-hosted' && 'pip' || '' }}
           cache-dependency-path: |
             backend/requirements.lock
             backend/pyproject.toml
+
+      - name: Create this job's Python environment
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/api-venv"
+          echo "$RUNNER_TEMP/api-venv/bin" >> "$GITHUB_PATH"
+          echo "VIRTUAL_ENV=$RUNNER_TEMP/api-venv" >> "$GITHUB_ENV"
 
       - name: Install from the lock
         run: |
@@ -842,6 +640,17 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.lock
           pip install -e . --no-deps
+
+      - name: Read the locked Prisma version
+        id: prisma_lock
+        run: echo "version=$(grep -iE '^prisma==' "$GITHUB_WORKSPACE/backend/requirements.lock" | head -1 | cut -d= -f3 | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the Prisma engines
+        if: ${{ runner.environment == 'github-hosted' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/prisma-python
+          key: prisma-engines-${{ runner.os }}-${{ runner.arch }}-${{ steps.prisma_lock.outputs.version }}
 
       - name: Fetch the Prisma engines and generate the client
         run: |
@@ -886,103 +695,221 @@ jobs:
           fi
           exit "$status"
 
-      - name: Remove the containers and volumes this job created
-        if: ${{ always() && runner.environment == 'self-hosted' }}
-        uses: ./.github/actions/bare-runner-cleanup
-        with:
-          services: ${{ toJSON(job.services) }}
-
-  failing-first:
-    name: Failing-first proofs
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.beyond_android != 'false' }}
-    runs-on: ${{ fromJSON(needs.changes.outputs.routes || '{}')['failing-first'] || 'ubuntu-26.04' }}
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: backend
-
-    services:
-      postgres:
-        image: pgvector/pgvector:0.8.7-pg17-trixie
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: design_workshop
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
-
-    env:
-      PYTHONUTF8: "1"
-      DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/design_workshop"
-      JWT_SECRET: "ci-integration-not-a-secret-0123456789abcdef"
-      AWS_ACCESS_KEY_ID: "ci-placeholder"
-      AWS_SECRET_ACCESS_KEY: "ci-placeholder"
-      AWS_S3_BUCKET: "ci-placeholder"
-      MASTER_ADMIN_EMAIL: "ci@example.invalid"
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Prepare the self-hosted runner
-        if: ${{ runner.environment == 'self-hosted' }}
-        uses: ./.github/actions/bare-runner
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.15"
-          check-latest: true
-          cache: pip
-          cache-dependency-path: |
-            backend/requirements.lock
-            backend/pyproject.toml
-
-      - name: Install from the lock
-        run: |
-          set -euo pipefail
-          python -m pip install --upgrade pip
-          pip install -r requirements.lock
-          pip install -e . --no-deps
-
       - name: Runner self-test
+        if: ${{ !cancelled() && matrix.shard == 1 }}
+        id: failing_first_0
         working-directory: .
         run: python scripts/ci/test_failing_first.py -v
 
-      - name: Fetch the Prisma engines and generate the client
+      - name: Each proof fails with its fix reverted and passes at this commit
+        if: ${{ !cancelled() && matrix.shard == 1 && steps.failing_first_0.outcome != 'failure' }}
+        id: failing_first_1
+        working-directory: .
+        run: python scripts/ci/failing_first.py --manifest backend/tests/failing_first.json --workdir backend
+
+      - name: Create the empty migration database
+        if: ${{ !cancelled() && matrix.shard == 2 }}
+        id: questionnaire_unify_0
+        env:
+          QUESTIONNAIRE_UNIFY_DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_unify"
+          QUESTIONNAIRE_UNIFIED_DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_unified"
+          JWT_SECRET: "ci-unify-not-a-secret-0123456789abcdef"
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE dr_unify'
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE dr_unified'
+
+      - name: Dry run, apply, repeat, undo, deferred migrations
+        if: ${{ !cancelled() && matrix.shard == 2 && steps.questionnaire_unify_0.outcome != 'failure' }}
+        id: questionnaire_unify_1
+        env:
+          QUESTIONNAIRE_UNIFY_DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_unify"
+          QUESTIONNAIRE_UNIFIED_DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_unified"
+          JWT_SECRET: "ci-unify-not-a-secret-0123456789abcdef"
+        run: |
+          set -uo pipefail
+          status=0
+          python -m pytest -rs --durations=10 tests/test_questionnaire_unify.py tests/test_questionnaire_unified_authoring.py | tee unify.log || status=1
+          if grep -q '^SKIPPED' unify.log; then
+            echo "::error::the migration test skipped; QUESTIONNAIRE_UNIFY_DATABASE_URL must reach the empty database."
+            exit 1
+          fi
+          exit "$status"
+
+      - name: Create the real-stack database
+        if: ${{ !cancelled() && matrix.shard == 3 }}
+        id: web_v2_stack_0
+        env:
+          JWT_SECRET: "ci-web-stack-not-a-secret-0123456789abcdef"
+          AWS_ACCESS_KEY_ID: "minioadmin"
+          AWS_SECRET_ACCESS_KEY: "minioadmin"
+          AWS_S3_BUCKET: "design-workshop"
+          AWS_S3_ENDPOINT: "http://127.0.0.1:9000"
+          AWS_S3_PUBLIC_BASE_URL: "http://127.0.0.1:9000/design-workshop"
+          AWS_REGION: "us-east-1"
+          AWS_S3_SSE_ALGORITHM: ""
+          QUESTIONNAIRE_V2: "true"
+          DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_stack"
+        run: docker exec "${{ job.services.postgres.id }}" psql -U postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE dr_stack'
+
+      - name: Prisma client and migrations
+        if: ${{ !cancelled() && matrix.shard == 3 && steps.web_v2_stack_0.outcome != 'failure' }}
+        id: web_v2_stack_1
+        env:
+          JWT_SECRET: "ci-web-stack-not-a-secret-0123456789abcdef"
+          AWS_ACCESS_KEY_ID: "minioadmin"
+          AWS_SECRET_ACCESS_KEY: "minioadmin"
+          AWS_S3_BUCKET: "design-workshop"
+          AWS_S3_ENDPOINT: "http://127.0.0.1:9000"
+          AWS_S3_PUBLIC_BASE_URL: "http://127.0.0.1:9000/design-workshop"
+          AWS_REGION: "us-east-1"
+          AWS_S3_SSE_ALGORITHM: ""
+          QUESTIONNAIRE_V2: "true"
+          DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_stack"
         run: |
           set -euo pipefail
           python -m prisma py fetch
           python scripts/generate_prisma_client.py --schema prisma/schema.prisma
+          python -m prisma migrate deploy
 
-      - name: Apply the migrations to the service database
-        run: python -m prisma migrate deploy
-
-      - name: The other portal, for the shared-file parity tests
-        working-directory: .
+      - name: Start a throwaway bucket
+        if: ${{ !cancelled() && matrix.shard == 3 && steps.web_v2_stack_0.outcome != 'failure' && steps.web_v2_stack_1.outcome != 'failure' }}
+        id: web_v2_stack_2
         env:
-          PEER: ${{ github.repository_owner }}/documentation-portal
-          BRANCH: ${{ github.head_ref || github.ref_name }}
-          PEER_ENV_NAMES: CROSS_PORTAL_PEER_REPO SIBLING_REPO
-        run: bash scripts/ci/peer_checkout.sh
+          JWT_SECRET: "ci-web-stack-not-a-secret-0123456789abcdef"
+          AWS_ACCESS_KEY_ID: "minioadmin"
+          AWS_SECRET_ACCESS_KEY: "minioadmin"
+          AWS_S3_BUCKET: "design-workshop"
+          AWS_S3_ENDPOINT: "http://127.0.0.1:9000"
+          AWS_S3_PUBLIC_BASE_URL: "http://127.0.0.1:9000/design-workshop"
+          AWS_REGION: "us-east-1"
+          AWS_S3_SSE_ALGORITHM: ""
+          QUESTIONNAIRE_V2: "true"
+          DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_stack"
+        run: |
+          set -euo pipefail
+          docker run -d --name qv2-minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
+            docker.io/pgsty/silo:RELEASE.2026-12-07T07-00-00Z server /data
+          for i in $(seq 1 30); do
+            if docker exec qv2-minio mcli alias set local http://127.0.0.1:9000 minioadmin minioadmin >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          docker exec qv2-minio mcli mb --ignore-existing local/design-workshop
 
-      - name: Each proof fails with its fix reverted and passes at this commit
-        working-directory: .
-        run: python scripts/ci/failing_first.py --manifest backend/tests/failing_first.json --workdir backend
+      - name: Seed the database
+        if: ${{ !cancelled() && matrix.shard == 3 && steps.web_v2_stack_0.outcome != 'failure' && steps.web_v2_stack_1.outcome != 'failure' && steps.web_v2_stack_2.outcome != 'failure' }}
+        id: web_v2_stack_3
+        env:
+          JWT_SECRET: "ci-web-stack-not-a-secret-0123456789abcdef"
+          AWS_ACCESS_KEY_ID: "minioadmin"
+          AWS_SECRET_ACCESS_KEY: "minioadmin"
+          AWS_S3_BUCKET: "design-workshop"
+          AWS_S3_ENDPOINT: "http://127.0.0.1:9000"
+          AWS_S3_PUBLIC_BASE_URL: "http://127.0.0.1:9000/design-workshop"
+          AWS_REGION: "us-east-1"
+          AWS_S3_SSE_ALGORITHM: ""
+          QUESTIONNAIRE_V2: "true"
+          DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_stack"
+        run: python ../scripts/ci/seed_qv2_stack.py "$RUNNER_TEMP/qv2-seed.json"
+
+      - name: Start the API
+        if: ${{ !cancelled() && matrix.shard == 3 && steps.web_v2_stack_0.outcome != 'failure' && steps.web_v2_stack_1.outcome != 'failure' && steps.web_v2_stack_2.outcome != 'failure' && steps.web_v2_stack_3.outcome != 'failure' }}
+        id: web_v2_stack_4
+        env:
+          JWT_SECRET: "ci-web-stack-not-a-secret-0123456789abcdef"
+          AWS_ACCESS_KEY_ID: "minioadmin"
+          AWS_SECRET_ACCESS_KEY: "minioadmin"
+          AWS_S3_BUCKET: "design-workshop"
+          AWS_S3_ENDPOINT: "http://127.0.0.1:9000"
+          AWS_S3_PUBLIC_BASE_URL: "http://127.0.0.1:9000/design-workshop"
+          AWS_REGION: "us-east-1"
+          AWS_S3_SSE_ALGORITHM: ""
+          QUESTIONNAIRE_V2: "true"
+          DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_stack"
+        run: |
+          set -euo pipefail
+          nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8000/health >/dev/null; then echo "API is up."; exit 0; fi
+            sleep 2
+          done
+          echo "::error::the API did not answer /health within two minutes"
+          tail -n 200 "$RUNNER_TEMP/api.log"
+          exit 1
+
+      - name: Set up Node
+        if: ${{ !cancelled() && matrix.shard == 3 && steps.web_v2_stack_0.outcome != 'failure' && steps.web_v2_stack_1.outcome != 'failure' && steps.web_v2_stack_2.outcome != 'failure' && steps.web_v2_stack_3.outcome != 'failure' && steps.web_v2_stack_4.outcome != 'failure' }}
+        id: web_v2_stack_5
+        env:
+          JWT_SECRET: "ci-web-stack-not-a-secret-0123456789abcdef"
+          AWS_ACCESS_KEY_ID: "minioadmin"
+          AWS_SECRET_ACCESS_KEY: "minioadmin"
+          AWS_S3_BUCKET: "design-workshop"
+          AWS_S3_ENDPOINT: "http://127.0.0.1:9000"
+          AWS_S3_PUBLIC_BASE_URL: "http://127.0.0.1:9000/design-workshop"
+          AWS_REGION: "us-east-1"
+          AWS_S3_SSE_ALGORITHM: ""
+          QUESTIONNAIRE_V2: "true"
+          DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_stack"
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: frontend/package.json
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install npm 12 and the web dependencies
+        if: ${{ !cancelled() && matrix.shard == 3 && steps.web_v2_stack_0.outcome != 'failure' && steps.web_v2_stack_1.outcome != 'failure' && steps.web_v2_stack_2.outcome != 'failure' && steps.web_v2_stack_3.outcome != 'failure' && steps.web_v2_stack_4.outcome != 'failure' && steps.web_v2_stack_5.outcome != 'failure' }}
+        id: web_v2_stack_6
+        env:
+          JWT_SECRET: "ci-web-stack-not-a-secret-0123456789abcdef"
+          AWS_ACCESS_KEY_ID: "minioadmin"
+          AWS_SECRET_ACCESS_KEY: "minioadmin"
+          AWS_S3_BUCKET: "design-workshop"
+          AWS_S3_ENDPOINT: "http://127.0.0.1:9000"
+          AWS_S3_PUBLIC_BASE_URL: "http://127.0.0.1:9000/design-workshop"
+          AWS_REGION: "us-east-1"
+          AWS_S3_SSE_ALGORITHM: ""
+          QUESTIONNAIRE_V2: "true"
+          DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_stack"
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          npm install --global npm@12
+          npm ci
+
+      - name: The web client against the stack
+        if: ${{ !cancelled() && matrix.shard == 3 && steps.web_v2_stack_0.outcome != 'failure' && steps.web_v2_stack_1.outcome != 'failure' && steps.web_v2_stack_2.outcome != 'failure' && steps.web_v2_stack_3.outcome != 'failure' && steps.web_v2_stack_4.outcome != 'failure' && steps.web_v2_stack_5.outcome != 'failure' && steps.web_v2_stack_6.outcome != 'failure' }}
+        id: web_v2_stack_7
+        working-directory: frontend
+        env:
+          JWT_SECRET: "ci-web-stack-not-a-secret-0123456789abcdef"
+          AWS_ACCESS_KEY_ID: "minioadmin"
+          AWS_SECRET_ACCESS_KEY: "minioadmin"
+          AWS_S3_BUCKET: "design-workshop"
+          AWS_S3_ENDPOINT: "http://127.0.0.1:9000"
+          AWS_S3_PUBLIC_BASE_URL: "http://127.0.0.1:9000/design-workshop"
+          AWS_REGION: "us-east-1"
+          AWS_S3_SSE_ALGORITHM: ""
+          QUESTIONNAIRE_V2: "true"
+          DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_stack"
+          QV2_STACK_API: "http://127.0.0.1:8000"
+        run: |
+          set -uo pipefail
+          export QV2_STACK_SEED="$RUNNER_TEMP/qv2-seed.json"
+          status=0
+          npx playwright test e2e/questionnaire-dr-v2-stack.spec.ts || status=$?
+          if [ "$status" -ne 0 ]; then
+            echo "--- API log (last 200 lines) ---"
+            tail -n 200 "$RUNNER_TEMP/api.log"
+          fi
+          exit "$status"
 
       - name: Remove the containers and volumes this job created
         if: ${{ always() && runner.environment == 'self-hosted' }}
         uses: ./.github/actions/bare-runner-cleanup
         with:
           services: ${{ toJSON(job.services) }}
+          containers: qv2-minio
 
   questionnaire-parity:
     name: Questionnaire parity (both portals)
@@ -1008,7 +935,7 @@ jobs:
         with:
           python-version: "3.15"
           check-latest: true
-          cache: pip
+          cache: ${{ runner.environment == 'github-hosted' && 'pip' || '' }}
           cache-dependency-path: |
             backend/requirements.lock
             backend/pyproject.toml
@@ -1063,92 +990,6 @@ jobs:
           fi
           exit "$status"
 
-  questionnaire-unify:
-    name: Questionnaire unify migration
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.beyond_android != 'false' }}
-    runs-on: ${{ fromJSON(needs.changes.outputs.routes || '{}')['questionnaire-unify'] || 'ubuntu-26.04' }}
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: backend
-    services:
-      postgres:
-        image: pgvector/pgvector:0.8.7-pg17-trixie
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: design_workshop
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      PYTHONUTF8: "1"
-      DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/design_workshop"
-      QUESTIONNAIRE_UNIFY_DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_unify"
-      QUESTIONNAIRE_UNIFIED_DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:5432/dr_unified"
-      JWT_SECRET: "ci-unify-not-a-secret-0123456789abcdef"
-      AWS_ACCESS_KEY_ID: "ci-placeholder"
-      AWS_SECRET_ACCESS_KEY: "ci-placeholder"
-      AWS_S3_BUCKET: "ci-placeholder"
-      MASTER_ADMIN_EMAIL: "ci@example.invalid"
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Prepare the self-hosted runner
-        if: ${{ runner.environment == 'self-hosted' }}
-        uses: ./.github/actions/bare-runner
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.15"
-          check-latest: true
-          cache: pip
-          cache-dependency-path: |
-            backend/requirements.lock
-            backend/pyproject.toml
-
-      - name: Install from the lock
-        run: |
-          set -euo pipefail
-          python -m pip install --upgrade pip
-          pip install -r requirements.lock
-          pip install -e . --no-deps
-
-      - name: Fetch the Prisma engines and generate the client
-        run: |
-          set -euo pipefail
-          python -m prisma py fetch
-          python scripts/generate_prisma_client.py --schema prisma/schema.prisma
-
-      - name: Create the empty migration database
-        run: |
-          docker exec "${{ job.services.postgres.id }}" psql -U postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE dr_unify'
-          docker exec "${{ job.services.postgres.id }}" psql -U postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE dr_unified'
-
-      - name: Dry run, apply, repeat, undo, deferred migrations
-        run: |
-          set -uo pipefail
-          status=0
-          python -m pytest -rs --durations=10 tests/test_questionnaire_unify.py tests/test_questionnaire_unified_authoring.py | tee unify.log || status=1
-          if grep -q '^SKIPPED' unify.log; then
-            echo "::error::the migration test skipped; QUESTIONNAIRE_UNIFY_DATABASE_URL must reach the empty database."
-            exit 1
-          fi
-          exit "$status"
-
-      - name: Remove the containers and volumes this job created
-        if: ${{ always() && runner.environment == 'self-hosted' }}
-        uses: ./.github/actions/bare-runner-cleanup
-        with:
-          services: ${{ toJSON(job.services) }}
-
   deploy-scripts:
     name: Deploy scripts
     runs-on: ubuntu-24.04
@@ -1177,6 +1018,8 @@ jobs:
 
   report-budget:
     name: Report workbook budget
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.tier != 'fast' }}
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -1202,7 +1045,7 @@ jobs:
         with:
           python-version: "3.15"
           check-latest: true
-          cache: pip
+          cache: ${{ runner.environment == 'github-hosted' && 'pip' || '' }}
           cache-dependency-path: |
             backend/requirements.lock
             backend/pyproject.toml
@@ -1342,6 +1185,8 @@ jobs:
 
   request-contract:
     name: Every client request body validates against its backend model
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.tier != 'fast' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 40
     env:
@@ -1361,7 +1206,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "27"
-          cache: gradle
+          cache: ${{ runner.environment == 'github-hosted' && 'gradle' || '' }}
 
       - name: Fetch the vendored sherpa-onnx AAR
         working-directory: android
@@ -1395,7 +1240,7 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15"
-          cache: pip
+          cache: ${{ runner.environment == 'github-hosted' && 'pip' || '' }}
           cache-dependency-path: |
             backend/requirements.lock
             backend/pyproject.toml
@@ -1426,3 +1271,105 @@ jobs:
           path: android/app/build/request-contract/
           if-no-files-found: warn
           retention-days: 14
+
+  commit-identity:
+    name: Commit identity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Every commit is authored and committed by ankits1802 and carries no trailer
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          WANT: ankits1802@gmail.com
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -uo pipefail
+          if [ "$EVENT" != pull_request ]; then
+            echo "A ${EVENT} run has no pull request range to check."
+            exit 0
+          fi
+          range="${BASE_SHA}..${HEAD_SHA}"
+          shas="$(git rev-list "$range")" || { echo "::error::could not list the commits in ${range}"; exit 1; }
+          bad=0
+          checked=0
+          for sha in $shas; do
+            checked=$((checked + 1))
+            ae="$(git show -s --format=%ae "$sha")"
+            ce="$(git show -s --format=%ce "$sha")"
+            subject="$(git show -s --format=%s "$sha")"
+            reasons=()
+            [ "$ae" = "$WANT" ] || reasons+=("author email is ${ae}")
+            [ "$ce" = "$WANT" ] || reasons+=("committer email is ${ce}")
+            trailers="$(git show -s --format='%(trailers:only,unfold)' "$sha")"
+            named="$(git show -s --format=%B "$sha" | grep -iE '^(co-authored-by|signed-off-by):|^[^[:alnum:]]*generated with' || true)"
+            while IFS= read -r line; do
+              [ -n "$line" ] && reasons+=("trailer: ${line}")
+            done < <(printf '%s\n%s\n' "$trailers" "$named" | sed '/^[[:space:]]*$/d' | sort -u)
+            if [ "${#reasons[@]}" -gt 0 ]; then
+              bad=$((bad + 1))
+              echo "::error title=Commit identity::${sha:0:10} ${subject}"
+              printf '    %s\n' "${reasons[@]}"
+            fi
+          done
+          echo "Checked ${checked} commit(s) in ${range}."
+          if [ "$bad" -gt 0 ]; then
+            echo
+            echo "${bad} commit(s) break the rule: every commit is authored and committed by ankits1802 <${WANT}> and carries no trailer."
+            echo "GitHub's merge and update-branch commits fail too, because GitHub is their committer."
+            echo "Only the coordinator rewrites a branch. On this branch the coordinator runs:"
+            echo "  git -c user.name=ankits1802 -c user.email=${WANT} rebase -r ${BASE_SHA} --exec 'git log -1 --format=%B | sed -E \"/^(Co-authored-by|Signed-off-by):/Id; /^[^[:alnum:]]*[Gg]enerated with/d\" | git -c user.name=ankits1802 -c user.email=${WANT} commit --amend --reset-author -F -'"
+            echo "  git push --force-with-lease"
+            echo "See docs/WAY_OF_WORKING.md."
+            exit 1
+          fi
+          echo "Every commit is authored and committed by ankits1802 <${WANT}> with no trailer."
+
+  conflict-markers:
+    name: Conflict markers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: No tracked file holds a merge conflict marker
+        run: |
+          set -uo pipefail
+          hits="$(git grep -nE '^(<<<<<<<|>>>>>>>|=======$)' -- . || true)"
+          if [ -n "$hits" ]; then
+            printf '%s\n' "$hits"
+            echo "::error::Tracked files hold merge conflict markers. Resolve the merge and push again."
+            exit 1
+          fi
+          echo "No tracked file holds a merge conflict marker."
+
+  gate:
+    name: Checks gate
+    needs: [changes, browser, backend, web, docs, packaging, backend-integration, questionnaire-parity, deploy-scripts, report-budget, shared-manifests, comment-stripper, request-contract, commit-identity, conflict-markers]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed, and in the full tier none was skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          TIER: ${{ needs.changes.outputs.tier }}
+        run: |
+          set -euo pipefail
+          tier="${TIER:-full}"
+          jq -r 'to_entries[] | "  \(.key): \(.value.result)"' <<< "$NEEDS"
+          bad="$(jq -r --arg tier "$tier" 'to_entries[] | select(.value.result == "failure" or .value.result == "cancelled" or ($tier != "fast" and .value.result == "skipped")) | "\(.key) is \(.value.result)"' <<< "$NEEDS")"
+          if [ -n "$bad" ]; then
+            printf '%s\n' "$bad"
+            echo "::error::The ${tier} tier did not pass. A failed or cancelled job fails it, and in the full tier so does a skipped one."
+            exit 1
+          fi
+          echo "The ${tier} tier passed." | tee -a "$GITHUB_STEP_SUMMARY"

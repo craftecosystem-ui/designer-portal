@@ -219,8 +219,8 @@ no box and are always queued.
 
 One questionnaire engine (`backend/app/questionnaire/`) serves both portals, byte-identical and copied
 from here by `scripts/sync_questionnaire.py`. Every feature is a row in
-`shared/questionnaire-features.json` and must be tagged by a test on all four clients (designer web and
-Android, Field Repository web and Android), or Checks fails.
+`shared/questionnaire-features.json` and must be tagged by at least one test on any of the four clients
+(designer web and Android, Field Repository web and Android), or Checks fails.
 
 ```mermaid
 %%{init: {"theme":"base","fontFamily":"Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif","themeVariables":{"fontSize":"15px","primaryColor":"#F2E9FE","primaryTextColor":"#1E1B2E","primaryBorderColor":"#9148D2","lineColor":"#AA69E9","textColor":"#857F9E","attributeBackgroundColorOdd":"#FFFFFF","attributeBackgroundColorEven":"#F9F5FF","relationColor":"#AA69E9","relationLabelBackground":"#F9F5FF","relationLabelColor":"#1E1B2E"}}}%%
@@ -510,6 +510,7 @@ seeded password must be changed at first sign-in.
 | What is stored? | [DATA_MODEL.md](docs/DATA_MODEL.md) |
 | Every environment variable? | [ENVIRONMENT.md](docs/ENVIRONMENT.md) |
 | How does CI and deployment work? | [CI.md](docs/CI.md), [RELEASE.md](docs/RELEASE.md), [backend/DEPLOY_AWS.md](backend/DEPLOY_AWS.md) |
+| Who merges, how commits look, which CI tier runs? | [WAY_OF_WORKING.md](docs/WAY_OF_WORKING.md), [CI.md](docs/CI.md) §1.8 |
 | How does the box hold up? | [SCALABILITY.md](docs/SCALABILITY.md) |
 | How is data protected? | [SECURITY.md](docs/SECURITY.md), [AADHAAR.md](docs/AADHAAR.md) |
 | How do I hand it to a designer? | [RESEARCHER_GUIDE.md](docs/RESEARCHER_GUIDE.md), [WALKTHROUGH.md](docs/WALKTHROUGH.md) |

@@ -137,12 +137,3 @@ async def record_artisan_consent(artisan_id: str, *, state: str, actor_id: str, 
         actor_id=actor_id, purpose=purpose, note=note,
     )
     return written or {}
-
-
-async def record_recording_consent(media_id: str, *, state: str, actor_id: str, basis: str = ledger.VERBAL_RECORDED,
-                                   note: str | None = None, client: Any = None) -> dict[str, Any]:
-    written = await ledger.append(
-        _db(client), subject_type=ledger.RECORDING, subject_id=media_id, state=state, basis=basis,
-        actor_id=actor_id, note=note,
-    )
-    return written or {}

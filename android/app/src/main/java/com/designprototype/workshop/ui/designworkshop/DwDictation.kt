@@ -18,13 +18,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
@@ -61,7 +57,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.data.ConnectivityObserver
 import com.designprototype.workshop.data.DW_TIER1_CATALOGUE
 import com.designprototype.workshop.data.DW_DICTATION_BUSY
@@ -81,7 +76,6 @@ import com.designprototype.workshop.data.DwDictationPlan
 import com.designprototype.workshop.data.DwDictationRecorder
 import com.designprototype.workshop.data.DwDictationRun
 import com.designprototype.workshop.data.DwDictationRung
-import com.designprototype.workshop.data.DwPackState
 import com.designprototype.workshop.data.apiErrorMessage
 import com.designprototype.workshop.data.dwDictationLadder
 import com.designprototype.workshop.data.dwDictationNothingLeftSentence
