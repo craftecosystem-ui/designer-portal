@@ -166,7 +166,7 @@ def _target_data(media: Any) -> dict[str, str]:
 async def enqueue_media_processing_jobs(
     media: Any,
     processing_requests: list[str] | None,
-    requested_by_id: str,
+    requested_by_id: str | None,
     settings: Settings | None = None,
     *,
     design_workshop_id: str | None = None,
@@ -806,7 +806,7 @@ async def _process_insights_job(job: Any, media: Any) -> None:
         await _finalize_unavailable_job(job.id, {"status": UNAVAILABLE}, str(exc))
         return
     except transcript_insights.InsightsFailed as exc:
-        if getattr(exc, "hold_seconds", None):
+        if exc.hold_seconds:
             await _hold_insights_job(job, str(exc), exc.hold_seconds)
             return
         if exc.retry:

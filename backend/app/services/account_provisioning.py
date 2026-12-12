@@ -606,7 +606,7 @@ async def plan_google_admission(
         )
     row = await access_roster.access_row(address)
     state = access_roster.status_of(row) or None
-    if state in access_roster.BARRED:
+    if row is not None and state in access_roster.BARRED:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=_barred_detail(normalise_email(row.email), state)

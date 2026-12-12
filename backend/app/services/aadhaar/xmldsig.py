@@ -3,7 +3,7 @@ from __future__ import annotations
 import base64
 import copy
 import hashlib
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -38,7 +38,7 @@ _C14N = {
 RSA_SHA256_UIDAI_SPELLING = "http://www.w3.org/2000/09/xmldsig#rsa-sha256"
 DIGEST_SHA256_UIDAI_SPELLING = "http://www.w3.org/2000/09/xmldsig#sha256"
 
-_SIGNATURE_HASH = {
+_SIGNATURE_HASH: dict[str, Callable[[], hashes.HashAlgorithm]] = {
     RSA_SHA1: hashes.SHA1,
     RSA_SHA256: hashes.SHA256,
     RSA_SHA256_UIDAI_SPELLING: hashes.SHA256,

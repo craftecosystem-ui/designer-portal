@@ -195,7 +195,8 @@ def from_json(raw: Any) -> RichDoc:
         spans: list[RichSpan] = []
         for span_raw in (entry.get("spans") or ())[:512]:
             if isinstance(span_raw, str):
-                text, marks = clean_text(span_raw), frozenset()
+                text = clean_text(span_raw)
+                marks: frozenset[Mark] = frozenset()
             elif isinstance(span_raw, dict):
                 text = clean_text(span_raw.get("text"))
                 marks = _coerce_marks(span_raw.get("marks"))
@@ -263,7 +264,8 @@ def _coerce_rows(raw: Any, budget: int) -> tuple[tuple[RichRow, ...], int]:
                 continue
             for span_raw in items[:64]:
                 if isinstance(span_raw, str):
-                    text, marks = clean_text(span_raw), frozenset()
+                    text = clean_text(span_raw)
+                    marks: frozenset[Mark] = frozenset()
                 elif isinstance(span_raw, dict):
                     text = clean_text(span_raw.get("text"))
                     marks = _coerce_marks(span_raw.get("marks"))

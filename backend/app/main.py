@@ -494,15 +494,16 @@ class AccessLogRedaction(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         with suppress(Exception):
             args = record.args
-            if isinstance(args, tuple) and len(args) == 5 and isinstance(args[2], str):
+            if isinstance(args, tuple) and len(args) == 5:
                 client, method, path, http_version, status_code = args
-                record.args = (
-                    client,
-                    method,
-                    redact_query_credentials(path),
-                    http_version,
-                    status_code,
-                )
+                if isinstance(path, str):
+                    record.args = (
+                        client,
+                        method,
+                        redact_query_credentials(path),
+                        http_version,
+                        status_code,
+                    )
         return True
 
 
