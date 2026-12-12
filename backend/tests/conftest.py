@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 import pytest
 
 os.environ.setdefault("QUESTIONNAIRE_V2", "false")
+os.environ.setdefault("DATA_EXPLORER_WALK_CACHE", "0")
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_ROOT))
