@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import HTTPException
 
@@ -831,7 +832,7 @@ async def merge(
     *,
     survivor: str,
     choices: dict[str, str],
-    expected_updated_at: dict[str, Any] | None,
+    expected_updated_at: Mapping[Literal["a", "b"], datetime | None] | None,
     reason: str | None,
     user: Any,
     settings: Any,
@@ -945,7 +946,7 @@ async def _merge_tx(
     keep_id: str,
     gone_id: str,
     choices: dict[str, str],
-    expected_updated_at: dict[str, Any] | None,
+    expected_updated_at: Mapping[Literal["a", "b"], datetime | None] | None,
     reason: str | None,
     user: Any,
     cross: dict[str, Any] | None,
@@ -957,7 +958,8 @@ async def _merge_tx(
             raise _http(409, {"code": "record_changed", "message": "One of these records no longer exists."})
         a, b = rows[a_id], rows[b_id]
         if expected_updated_at:
-            for side, row in (("a", a), ("b", b)):
+            sides: tuple[tuple[Literal["a", "b"], dict[str, Any]], ...] = (("a", a), ("b", b))
+            for side, row in sides:
                 want = expected_updated_at.get(side)
                 if want and not _same_instant(want, row.get("updatedAt")):
                     raise _http(409, {"code": "record_changed", "message": "One of these records changed. Review it again."})
