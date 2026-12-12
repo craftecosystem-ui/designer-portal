@@ -759,7 +759,7 @@ v2.38.0, `webfactory/ssh-agent` v0.10.0. checkout v7 refuses to check a FORK's p
 android-build.yml) only ever chain from pushes and dispatches on this repository, so the guard — which
 keys on the triggering run's event being a pull request — never applies to them.
 
-**The runner image is pinned too: `runs-on: ubuntu-26.04` in every job, since 2026-10-09.** It was
+**The runner image was pinned to `ubuntu-26.04` in every job on 2026-10-09.** It was
 `ubuntu-latest`, which GitHub moves to a new Ubuntu on its own schedule (to 26.04 in November 2026), so
 the OS under every job could change with no diff here. What 26.04 changes, checked per job: Docker
 Compose 5 (e2e-live's `ps --format json` greps still match — measured with Compose 5.5.0), a default
@@ -769,16 +769,36 @@ CLI still fetches its `debian-openssl-3.0.x` engine there, which libssl.so.3 run
 `resolute-pgdg` for backup-db's `postgresql-client-17`, and kubectl/kustomize/AWS CLI/gh/jq still
 preinstalled. Moving to the next image is the same one-word change in every job, made deliberately.
 
-**The emulator jobs can borrow the owner's machine.** A picker step runs on `ubuntu-26.04` before them: the
-`Pick the runner for the emulator jobs` job in `android-emulator.yml`, and the last step of Design fidelity's
-`Changed areas`, so that workflow waits for no extra hosted job. It gives the organisation's self-hosted runner
-labelled `vars.EMULATOR_RUNNER` (`iit-fast`: one machine with KVM that runs one job at a time) to one emulator
-job of the run, the longest, and only while that runner is online and idle and no other job already waits for
-it. Every other emulator job runs on `ubuntu-26.04`, and so does every emulator job when the variable is unset,
-when `GH_RUNNER_ADMIN_PAT` is not available to the run, or when the pull request comes from a fork, so nothing
-ever queues for the machine. There, `.github/actions/bare-runner` installs what the hosted image ships (JDK 25,
-the Android SDK, the emulator's libraries, the AWS CLI) and `.github/actions/bare-runner-cleanup` removes the
-containers the job started. Delete the variable to keep every job on GitHub's runners.
+**Two runner images, split by purpose (2026-12-12).** Every job names its image, never `ubuntu-latest`,
+so an image move is a reviewed diff. `ubuntu-26.04`, the Ubuntu the servers run, keeps the jobs that need
+production parity or stable screenshot fonts: Backend tests, the three backend integration shards,
+Failing-first proofs, Questionnaire unify migration, Questionnaire client against a real stack, Every
+client request body validates against its backend model, `targeted-tests.yml`, every Design fidelity job
+except `Changed areas`, and backup-db's `pg_dump to S3`, which installs `postgresql-client-17` from the
+image's `resolute-pgdg` source. Every other job runs on `ubuntu-24.04`: the path filters, the web
+typecheck, lint and unit specs, the browser jobs, Android build, README check, Trace models conformance,
+APK size, docs, the comment stripper, manifests, questionnaire parity, the report budget, CodeQL, the
+emulator workflow, and the deploy, publish and probe workflows. `ubuntu-26.04` is not one of GitHub's
+standard labels: on 2026-12-12 its jobs queued for hours while the organisation used 20 of its 60 hosted
+slots, and `ubuntu-24.04` jobs started within seconds.
+
+**The owner's machine takes the heaviest jobs while it is idle.** Three organisation runners,
+`iit-fast-1` to `iit-fast-3`, labelled `iit-fast`, each a container with its own Docker daemon, network
+and KVM, serve both portals. A picker step on `ubuntu-24.04` (the last step of `Changed areas` in Checks
+and in Design fidelity, and the `Pick the runners for the emulator jobs` job in `android-emulator.yml`)
+counts the online, idle runners that carry the label in `vars.EMULATOR_RUNNER`, through the
+organisation's runners API with `GH_RUNNER_ADMIN_PAT`, and gives up to that many of the run's heaviest
+eligible jobs to them: emulator and Android screenshot jobs first, then backend database tests. In Design
+fidelity: Android screens at board size, then the interview phone, then the interview tablet. In Checks:
+integration shard 2, Backend tests, shard 3, shard 1, Failing-first proofs, Questionnaire unify
+migration. In `android-emulator.yml`: `targeted`; for parts=interview the phone, then the tablet;
+otherwise shard 2, shard 1, the interview phone, the interview tablet. Every other job, and every job of
+a run where the variable is unset, the secret is missing, the API fails, nothing is idle or the pull
+request comes from a fork, runs on its hosted image. Two pickers that count at the same moment can both
+see the same runner idle; the job that loses waits for the next free runner. `EMULATOR_RUNNER` is the
+master switch: delete it and every job runs hosted. Only the jobs a picker may route carry
+`.github/actions/bare-runner` and `bare-runner-cleanup`. No deploy, publish, production or secret-holding
+job is ever a candidate.
 
 ---
 
