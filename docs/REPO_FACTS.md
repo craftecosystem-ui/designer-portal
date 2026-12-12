@@ -159,10 +159,10 @@ no key is skipped wherever it sits.
 
 | Surface | Files | Cases | Runner |
 |---|---|---|---|
-| Backend unit (`backend/tests/`) | 492 | 7592 `def test_` | `python -m pytest -rf --durations=15` from `backend/` |
-| Web end-to-end (`frontend/e2e/`) | 386 | 4043 `test(` | Playwright, `frontend/playwright.config.ts` |
-| Android unit (`android/app/src/test/`) | 471 | 4691 `@Test` | `./gradlew :app:testDebugUnitTest` from `android/` |
-| Android instrumented (`android/app/src/androidTest/`) | 72 | 361 `@Test` | needs a device; on demand only (`.github/workflows/android-emulator.yml`), never a gate |
+| Backend unit (`backend/tests/`) | 494 | 7606 `def test_` | `python -m pytest -rf --durations=15` from `backend/` |
+| Web end-to-end (`frontend/e2e/`) | 387 | 4049 `test(` | Playwright, `frontend/playwright.config.ts` |
+| Android unit (`android/app/src/test/`) | 472 | 4696 `@Test` | `./gradlew :app:testDebugUnitTest` from `android/` |
+| Android instrumented (`android/app/src/androidTest/`) | 73 | 367 `@Test` | needs a device; on demand only (`.github/workflows/android-emulator.yml`), never a gate |
 
 The backend case count is `def test_` occurrences; pytest reports a larger number because
 parametrised cases expand.
@@ -187,11 +187,11 @@ and this one asserted an absence it had never looked for.
 
 | Area | Tracked files | Tracked lines | Tree files | Tree lines |
 |---|---|---|---|---|
-| `backend/app` | 501 | 166,099 | 501 | 166,099 |
+| `backend/app` | 502 | 166,238 | 502 | 166,238 |
 | `frontend/app` | 140 | 37,089 | 140 | 37,089 |
-| `frontend/components` | 526 | 116,604 | 526 | 116,604 |
-| `frontend/lib` | 308 | 71,852 | 308 | 71,852 |
-| `android/app/src/main/java` | 553 | 186,131 | 553 | 186,131 |
+| `frontend/components` | 526 | 116,623 | 526 | 116,623 |
+| `frontend/lib` | 308 | 71,900 | 308 | 71,900 |
+| `android/app/src/main/java` | 554 | 186,288 | 554 | 186,288 |
 
 Two columns because the two numbers get quoted interchangeably and disagree by however much work is
 uncommitted. **Tracked** is `git ls-files`, which is the figure to use in a write-up — it is
