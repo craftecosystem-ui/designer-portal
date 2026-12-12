@@ -98,7 +98,10 @@ interface WorkshopRepositoryApi {
     suspend fun upsertMyFeedback(@Body body: FeedbackUpsertRequest): FeedbackDto
 
     @GET("feedback")
-    suspend fun allFeedback(): List<FeedbackDto>
+    suspend fun feedbackPage(
+        @Query("page") page: Int,
+        @Query("pageSize") pageSize: Int = FEEDBACK_PAGE_SIZE,
+    ): Response<List<FeedbackDto>>
 
     @GET("feedback/vocabulary")
     suspend fun feedbackVocabulary(): FeedbackVocabularyDto

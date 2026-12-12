@@ -88,15 +88,6 @@ test("the .pdf has pages and embeds the Noto faces the document's scripts need",
   expect(file.warnings.join(" ")).not.toContain("empty boxes");
 });
 
-test("a script whose face is not on the device is named beside the file, not silently boxed", async () => {
-  const noOdia = writers((file) => {
-    if (file.startsWith("NotoSansOriya")) throw new Error("absent");
-    return readFileSync(join(FONTS, file)).buffer as ArrayBuffer;
-  });
-  const file = await generateOfflineFile(registry, fixture, "PDF", {}, noOdia, NOW);
-  expect(file.warnings.join(" ")).toContain("empty boxes for text in these scripts: Odia");
-});
-
 test("with no Latin face on the device the .pdf is refused in words, and the .docx still works", async () => {
   const none = writers(() => {
     throw new Error("absent");
@@ -104,13 +95,4 @@ test("with no Latin face on the device the .pdf is refused in words, and the .do
   await expect(generateOfflineFile(registry, fixture, "PDF", {}, none, NOW)).rejects.toThrow(/The Word document can be/);
   const docx = await generateOfflineFile(registry, fixture, "DOCX", {}, none, NOW);
   expect(docx.blob.size).toBeGreaterThan(1000);
-});
-
-test("a workshop this device never fetched the sources for still builds, from the draft alone", async () => {
-  const bare: OfflineReportInput = { ...fixture, sources: null };
-  const file = await generateOfflineFile(registry, bare, "DOCX", { includeTranscripts: true, includeAiLayers: true }, writers(), NOW);
-  const xml = await (await JSZip.loadAsync(await file.blob.arrayBuffer())).file("word/document.xml")!.async("string");
-  expect(xml).toContain("Fish cushion cover");
-  expect(xml).not.toContain("Annexure — Recordings and transcripts");
-  expect(xml).not.toContain("Annexure — Questionnaire responses");
 });

@@ -902,8 +902,8 @@ async def reissue_credential_link(
 
 
 
-async def _stage_one_state(workshop_id: str) -> tuple[dict[str, Any] | None, Any]:
-    rows = await entry_rows(workshop_id, stage_key=STAGE_ONE_KEY)
+async def _stage_one_state(workshop_id: str | None) -> tuple[dict[str, Any] | None, Any]:
+    rows = await entry_rows(workshop_id, stage_key=STAGE_ONE_KEY) if workshop_id else []
     singleton: dict[str, Any] | None = None
     for row in rows:
         if getattr(row, "entityKey", None) == STAGE_ONE_ENTITY:
@@ -924,7 +924,11 @@ async def _stage_one_singletons(workshop_ids: Sequence[str | None]) -> dict[str,
     found: dict[str, dict[str, Any]] = {}
     for row in rows:
         workshop_id = getattr(row, "designWorkshopId", None)
-        if workshop_id in found or getattr(row, "entityKey", None) != STAGE_ONE_ENTITY:
+        if (
+            workshop_id is None
+            or workshop_id in found
+            or getattr(row, "entityKey", None) != STAGE_ONE_ENTITY
+        ):
             continue
         found[workshop_id] = dict(getattr(row, "data", None) or {})
     return found

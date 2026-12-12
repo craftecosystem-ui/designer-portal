@@ -85,7 +85,8 @@ def normalise_hex(value: object) -> str | None:
 
 
 def _to_rgb(hex_colour: str) -> tuple[float, float, float]:
-    return tuple(int(hex_colour[i : i + 2], 16) / 255.0 for i in (0, 2, 4))  # type: ignore[return-value]
+    red, green, blue = (int(hex_colour[i : i + 2], 16) / 255.0 for i in (0, 2, 4))
+    return red, green, blue
 
 
 def _to_hex(rgb: tuple[float, float, float]) -> str:

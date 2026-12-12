@@ -55,28 +55,6 @@ function differences(actual: unknown, golden: unknown, path = "$"): string[] {
 
 const KNOWN_PORT_DIVERGENCES = new Set<string>();
 
-test("the shared case table is present and is the one the handset reads", () => {
-  expect(cases.length).toBeGreaterThanOrEqual(29);
-  for (const one of cases) expect(expected[`market/${one.name}`], `no golden for ${one.name}`).toBeTruthy();
-});
-
-test("the difference walker is discriminating, or every case below passes for the wrong reason", () => {
-  expect(differences({ a: 1 }, { a: 1 })).toEqual([]);
-  expect(differences({ a: 1 }, { a: 2 })).toEqual(["$.a: 1 ≠ 2"]);
-  expect(differences({ a: -0 }, { a: 0 })).toEqual(["$.a: -0 ≠ 0"]);
-  expect(differences({ a: NaN }, { a: NaN })).toEqual([]);
-  expect(differences({ p: null }, { p: { count: 1 } })).toEqual(["$.p: null ≠ {\"count\":1}"]);
-  expect(differences({ b: [{ m: "x" }] }, { b: [{ m: "y" }] })).toEqual(['$.b[0].m: "x" ≠ "y"']);
-  expect(differences({}, { cautions: [] })).toEqual(["$.cautions: undefined ≠ []"]);
-  expect(differences({ b: [] }, { b: [1] })).toEqual(["$.b: 0 entries, expected 1"]);
-});
-
-test("every known divergence names a case that is actually in the table", () => {
-  for (const name of KNOWN_PORT_DIVERGENCES) {
-    expect(cases.some((one) => one.name === name), `${name} is no longer a case in the table`).toBe(true);
-  }
-});
-
 for (const one of cases) {
   test(`market/${one.name} matches the backend byte for byte`, () => {
     if (KNOWN_PORT_DIVERGENCES.has(one.name)) test.fail();

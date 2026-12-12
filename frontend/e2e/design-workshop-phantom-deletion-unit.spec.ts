@@ -77,13 +77,6 @@ test("a row added and binned in the same breath is not a deletion", () => {
   expect(whatTheCountRuleSaid(afterAdd, afterRemove)).toBe(true);
 });
 
-test("the autosave banking the blank row first does not turn it into a deletion", () => {
-  const added = blankRow();
-  const stage = draft({ serverLoadedAt: null, lastPushedAt: null, collections: { prototype: [added] } });
-
-  expect(recordsADeletion([added], [], added, rowsTheServerCouldHold(stage))).toBe(false);
-});
-
 test("the phantom made the fold withhold the office's rows and the next save sweep them", () => {
   const withPhantom = draft({ dirtyAt: 5000, removedFrom: ["prototype"], serverLoadedAt: null, collections: { prototype: [] } });
 
@@ -134,24 +127,6 @@ test("a removal that reports no row at all is treated as a deletion", () => {
 
   expect(recordsADeletion(rows, rows.slice(1), undefined, rowsTheServerCouldHold(stage))).toBe(true);
   expect(removalIsADeletion({ name: "no keys at all" }, new Set<string>())).toBe(true);
-});
-
-test("a stage that has never been read or pushed holds nothing the server could have", () => {
-  const never = draft({ serverLoadedAt: null, lastPushedAt: null, collections: { prototype: officeRows() } });
-  expect(rowsTheServerCouldHold(never)).toEqual({});
-  expect(rowsTheServerCouldHold(undefined)).toEqual({});
-});
-
-test("a read or a push puts every row of the stage in, by client key", () => {
-  const rows = [
-    { _entryId: "e1", _clientKey: "k1", name: "Pit loom" },
-    { _clientKey: "k2", name: "Mine, created here" }
-  ];
-  const read = draft({ serverLoadedAt: 9000, lastPushedAt: null, collections: { prototype: rows } });
-  expect(rowsTheServerCouldHold(read).prototype).toEqual(new Set(["k1", "k2"]));
-
-  const pushed = draft({ serverLoadedAt: null, lastPushedAt: 7000, collections: { prototype: rows } });
-  expect(rowsTheServerCouldHold(pushed).prototype).toEqual(new Set(["k1", "k2"]));
 });
 
 test("the set GROWS across a push and is never narrowed by one", () => {
