@@ -1127,6 +1127,22 @@ The 400 synthetic bench runs were byte-identical, but only 9 of the 80 real-phot
 
 **Results.** On the synthetic set nothing moved: `update_baseline.py` reproduced the 1.7.2 baseline for all 400 runs and the memory fit, so `baseline.json` is unchanged. `regenerate.py` rewrote 41 of the 52 conformance expectations: the web's assembled points and stroke widths are now 32-bit, as Kotlin's always were, so total path lengths moved by at most 6.6e-5 px and boxes by 1.2e-6 px; no hash, count, path or node changed. On a 1836 x 4080 photo whose stages differed from `downscale` on, both presets are now bit-identical at all 23 stages and in the SVG. On the private corpus (run 49003488320 at 51b7b257, 40 photos under the default and the suggested preset), the two engines are byte-identical on all 80 runs, against 9 of 80 before: the SVG, all 23 stage hashes, nodes, paths, peak bytes and stability agree on every run, and the 2 px raster F-score between the engines' traces is 1.0000. The classifier picks the same kind and subject on all 40 photos; its reported confidence still differs in the sixth decimal on 7 of them (for example 0.397556 against 0.397557), so one classifier feature is computed differently, and the bench does not yet record the features that would name it. Scored at the working resolution, mean stability is 0.934 (default) and 0.932 (suggested), against 0.834 and 0.833 at the source resolution; `d4315fdedec2` reads 0.866 and 0.861 instead of 0.506 and 0.504, and the lowest run is 0.776 (`d610b547dcf5`, suggested).
 
+## Engine 1.8.1: Clean photo lighting and real-photo parity together (2026-12-13)
+
+Engine 1.8.1 is engine 1.8.0 (Clean photo's tone-preserving lighting gain, above) together with the real-photo parity fixes of 1.7.3 (above), which were built on 1.7.2 in parallel. No rule changed in either. Both sets of sources merged without a conflict, and only the version and the generated files had to be resolved.
+
+**The lighting gain under the determinism rules.** `Flatten.evenRgba` already follows them in both languages:
+- the surface S, the floor, the mean m, the gain g = clamp(m / S', 0.5, 2) and the cap 255 / max(R, G, B) are all computed in double;
+- each channel is rounded once to an integer, half up (`Math.round` in both languages, on values from 0 to 255);
+- it calls no transcendental function, so it needs neither `StrictMath` nor `DetMath`.
+
+`expected/clean-photo.json` still holds the same pixels for both engines.
+
+**Regenerated.**
+- `regenerate.py` wrote 53 expectations, which both engines meet. They are byte-identical to the merged tree, because the expectations of 1.7.3 and of 1.8.0 touch different fixtures.
+- `update_baseline.py --check` passes. Neither change moves the synthetic bench: the lighting gain runs only in Clean photo, and the parity fixes reproduced 1.7.2's baseline for all 400 runs. So the baseline is not refit.
+- The parity records, the engine manifest and the shared manifest are recaptured for 1.8.1.
+
 ## True-scale export (2.4, 2026-12-12)
 
 A trace can be written at its real size when the photo it came from was measured. `trueScale.ts` and `TrueScale.kt` hold the rule; the writers take one number, `mmPerPx`, in millimetres per working pixel.
