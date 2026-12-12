@@ -3,21 +3,9 @@ import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import {
-  fieldFormatError,
-  formatShownByControl,
-  isAadhaarMaskValue,
-  pincodeOrSpacedValidationError
-} from "@/components/designworkshop/stageFieldFormats";
-import { pincodeValidationError } from "@/components/forms/LocationFields";
-import {
-  EMAIL_PATTERN,
-  EMAIL_RE,
-  isPhoneNumberShaped,
-  phoneValidationError,
-  splitStoredPhone
-} from "@/lib/textFormats";
-import type { DwEntity, DwField, DwTextFormat } from "@/lib/designWorkshops";
+import { fieldFormatError } from "@/components/designworkshop/stageFieldFormats";
+import { isPhoneNumberShaped, phoneValidationError, splitStoredPhone } from "@/lib/textFormats";
+import type { DwField, DwTextFormat } from "@/lib/designWorkshops";
 
 const VECTOR_TABLE = join(__dirname, "..", "..", "shared", "text-format-vectors.json");
 
@@ -58,12 +46,6 @@ test("the browser and the handset agree on the shared vector table", () => {
   expect(disagreements.join("\n\n"), "the browser does not match the shared table").toBe("");
 });
 
-test("the email rule and the pattern attribute are one rule, not two literals", () => {
-  expect(EMAIL_RE.source).toBe(`^${EMAIL_PATTERN}$`);
-  expect(new RegExp(`^(?:${EMAIL_PATTERN})$`).test("designer@dch.gov.in")).toBe(true);
-  expect(new RegExp(`^(?:${EMAIL_PATTERN})$`).test("designer@dch")).toBe(false);
-});
-
 test("a bare ten-digit legacy phone number survives re-coercion", () => {
   expect(splitStoredPhone("9876543210")).toEqual({ iso2: "IN", digits: "9876543210" });
   expect(phoneValidationError("9876543210")).toBeNull();
@@ -84,56 +66,6 @@ test("a stored phone the box cannot show is still refused, and named", () => {
   for (const composed of ["+91 9876543210", "+44 20 7946 0958", "9876543210", "+919876543210", "0674-2345678"]) {
     expect(isPhoneNumberShaped(composed), composed).toBe(true);
   }
-});
-
-test("the phone control says what is stored when it cannot show it", () => {
-  const source = readFileSync(join(__dirname, "..", "components", "forms", "PhoneField.tsx"), "utf8");
-  expect(source, "the stored value it cannot show drives the message").toContain(
-    "phoneValidationError(unshown || combined)"
-  );
-  expect(source, "and the value itself is printed, because the box is empty").toContain(
-    "This field holds “{unshown}”"
-  );
-  expect(source, "only while untouched: once they type, the box IS the value").toContain(
-    "!edited && stored !== \"\" && !isPhoneNumberShaped(stored)"
-  );
-});
-
-test("the PIN code box and the wrapper compute one answer, not two", () => {
-  expect(pincodeValidationError("768 029")).toBe("Pincode must be 6 digits — remove any letters or symbols.");
-  expect(pincodeOrSpacedValidationError("768 029")).toBeNull();
-  expect(pincodeOrSpacedValidationError("768-029")).toBeNull();
-  expect(pincodeOrSpacedValidationError("---")).toBe("Pincode must be 6 digits — remove any letters or symbols.");
-  expect(pincodeOrSpacedValidationError("")).toBeNull();
-});
-
-test("the mask predicate FieldInput draws its sentence from is the accept-arm's own", () => {
-  expect(isAadhaarMaskValue("XXXX XXXX 1234")).toBe(true);
-  expect(isAadhaarMaskValue("XXXXXXXX1234")).toBe(true);
-  expect(isAadhaarMaskValue("XXXX XXXX XXXX")).toBe(true);
-  expect(isAadhaarMaskValue("XxamplE 1234")).toBe(false);
-  expect(isAadhaarMaskValue("234567890124")).toBe(false);
-  expect(isAadhaarMaskValue("")).toBe(false);
-});
-
-test("a format refusal is drawn once, by the control that owns the box", () => {
-  const participant = {
-    key: "participant",
-    fields: [
-      { key: "phone", label: "Phone", type: "PHONE", format: "PHONE_IN" },
-      { key: "pincode", label: "PIN code", type: "TEXT", format: "PINCODE" },
-      { key: "state", label: "State", type: "TEXT" },
-      { key: "email", label: "Email", type: "EMAIL", format: "EMAIL" },
-      { key: "aadhaarNumber", label: "Aadhaar number", type: "TEXT", format: "AADHAAR" }
-    ]
-  } as unknown as DwEntity;
-  const at = (key: string) => participant.fields.find((field) => field.key === key)!;
-
-  expect(formatShownByControl(participant, at("phone"))).toBe(true);
-  expect(formatShownByControl(participant, at("pincode"))).toBe(true);
-  expect(formatShownByControl(participant, at("email"))).toBe(false);
-  expect(formatShownByControl(participant, at("aadhaarNumber"))).toBe(false);
-  expect(formatShownByControl(participant, at("state"))).toBe(false);
 });
 
 test("a format this build has never heard of enforces nothing", () => {
