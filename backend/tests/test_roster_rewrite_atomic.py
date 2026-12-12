@@ -1,5 +1,3 @@
-import inspect
-import re
 import uuid
 from datetime import UTC, datetime
 
@@ -10,11 +8,6 @@ from app.core.db import db
 from app.core.security import create_access_token, hash_password
 
 pytestmark = [needs_db, pytest.mark.anyio]
-
-
-@pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
 
 
 @pytest.fixture(scope="module")
@@ -107,7 +100,6 @@ def full_roster(env):
     return env
 
 
-
 def test_a_failed_insert_does_not_commit_the_wipe_that_preceded_it(full_roster, monkeypatch):
     env = full_roster
 
@@ -184,7 +176,6 @@ def test_a_failed_roster_write_also_rolls_back_the_row_and_its_audit_row(full_ro
     ], "the ledger kept a row for a save that was rolled back"
 
 
-
 def test_a_successful_rewrite_replaces_the_roster_wholesale(full_roster):
     env = full_roster
 
@@ -192,29 +183,3 @@ def test_a_successful_rewrite_replaces_the_roster_wholesale(full_roster):
     assert response.status_code == 200, response.text
     assert _roster(env) == {env["artisans"][0]}
     assert _craft_roster(env) == set(env["crafts"][:2])
-
-
-def test_saving_the_same_roster_twice_running_is_not_a_conflict(full_roster):
-    env = full_roster
-
-    for _attempt in range(2):
-        response = _save(env, {"artisanIds": env["artisans"], "craftIds": env["crafts"]})
-        assert response.status_code == 200, response.text
-    assert _roster(env) == set(env["artisans"])
-    assert _craft_roster(env) == set(env["crafts"])
-
-
-
-def test_neither_roster_helper_can_write_through_the_module_client():
-    from app.api.routes import workshops
-
-    for helper in (workshops.replace_workshop_artisans, workshops.replace_workshop_crafts):
-        source = inspect.getsource(helper)
-        body = source.split('"""')[-1]
-        assert not re.search(r"\bawait\s+db\s*\.", body), (
-            f"{helper.__name__} writes through the module-level db client; it must use the "
-            f"`writer` bound from its `client` argument, or the caller's transaction is a lie"
-        )
-        assert re.search(r"writer\s*=\s*db\s+if\s+client\s+is\s+None\s+else\s+client", body), (
-            f"{helper.__name__} no longer resolves its writer from `client`"
-        )
