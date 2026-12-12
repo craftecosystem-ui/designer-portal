@@ -135,7 +135,10 @@ def test_every_tier_that_cannot_hold_an_inspection_is_refused_the_surface(api, p
     "role",
     [
         "RESEARCHER",
+        "DESIGNER",
+        "PROFESSOR",
         INSPECTOR,
+        "ASSISTANT_DIRECTOR",
         "REGIONAL_DIRECTOR",
     ],
 )

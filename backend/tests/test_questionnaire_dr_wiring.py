@@ -79,7 +79,9 @@ class GateDB:
 
 @pytest.mark.parametrize("artisan,workshop,recording,expected", [
     (None, None, None, "ALLOW"),
+    ("GRANTED", None, None, "ALLOW"),
     ("REFUSED", None, None, "REFUSED"),
+    ("GRANTED", "REFUSED", None, "REFUSED"),
     (None, "GRANTED", "REFUSED", "REFUSED"),
 ])
 def test_the_gate_reads_the_subjects_and_the_design_workshop(artisan, workshop, recording, expected) -> None:

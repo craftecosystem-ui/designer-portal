@@ -173,7 +173,7 @@ async def test_a_truncated_file_is_refused_rather_than_served_short(
 
 
 @pytest.mark.parametrize(
-    "name", ["missing.onnx", "model.int8.onnx.bak", "MODEL.INT8.ONNX"]
+    "name", ["missing.onnx", "..%2F..%2Fetc%2Fpasswd", "model.int8.onnx.bak", "MODEL.INT8.ONNX"]
 )
 async def test_a_file_name_the_artifact_does_not_have_is_a_404_and_never_a_path(
     client: httpx.AsyncClient, published: AsrArtifact, name: str

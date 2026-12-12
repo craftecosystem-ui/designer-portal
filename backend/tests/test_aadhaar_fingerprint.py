@@ -47,7 +47,7 @@ def test_the_formula_is_the_cross_portal_code_byte_for_byte() -> None:
 
 @pytest.mark.parametrize(
     "spelling",
-    ["{a} {b} {c}", " {a}{b}{c} ", "{a}–{b}–{c}"],
+    ["{a} {b} {c}", "{a}-{b}-{c}", " {a}{b}{c} ", "{a}–{b}–{c}"],
 )
 def test_every_spelling_of_one_number_is_one_fingerprint(spelling: str) -> None:
     number = _fresh_aadhaar()
@@ -56,7 +56,7 @@ def test_every_spelling_of_one_number_is_one_fingerprint(spelling: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "raw", ["1234 5678 9012", "XXXX XXXX 9012", None]
+    "raw", ["1234 5678 9012", "12345678901", "１２３４５６７８９０１２", "XXXX XXXX 9012", "", None]
 )
 def test_only_the_normalised_number_is_ever_fingerprinted(raw: Any) -> None:
     with pytest.raises(ValueError):
@@ -219,7 +219,7 @@ def test_the_edit_history_records_one_valueless_aadhaar_change() -> None:
     assert number not in text and other not in text and data["aadhaarFingerprint"] not in text
 
 
-@pytest.mark.parametrize("sep", ["", "+", "-"])
+@pytest.mark.parametrize("sep", ["", "%20", "+", "-"])
 def test_an_aadhaar_in_a_logged_query_string_is_redacted(sep: str) -> None:
     import logging as _logging
 

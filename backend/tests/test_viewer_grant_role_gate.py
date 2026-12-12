@@ -46,7 +46,7 @@ def _install(monkeypatch: Any, *, row: Any, grant: bool) -> list[tuple[str, str]
     return asked
 
 
-@pytest.mark.parametrize("role", ["RESEARCHER", "FIELD_CONTRIBUTOR", "INSPECTOR"])
+@pytest.mark.parametrize("role", ["RESEARCHER", "PROFESSOR", "FIELD_CONTRIBUTOR", "INSPECTOR"])
 async def test_a_grant_is_not_honoured_once_the_account_leaves_the_workshop_roles(
     monkeypatch, role
 ):

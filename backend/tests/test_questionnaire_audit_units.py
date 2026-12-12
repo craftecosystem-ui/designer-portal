@@ -118,6 +118,15 @@ def test_deleting_an_interview_is_a_soft_delete_that_frees_its_set():
         ("app/api/routes/questionnaire.py", '"deletedAt": {"not": None} if deletedOnly else None'),
         ("app/api/routes/questionnaire.py", 'where={**interview_where, "deletedAt": None}'),
         ("app/api/routes/answer_drafts.py", '"deletedAt": None'),
+        ("app/api/routes/artisans.py", '"deletedAt": None'),
+        ("app/api/routes/dashboard.py", '{"AND": [pending(view_where), {"deletedAt": None}]}'),
+        ("app/api/routes/export.py", '{"AND": [rec_where, {"deletedAt": None}]}'),
+        ("app/api/routes/tasks.py", 'where["deletedAt"] = None'),
+        ("app/api/routes/data_browser.py", "_live(scope.records)"),
+        ("app/services/questionnaire_consolidation.py", '"deletedAt": None'),
+        ("app/services/workshop_inference.py", '"workshopId": None, "deletedAt": None'),
+        ("app/services/search_index.py", "row is None or row.deletedAt is not None"),
+        ("app/services/artisan_merge.py", '"deletedAt": None'),
     ],
 )
 def test_every_interview_reader_filters_deleted_rows(path, needle):

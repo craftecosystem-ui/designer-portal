@@ -384,7 +384,7 @@ def test_an_account_the_allow_list_bars_is_neither_offered_nor_granted(world, cl
     )
 
 
-@pytest.mark.parametrize("slug", ["colleague", "researcher", "professor"])
+@pytest.mark.parametrize("slug", ["colleague", "outsider", "researcher", "professor"])
 def test_only_an_admin_may_administer_viewers(world, client, slug):
     workshop_id = _make_workshop(world, f"Ikat, admin only {slug}")
 
