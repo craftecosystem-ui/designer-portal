@@ -761,7 +761,7 @@ v2.38.0, `webfactory/ssh-agent` v0.10.0. checkout v7 refuses to check a FORK's p
 android-build.yml) only ever chain from pushes and dispatches on this repository, so the guard — which
 keys on the triggering run's event being a pull request — never applies to them.
 
-**The runner image is pinned too: `runs-on: ubuntu-26.04` in every job, since 2026-10-09.** It was
+**The runner image was pinned to `ubuntu-26.04` in every job on 2026-10-09.** It was
 `ubuntu-latest`, which GitHub moves to a new Ubuntu on its own schedule (to 26.04 in November 2026), so
 the OS under every job could change with no diff here. What 26.04 changes, checked per job: Docker
 Compose 5 (e2e-live's `ps --format json` greps still match — measured with Compose 5.5.0), a default
@@ -770,6 +770,19 @@ JDK of 25 (the Android jobs set 17 through setup-java), a system Python 3.14 and
 CLI still fetches its `debian-openssl-3.0.x` engine there, which libssl.so.3 runs), PGDG's
 `resolute-pgdg` for backup-db's `postgresql-client-17`, and kubectl/kustomize/AWS CLI/gh/jq still
 preinstalled. Moving to the next image is the same one-word change in every job, made deliberately.
+
+**Two runner images, split by purpose (2026-12-12).** Every job names its image, never `ubuntu-latest`,
+so an image move is a reviewed diff. `ubuntu-26.04`, the Ubuntu the servers run, keeps the jobs that need
+production parity or stable screenshot fonts: Backend tests, the three backend integration shards,
+Failing-first proofs, Questionnaire unify migration, Questionnaire client against a real stack, Every
+client request body validates against its backend model, `targeted-tests.yml`, every Design fidelity job
+except `Changed areas`, and backup-db's `pg_dump to S3`, which installs `postgresql-client-17` from the
+image's `resolute-pgdg` source. Every other job runs on `ubuntu-24.04`: the path filters, the web
+typecheck, lint and unit specs, the browser jobs, Android build, README check, Trace models conformance,
+APK size, docs, the comment stripper, manifests, questionnaire parity, the report budget, CodeQL, the
+emulator workflow, and the deploy, publish and probe workflows. `ubuntu-26.04` is not one of GitHub's
+standard labels: on 2026-12-12 its jobs queued for hours while the organisation used 20 of its 60 hosted
+slots, and `ubuntu-24.04` jobs started within seconds.
 
 ---
 
