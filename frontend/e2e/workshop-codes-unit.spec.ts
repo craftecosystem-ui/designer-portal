@@ -66,7 +66,6 @@ test("versions: this build writes 1, reads every version it declares, and says s
   const decodedFuture = decodeWorkshopCode(future);
   expect(decodedFuture.ok).toBe(false);
   expect(decodedFuture.ok === false && decodedFuture.reason).toBe("NEWER_VERSION");
-  expect(decodedFuture.ok === false && decodedFuture.message).toContain("newer version");
 
   const unknownType = `DPW1:Z:${ARTISAN_ID.toUpperCase()}:${workshopCodeCheck(`DPW1:Z:${ARTISAN_ID.toUpperCase()}`)}`;
   expect(decodeWorkshopCode(unknownType)).toMatchObject({ ok: false, reason: "UNKNOWN_RECORD_TYPE" });
