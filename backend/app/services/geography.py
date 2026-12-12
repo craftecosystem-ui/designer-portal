@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any
 
 from app.services.address import (
-    INDIAN_STATES_AND_UNION_TERRITORIES,
     canonical_district,
     canonical_state,
 )
@@ -183,9 +182,6 @@ class DistrictAnchors:
         votes = self._votes.get(district_key(state, district))
         return votes.point if votes and votes.count else None
 
-    def vote_count(self, state: str, district: str) -> int:
-        return (self._votes.get(district_key(state, district)) or _Votes()).count
-
     @property
     def anchored_districts(self) -> int:
         return len(self._votes)
@@ -359,11 +355,3 @@ def mean_point(points: Iterable[tuple[float, float, int]]) -> tuple[float, float
     if not total_weight:
         return None
     return (total_latitude / total_weight, total_longitude / total_weight)
-
-
-def known_states() -> tuple[str, ...]:
-    return INDIAN_STATES_AND_UNION_TERRITORIES
-
-
-def seat_coverage() -> Mapping[str, tuple[str, float, float]]:
-    return STATE_SEATS

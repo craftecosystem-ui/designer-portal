@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.ActionRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -153,7 +154,7 @@ internal fun DwAiVerbsPanel(
                         val thermal = withContext(Dispatchers.IO) { dwProbeDevice(context).thermal }
                         if (dwTier2RunRefusal(tier2Verb, passage.length, model, false, thermal) == null) {
                             runningOnDevice = true
-                            val outcome = runCatching {
+                            val outcome = attempt {
                                 dwRunVerbOnDevice(
                                     context, repository, workshopId, model, tier2Verb, passage, targetLanguage,
                                 )
@@ -181,7 +182,7 @@ internal fun DwAiVerbsPanel(
                         running = false
                         return@launch
                     }
-                    runCatching {
+                    attempt {
                         when (verb) {
                             "PROOFREAD" -> repository.designWorkshopProofread(
                                 context, workshopId, DwVerbSource.Passage(passage)

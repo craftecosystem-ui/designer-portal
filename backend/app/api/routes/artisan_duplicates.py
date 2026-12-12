@@ -262,7 +262,8 @@ async def _remote_view(pair: Any, user: Any) -> dict[str, Any]:
     if artisan is None:
         return unavailable
     try:
-        match = await cp._lookup(settings, cp._stored_code(artisan, settings), artisan.pehchanCardNumber, user)
+        stored_code = cross_portal.stored_aadhaar_code(artisan, cross_portal.aadhaar_key(settings))
+        match = await cp._lookup(settings, stored_code, artisan.pehchanCardNumber, user)
     except HTTPException:
         await cp._log(user, cp.ACTION_LOOKUP, "UNAVAILABLE", artisan_id=artisan.id)
         return unavailable

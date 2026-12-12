@@ -65,7 +65,7 @@ from app.services.stage_schema import (
     stage_completeness,
     stages,
 )
-from app.services.text_format import by_count, count_noun
+from app.services.text_format import by_count, count_noun, group_indian_digits
 
 MediaResolver = Callable[[str], ImageRef | None]
 
@@ -116,20 +116,6 @@ class WorkshopData:
         return self.references.get(ref_id)
 
 
-
-def _group_indian(digits: str) -> str:
-    if len(digits) <= 3:
-        return digits
-    head, tail = digits[:-3], digits[-3:]
-    parts: list[str] = []
-    while len(head) > 2:
-        parts.insert(0, head[-2:])
-        head = head[:-2]
-    if head:
-        parts.insert(0, head)
-    return ",".join([*parts, tail])
-
-
 _OPAQUE_ID = re.compile(r"^[a-z0-9]{16,}$")
 
 
@@ -173,7 +159,7 @@ def format_value(spec: FieldSpec, value: Any) -> str:
             return clean_text(value)
         whole, _, frac = f"{amount:.2f}".partition(".")
         sign = "-" if whole.startswith("-") else ""
-        return f"{sign}₹ {_group_indian(whole.lstrip('-'))}.{frac}"
+        return f"{sign}₹ {group_indian_digits(whole.lstrip('-'))}.{frac}"
     if t is FieldType.PERCENT:
         percent = _as_number(value)
         return f"{percent:g}%" if percent is not None else clean_text(value)
@@ -184,7 +170,7 @@ def format_value(spec: FieldSpec, value: Any) -> str:
         text = f"{number:.0f}" if t is FieldType.INT else f"{number:g}"
         if abs(number) >= 10000:
             whole, _, frac = f"{abs(number):.2f}".partition(".")
-            text = ("-" if number < 0 else "") + _group_indian(whole)
+            text = ("-" if number < 0 else "") + group_indian_digits(whole)
             if t is not FieldType.INT and frac.rstrip("0"):
                 text += "." + frac.rstrip("0")
         return f"{text} {spec.unit}".strip() if spec.unit else text
@@ -474,7 +460,7 @@ def _price_bands(values: list[float]) -> list[tuple[str, float]]:
         counts[int(value // step)] = counts.get(int(value // step), 0) + 1
     return [
         (
-            f"{_group_indian(f'{index * step:.0f}')}–{_group_indian(f'{(index + 1) * step - 1:.0f}')}",
+            f"{group_indian_digits(f'{index * step:.0f}')}–{group_indian_digits(f'{(index + 1) * step - 1:.0f}')}",
             float(count),
         )
         for index, count in sorted(counts.items())

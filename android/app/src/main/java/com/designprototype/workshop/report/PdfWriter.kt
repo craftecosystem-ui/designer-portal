@@ -10,6 +10,7 @@ import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.text.TextPaint
 import android.util.Log
+import com.designprototype.workshop.data.attempt
 import java.io.OutputStream
 import kotlin.math.max
 import kotlin.math.min
@@ -454,7 +455,7 @@ class PdfWriter(
             inSampleSize = sampleSizeFor(intrinsic.first, intrinsic.second, reqW, reqH)
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
-        return runCatching { BitmapFactory.decodeByteArray(data, 0, data.size, opts) }.getOrNull()
+        return attempt { BitmapFactory.decodeByteArray(data, 0, data.size, opts) }.getOrNull()
     }
 
     private fun imageBox(ref: ImageRef, width: Float, maxHeight: Float): Pair<Float, Float>? {
@@ -1282,7 +1283,7 @@ class PdfWriter(
             }
             document.writeTo(out)
         } finally {
-            page?.let { val _ = runCatching { document.finishPage(it) } }
+            page?.let { val _ = attempt { document.finishPage(it) } }
             page = null
             document.close()
             pdf = null

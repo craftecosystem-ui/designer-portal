@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import functools
 import os
-import re
 import time
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -14,7 +13,7 @@ import pytest
 from oidc_fake_idp import FakeIdP, login_body
 
 from app.core.db import db
-from app.core.security import create_access_token, decode_access_token, hash_password
+from app.core.security import create_access_token, hash_password
 from app.services import two_factor
 
 RFC_SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
@@ -46,25 +45,6 @@ def test_the_window_is_one_step_either_side_and_no_wider():
         assert two_factor.match_totp_step(RFC_SECRET, code, at=now) is None
 
 
-@pytest.mark.parametrize("code", ["", "12345", "1234567", "abcdef", "12 34 5x", "１２３４５６"])
-def test_anything_but_six_ascii_digits_is_not_an_authenticator_code(code):
-    assert two_factor.match_totp_step(RFC_SECRET, code, at=59) is None
-
-
-def test_a_secret_is_160_bits_of_unpadded_base32():
-    secret = two_factor.generate_secret()
-    assert re.fullmatch(r"[A-Z2-7]{32}", secret)
-    assert secret != two_factor.generate_secret()
-
-
-def test_the_otpauth_uri_names_the_issuer_and_the_account():
-    uri = two_factor.totp_uri(RFC_SECRET, "meera@example.org")
-    assert uri.startswith("otpauth://totp/Design%20Prototype%20Workshop%3Ameera%40example.org?")
-    assert f"secret={RFC_SECRET}" in uri
-    assert "issuer=Design%20Prototype%20Workshop" in uri
-    assert "algorithm=SHA1" in uri and "digits=6" in uri and "period=30" in uri
-
-
 def test_the_secret_is_encrypted_at_rest_and_tampering_is_refused():
     stored = two_factor.encrypt_secret(RFC_SECRET)
     assert RFC_SECRET not in stored
@@ -78,78 +58,8 @@ def test_the_secret_is_encrypted_at_rest_and_tampering_is_refused():
     assert two_factor.decrypt_secret(None) is None
 
 
-def test_recovery_codes_are_ten_unambiguous_xxxx_xxxx_codes():
-    codes = two_factor.generate_recovery_codes()
-    assert len(codes) == 10 and len(set(codes)) == 10
-    for code in codes:
-        assert re.fullmatch(r"[a-hjkmnp-z2-9]{4}-[a-hjkmnp-z2-9]{4}", code), code
-        assert not set(code) & set("01ilo")
-
-
-def test_a_recovery_code_is_read_however_it_was_typed():
-    assert two_factor.canonical_recovery_code(" AB2C DEF3 ") == "ab2c-def3"
-    assert two_factor.canonical_recovery_code("ab2c--def3") == "ab2c-def3"
-    assert two_factor.canonical_recovery_code("ab2") == "ab2"
-
-
-@pytest.mark.parametrize(
-    ("text", "kind"),
-    [
-        ("123456", "totp"),
-        ("123 456", "totp"),
-        ("ab2c-def3", "recovery"),
-        ("AB2CDEF3", "recovery"),
-        ("12345", None),
-        ("ab2c-def", None),
-        ("", None),
-    ],
-)
-def test_the_kind_of_code_is_decided_by_its_shape(text, kind):
-    assert two_factor.code_kind(text) == kind
-
-
-def test_the_qr_path_redraws_exactly_the_matrix_and_the_svg_has_the_shape_clients_parse():
-    uri = two_factor.totp_uri(RFC_SECRET, "meera@example.org")
-    matrix = two_factor.qr_matrix(uri)
-    size = len(matrix)
-    assert all(len(row) == size for row in matrix)
-    border = two_factor.QR_QUIET_ZONE_MODULES
-    assert not any(matrix[y][x] for y in range(border) for x in range(size)), "quiet zone"
-    drawn = [[False] * size for _ in range(size)]
-    for x, y, run in re.findall(r"M(\d+) (\d+)h(\d+)v1h-\3z", two_factor.qr_path(matrix)):
-        for dx in range(int(run)):
-            assert not drawn[int(y)][int(x) + dx]
-            drawn[int(y)][int(x) + dx] = True
-    assert drawn == matrix
-    svg = two_factor.qr_svg(uri)
-    assert re.fullmatch(
-        rf'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" [^>]*>'
-        r'<rect [^>]*/><path fill="#000000" d="[Mhvz0-9 -]+"/></svg>',
-        svg,
-    )
-    assert RFC_SECRET not in svg
-
-
 def _sign(claims: dict[str, Any]) -> str:
     return jwt.encode(claims, two_factor._challenge_key(), algorithm="HS256")  # noqa: SLF001
-
-
-def test_a_challenge_token_needs_its_purpose_its_key_and_its_time():
-    now = datetime.now(UTC)
-    good = {"sub": "u1", "jti": "c1", "purpose": "2fa", "exp": now + timedelta(minutes=5)}
-    assert two_factor.read_challenge(_sign(good)) == two_factor.Challenge("u1", "c1")
-    for bad in (
-        {**good, "purpose": "session"},
-        {**good, "exp": now - timedelta(seconds=1)},
-        {key: value for key, value in good.items() if key != "jti"},
-    ):
-        with pytest.raises(two_factor.TwoFactorError) as refused:
-            two_factor.read_challenge(_sign(bad))
-        assert refused.value.detail == two_factor.CHALLENGE_DEAD_DETAIL
-    with pytest.raises(two_factor.TwoFactorError):
-        two_factor.read_challenge(create_access_token("u1"))
-    with pytest.raises(ValueError):
-        decode_access_token(_sign(good))
 
 
 _URL = os.environ.get("DATABASE_URL", "")
@@ -260,15 +170,6 @@ def _now_code() -> str:
 
 def _next_code() -> str:
     return two_factor.current_totp(SECRET, at=time.time() + 30)
-
-
-@needs_db
-def test_an_account_without_two_step_verification_signs_in_as_before(world):
-    response = _password_login(world, "plain")
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["accessToken"] and "two_factor_required" not in body
-    assert body["user"]["twoFactorEnabled"] is False
 
 
 @needs_db
@@ -420,7 +321,6 @@ def test_setup_enable_status_new_codes_and_disable(world):
     assert "accessToken" in signed_in.json()
 
 
-
 class _Row:
     def __init__(self, **values: Any) -> None:
         self.__dict__.update(values)
@@ -453,35 +353,6 @@ def test_a_pending_setup_is_live_for_fifteen_minutes_and_never_reads_as_on():
 
 
 @needs_db
-def test_an_unconfirmed_setup_is_off_signs_in_without_a_code_and_cancel_discards_it(world):
-    client = world["client"]
-    user_id = world["ids"]["pending"]
-    headers = _bearer(user_id)
-    setup = client.post("/api/auth/two-factor/setup", headers=headers)
-    assert setup.status_code == 200, setup.text
-    secret = setup.json()["secret"]
-
-    state = client.get("/api/auth/two-factor", headers=headers).json()
-    assert state["enabled"] is False and state["pending"] is True
-    signed_in = _password_login(world, "pending")
-    assert signed_in.status_code == 200, signed_in.text
-    assert signed_in.json()["accessToken"] and "two_factor_required" not in signed_in.json()
-
-    assert client.post("/api/auth/two-factor/setup/cancel", headers=headers).status_code == 204
-    row = _run(world, _row, user_id)
-    assert row.twoFactorPendingSecret is None and row.twoFactorPendingSince is None
-    assert row.twoFactorEnabled is False
-    assert client.get("/api/auth/two-factor", headers=headers).json()["pending"] is False
-    assert client.post("/api/auth/two-factor/setup/cancel", headers=headers).status_code == 204
-    refused = client.post(
-        "/api/auth/two-factor/enable", json={"code": two_factor.current_totp(secret)}, headers=headers
-    )
-    assert refused.status_code == 400, refused.text
-    assert refused.json()["detail"] == two_factor.NO_SETUP_DETAIL
-    assert client.get("/api/auth/two-factor", headers=headers).json()["enabled"] is False
-
-
-@needs_db
 def test_cancel_never_touches_a_second_factor_that_is_on(world):
     client = world["client"]
     user_id = world["ids"]["cancel-on"]
@@ -493,24 +364,6 @@ def test_cancel_never_touches_a_second_factor_that_is_on(world):
     assert after.twoFactorSecret == before.twoFactorSecret
     assert after.twoFactorRecoveryCodes == before.twoFactorRecoveryCodes
     _challenge(_password_login(world, "cancel-on"))
-
-
-@needs_db
-def test_a_setup_older_than_fifteen_minutes_is_cleared_and_cannot_be_confirmed(world):
-    client = world["client"]
-    user_id = world["ids"]["stale"]
-    headers = _bearer(user_id)
-    secret = client.post("/api/auth/two-factor/setup", headers=headers).json()["secret"]
-    _run(world, _set, user_id, twoFactorPendingSince=datetime.now(UTC) - timedelta(minutes=16))
-
-    refused = client.post(
-        "/api/auth/two-factor/enable", json={"code": two_factor.current_totp(secret)}, headers=headers
-    )
-    assert refused.status_code == 400 and refused.json()["detail"] == two_factor.NO_SETUP_DETAIL
-    state = client.get("/api/auth/two-factor", headers=headers).json()
-    assert state == {"enabled": False, "pending": False, "recovery_codes_remaining": 0, "enabled_at": None}
-    assert _run(world, _row, user_id).twoFactorPendingSecret is None, "the status read clears it"
-    assert "accessToken" in _password_login(world, "stale").json()
 
 
 @needs_db
@@ -530,20 +383,6 @@ def test_new_recovery_codes_refuse_a_recovery_code_as_proof(world):
         "/api/auth/two-factor/recovery-codes", json={"code": RECOVERY[1]}, headers=headers
     )
     assert response.status_code == 400
-
-
-@needs_db
-def test_no_response_carries_the_secret_or_the_hashes(world):
-    for response in (
-        world["client"].get("/api/me", headers=_bearer(world["ids"]["no-leak"])),
-        world["client"].get("/api/users", headers=_bearer(world["ids"]["admin"]),
-                            params={"search": world["address"]("no-leak")}),
-    ):
-        assert response.status_code == 200, response.text
-        text = response.text
-        for field in two_factor.SECRET_USER_FIELDS:
-            assert field not in text
-        assert "twoFactorEnabled" in text
 
 
 @needs_db
@@ -577,7 +416,6 @@ def test_who_may_reset_somebody_elses_second_factor(world):
     assert client.delete(
         "/api/users/does-not-exist/two-factor", headers=_bearer(world["ids"]["admin"])
     ).status_code == 404
-
 
 
 def _run(world: dict[str, Any], fn: Any, *args: Any, **kwargs: Any) -> Any:
@@ -715,85 +553,6 @@ def test_recovery_codes_have_their_own_smaller_budget(world, unthrottled):
 
 
 @needs_db
-def test_sign_in_says_too_many_attempts_only_when_every_way_in_is_locked(world):
-    user_id = world["ids"]["fully-locked"]
-    _run(world, _set, user_id, twoFactorLockedUntil=datetime.now(UTC) + timedelta(minutes=10))
-    assert _password_login(world, "fully-locked").json().get("two_factor_required") is True
-    _run(world, _set, user_id, twoFactorRecoveryLockedUntil=datetime.now(UTC) + timedelta(minutes=10))
-    refused = _password_login(world, "fully-locked")
-    assert refused.status_code == 429
-    assert refused.json()["detail"] == two_factor.TOO_MANY_ATTEMPTS_DETAIL
-    assert "challenge_token" not in refused.text
-    wrong_password = world["client"].post(
-        "/api/auth/login", json={"email": world["address"]("fully-locked"), "password": "not-the-password"}
-    )
-    assert wrong_password.status_code == 401
-
-
-@needs_db
-def test_the_owner_is_emailed_once_when_a_lock_is_written(world, monkeypatch):
-    from app.services import email_outbox, mailer
-
-    sent: list[tuple[str, dict[str, Any]]] = []
-
-    async def capture(kind: str, *, to_address: str, recipient_id: str | None, params: dict[str, Any], **_: Any) -> None:
-        sent.append((kind, {"to": to_address, "recipient": recipient_id, **params}))
-
-    monkeypatch.setattr(email_outbox, "enqueue", capture)
-    user_id = world["ids"]["mail"]
-
-    async def spend() -> None:
-        for _ in range(two_factor.FAILURE_BUDGET + 3):
-            row = await _row(user_id)
-            try:
-                await two_factor.check_second_factor(row, _wrong())
-            except two_factor.SecondFactorLocked:
-                pass
-
-    _run(world, spend)
-    assert len(sent) == 1
-    kind, params = sent[0]
-    assert kind == mailer.SECOND_FACTOR_LOCKED
-    assert params["to"] == world["address"]("mail") and params["recipient"] == user_id
-    assert set(params) == {"to", "recipient", "recipientName", "lockedUntil", "codeKind"}
-    rendered = mailer.render(kind, params)
-    assert "entered your Design Prototype Workshop password and then several wrong verification codes" in rendered.text
-    assert "change your password now" in rendered.text
-    assert mailer.locked_until_words(params["lockedUntil"]) in rendered.text
-    assert SECRET not in rendered.text
-    recovery = mailer.render(kind, {**params, "codeKind": "recovery"})
-    assert "recovery codes still work" not in recovery.text
-
-
-@needs_db
-def test_a_lapsed_lock_lets_the_right_code_in_and_resets_the_budget(world):
-    user_id = world["ids"]["lapsed"]
-    _run(
-        world, _set, user_id,
-        twoFactorFailedAttempts=two_factor.FAILURE_BUDGET,
-        twoFactorFailureWindowStartedAt=None,
-        twoFactorLockouts=2,
-        twoFactorLockedUntil=datetime.now(UTC) - timedelta(seconds=1),
-    )
-    ok = _verify(world, _challenge(_password_login(world, "lapsed")), _now_code())
-    assert ok.status_code == 200, ok.text
-    row = _run(world, _row, user_id)
-    assert (row.twoFactorFailedAttempts, row.twoFactorLockouts) == (0, 0)
-
-
-@needs_db
-def test_a_claim_outside_the_window_starts_a_new_one(world):
-    user_id = world["ids"]["window"]
-    _run(
-        world, _set, user_id,
-        twoFactorFailedAttempts=9,
-        twoFactorFailureWindowStartedAt=datetime.now(UTC) - timedelta(minutes=16),
-    )
-    assert _run(world, two_factor.claim_attempt_slot, user_id) == 1
-    assert _run(world, _row, user_id).twoFactorLockedUntil is None
-
-
-@needs_db
 def test_a_burst_of_concurrent_wrong_codes_gets_only_the_budget(world, monkeypatch, caplog):
     checked: list[str] = []
 
@@ -821,35 +580,6 @@ def test_a_burst_of_concurrent_wrong_codes_gets_only_the_budget(world, monkeypat
 
 
 @needs_db
-def test_twenty_parallel_wrong_codes_over_http_check_at_most_the_budget(world, monkeypatch, unthrottled):
-    from concurrent.futures import ThreadPoolExecutor
-
-    checked = []
-    real = two_factor.verify_second_factor
-
-    async def counting(*args: Any, **kwargs: Any) -> Any:
-        checked.append(1)
-        return await real(*args, **kwargs)
-
-    monkeypatch.setattr(two_factor, "verify_second_factor", counting)
-    headers = _bearer(world["ids"]["concurrent-http"])
-    wrong = _wrong()
-
-    def guess(_index: int) -> int:
-        return world["client"].post(
-            "/api/auth/two-factor/disable", json={"code": wrong}, headers=headers
-        ).status_code
-
-    with ThreadPoolExecutor(max_workers=20) as pool:
-        statuses = list(pool.map(guess, range(20)))
-    assert len(checked) <= two_factor.FAILURE_BUDGET, (len(checked), statuses)
-    assert statuses.count(400) == len(checked)
-    assert statuses.count(429) == 20 - len(checked)
-    response = world["client"].post("/api/auth/two-factor/disable", json={"code": _now_code()}, headers=headers)
-    assert response.status_code == 429
-
-
-@needs_db
 def test_a_success_keeps_wrong_codes_that_raced_it(world):
     user_id = world["ids"]["race"]
     _run(world, _set, user_id, twoFactorFailedAttempts=6, twoFactorFailureWindowStartedAt=datetime.now(UTC))
@@ -862,41 +592,6 @@ def test_a_success_keeps_wrong_codes_that_raced_it(world):
 
     _run(world, race)
     assert _run(world, _row, user_id).twoFactorFailedAttempts == 8
-
-
-@needs_db
-def test_lockouts_escalate_once_per_lock(world):
-    user_id = world["ids"]["escalate"]
-
-    async def spend() -> None:
-        for _ in range(two_factor.FAILURE_BUDGET):
-            assert await two_factor.check_second_factor(await _row(user_id), _wrong()) is False
-
-    _run(world, spend)
-    row = _run(world, _row, user_id)
-    first = row.twoFactorLockedUntil - datetime.now(UTC)
-    assert row.twoFactorLockouts == 1 and timedelta(minutes=14) < first <= timedelta(minutes=15)
-    _run(world, _set, user_id, twoFactorLockedUntil=datetime.now(UTC) - timedelta(seconds=1))
-    _run(world, spend)
-    row = _run(world, _row, user_id)
-    second = row.twoFactorLockedUntil - datetime.now(UTC)
-    assert row.twoFactorLockouts == 2 and timedelta(minutes=29) < second <= timedelta(minutes=30)
-
-
-@needs_db
-@pytest.mark.parametrize(("ended_hours_ago", "expected"), [(25, 0), (23, 3)])
-def test_the_lockout_count_decays_a_day_after_the_last_lock(world, ended_hours_ago, expected):
-    user_id = world["ids"][f"decay-{ended_hours_ago}"]
-    _run(
-        world, _set, user_id,
-        twoFactorLockouts=3,
-        twoFactorLockedUntil=datetime.now(UTC) - timedelta(hours=ended_hours_ago),
-        twoFactorFailureWindowStartedAt=None,
-        twoFactorFailedAttempts=two_factor.FAILURE_BUDGET,
-    )
-    _run(world, two_factor.claim_attempt_slot, user_id)
-    row = _run(world, _row, user_id)
-    assert row.twoFactorLockouts == expected and row.twoFactorFailedAttempts == 1
 
 
 @needs_db

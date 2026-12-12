@@ -68,7 +68,7 @@ interface AnswerDraftsApi {
 }
 
 class AnswerDraftsClient(val api: AnswerDraftsApi) {
-    suspend fun enabled(): Boolean = runCatching { reads.read("status") { api.status() }.enabled }.getOrDefault(false)
+    suspend fun enabled(): Boolean = attempt { reads.read("status") { api.status() }.enabled }.getOrDefault(false)
 
     suspend fun list(interviewId: String): AnswerDraftListDto = reads.read("list:$interviewId") { api.list(interviewId) }
 

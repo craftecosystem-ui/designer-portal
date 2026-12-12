@@ -2,6 +2,7 @@ package com.designprototype.workshop.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.designprototype.workshop.data.attempt
 import java.time.LocalDate
 
 @Composable
@@ -32,4 +33,4 @@ fun CalendarField(
 fun toIsoLocalDate(date: LocalDate?): String = date?.toString().orEmpty()
 
 fun fromIsoLocalDate(text: String?): LocalDate? =
-    text?.trim()?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    text?.trim()?.take(10)?.let { attempt { LocalDate.parse(it) }.getOrNull() }

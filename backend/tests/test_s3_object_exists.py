@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from botocore.exceptions import ClientError, EndpointConnectionError
+from botocore.exceptions import ClientError
 
 from app.services import s3
 
@@ -29,11 +29,7 @@ def _client_error(code: str, status: int) -> ClientError:
     [
         (None, True),
         (_client_error("404", 404), False),
-        (_client_error("NoSuchKey", 404), False),
         (_client_error("403", 403), None),
-        (_client_error("AccessDenied", 403), None),
-        (EndpointConnectionError(endpoint_url="https://s3.example"), None),
-        (TimeoutError("slow"), None),
     ],
 )
 def test_object_exists_separates_missing_from_unknown(

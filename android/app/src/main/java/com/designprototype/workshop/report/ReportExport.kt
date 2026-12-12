@@ -3,6 +3,7 @@ package com.designprototype.workshop.report
 import android.content.Context
 import android.net.Uri
 import com.designprototype.workshop.data.WorkshopRepository
+import com.designprototype.workshop.data.attempt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.BufferedOutputStream
@@ -89,7 +90,7 @@ object ReportExport {
         }
     }
 
-    private fun sha256Of(file: File): String? = runCatching {
+    private fun sha256Of(file: File): String? = attempt {
         val digest = MessageDigest.getInstance("SHA-256")
         FileInputStream(file).use { input ->
             val buffer = ByteArray(64 * 1024)

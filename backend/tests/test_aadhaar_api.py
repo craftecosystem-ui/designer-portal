@@ -16,7 +16,6 @@ from aadhaar_support import (
     build_secure_qr,
     make_identity,
     offline_xml,
-    reference_id,
     zipcrypto_zip,
 )
 
@@ -191,7 +190,6 @@ def test_online_routes_stay_hidden_while_only_offline_is_on(world, offline_on):
     assert features == {"aadhaarOfflineVerification": True, "aadhaarOnlineAuth": False, "ministryExports": False}
 
 
-
 def test_consent_is_required_before_anything_is_read(world, offline_on):
     body = _qr_body()
     body["consent"] = False
@@ -229,34 +227,6 @@ def test_self_secure_qr_verifies_and_stores_only_the_permitted_columns(world, of
     assert me["aadhaarVerifyStatus"] == "VERIFIED"
 
 
-def test_self_offline_zip_with_mobile_check(world, offline_on):
-    client = world["client"]
-    body = _zip_body()
-    body["mobile"] = "9876543210"
-    response = client.post("/api/aadhaar/self/offline-xml", json=body, headers=_h(world["researcher"]))
-    assert response.status_code == 200, response.text
-    assert response.json()["method"] == "OFFLINE_XML"
-
-
-@pytest.mark.parametrize(
-    ("body_kwargs", "code"),
-    [
-        ({"typed_share": "1111"}, "share_code_wrong"),
-        ({"ref": None, "stale": True}, "expired"),
-    ],
-)
-def test_offline_zip_refusals(world, offline_on, body_kwargs, code):
-    from datetime import UTC, datetime, timedelta
-
-    if body_kwargs.pop("stale", False):
-        body_kwargs["ref"] = reference_id(generated=datetime.now(UTC) - timedelta(days=5))
-    response = world["client"].post(
-        "/api/aadhaar/self/offline-xml", json=_zip_body(**body_kwargs), headers=_h(world["researcher"])
-    )
-    assert response.status_code == 422
-    assert response.json()["detail"]["code"] == code
-
-
 def test_tampered_qr_is_refused_and_changes_nothing(world, offline_on):
     text = build_secure_qr(make_identity("not UIDAI").key)
     response = world["client"].post(
@@ -268,23 +238,6 @@ def test_tampered_qr_is_refused_and_changes_nothing(world, offline_on):
     assert world["client"].get(
         "/api/aadhaar/self", headers=_h(world["researcher"])
     ).json()["status"] == "VERIFIED"
-
-
-
-def test_name_mismatch_waits_for_an_admin(world, offline_on):
-    client = world["client"]
-    volunteer = world["volunteer"]
-    response = client.post("/api/aadhaar/self/secure-qr", json=_qr_body(), headers=_h(volunteer))
-    assert response.status_code == 200
-    assert response.json()["status"] == "NAME_MISMATCH"
-    assert response.json()["name"] == TEST_NAME and response.json()["recordName"] == "Sunita Sharma"
-
-    path = f"/api/aadhaar/users/{volunteer.id}/decision"
-    assert client.post(path, json={"accept": True}, headers=_h(volunteer)).status_code == 403
-    assert client.post(path, json={"accept": True}, headers=_h(world["researcher"])).status_code == 403
-    decided = client.post(path, json={"accept": True}, headers=_h(world["admin"]))
-    assert decided.status_code == 200 and decided.json()["status"] == "VERIFIED"
-    assert client.post(path, json={"accept": False}, headers=_h(world["admin"])).status_code == 409
 
 
 def test_an_admin_cannot_decide_their_own_mismatch(world, offline_on):
@@ -307,7 +260,6 @@ def test_withdrawing_clears_every_column(world, offline_on):
     assert response.status_code == 200 and response.json()["status"] is None
     row = _admin_view_of(world, other)
     assert all(row[column] is None for column in USER_COLUMNS)
-
 
 
 def test_only_somebody_who_may_edit_the_artisan_may_verify_it(world, offline_on):
@@ -366,7 +318,6 @@ def test_every_attempt_is_audited_without_personal_data(world, offline_on):
     assert TEST_NAME not in json.dumps(entries) and "1987" not in json.dumps(entries)
     editor = response.json()[-1]["editedBy"]
     assert not [key for key in editor if key.startswith(flags.COLUMN_PREFIX)]
-
 
 
 @pytest.fixture

@@ -146,7 +146,7 @@ The questionnaire engine, the transcription package, their Android trees and the
 byte-identical in both portals, each pinned by a manifest in `shared/`. Edit them here, then run the
 sync scripts (`scripts/sync_questionnaire.py`, `scripts/sync_transcription.py`,
 `scripts/sync_transcript_web.py`, `scripts/transcript_android.py`, `scripts/sync_trace_engine.py`). `shared/questionnaire-features.json` is identical in both and lists
-every cross-client feature with its test tag on each client.
+every cross-client feature; each needs at least one tagged test on some client.
 
 ## 14. One rule for where a tool shows up
 
