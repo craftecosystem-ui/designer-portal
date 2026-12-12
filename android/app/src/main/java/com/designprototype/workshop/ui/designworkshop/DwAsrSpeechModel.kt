@@ -8,8 +8,8 @@ import android.media.MediaRecorder
 import android.os.SystemClock
 import android.util.Log
 import com.designprototype.workshop.data.DwAsrModelFamily
-import com.designprototype.workshop.data.DwAsrModelHead
 import com.designprototype.workshop.data.DwAsrModelStatus
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.dwAsrModelMayLoad
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
@@ -65,7 +65,7 @@ internal object DwAsrSpeechModel {
         }
         if (samples.isEmpty()) return Outcome.Text("", 0L)
 
-        return runCatching {
+        return attempt {
             val started = SystemClock.elapsedRealtime()
             val engine = recognizer ?: OfflineRecognizer(
                 config = OfflineRecognizerConfig(
@@ -100,7 +100,7 @@ internal object DwAsrSpeechModel {
                 engine.decode(stream)
                 engine.getResult(stream).text
             } finally {
-                val _ = runCatching { stream.release() }
+                val _ = attempt { stream.release() }
             }
             val done = SystemClock.elapsedRealtime()
             Log.i(TAG, "decoded in ${done - loaded} ms")
@@ -118,7 +118,7 @@ internal object DwAsrSpeechModel {
     private fun releaseLocked() {
         val engine = recognizer ?: return
         recognizer = null
-        val _ = runCatching { engine.release() }
+        val _ = attempt { engine.release() }
     }
 }
 
@@ -182,7 +182,7 @@ internal class DwAsrPcmRecorder {
         if (minBuffer <= 0) {
             return "Couldn't open the microphone at 16 kHz."
         }
-        val built = runCatching {
+        val built = attempt {
             AudioRecord(
                 MediaRecorder.AudioSource.VOICE_RECOGNITION,
                 DwAsrSpeechModel.DW_ASR_SAMPLE_RATE,
@@ -192,15 +192,15 @@ internal class DwAsrPcmRecorder {
             )
         }.getOrNull()
         if (built == null || built.state != AudioRecord.STATE_INITIALIZED) {
-            val _ = runCatching { built?.release() }
+            val _ = attempt { built?.release() }
             return "Couldn't start the microphone."
         }
-        return runCatching {
+        return attempt {
             built.startRecording()
             record = built
             null
         }.getOrElse {
-            val _ = runCatching { built.release() }
+            val _ = attempt { built.release() }
             "Couldn't start the microphone."
         }
     }
@@ -212,7 +212,7 @@ internal class DwAsrPcmRecorder {
         var total = 0
         val maxSamples = (maxMillis * DwAsrSpeechModel.DW_ASR_SAMPLE_RATE / 1000L).toInt()
         while (!stopping && total < maxSamples) {
-            val read = runCatching { device.read(chunk, 0, chunk.size) }.getOrDefault(-1)
+            val read = attempt { device.read(chunk, 0, chunk.size) }.getOrDefault(-1)
             if (read <= 0) break
             val take = minOf(read, maxSamples - total)
             val floats = FloatArray(take)
@@ -239,7 +239,7 @@ internal class DwAsrPcmRecorder {
         stopping = true
         val device = record ?: return
         record = null
-        val _ = runCatching { device.stop() }
-        val _ = runCatching { device.release() }
+        val _ = attempt { device.stop() }
+        val _ = attempt { device.release() }
     }
 }

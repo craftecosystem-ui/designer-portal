@@ -1,5 +1,6 @@
 package com.designprototype.workshop.recording
 
+import com.designprototype.workshop.data.attempt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
@@ -53,7 +54,7 @@ enum class MicFailure(val sentence: String) {
         }
 
         fun freeBytes(file: File): Long =
-            runCatching { (file.parentFile ?: file).usableSpace }.getOrDefault(-1L)
+            attempt { (file.parentFile ?: file).usableSpace }.getOrDefault(-1L)
 
         private fun Throwable?.chain(): Sequence<Throwable> = generateSequence(this) { it.cause }
 

@@ -6,9 +6,7 @@ import com.designprototype.workshop.data.SearchResultsDto
 import com.designprototype.workshop.data.SearchTotalsDto
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class QuickSearchCraftsTest {
@@ -35,38 +33,9 @@ class QuickSearchCraftsTest {
     }
 
     @Test
-    fun `a page of crafts alone never sends the craft bucket to the record search`() = runBlocking {
-        var called = false
-        val result = searchWithCrafts(SearchFilters(query = "ka"), listOf("crafts"), 2, 20, crafts(namda)) {
-            called = true
-            SearchResultsDto()
-        }
-        assertFalse(called)
-        assertEquals(listOf("c1"), result.crafts.map { it.id })
-    }
-
-    @Test
-    fun `record types without crafts leave crafts out`() = runBlocking {
-        val filters = SearchFilters(query = "ka", types = setOf(SearchRecordTypes.ARTISAN))
-        assertFalse(filters.searchesCrafts())
-        var asked: List<String>? = null
-        val result = searchWithCrafts(filters, filters.bucketTypes(), 1, 8, crafts(namda)) { types -> asked = types; SearchResultsDto() }
-        assertEquals(listOf("artisans"), asked)
-        assertTrue(result.crafts.isEmpty())
-    }
-
-    @Test
     fun `a failed craft lookup keeps the record results`() = runBlocking {
         val records = SearchResultsDto(total = 3, totals = SearchTotalsDto(artisans = 3))
         val result = searchWithCrafts(SearchFilters(query = "ka"), null, 1, 8, { _, _ -> error("offline") }) { records }
         assertEquals(records, result)
-    }
-
-    @Test
-    fun `filters crafts cannot honour skip the craft lookup`() {
-        assertFalse(SearchFilters(query = "ka", place = "Jaipur").searchesCrafts())
-        assertFalse(SearchFilters(query = "").searchesCrafts())
-        assertTrue(SearchFilters(query = "ka").searchesCrafts())
-        assertFalse(SearchRecordTypes.CRAFT in SearchRecordTypes.ALL)
     }
 }

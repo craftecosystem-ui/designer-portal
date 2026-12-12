@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.questionnaires
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.report.Align
 import com.designprototype.workshop.report.BlockKind
 import com.designprototype.workshop.report.EMPTY_RICH_DOC
@@ -35,7 +36,7 @@ fun questionnaireAnswerStored(doc: RichDoc): String {
 fun questionnaireAnswerDoc(stored: String?): RichDoc {
     val text = stored?.takeIf { it.isNotBlank() } ?: return EMPTY_RICH_DOC
     if (looksLikeRichDocument(text)) {
-        val parsed = runCatching { Json.parseToJsonElement(text) }.getOrNull()
+        val parsed = attempt { Json.parseToJsonElement(text) }.getOrNull()
         if (parsed is JsonObject) return fromJson(parsed)
     }
     return fromPlain(text)
@@ -44,7 +45,7 @@ fun questionnaireAnswerDoc(stored: String?): RichDoc {
 fun questionnaireAnswerPlain(stored: String?): String {
     val text = stored?.takeIf { it.isNotBlank() } ?: return ""
     if (!looksLikeRichDocument(text)) return text
-    val parsed = runCatching { Json.parseToJsonElement(text) }.getOrNull()
+    val parsed = attempt { Json.parseToJsonElement(text) }.getOrNull()
     if (parsed !is JsonObject) return text
     return toPlain(fromJson(parsed))
 }

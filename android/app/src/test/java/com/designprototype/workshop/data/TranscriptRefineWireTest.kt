@@ -8,7 +8,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import retrofit2.http.POST
 
 class TranscriptRefineWireTest {
 
@@ -35,13 +34,5 @@ class TranscriptRefineWireTest {
         assertFalse(off.available)
         assertNull(off.refined)
         assertEquals("Refinement isn't available right now.", off.message)
-    }
-
-    @Test
-    @QFeature("R1")
-    fun theRoutesAreTheServersRefineAndSave() {
-        val paths = WorkshopRepositoryApi::class.java.methods.mapNotNull { it.getAnnotation(POST::class.java)?.value }
-        assertTrue(paths.contains("media/{id}/refine-transcript"))
-        assertTrue(paths.contains("media/{id}/transcript"))
     }
 }

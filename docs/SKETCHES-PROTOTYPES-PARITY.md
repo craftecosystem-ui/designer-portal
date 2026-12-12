@@ -33,7 +33,7 @@ An over-claim in either direction is expensive here, and the expense is asymmetr
   the thing they were told it could, and they find out with the sheet of paper in their hand.
 
 So this page states the comparison once, cites the code for every row, and is pinned by
-`frontend/e2e/sketches-parity-matrix-unit.spec.ts` so that a symbol it names cannot disappear
+`sketches-parity-matrix-unit` (removed 2026-12-13) so that a symbol it names cannot disappear
 silently.
 
 ---
@@ -282,8 +282,8 @@ On **2026-08-27** the condition was met.
 `android/app/src/main/java/com/designprototype/workshop/ui/designworkshop/DwSketchRectifyGuess.kt`
 ports the whole of it — Otsu, the morphological closing, the flood fill, the diagonal extremes and
 every confidence gate — the panel calls it, and
-`android/app/src/test/java/com/designprototype/workshop/ui/designworkshop/DwSketchRectifyGuessTest.kt`
-carries the web spec's cases across. The row is **BOTH**.
+`DwSketchRectifyGuessTest.kt` (deleted on 2026-12-13 with the Android test prune; it is in git history at ff4bccd8)
+carried the web spec's cases across. The row is **BOTH**.
 
 **The handset asks twice and the browser asks once, deliberately.** A guess that fires on the web
 moves the four handles; on the handset it draws an outline and a percentage, and nothing moves until
@@ -374,7 +374,7 @@ Also deliberately outside it, with pointers so that nobody reads their absence a
 
 | What can go wrong | What catches it |
 |---|---|
-| A symbol this page cites is renamed or deleted on either client | `frontend/e2e/sketches-parity-matrix-unit.spec.ts` reads this file, extracts every `` `path#Symbol` `` pin, and fails unless the path exists and the symbol is declared in it **outside comments**. Run `npm run test:unit` from `frontend/`, or `npx playwright test sketches-parity-matrix-unit --reporter=line` |
+| A symbol this page cites is renamed or deleted on either client | `sketches-parity-matrix-unit` (removed 2026-12-13) reads this file, extracts every `` `path#Symbol` `` pin, and fails unless the path exists and the symbol is declared in it **outside comments**. Run `npm run test:unit` from `frontend/`, or `npx playwright test sketches-parity-matrix-unit --reporter=line` |
 | A row is added with a verdict nobody defined, or with no citation at all | The same spec: verdicts are checked against the five above, and every row must carry at least one pin |
 | A row claims a client lacks something and nobody can re-check it | The same spec: a row whose verdict is not **BOTH** must carry an ISO date and a runnable command in the absent client's cell |
 | The chooser grows an editor | The same spec asserts that `SketchesAndPrototypesScreen.kt` mounts no capture card and performs no draft write |

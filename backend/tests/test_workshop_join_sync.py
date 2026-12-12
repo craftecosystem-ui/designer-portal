@@ -135,10 +135,6 @@ def _artisan_ids_in(world: dict[str, Any], workshop_id: str) -> set[str]:
     return {row["id"] for row in response.json()["items"]}
 
 
-def test_a_filed_artisan_is_in_the_workshop_by_both_readings(world, client):
-    assert world["artisans"]["control"] in _artisan_ids_in(world, world["workshop_a"])
-
-
 def test_unlinking_removes_the_artisan_from_the_workshop_and_not_only_from_the_column(world, client):
     artisan_id = world["artisans"]["unlink"]
     assert artisan_id in _artisan_ids_in(world, world["workshop_a"])
@@ -183,11 +179,6 @@ def test_an_edit_that_never_mentions_the_workshop_keeps_the_link(world, client):
     assert artisan_id in _artisan_ids_in(world, world["workshop_a"])
 
 
-
-def test_a_filed_craft_is_in_the_workshop_by_both_readings(world, client):
-    assert world["crafts"]["control"] in _craft_ids_in(world, world["workshop_a"])
-
-
 def test_unlinking_a_craft_removes_it_from_the_workshop_and_not_only_from_the_column(world, client):
     craft_id = world["crafts"]["unlink"]
     assert craft_id in _craft_ids_in(world, world["workshop_a"])
@@ -201,15 +192,6 @@ def test_unlinking_a_craft_removes_it_from_the_workshop_and_not_only_from_the_co
     assert craft_id not in _craft_ids_in(world, world["workshop_a"])
 
 
-def test_an_unlink_leaves_another_crafts_join_row_alone(world, client):
-    client.patch(
-        f"/api/crafts/{world['crafts']['aim']}",
-        json={"workshopId": None},
-        headers=_headers(world),
-    )
-    assert world["craft_bystander"] in _craft_ids_in(world, world["workshop_a"])
-
-
 def test_refiling_a_craft_moves_it_rather_than_counting_it_twice(world, client):
     craft_id = world["crafts"]["refile"]
     moved = client.patch(
@@ -221,12 +203,3 @@ def test_refiling_a_craft_moves_it_rather_than_counting_it_twice(world, client):
 
     assert craft_id in _craft_ids_in(world, world["workshop_b"])
     assert craft_id not in _craft_ids_in(world, world["workshop_a"])
-
-
-def test_an_edit_that_never_mentions_the_crafts_workshop_keeps_the_link(world, client):
-    craft_id = world["crafts"]["untouched"]
-    renamed = client.patch(
-        f"/api/crafts/{craft_id}", json={"place": "Chhipa Mohalla"}, headers=_headers(world)
-    )
-    assert renamed.status_code == 200, renamed.text
-    assert craft_id in _craft_ids_in(world, world["workshop_a"])

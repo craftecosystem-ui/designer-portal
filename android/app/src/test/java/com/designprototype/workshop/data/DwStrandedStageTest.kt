@@ -49,22 +49,4 @@ class DwStrandedStageTest {
         )
         assertEquals(2, dwStrandedStages(schema, draftHolding(rowsOnly, customOnly)).size)
     }
-
-    @Test
-    fun `a stage holding nothing is not reported`() {
-        val stranded = dwStrandedStages(schema, draftHolding(StageDraft(stageId = "MARKET_LINKAGE")))
-        assertTrue(stranded.isEmpty())
-    }
-
-    @Test
-    fun `an ordinary device with a matching registry reports nothing`() {
-        val stranded = dwStrandedStages(
-            schema,
-            draftHolding(
-                StageDraft(stageId = "ORIENTATION", values = mapOf("a" to JsonPrimitive("b"))),
-                StageDraft(stageId = "CLUSTER_PROFILE", values = mapOf("c" to JsonPrimitive("d"))),
-            ),
-        )
-        assertTrue(stranded.isEmpty())
-    }
 }

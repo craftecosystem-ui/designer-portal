@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,7 +53,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -67,6 +65,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.video.VideoFrameDecoder
+import com.designprototype.workshop.data.attempt
 import kotlinx.coroutines.delay
 import com.designprototype.workshop.explorer.ui.ExplorerAudioExpandButton
 import com.designprototype.workshop.explorer.ui.ExplorerAudioExpanded
@@ -192,7 +191,7 @@ private fun RecordingPlayer(uri: Uri, modifier: Modifier, expand: AudioExpand?) 
 
     val player = remember {
         MediaPlayer().apply {
-            val _ = runCatching {
+            val _ = attempt {
                 setDataSource(context, uri)
                 setOnPreparedListener {
                     durationMs = it.duration.coerceAtLeast(0)
@@ -208,17 +207,17 @@ private fun RecordingPlayer(uri: Uri, modifier: Modifier, expand: AudioExpand?) 
         }
     }
     DisposableEffect(Unit) {
-        onDispose { val _ = runCatching { player.release() } }
+        onDispose { val _ = attempt { player.release() } }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         if (playing) {
-            val _ = runCatching { player.pause() }
+            val _ = attempt { player.pause() }
             playing = false
         }
     }
     LaunchedEffect(playing) {
         while (playing) {
-            positionMs = runCatching { player.currentPosition }.getOrDefault(0)
+            positionMs = attempt { player.currentPosition }.getOrDefault(0)
             delay(200)
         }
     }
@@ -255,7 +254,7 @@ private fun RecordingPlayer(uri: Uri, modifier: Modifier, expand: AudioExpand?) 
                 onValueChange = { fraction ->
                     val target = (fraction * durationMs).toInt()
                     positionMs = target
-                    val _ = runCatching { player.seekTo(target) }
+                    val _ = attempt { player.seekTo(target) }
                 },
                 enabled = ready && durationMs > 0,
                 colors = FieldProgressDefaults.sliderColors()
@@ -264,10 +263,10 @@ private fun RecordingPlayer(uri: Uri, modifier: Modifier, expand: AudioExpand?) 
         }
         if (canExpand) {
             ExplorerAudioExpandButton(onClick = {
-                val at = runCatching { player.currentPosition }.getOrDefault(positionMs)
+                val at = attempt { player.currentPosition }.getOrDefault(positionMs)
                 val was = playing
                 if (playing) {
-                    val _ = runCatching { player.pause() }
+                    val _ = attempt { player.pause() }
                     playing = false
                 }
                 positionMs = at
@@ -289,9 +288,9 @@ private fun RecordingPlayer(uri: Uri, modifier: Modifier, expand: AudioExpand?) 
             handoff = null
             val target = back.positionMs.coerceIn(0L, if (durationMs > 0) durationMs.toLong() else Long.MAX_VALUE).toInt()
             positionMs = target
-            val _ = runCatching { player.seekTo(target) }
+            val _ = attempt { player.seekTo(target) }
             if (back.playing && ready) {
-                val _ = runCatching { player.start() }
+                val _ = attempt { player.start() }
                 playing = true
             }
         }
@@ -332,7 +331,7 @@ fun RecordingIndicator(getAmplitude: () -> Int, modifier: Modifier = Modifier, p
         if (paused) return@LaunchedEffect
         val start = System.currentTimeMillis() - elapsedMs
         while (true) {
-            val amp = runCatching { getAmplitude() }.getOrDefault(0)
+            val amp = attempt { getAmplitude() }.getOrDefault(0)
             val norm = (amp.coerceIn(0, 32767).toFloat() / 32767f)
             amplitudes.add(norm)
             if (amplitudes.size > 48) amplitudes.removeAt(0)

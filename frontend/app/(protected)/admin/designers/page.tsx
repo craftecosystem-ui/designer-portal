@@ -39,7 +39,7 @@ import {
   type DesignerRosterEntry
 } from "@/lib/designers";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { canManageDesignerRoster, roleLabel } from "@/lib/permissions";
+import { canManageDesignerRoster } from "@/lib/permissions";
 import {
   isDerivedEmpanelment,
   listDesignerRosterInstitutions,

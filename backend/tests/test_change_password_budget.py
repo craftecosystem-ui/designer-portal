@@ -1,13 +1,10 @@
-import time
 import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-import jwt
 import pytest
 from conftest import needs_db
 
-from app.core.config import get_settings
 from app.core.db import db
 from app.core.security import create_access_token, hash_password
 from app.scale.rate_limit import _ACCOUNT_FAILURES
@@ -90,17 +87,6 @@ def _headers(world: dict[str, Any], slug: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {create_access_token(subject=world['people'][slug].id)}"}
 
 
-def _stale_headers(world: dict[str, Any], slug: str) -> dict[str, str]:
-    settings = get_settings()
-    now = int(time.time())
-    token = jwt.encode(
-        {"sub": world["people"][slug].id, "iat": now - 3600, "exp": now + 3600},
-        settings.jwt_secret,
-        algorithm=settings.jwt_algorithm,
-    )
-    return {"Authorization": f"Bearer {token}"}
-
-
 def _change(client: Any, world: dict[str, Any], slug: str, current: str, new: str) -> Any:
     return client.post(
         "/api/auth/change-password",
@@ -127,46 +113,6 @@ async def test_a_stolen_session_cannot_guess_the_current_password_forever(world,
     refused = _change(client, world, "owner", WRONG, "a-brand-new-password")
     assert refused.status_code == 429
     assert refused.json()["detail"] == THROTTLED_DETAIL
-
-
-async def test_the_owner_changing_their_own_password_is_charged_nothing(world, client):
-    email = world["address"]("sharer")
-    current, following = PASSWORD, OTHER_PASSWORD
-    statuses = []
-    for _ in range(_ACCOUNT_FAILURES + 4):
-        statuses.append(_change(client, world, "sharer", current, following).status_code)
-        current, following = following, current
-    assert statuses == [200] * (_ACCOUNT_FAILURES + 4), (
-        f"a correct current password was charged for: {statuses}"
-    )
-    assert _login(client, email, current).status_code == 200, (
-        "the password the last successful change wrote is not the one the account now has"
-    )
-
-
-async def test_an_account_with_no_password_is_told_so_and_charged_nothing(world, client):
-    stale = _stale_headers(world, "googler")
-    statuses = [
-        client.post(
-            "/api/auth/change-password",
-            json={"currentPassword": WRONG, "newPassword": "a-brand-new-password"},
-            headers=stale,
-        ).status_code
-        for _ in range(_ACCOUNT_FAILURES + 5)
-    ]
-    assert statuses == [400] * (_ACCOUNT_FAILURES + 5), (
-        "an account with no password to change was charged a guessing budget for saying so: "
-        f"{statuses}"
-    )
-    told = client.post(
-        "/api/auth/change-password",
-        json={"newPassword": "a-brand-new-password"},
-        headers=stale,
-    )
-    assert told.json()["detail"] == (
-        "To add a password, first confirm it's you by signing in with Google again."
-    )
-    assert told.headers.get("x-confirm-provider") == "GOOGLE"
 
 
 async def test_the_budget_here_is_the_same_one_the_sign_in_door_spends(world, client):

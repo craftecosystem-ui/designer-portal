@@ -609,8 +609,8 @@ def _read_dates_and_experience(
         raw = get(values, column).strip()
         if not raw:
             continue
-        parsed = _int_text(raw)
-        if parsed is None or not (low <= parsed <= high):
+        whole = _int_text(raw)
+        if whole is None or not (low <= whole <= high):
             problem(
                 row,
                 "warning",
@@ -619,7 +619,7 @@ def _read_dates_and_experience(
                 clip(raw, 20),
             )
             continue
-        setattr(artisan, column, parsed)
+        setattr(artisan, column, whole)
 
 
 def _read_pehchan(artisan: ParsedArtisan, get: Any, values: list[str], problem: Any) -> None:

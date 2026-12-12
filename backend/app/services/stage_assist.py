@@ -579,7 +579,7 @@ async def _sittings(workshop_id: str) -> list[dict[str, Any]]:
         group = by_form.get(form_id) or {}
         latest = (group.get("_max") or {}).get("createdAt")
         extra = sessions.get(form_id) or {}
-        if extra.get("latest") is not None and (latest is None or _latest_day(extra["latest"]) > (_latest_day(latest) or "")):
+        if extra.get("latest") is not None and (latest is None or (_latest_day(extra["latest"]) or "") > (_latest_day(latest) or "")):
             latest = extra["latest"]
         out.append(
             {

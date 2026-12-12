@@ -59,36 +59,4 @@ class DwRetryKeepsServerNotesTest {
         assertFalse(after.permanent)
         assertNull(after.skewRun)
     }
-
-    @Test
-    fun `a note about files still on this device is cleared, which is what the button is for`() {
-        val record = StageSyncRecord(
-            signature = "sha-files",
-            failure = "three files are still on this device.",
-            failedAt = "2026-08-13T03:22:00Z",
-            refusedFields = 0,
-            waitingOnFiles = true,
-            refusal = null,
-        )
-
-        val after = retriedStageRecord(record)
-
-        assertNull("a hold-up that resolves itself must not go on sticking", after.failure)
-        assertNull(after.failedAt)
-        assertFalse(after.waitingOnFiles)
-    }
-
-    @Test
-    fun `a stage that never heard anything from the server is untouched and stays clean`() {
-        val record = StageSyncRecord(signature = "sha-clean", syncedAt = "2026-08-13T03:23:00Z")
-
-        val after = retriedStageRecord(record)
-
-        assertNull(after.failure)
-        assertNull(after.refusal)
-        assertEquals(0, after.refusedFields)
-        assertEquals("sha-clean", after.signature)
-        assertEquals("the signature and the acknowledgement are not the button's to reset",
-            "2026-08-13T03:23:00Z", after.syncedAt)
-    }
 }

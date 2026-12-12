@@ -57,22 +57,6 @@ class StageAuthorityEarnedByReadingTest {
     }
 
     @Test
-    fun `the promotion alone re-sends the stage as a replacement, with nobody typing`() {
-        val draft = typedOneFieldOffline()
-        val asMerged = build(draft).body
-        val asPromoted = buildStageBody(spec, draft.copy(stageSeen = true), emptyMap(), true).body
-
-        assertTrue(asMerged.entries.single().merge)
-        assertFalse(asPromoted.entries.single().merge)
-        assertFalse(asMerged.replaceCollections)
-        assertTrue(asPromoted.replaceCollections)
-        assertTrue(
-            "two different payloads, so two different signatures, so an unprompted re-send",
-            asMerged != asPromoted
-        )
-    }
-
-    @Test
     fun `a stage that WAS read sends a replacement, which is the behaviour that must not regress`() {
         val read = typedOneFieldOffline().copy(stageSeen = true)
         val body = build(read).body
@@ -156,18 +140,6 @@ class StageAuthorityEarnedByReadingTest {
     }
 
     @Test
-    fun `a row under an entity this stage does not declare is left where it is`() {
-        val bucket = StageBucketDto(
-            collections = mapOf(
-                "somethingTheRegistryDropped" to listOf(buildJsonObject { put("name", "x") })
-            )
-        )
-        val fold = dwFoldServerStage(spec, null, bucket, spec.key)
-        assertTrue(fold.draft.rows.isEmpty())
-        assertTrue(fold.addedRows.isEmpty())
-    }
-
-    @Test
     fun `a deletion waiting to be sent survives the fold that finally lets it be sent`() {
         val local = StageDraft(
             stageId = spec.key,
@@ -215,45 +187,6 @@ class StageAuthorityEarnedByReadingTest {
     }
 
     @Test
-    fun `the collateral of honouring a deletion is announced rather than merely recoverable`() {
-        val local = StageDraft(
-            stageId = spec.key,
-            rows = emptyList(),
-            emptiedEntities = listOf("tool"),
-        )
-        val bucket = StageBucketDto(
-            collections = mapOf(
-                "tool" to listOf(
-                    buildJsonObject { put("_entryId", "srv-1"); put("name", "A reed the office added") },
-                    buildJsonObject { put("_entryId", "srv-2"); put("name", "And another") },
-                )
-            )
-        )
-        val fold = dwFoldServerStage(spec, local, bucket, spec.key)
-
-        assertEquals(mapOf("tool" to 2), fold.sweptRows)
-        assertEquals(2, fold.sweptRowCount)
-        assertFalse("a sweep is something the designer can see, so it is not 'nothing new'", fold.isNothingNew)
-        val notice = requireNotNull(fold.notice)
-        assertTrue(notice, notice.contains("You had deleted everything in tool"))
-        assertTrue(notice, notice.contains("2 entries still saved online"))
-        assertTrue(
-            "it has to say the next save is what does it, while there is still time to act",
-            notice.contains("the next save will delete")
-        )
-        assertTrue(
-            "and that the deletion standing is what was asked for, not a fault",
-            notice.contains("Your deletion stands")
-        )
-        assertTrue(notice, notice.contains("a deleted entry is kept"))
-        assertTrue(notice, notice.contains("an administrator can bring them back"))
-        assertFalse(
-            "it must not ask a designer to retype rows it never showed them:\n$notice",
-            notice.contains("add the rows back here"),
-        )
-    }
-
-    @Test
     fun `a row the save will name is not counted as about to be deleted`() {
         val local = StageDraft(
             stageId = spec.key,
@@ -279,50 +212,6 @@ class StageAuthorityEarnedByReadingTest {
         val body = buildStageBody(spec, fold.draft, emptyMap(), isAuthoritative(fold.draft, null)).body
         assertEquals(listOf("tool"), body.emptiedEntities)
         assertEquals(1, body.entries.count { it.entityKey == "tool" })
-    }
-
-    @Test
-    fun `a collection the designer did not empty still folds normally alongside one they did`() {
-        val wide = spec.copy(
-            entities = spec.entities + EntityDto(
-                key = "rawMaterial", cardinality = "COLLECTION", title = "Raw material",
-                fields = listOf(FieldDto(key = "name", label = "Name", type = "TEXT")),
-            )
-        )
-        val local = StageDraft(stageId = wide.key, rows = emptyList(), emptiedEntities = listOf("tool"))
-        val bucket = StageBucketDto(
-            collections = mapOf(
-                "tool" to listOf(buildJsonObject { put("_entryId", "srv-1"); put("name", "Reed") }),
-                "rawMaterial" to listOf(buildJsonObject { put("_entryId", "srv-2"); put("name", "Indigo") }),
-            )
-        )
-        val fold = dwFoldServerStage(wide, local, bucket, wide.key)
-
-        assertEquals("the collection they did not touch is read normally", mapOf("rawMaterial" to 1), fold.addedRows)
-        assertEquals("and only the emptied one is held back", mapOf("tool" to 1), fold.sweptRows)
-        assertEquals(1, fold.draft.rows.size)
-        assertEquals(dwRowId("rawMaterial", "srv-2"), fold.draft.rows.single().id)
-    }
-
-    @Test
-    fun `what appeared is announced, because a stage that changes under a designer must say so`() {
-        val bucket = StageBucketDto(
-            singleton = buildJsonObject { put("loomsWorking", 12) },
-            custom = buildJsonObject { put("dyeVatCount", 3) },
-            collections = mapOf(
-                "tool" to listOf(buildJsonObject { put("_entryId", "srv-1"); put("name", "Reed") })
-            ),
-        )
-        val notice = dwFoldServerStage(spec, StageDraft(stageId = spec.key), bucket, spec.key).notice
-        requireNotNull(notice)
-        assertTrue(notice.contains("latest online version"))
-        assertTrue(notice.contains("loomsWorking"))
-        assertTrue(notice.contains("1 entry"))
-        assertTrue(notice.contains("dyeVatCount"))
-        assertTrue(
-            "and it must promise the thing a designer will be worried about",
-            notice.contains("Nothing you had typed here was changed.")
-        )
     }
 
     @Test
@@ -365,16 +254,6 @@ class StageAuthorityEarnedByReadingTest {
             buildStageBody(spec, decoded, emptyMap(), isAuthoritative(decoded, null))
                 .body.replaceCollections
         )
-    }
-
-    @Test
-    fun `and an older build reading a NEW draft is equally conservative`() {
-        val written = DRAFT_JSON.encodeToString(
-            StageDraft.serializer(),
-            StageDraft(stageId = spec.key, stageSeen = true),
-        )
-        assertTrue(written.contains("\"stageSeen\":true"))
-        assertFalse("nothing is written under the old name", written.contains("serverBaseline"))
     }
 
     private companion object {

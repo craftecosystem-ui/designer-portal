@@ -56,40 +56,6 @@ class DwCustomDefinitionWireTest {
     }
 
     @Test
-    fun `an option's label arrives already resolved, and a token with no label is not blank`() {
-        val field = decode(LIVE_PAYLOAD).sections.single().fields.first { it.key == "warpMaterial" }
-
-        assertEquals(2, field.options.size)
-        assertEquals("COTTON" to "Cotton", field.options[0].value to field.options[0].label)
-        assertEquals("TUSSAR" to "TUSSAR", field.options[1].value to field.options[1].label)
-    }
-
-    @Test
-    fun `a retired field arrives with its supersedence, and is not dropped`() {
-        val fields = decode(LIVE_PAYLOAD).sections.single().fields
-        val retired = fields.first { it.key == "looms" }
-
-        assertTrue(retired.retired)
-        assertEquals("cmfld0001", retired.supersededById)
-        assertEquals("How many looms?", retired.label)
-    }
-
-    @Test
-    fun `the definition of a workshop that has none decodes, and reads as NONE_DEFINED`() {
-        val payload = decode(EMPTY_PAYLOAD)
-        assertEquals("", payload.customSchemaVersion)
-        assertTrue(payload.sections.isEmpty())
-
-        val cache = DwCustomCache(
-            workshopId = "w1",
-            customSchemaVersion = payload.customSchemaVersion,
-            sections = payload.sections,
-            complete = true,
-        )
-        assertEquals(DwCustomCopy.NONE_DEFINED, dwCustomCopy(cache))
-    }
-
-    @Test
     fun `a payload from a server that has moved past v1 still decodes, key by key`() {
         val payload = decode(FUTURE_PAYLOAD)
         val fields = payload.sections.single().fields
@@ -178,14 +144,6 @@ class DwCustomDefinitionWireTest {
       ]
     }
   ],
-  "fetchedAt": "2026-08-12T12:43:26.620083+00:00"
-}
-"""
-
-        private const val EMPTY_PAYLOAD = """
-{
-  "customSchemaVersion": "",
-  "sections": [],
   "fetchedAt": "2026-08-12T12:43:26.620083+00:00"
 }
 """

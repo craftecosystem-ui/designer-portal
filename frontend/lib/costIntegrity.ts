@@ -29,10 +29,6 @@ function money(value: unknown): number | null {
   return asNumber(value);
 }
 
-function linesAdd(count: number, noun: string): string {
-  return count === 1 ? `${count} ${noun} line adds` : `${count} ${noun} lines add`;
-}
-
 function rupees(value: number): string {
   if (Number.isNaN(value)) return "₹nan";
   if (!Number.isFinite(value)) return value > 0 ? "₹inf" : "₹-inf";

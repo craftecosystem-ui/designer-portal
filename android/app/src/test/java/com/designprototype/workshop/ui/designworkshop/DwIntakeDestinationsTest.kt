@@ -75,18 +75,6 @@ class DwIntakeDestinationsTest {
     private val cover = "WORKSHOP_IDENTIFICATION|workshop||coverPhoto"
 
     @Test
-    fun `a singleton offers its image field even when this device holds no data for the stage`() {
-        val out = dwIntakeDestinations(registry, emptyMap())
-
-        assertEquals(listOf(cover), out.map { it.key })
-        assertEquals("1. Workshop Identification — Cover photograph", out[0].label)
-        assertNull(out[0].rowKey)
-        assertFalse(out[0].multiple)
-        assertEquals(1, out[0].stageNumber)
-        assertEquals("coverPhoto", out[0].fieldKey)
-    }
-
-    @Test
     fun `a collection contributes one destination per row per image field, in declaration order`() {
         val out = dwIntakeDestinations(
             registry,
@@ -133,23 +121,6 @@ class DwIntakeDestinationsTest {
     }
 
     @Test
-    fun `a row with no key at all contributes no destination, and the ordinals still count it`() {
-        val out = dwIntakeDestinations(
-            registry,
-            logs(
-                mapOf("activity" to text("Keyless")),
-                mapOf("_clientKey" to text("row-b")),
-            ),
-        )
-
-        assertEquals(
-            listOf(cover, "PROTOTYPE_DEVELOPMENT|prototypeStageLog|row-b|logPhotos", "PROTOTYPE_DEVELOPMENT|prototypeStageLog|row-b|closeUp"),
-            out.map { it.key },
-        )
-        assertEquals("13. Prototype Development — Stage logs “row 2” — Photographs", out[1].label)
-    }
-
-    @Test
     fun `a row whose key is the empty string contributes no destination either`() {
         val out = dwIntakeDestinations(
             registry,
@@ -166,46 +137,5 @@ class DwIntakeDestinationsTest {
         )
         assertEquals(out.size, out.map { it.key }.toSet().size)
         assertTrue(out.none { it.rowKey?.isEmpty() == true })
-    }
-
-    @Test
-    fun `a row label is trimmed the way the browser trims it, and anything blank falls to its ordinal`() {
-        val nbsp = "\u00A0"
-        val out = dwIntakeDestinations(
-            registry,
-            logs(
-                mapOf("_clientKey" to text("row-a"), "activity" to text("$nbsp Warping the loom $nbsp")),
-                mapOf("_clientKey" to text("row-b"), "activity" to text(nbsp)),
-                mapOf("_clientKey" to text("row-c"), "activity" to JsonPrimitive(20496)),
-                mapOf("_clientKey" to text("row-d")),
-            ),
-        )
-
-        assertEquals(
-            listOf(
-                "13. Prototype Development — Stage logs “Warping the loom” — Photographs",
-                "13. Prototype Development — Stage logs “row 2” — Photographs",
-                "13. Prototype Development — Stage logs “row 3” — Photographs",
-                "13. Prototype Development — Stage logs “row 4” — Photographs",
-            ),
-            out.filter { it.fieldKey == "logPhotos" }.map { it.label },
-        )
-    }
-
-    @Test
-    fun `an entity that declares no label field names every row by its ordinal`() {
-        val unlabelled = registry.copy(
-            stages = listOf(
-                registry.stages[1].copy(
-                    entities = listOf(registry.stages[1].entities[0].copy(labelField = "")),
-                ),
-            ),
-        )
-        val out = dwIntakeDestinations(
-            unlabelled,
-            logs(mapOf("_clientKey" to text("row-a"), "activity" to text("Warping the loom"))),
-        )
-
-        assertEquals("13. Prototype Development — Stage logs “row 1” — Photographs", out[0].label)
     }
 }

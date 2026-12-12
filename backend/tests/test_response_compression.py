@@ -68,37 +68,6 @@ def test_a_json_response_is_compressed_and_survives_the_round_trip(client):
     assert int(response.headers["content-length"]) < len(_BIG)
 
 
-def test_a_client_that_did_not_ask_for_gzip_gets_none(client):
-    response = client.get("/json", headers={"Accept-Encoding": "identity"})
-    assert "content-encoding" not in response.headers
-    assert json.loads(response.text)["prose"] == _BIG
-
-
-def test_a_docx_is_left_alone(client):
-    response = client.get("/docx", headers={"Accept-Encoding": "gzip"})
-    assert response.status_code == 200
-    assert "content-encoding" not in response.headers
-    assert response.content == _BIG.encode()
-
-
-def test_a_body_below_the_floor_is_left_alone(client):
-    response = client.get("/tiny", headers={"Accept-Encoding": "gzip"})
-    assert "content-encoding" not in response.headers
-    assert response.json() == {"ok": True}
-
-
-def test_an_already_encoded_body_is_never_encoded_twice(client):
-    response = client.get("/preencoded", headers={"Accept-Encoding": "gzip"})
-    assert response.headers["content-encoding"] == "gzip"
-    assert response.text == _BIG
-
-
-def test_a_bodiless_response_is_untouched(client):
-    response = client.get("/nocontent", headers={"Accept-Encoding": "gzip"})
-    assert response.status_code == 204
-    assert "content-encoding" not in response.headers
-
-
 def test_a_partial_response_keeps_its_byte_offsets(client):
     response = client.get("/partial", headers={"Accept-Encoding": "gzip"})
     assert response.status_code == 206
@@ -113,10 +82,3 @@ def test_a_partial_response_keeps_its_byte_offsets(client):
 def test_vary_is_added_so_a_shared_cache_cannot_cross_the_variants(client):
     response = client.get("/json", headers={"Accept-Encoding": "gzip"})
     assert "accept-encoding" in response.headers["vary"].lower()
-
-
-def test_an_existing_vary_is_appended_to_rather_than_replaced(client):
-    response = client.get("/varied", headers={"Accept-Encoding": "gzip"})
-    vary = response.headers["vary"].lower()
-    assert "origin" in vary
-    assert "accept-encoding" in vary

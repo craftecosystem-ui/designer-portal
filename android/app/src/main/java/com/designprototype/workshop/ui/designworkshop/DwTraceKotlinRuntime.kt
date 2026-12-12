@@ -1,6 +1,7 @@
 package com.designprototype.workshop.ui.designworkshop
 
 import android.content.Context
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.dwProbeDevice
 import com.offlinetracer.export.ExportFormat
 import com.offlinetracer.export.ExportOptions
@@ -479,7 +480,7 @@ private class DwTraceKotlinInput(
 
 fun dwTraceKotlinRuntime(context: Context): DwTraceRuntime {
     val app = context.applicationContext
-    val totalRam = runCatching { dwProbeDevice(app).totalRamBytes }.getOrNull()
+    val totalRam = attempt { dwProbeDevice(app).totalRamBytes }.getOrNull()
     val (maxEdge, fdogMaxEdge) = dwTraceCeilings(totalRam)
     return DwTraceKotlinRuntime(
         availability = DwTraceAvailability(

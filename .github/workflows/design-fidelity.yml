@@ -219,7 +219,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "27"
-          cache: gradle
+          cache: ${{ runner.environment == 'github-hosted' && 'gradle' || '' }}
 
       - name: Make the Gradle wrapper executable
         run: chmod +x gradlew
@@ -435,7 +435,7 @@ jobs:
         with:
           python-version: "3.15"
           check-latest: true
-          cache: pip
+          cache: ${{ runner.environment == 'github-hosted' && 'pip' || '' }}
           cache-dependency-path: |
             backend/requirements.lock
             backend/pyproject.toml
@@ -555,10 +555,17 @@ jobs:
         with:
           python-version: "3.15"
           check-latest: true
-          cache: pip
+          cache: ${{ runner.environment == 'github-hosted' && 'pip' || '' }}
           cache-dependency-path: |
             backend/requirements.lock
             backend/pyproject.toml
+
+      - name: Create this job's Python environment
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/api-venv"
+          echo "$RUNNER_TEMP/api-venv/bin" >> "$GITHUB_PATH"
+          echo "VIRTUAL_ENV=$RUNNER_TEMP/api-venv" >> "$GITHUB_ENV"
 
       - name: Start the API, a bucket and the seeded interview form
         run: bash scripts/ci/interview_stack.sh "$INTERVIEW_SEED"
@@ -571,7 +578,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "27"
-          cache: gradle
+          cache: ${{ runner.environment == 'github-hosted' && 'gradle' || '' }}
 
       - name: Fetch the vendored sherpa-onnx AAR
         working-directory: android

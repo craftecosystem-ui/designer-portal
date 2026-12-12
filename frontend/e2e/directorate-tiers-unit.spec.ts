@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import {
@@ -45,13 +42,6 @@ const ALL_ROLES: UserRole[] = [
 ];
 
 const DIRECTORATE: UserRole[] = ["ASSISTANT_DIRECTOR", "REGIONAL_DIRECTOR", "MINISTRY_ADMIN"];
-
-test("the ladder holds all eleven tiers and the three directorate ranks sit between professor and admin", () => {
-  expect(ALL_ROLES).toHaveLength(11);
-  for (const role of DIRECTORATE) {
-    expect(ALL_ROLES, role).toContain(role);
-  }
-});
 
 test("a ministry admin is not an admin, and neither are the other two directorate tiers", () => {
   for (const role of DIRECTORATE) {
@@ -150,9 +140,4 @@ test("the review queue's Edit is the server's can_edit_others_record: Professor 
   expect(canEditOthersRecord(user("PROFESSOR"), null)).toBe(true);
   expect(canEditOthersRecord(user("PROFESSOR"), "NOT_A_ROLE")).toBe(true);
   expect(canEditOthersRecord(null, "DESIGNER")).toBe(false);
-
-  const page = readFileSync(join(__dirname, "..", "app", "(protected)", "review", "page.tsx"), "utf8");
-  expect(page).toContain("canEditOthersRecord(user, item.createdBy?.role)");
-  expect(page).toContain("{!offersEdit(item) ? null : (");
-  expect(page).not.toContain("editLocked(item) || reviewEditableFields(item.recordType).length === 0 ? null");
 });

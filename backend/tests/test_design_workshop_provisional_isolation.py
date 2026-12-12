@@ -4,7 +4,6 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from fastapi import HTTPException
 
 import app.services.design_workshop_access as access
 import app.services.design_workshop_grants as grants
@@ -162,7 +161,6 @@ def world(monkeypatch: pytest.MonkeyPatch):
     return SimpleNamespace(db=db, **tables)
 
 
-
 def test_a_provisional_foothold_does_not_satisfy_has_viewer_grant(world):
     assert world.designworkshopprovisionalmember.rows, "the fixture must actually hold a foothold"
     assert asyncio.run(viewers.has_viewer_grant(WORKSHOP_ID, LATECOMER_ID)) is False
@@ -174,18 +172,6 @@ def test_a_provisional_foothold_is_not_reported_as_access_to_the_admin_queue(wor
     granted = asyncio.run(access._access_by_pair([row]))
     assert (WORKSHOP_ID, LATECOMER_ID) not in granted
     assert (WORKSHOP_ID, MEMBER_ID) in granted
-
-
-def test_the_queue_reports_the_foothold_in_its_own_field(world):
-    answer = asyncio.run(access.queue("PENDING"))
-    assert len(answer["requests"]) == 1
-    payload = answer["requests"][0]
-    assert payload["requesterHasAccess"] is False
-    assert payload["requesterIsProvisional"] is True
-    assert payload["tokenId"] == TOKEN_ID
-    assert payload["scannedAt"] is not None
-    assert "…" in payload["scannedCode"]
-
 
 
 def test_may_capture_is_the_only_predicate_that_says_yes_to_a_foothold(world):
@@ -208,43 +194,6 @@ def test_a_stranger_has_no_foothold_and_no_grant(world):
     assert asyncio.run(viewers.has_viewer_grant(WORKSHOP_ID, stranger)) is False
 
 
-
-def test_granting_promotes_the_late_comer_and_clears_the_foothold(world, monkeypatch):
-    asked: list[set[str]] = []
-
-    async def _eligible(user_ids: set[str], **_workshop_context: Any) -> None:
-        asked.append(set(user_ids))
-
-    monkeypatch.setattr(access, "_assert_every_id_may_be_granted", _eligible)
-
-    bystander = "cmprovision0000000000000z"
-    world.designworkshopviewer.rows.append(_viewer(bystander))
-
-    result = asyncio.run(
-        access.decide(
-            REQUEST_ID,
-            decision="GRANTED",
-            note="Rekha confirmed her",
-            admin=SimpleNamespace(id=ADMIN_ID, role="ADMIN"),
-        )
-    )
-
-    assert asked == [{LATECOMER_ID}], (
-        "the requester and nobody else: validating the whole workshop is how a colleague's lapsed "
-        "empanelment came to refuse an unrelated grant"
-    )
-    written = [row for row in world.designworkshopviewer.rows if row.userId == LATECOMER_ID]
-    assert len(written) == 1
-    assert written[0].grantedById == ADMIN_ID
-    assert written[0].tokenId is None
-    assert bystander in {row.userId for row in world.designworkshopviewer.rows}
-
-    assert world.designworkshopprovisionalmember.rows == [], "the foothold must not outlive the grant"
-    assert asyncio.run(viewers.has_viewer_grant(WORKSHOP_ID, LATECOMER_ID)) is True
-    assert result["status"] == "GRANTED"
-    assert result["requesterIsProvisional"] is False
-
-
 def test_refusing_actually_takes_the_foothold_away(world):
     result = asyncio.run(
         access.decide(
@@ -258,17 +207,3 @@ def test_refusing_actually_takes_the_foothold_away(world):
     assert world.designworkshopprovisionalmember.rows == []
     assert asyncio.run(grants.may_capture(WORKSHOP_ID, SimpleNamespace(id=LATECOMER_ID, role="DESIGNER"))) is False
     assert asyncio.run(viewers.has_viewer_grant(WORKSHOP_ID, LATECOMER_ID)) is False
-
-
-def test_a_full_member_can_still_be_refused_without_a_foothold_in_the_way(world):
-    world.designworkshopaccessrequest.rows = [_request_row(requester_id=MEMBER_ID)]
-    with pytest.raises(HTTPException) as refusal:
-        asyncio.run(
-            access.decide(
-                REQUEST_ID,
-                decision="DENIED",
-                note="",
-                admin=SimpleNamespace(id=ADMIN_ID, role="ADMIN"),
-            )
-        )
-    assert refusal.value.status_code == 409

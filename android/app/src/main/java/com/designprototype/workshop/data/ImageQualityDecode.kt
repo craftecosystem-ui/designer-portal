@@ -21,7 +21,7 @@ object DwImageDecode {
     const val DISPLAY_EDGE_PX = 2400
 
     fun decodeForDisplay(path: String, maxEdgePx: Int = DISPLAY_EDGE_PX): DwDisplayImage? =
-        runCatching { decodeForDisplayOrNull(path, maxEdgePx) }.getOrNull()
+        attempt { decodeForDisplayOrNull(path, maxEdgePx) }.getOrNull()
 
     private fun decodeForDisplayOrNull(path: String, maxEdgePx: Int): DwDisplayImage? {
         if (maxEdgePx < 1) return null
@@ -53,8 +53,8 @@ object DwImageDecode {
     }
 
     private fun exifTransform(path: String): Pair<Int, Boolean> {
-        val exif = runCatching { ExifInterface(path) }.getOrNull() ?: return 0 to false
-        val orientation = runCatching {
+        val exif = attempt { ExifInterface(path) }.getOrNull() ?: return 0 to false
+        val orientation = attempt {
             exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
         }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
         val rotation = when (orientation) {
@@ -75,14 +75,14 @@ object DwImageDecode {
         val matrix = Matrix()
         if (rotation != 0) matrix.postRotate(rotation.toFloat())
         if (mirrored) matrix.postScale(-1f, 1f)
-        val rotated = runCatching {
+        val rotated = attempt {
             Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
         }.getOrNull() ?: return source
         if (rotated !== source) source.recycle()
         return rotated
     }
 
-    fun measure(path: String): ImageMeasurement? = runCatching { measureOrNull(path) }.getOrNull()
+    fun measure(path: String): ImageMeasurement? = attempt { measureOrNull(path) }.getOrNull()
 
     private fun measureOrNull(path: String): ImageMeasurement? {
         val startedAt = System.nanoTime()
@@ -131,7 +131,7 @@ object DwImageDecode {
     class DwScreenedImage(val measurement: ImageMeasurement, val sha256: String?)
 
     fun screen(resolver: ContentResolver, uri: Uri): DwScreenedImage? =
-        runCatching { screenOrNull(resolver, uri) }.getOrNull()
+        attempt { screenOrNull(resolver, uri) }.getOrNull()
 
     private fun screenOrNull(resolver: ContentResolver, uri: Uri): DwScreenedImage? {
         val startedAt = System.nanoTime()
@@ -142,7 +142,7 @@ object DwImageDecode {
         val height = bounds.outHeight
         if (width < 1 || height < 1) return null
 
-        val sha256 = runCatching { digestOf(resolver, uri) }.getOrNull()
+        val sha256 = attempt { digestOf(resolver, uri) }.getOrNull()
 
         val longEdge = max(width, height)
         var sample = 1
@@ -185,7 +185,7 @@ object DwImageDecode {
     }
 
     private fun openOrNull(resolver: ContentResolver, uri: Uri): InputStream? =
-        runCatching { resolver.openInputStream(uri) }.getOrNull()
+        attempt { resolver.openInputStream(uri) }.getOrNull()
 
     private fun digestOf(resolver: ContentResolver, uri: Uri): String? {
         val stream = openOrNull(resolver, uri) ?: return null

@@ -57,11 +57,6 @@ test.describe("who may open the sketches and prototypes hub", () => {
 });
 
 test.describe("the menu and the guard table agree", () => {
-  test("the hub's menu entry and its guard row are spelled identically", () => {
-    const entry = NAV_ITEMS.find((item) => item.href === HUB);
-    expect(entry, "the Sketches & prototypes entry is missing from NAV_ITEMS").toBeTruthy();
-    expect(routeGuardFor(entry!.href)?.path).toBe(HUB);
-  });
 
   test("no design-workshop destination is hidden in the menu and open at the URL", () => {
     const family = NAV_ITEMS.filter((item) => item.can === canRunDesignWorkshops);

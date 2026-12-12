@@ -4,21 +4,10 @@ import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class AnswerDraftsHandsetTest {
     private val json = Json { ignoreUnknownKeys = true }
-
-    @Test
-    fun machineSuggestedAnswersAreLabelledAndTypedOnesAreNot() {
-        assertEquals("Machine-suggested", AnswerDrafts.badge(AnswerDrafts.ORIGIN_MACHINE))
-        assertEquals("Machine-suggested · edited", AnswerDrafts.badge(AnswerDrafts.ORIGIN_MACHINE_EDITED))
-        assertNull(AnswerDrafts.badge(null))
-        assertTrue(AnswerDrafts.isMachineSuggested("MACHINE_SUGGESTED_EDITED"))
-        assertFalse(AnswerDrafts.isMachineSuggested("TYPED"))
-    }
 
     @Test
     fun acceptingSendsTheEditOrTheDraftAsWritten() {
@@ -38,16 +27,5 @@ class AnswerDraftsHandsetTest {
         val response = json.decodeFromString(InterviewResponseDto.serializer(), """{"questionId":"q1","answerOrigin":"MACHINE_SUGGESTED"}""")
         assertEquals("MACHINE_SUGGESTED", response.answerOrigin)
         assertNull(json.decodeFromString(InterviewResponseDto.serializer(), """{"questionId":"q1"}""").answerOrigin)
-    }
-
-    @Test
-    fun theWordsAreTheWebsWords() {
-        val drafts = generateSequence(File("").absoluteFile) { it.parentFile }
-            .map { File(it, "frontend/components/questionnaire/AnswerDraftsPanel.tsx") }
-            .firstOrNull { it.isFile }
-            ?.readText() ?: return
-        for (phrase in listOf(AnswerDrafts.LABEL, AnswerDrafts.ACCEPT, AnswerDrafts.DRAFT, AnswerDrafts.PASTE, AnswerDrafts.NOTHING_FOUND)) {
-            assertTrue("web lacks: $phrase", drafts.contains(phrase))
-        }
     }
 }

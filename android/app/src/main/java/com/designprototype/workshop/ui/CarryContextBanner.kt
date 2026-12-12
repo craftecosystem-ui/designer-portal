@@ -27,7 +27,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.data.CarryContext
 import com.designprototype.workshop.data.CarryContextStore
 import com.designprototype.workshop.data.CarryNode
@@ -50,7 +49,7 @@ fun CarryContextBanner(
     val implied = remember(context, origin) { CarryContextStore.describeCarryImplied(context, origin) }
     val originLabel = origin?.label ?: "record"
     val provenance = when (source) {
-        CarryOfferSource.HANDOFF -> "From the $originLabel you just saved."
+        CarryOfferSource.HANDOFF -> "Carried from the $originLabel you just saved."
         CarryOfferSource.RESUMED -> "From the $originLabel you documented ${CarryContextStore.describeCarryAge(savedAt)}."
     }
 
@@ -94,7 +93,7 @@ fun CarryContextBanner(
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Text(label.uppercase(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                    Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                     Text(value, style = MaterialTheme.typography.bodySmall, color = Body)
                                 }
                             }

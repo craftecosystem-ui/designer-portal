@@ -749,10 +749,6 @@ def assert_owner_or_admin(record: Any, user: Any, owner_field: str = "createdByI
         )
 
 
-def assert_admin_or_owner(record: Any, user: Any, owner_field: str = "createdById") -> None:
-    assert_owner_or_admin(record, user, owner_field)
-
-
 def assert_can_delete(user: Any) -> None:
     if not is_content_admin(user):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=CONTENT_DELETE_REFUSAL)

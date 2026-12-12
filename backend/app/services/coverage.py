@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, overload
 
 from app.questionnaire.live import live_media_where
 from app.scale.replica import read_via_replica
@@ -71,6 +71,14 @@ IST = timezone(timedelta(hours=5, minutes=30))
 
 UnitKey = tuple[int, int]
 
+
+
+@overload
+def fy_of(value: datetime) -> int: ...
+
+
+@overload
+def fy_of(value: None) -> None: ...
 
 
 def fy_of(value: datetime | None) -> int | None:

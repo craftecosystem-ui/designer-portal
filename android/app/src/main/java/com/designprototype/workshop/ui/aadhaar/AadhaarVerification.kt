@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.aadhaar
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.ActionRow
 import android.content.Context
 import android.net.Uri
@@ -156,7 +157,7 @@ fun AadhaarStatusChip(status: String?) {
 }
 
 private fun readBytes(context: Context, uri: Uri, limit: Int = 4 * 1024 * 1024): ByteArray? =
-    runCatching {
+    attempt {
         context.contentResolver.openInputStream(uri)?.use { stream ->
             val out = java.io.ByteArrayOutputStream()
             val buffer = ByteArray(16 * 1024)
@@ -197,7 +198,7 @@ fun AadhaarVerifyCard(
     var issued by remember { mutableStateOf<AadhaarOtpIssuedDto?>(null) }
 
     LaunchedEffect(subject) {
-        summary = runCatching { client.read(subject) }.getOrNull()
+        summary = attempt { client.read(subject) }.getOrNull()
     }
 
     fun reset(next: Step = Step.STATUS) {
@@ -218,7 +219,7 @@ fun AadhaarVerifyCard(
             busy = true
             error = null
             notice = null
-            runCatching { action() }
+            attempt { action() }
                 .onSuccess { result ->
                     summary = result
                     reset()
@@ -308,7 +309,7 @@ fun AadhaarVerifyCard(
                         onClick = {
                             scope.launch {
                                 busy = true
-                                runCatching { client.withdraw(subject) }
+                                attempt { client.withdraw(subject) }
                                     .onSuccess { summary = it; notice = "The Aadhaar verification was removed." }
                                     .onFailure { error = it.apiRefusal("It could not be removed. Try again.").message }
                                 busy = false
@@ -483,7 +484,7 @@ fun AadhaarVerifyCard(
                             scope.launch {
                                 busy = true
                                 error = null
-                                runCatching { client.requestOtp(subject, uid) }
+                                attempt { client.requestOtp(subject, uid) }
                                     .onSuccess { issued = it }
                                     .onFailure { error = it.apiRefusal("The code could not be sent. Try again.").message }
                                 busy = false
@@ -571,7 +572,7 @@ fun AadhaarUserBadge(account: UserDto, viewer: UserDto?) {
         val client = remember { AadhaarClient.create(context) }
         fun decide(accept: Boolean) {
             scope.launch {
-                runCatching { client.decideUser(account.id, accept) }
+                attempt { client.decideUser(account.id, accept) }
                     .onSuccess { status = it.status; reviewing = false }
                     .onFailure { error = it.apiRefusal("The decision could not be saved. Try again.").message }
             }

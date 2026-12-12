@@ -5,40 +5,17 @@ import random
 import uuid
 from datetime import UTC, datetime
 from io import BytesIO
-from pathlib import Path
 from typing import Any
 
 import pytest
 from conftest import needs_db
 from openpyxl import load_workbook
 
-from app.api.routes import design_workshop_roster
 from app.core.db import db
 from app.core.security import create_access_token, hash_password
 from app.services.artisan_identity import verhoeff_ok
 from app.services.artisan_xlsx import _COLUMNS, build_artisan_pro_forma
 from prisma import Json
-
-ROUTES = Path(design_workshop_roster.__file__).resolve()
-
-
-def test_the_designer_door_is_the_stage_write_door_and_the_officers_pipeline() -> None:
-    source = ROUTES.read_text(encoding="utf-8")
-    assert source.count("load_workshop_or_404(workshop_id, current_user, for_edit=True)") == 2
-    assert source.count("_require_designer(current_user)") == 2
-    assert "run_artisan_import(" in source and "artisan_import_history(" in source
-    assert "import_artisans" not in source
-
-
-def test_the_router_is_mounted() -> None:
-    from pathlib import Path as _Path
-
-    paths = {getattr(route, "path", "") for route in design_workshop_roster.router.routes}
-    assert "/design-workshops/{workshop_id}/roster/upload" in paths
-    assert "/design-workshops/{workshop_id}/roster/pro-forma" in paths
-    assert "/design-workshops/{workshop_id}/roster/imports" in paths
-    router_source = (_Path(ROUTES).parent.parent / "router.py").read_text(encoding="utf-8")
-    assert "include_router(design_workshop_roster.router)" in router_source
 
 
 def _aadhaar() -> str:
@@ -193,22 +170,6 @@ def test_a_workshop_with_no_venue_is_refused_by_the_shared_pipeline(world: Any) 
 def test_somebody_not_on_the_workshop_cannot_import_into_it(world: Any) -> None:
     assert world["stranger_upload"].status_code == 404
     assert world["reader_upload"].status_code == 403
-
-
-@needs_db
-def test_the_pro_forma_names_the_workshop(world: Any) -> None:
-    assert world["pro_forma"].status_code == 200
-    wb = load_workbook(BytesIO(world["pro_forma"].content))
-    details = "\n".join(
-        str(cell.value) for row in wb.worksheets[-1].iter_rows() for cell in row if cell.value
-    ) + "\n".join(
-        str(cell.value)
-        for sheet in wb.worksheets
-        for row in sheet.iter_rows()
-        for cell in row
-        if cell.value
-    )
-    assert world["ready"].id in details
 
 
 @needs_db

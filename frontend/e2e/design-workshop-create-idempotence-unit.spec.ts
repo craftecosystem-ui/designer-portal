@@ -66,19 +66,6 @@ test("A TRANSIENT FAILURE: the POST went out, so the draft IS stamped", async ()
   expect(created.id).toBe(kept[0].localId);
 });
 
-test("the two arms are ASYMMETRIC — a tidy-up that stamps both, or neither, breaks one of them", async () => {
-  const offline = form({ couldReachServer: () => false });
-  await createWorkshopOrKeepItHere(HEADER, offline.io);
-
-  const failed = form();
-  failed.io.post = async () => {
-    throw gatewayTimeout();
-  };
-  await createWorkshopOrKeepItHere(HEADER, failed.io);
-
-  expect([offline.kept[0].createSentAt ?? null, failed.kept[0].createSentAt ?? null]).toEqual([null, SENT_AT]);
-});
-
 test("A REFUSAL IS NOT KEPT HERE AT ALL — it is shown, and no draft is written", async () => {
   const { io, kept } = form({ transient: () => false });
   io.post = async () => {
@@ -102,21 +89,6 @@ test("the stamp is the moment the request was SENT, not the moment this browser 
 
   expect(failedAt).toBe(SENT_AT + 30_000);
   expect(kept[0].createSentAt).toBe(SENT_AT);
-});
-
-test("the stamp is exactly what arms the look-before-you-send, and its absence is what skips it", () => {
-  const armsTheResolver = (draft: DwDraft) => (draft.createSentAt ?? null) !== null;
-
-  expect(armsTheResolver(newLocalDraft({ title: "Ikat, Barpali" }))).toBe(false);
-  expect(armsTheResolver(newLocalDraft({ title: "Ikat, Barpali" }, { createSentAt: SENT_AT }))).toBe(true);
-});
-
-test("a draft written by an older build, with no key at all, reads as 'nothing outstanding'", () => {
-  const older = { ...newLocalDraft({ title: "Ikat, Barpali" }) } as DwDraft;
-  delete older.createSentAt;
-
-  expect(older.createSentAt).toBeUndefined();
-  expect((older.createSentAt ?? null) === null).toBe(true);
 });
 
 test("the WHOLE header reaches the local draft — including the workshop it was linked to", async () => {

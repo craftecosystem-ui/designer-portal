@@ -24,7 +24,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.workshopDisplayTitle
 import com.designprototype.workshop.data.WorkshopRepository
 import com.designprototype.workshop.data.WorkshopDetailDto
@@ -71,7 +71,7 @@ class WorkshopScopeState internal constructor(
     val summary: String get() = workshopScopeSummary(selected, workshops)
 
     internal suspend fun load(onError: (String) -> Unit) {
-        runCatching { repository.workshopsByOccurrence() }
+        attempt { repository.workshopsByOccurrence() }
             .onSuccess { list ->
                 workshops = list
                 if (defaultToMostRecent && !touched && list.isNotEmpty()) {

@@ -159,10 +159,10 @@ no key is skipped wherever it sits.
 
 | Surface | Files | Cases | Runner |
 |---|---|---|---|
-| Backend unit (`backend/tests/`) | 495 | 7621 `def test_` | `python -m pytest -rf --durations=15` from `backend/` |
-| Web end-to-end (`frontend/e2e/`) | 388 | 4055 `test(` | Playwright, `frontend/playwright.config.ts` |
-| Android unit (`android/app/src/test/`) | 472 | 4696 `@Test` | `./gradlew :app:testDebugUnitTest` from `android/` |
-| Android instrumented (`android/app/src/androidTest/`) | 73 | 367 `@Test` | needs a device; on demand only (`.github/workflows/android-emulator.yml`), never a gate |
+| Backend unit (`backend/tests/`) | 452 | 2732 `def test_` | `python -m pytest -rf --durations=15` from `backend/` |
+| Web end-to-end (`frontend/e2e/`) | 249 | 992 `test(` | Playwright, `frontend/playwright.config.ts` |
+| Android unit (`android/app/src/test/`) | 345 | 1230 `@Test` | `./gradlew :app:testDebugUnitTest` from `android/` |
+| Android instrumented (`android/app/src/androidTest/`) | 29 | 89 `@Test` | needs a device; on demand only (`.github/workflows/android-emulator.yml`), never a gate |
 
 The backend case count is `def test_` occurrences; pytest reports a larger number because
 parametrised cases expand.
@@ -171,7 +171,7 @@ neither gates a merge.** `Backend tests` — the job that runs the whole pytest 
 typecheck, lint and unit specs`, which runs `npm run test:unit`, are two of the three names in the
 `GATING_JOBS` list that `deploy-backend.yml` and `deploy-frontend.yml` each poll for at the SHA
 being shipped, and neither workflow hands over to its `deploy` job until all three have concluded
-green. The web one is only **half** a gate because `test:unit` is every `*-unit.spec.ts` bar two
+green. The web one is only **half** a gate because `test:unit` is every `*-unit.spec.ts` bar one
 excluded by name for wanting a dev server: the specs that drive a real screen are gated by nothing.
 Merging is a separate question with a separate answer — required status checks live in branch
 protection, which no file in a checkout can prove — so a red Checks still merges to `main`. See
@@ -187,11 +187,11 @@ and this one asserted an absence it had never looked for.
 
 | Area | Tracked files | Tracked lines | Tree files | Tree lines |
 |---|---|---|---|---|
-| `backend/app` | 503 | 167,676 | 503 | 167,676 |
-| `frontend/app` | 140 | 37,089 | 140 | 37,089 |
-| `frontend/components` | 526 | 116,623 | 526 | 116,623 |
-| `frontend/lib` | 308 | 71,941 | 308 | 71,941 |
-| `android/app/src/main/java` | 554 | 186,288 | 554 | 186,288 |
+| `backend/app` | 505 | 167,867 | 505 | 167,867 |
+| `frontend/app` | 140 | 37,116 | 140 | 37,116 |
+| `frontend/components` | 525 | 116,529 | 525 | 116,529 |
+| `frontend/lib` | 310 | 71,905 | 310 | 71,905 |
+| `android/app/src/main/java` | 556 | 186,358 | 556 | 186,358 |
 
 Two columns because the two numbers get quoted interchangeably and disagree by however much work is
 uncommitted. **Tracked** is `git ls-files`, which is the figure to use in a write-up — it is
