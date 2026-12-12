@@ -34,12 +34,13 @@ After every fix commit, the following were checked:
 | Commit | Kind | What |
 |---|---|---|
 | 6aa48856 | Bug, one line | `GET /api/artisan-duplicates/{pair_id}` raised `AttributeError` (a 500) for every `CROSS_PORTAL` pair while cross-portal identity was on. See finding H1. It has a regression test and a `failing_first.json` entry that proves the test fails on the base. |
-| ddfb0f29 | Dead code | 41 functions, methods, classes and constants with no reference in either portal are deleted, together with the imports only they used. The list is below. |
+| ddfb0f29 | Dead code | 41 functions, methods, classes and constants with no reference in either portal are deleted, together with the imports only they used. |
+| b07889a6 | Dead code, reverted in part | `questionnaire_transcription.requeue_held` and `HELD_STATUSES` are restored. `enqueue` does hold recordings for consent, and `requeue_held` is the release path that finding M7 needs. That leaves 39 deletions, listed below. |
 | b2ce1652 | Duplication | `ai_features/settings.py` and `services/identity_ocr.py` each carried an AST-identical `.env` reader (`_env_file_candidates`, `_read_env_file`, `_merged_environment`). Both now call `app/core/env_file.py`. |
 | 98a48e8e | Duplication | Indian digit grouping existed three times: `report_builder._group_indian`, `report_chart._group_indian`, and inline in `ministry_pack_sheets.indian_number`. All three now use `text_format.group_indian_digits`. The inline version was checked equal on about 28,600 inputs. |
 | 91d68140 | Test | `core/env_file` gets a test whose expected values are written by hand. |
 
-The 41 deleted symbols:
+The 39 deleted symbols:
 
 | Module | Deleted |
 |---|---|
@@ -60,7 +61,6 @@ The 41 deleted symbols:
 | `services/media_naming.py` | `clip_words`, `hyphenate`, `display_stem`, `MARK_CATEGORIES` |
 | `services/naming.py` | `session_filename` |
 | `services/questionnaire_consent.py` | `record_recording_consent` |
-| `services/questionnaire_transcription.py` | `requeue_held`, `HELD_STATUSES`. Nothing in this portal writes `AWAITING_CONSENT` or `REFUSED_CONSENT`. |
 | `services/record_fields.py` | `record_table` |
 | `services/records.py` | `relation_filter` |
 | `services/standard_values.py` | `gender_labels`, `material_family_codes` |
@@ -201,6 +201,14 @@ Splitting these is refactoring work for its own lane.
   - `services/workshop_inference.py:229` reads every workshop.
   - `services/sanction_orders.py:1125` reads every sanction order.
   - `services/weekly_digest.py:133` reads every inspector.
+
+**M7. Open: a recording held for consent is never released.**
+
+- **The hold:** `services/questionnaire_transcription.enqueue` (:66) sets `transcriptStatus` to `AWAITING_CONSENT` or `REFUSED_CONSENT` when the consent gate does not allow sending.
+- **The missing release:** nothing in this portal calls `requeue_held` (:104), which re-queues those recordings. The artisan consent route `POST /api/artisans/{artisan_id}/consent` (`routes/artisans.py:698`) records the consent and stops. No worker sweeps the held statuses either.
+- **Documentation-portal by contrast:** it calls `requeue_held` from `questionnaire_v2.artisan_consent_post` (:551) and from both routes in `recording_consent.py` (:58, :89).
+- **Effect:** a recording held before consent was given stays held after it is given, until someone transcribes it by hand.
+- **Why it is open:** calling `requeue_held` from the route is a behaviour change, so it is report-only here.
 
 ### Low
 
@@ -385,6 +393,6 @@ Before this branch, no test opened a cross-portal duplicate pair (H1).
   - `data_browser.py` and the data explorer, owned by the performance lane
   - the trace engine
   - workflows
-- **Behaviour changes and security-document edits:** M1, M2, M3 and L3.
+- **Behaviour changes and security-document edits:** M1, M2, M3, M7 and L3.
 - **Refactors too large for a quality pass:** M4 and M5.
 - **REPO_FACTS.md:** it is stale after this branch adds `docs/quality/backend.md`, `app/core/env_file.py` and two test files. The coordinator regenerates it.
