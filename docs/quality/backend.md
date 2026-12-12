@@ -116,15 +116,12 @@ Severity:
 
 ### Medium
 
-**M1. Open: cost guards fail open on a database error.**
+**M1. Fixed on `fix/backend-rules`: cost guards failed open on a database error.**
 
-- **Where:** `services/dictation_cap.py:144` (`reserve`). A failed upsert or `update_many` is logged and returns `None`, and the dictation then goes ahead uncounted.
-- **Same pattern:**
-  - `ai_verb_cap.spend` (:131)
-  - `transcript_store.record_spend` (:264), where the spend ledger row is dropped
-  - `dictation_cap.refund` (:181)
-- **This is deliberate:** the warning `reserve` logs says the dictation "is not counted against their allowance". `docs/AUDIT-2026-08-30.md` reviewed the cap's race handling, not this fallback.
-- **Why it matters:** the engineering rules require guards to fail closed. Whether a flaky database should block dictation is an owner decision.
+- **Where it was:** `services/dictation_cap.py` (`reserve`) logged a failed upsert or `update_many` and returned `None`, and the dictation went ahead uncounted. `ai_verb_cap.spend` swallowed its failure the same way, after the layer was already written. A failed allowance read was an unhandled 500.
+- **Fix:** both allowances fail closed (`docs/INVARIANTS.md` 15). A read or write that fails raises `CapUnavailable`; `api/cost_cap_http.py` answers it as a 429 with `retryAfterSeconds` and `Retry-After`, the shape the rate limiter already sends, so the web shows the sentence and Android treats it as a short wait rather than a spent allowance or an unconfigured service. Dictation reserves before the provider call. An AI verb opens its count row before the provider call and records the run before the layer is written. A requested summary job is held while its requester's allowance cannot be read.
+- **Left as is, each in the safe direction:** a failed `dictation_cap.refund` over-counts by one; a refused verb run whose count cannot be written keeps its own refusal; a summary job that already ran does not fail over a lost count, because a retry would pay the provider again.
+- **Out of scope:** `transcript_store.record_spend` (:264) is the monthly spend ledger written after a transcription has run, not one of the two allowances, and is unchanged. Making it raise would re-run paid work on retry.
 
 **M2. Open: the Aadhaar masking path is dead, but the permission documents describe it as live.**
 
@@ -202,6 +199,8 @@ Splitting these is refactoring work for its own lane.
   - `services/sanction_orders.py:1125` reads every sanction order.
   - `services/weekly_digest.py:133` reads every inspector.
 
+- **Checked on `fix/backend-rules` against documentation-portal's two:** this portal has no merge-candidate list. Its feedback list was already paged on the server (200 rows by default, `X-Total-Count` and `X-Truncated`), but the web and Android lists read only the first page; both now say "Showing N of M." and offer Show more until the last row, and `X-Total-Count` is exposed to the browser.
+
 **M6. Fixed on `fix/backend-findings`: a recording held for consent was never released.**
 
 - **The hold:** `services/questionnaire_transcription.enqueue` (:66) sets `transcriptStatus` to `AWAITING_CONSENT` or `REFUSED_CONSENT` when the consent gate does not allow sending.
@@ -210,7 +209,7 @@ Splitting these is refactoring work for its own lane.
 - **Effect:** a recording held before consent was given stays held after it is given, until someone transcribes it by hand.
 - **Per-recording consent has no writer either:** `questionnaire_consent.verdict_details` (:89) and `dictation_consent` (:518) read recording-level consent, but nothing writes it for transcription. The one writer, `questionnaire_consent.record_recording_consent`, had no caller and was deleted in ddfb0f29. A fix that adds per-recording consent can restore it from that commit's parent.
 - **Fix:** when `POST /api/artisans/{artisan_id}/consent` records a grant, it now calls `questionnaire_transcription.requeue_held` for that artisan, as documentation-portal's consent route does. `enqueue` checks the consent gate again, so a recording that some other refusal still holds stays held. `tests/test_artisan_consent_requeues_held.py` fails without the call.
-- **Still open:** a recording held because its design workshop has not consented is not released when the workshop consents. `requeue_held` selects by artisan or by recording, not by workshop.
+- **Fixed on `fix/backend-rules`:** a recording held because its design workshop had not consented is now released when the workshop consents. `requeue_held` also selects by design workshop, through the recording's interview, which is the link the consent gate reads. `POST /api/design-workshops/{workshop_id}/dictation-consent` calls it on a grant, and also re-queues the workshop's own audio (stage-attached or tagged) that the workshop's refusal had failed or cancelled with `gate_refusal(REFUSED, MEDIA)`, through `workshop_transcripts.requeue_consent_refused`. Both paths re-run the consent check, so a recording another refusal holds stays held. `tests/test_workshop_consent_requeues_held.py` fails without the calls.
 
 ### Low
 
@@ -404,11 +403,10 @@ Before this branch, no test opened a cross-portal duplicate pair (H1).
   - `transcript_pipeline.py` (:567): pinned.
 - **Fixed** in 7e8e76aa. The rest need a decision about the type, for example the `post` callable's signature.
 
-**L15. Open: comment reads have no documented rule.**
+**L15. Fixed on `fix/backend-rules`: comment reads had no documented rule.**
 
-- **Where:** `routes/data_access.py:350` (`GET /api/data-access/comments`). It depends only on `get_current_user` and returns every comment on a `recordType`/`recordId`, with authors.
-- **The asymmetry:** writing a comment (`add_comment`, :367) requires the COMMENT tier. `docs/PERMISSIONS.md:799` states rules for adding, editing and deleting comments, but none for reading them.
-- **Status: needs validation.** Under the security-audit bar this is not a confirmed finding. The intended read rule is unwritten, and record ids are opaque, so a reader must already know the id. The owner should state the rule; enforcing visibility would be a behaviour change.
+- **The rule now:** `GET /api/data-access/comments` takes exactly the record's own read rule, recorded in `docs/PERMISSIONS.md` beside the delete table. Every signed-in account reads the eight record types comments attach to, so their comments stay open to every signed-in account.
+- **The one gap closed:** an interview's own read refuses a deleted interview, while its comments still listed. `list_comments` now reads an interview through the same loader (`records.require_live_record`). `tests/test_comment_reads_follow_the_record.py` fails without it.
 
 **L16. Open: routes that no client calls.**
 
