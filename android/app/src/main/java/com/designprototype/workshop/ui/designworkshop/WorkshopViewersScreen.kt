@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.ActionRow
 import com.designprototype.workshop.ui.destructiveAction
 import androidx.compose.foundation.background
@@ -41,7 +42,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.data.DwEligibleViewerDto
 import com.designprototype.workshop.data.DwEligibleViewers
 import com.designprototype.workshop.data.DwViewerAttempt
@@ -126,7 +126,7 @@ fun WorkshopViewersScreen(
         }
         onServer = true
 
-        val detail = runCatching { repository.designWorkshop(remoteId) }
+        val detail = attempt { repository.designWorkshop(remoteId) }
         detail.onSuccess {
             title = it.title
             creatorId = it.createdById.orEmpty()
@@ -137,7 +137,7 @@ fun WorkshopViewersScreen(
         }
 
         val term = dwViewerSearchTerm(query)
-        runCatching { repository.eligibleDesignWorkshopViewers(term) }
+        attempt { repository.eligibleDesignWorkshopViewers(term) }
             .onSuccess { answered ->
                 offer = answered
                 seenEligible = answered.users.associateBy { it.id }
@@ -158,7 +158,7 @@ fun WorkshopViewersScreen(
                 return@LaunchedEffect
             }
 
-        runCatching { repository.designWorkshopViewers(remoteId) }
+        attempt { repository.designWorkshopViewers(remoteId) }
             .onSuccess { served ->
                 rows = served
                 selection = DwViewerSelection.adopt(served, creatorId.orEmpty())
@@ -175,7 +175,7 @@ fun WorkshopViewersScreen(
         if (rows == null || term == offer.search) return@LaunchedEffect
         if (term != null) delay(SEARCH_DEBOUNCE_MS)
         searching = true
-        val answered = runCatching { repository.eligibleDesignWorkshopViewers(term) }
+        val answered = attempt { repository.eligibleDesignWorkshopViewers(term) }
         searching = false
         answered
             .onSuccess { served ->
@@ -204,7 +204,7 @@ fun WorkshopViewersScreen(
                 saving = false
                 return@launch
             }
-            runCatching { repository.setDesignWorkshopViewers(remoteId, selection.payload()) }
+            attempt { repository.setDesignWorkshopViewers(remoteId, selection.payload()) }
                 .onSuccess { served ->
                     rows = served
                     selection = DwViewerSelection.adopt(served, creatorId.orEmpty())

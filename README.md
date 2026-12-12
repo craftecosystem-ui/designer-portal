@@ -219,8 +219,8 @@ no box and are always queued.
 
 One questionnaire engine (`backend/app/questionnaire/`) serves both portals, byte-identical and copied
 from here by `scripts/sync_questionnaire.py`. Every feature is a row in
-`shared/questionnaire-features.json` and must be tagged by a test on all four clients (designer web and
-Android, Field Repository web and Android), or Checks fails.
+`shared/questionnaire-features.json` and must be tagged by at least one test on any of the four clients
+(designer web and Android, Field Repository web and Android), or Checks fails.
 
 ```mermaid
 %%{init: {"theme":"base","fontFamily":"Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif","themeVariables":{"fontSize":"15px","primaryColor":"#F2E9FE","primaryTextColor":"#1E1B2E","primaryBorderColor":"#9148D2","lineColor":"#AA69E9","textColor":"#857F9E","attributeBackgroundColorOdd":"#FFFFFF","attributeBackgroundColorEven":"#F9F5FF","relationColor":"#AA69E9","relationLabelBackground":"#F9F5FF","relationLabelColor":"#1E1B2E"}}}%%

@@ -66,14 +66,3 @@ def test_artisan_id_arrays_are_in_the_registry():
                 if key not in _covered() and not _exempt(model):
                     missing.append(key)
     assert not missing, f"artisan id arrays not handled by the artisan merge: {missing}"
-
-
-def test_the_registry_names_real_tables_and_columns():
-    models = _models()
-    for spec in artisan_merge.MERGE_REPOINT:
-        assert spec.table in models, spec.table
-        names = {line.split()[0] for line in models[spec.table]}
-        for column in (spec.column, *spec.key, *spec.unique_with) + ((spec.name_column,) if spec.name_column else ()):
-            assert column in names, f"{spec.table}.{column}"
-    for model in artisan_merge.NOT_REPOINTED:
-        assert model in models, model

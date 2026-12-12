@@ -1,6 +1,7 @@
 package com.designprototype.workshop.ui.designworkshop
 
 import android.graphics.Bitmap
+import com.designprototype.workshop.data.attempt
 import com.offlinetracer.pipeline.Resources
 import android.graphics.BitmapFactory
 import android.media.ExifInterface
@@ -99,12 +100,12 @@ internal fun dwTracePlateResult(
 
 internal fun dwTraceStoredSize(path: String): Pair<Int, Int> {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    val _ = runCatching { BitmapFactory.decodeFile(path, bounds) }
+    val _ = attempt { BitmapFactory.decodeFile(path, bounds) }
     return bounds.outWidth.coerceAtLeast(0) to bounds.outHeight.coerceAtLeast(0)
 }
 
 internal suspend fun dwTraceDecodeForTrace(path: String): Bitmap = withContext(Dispatchers.IO) {
-    if (path.isBlank() || !runCatching { File(path).isFile }.getOrDefault(false)) {
+    if (path.isBlank() || !attempt { File(path).isFile }.getOrDefault(false)) {
         throw DwTraceHostFailure(DwTraceFailureKind.IMAGE_UNREADABLE, "no file at that path")
     }
     if (dwTraceRotationTagged(path)) {
@@ -133,11 +134,11 @@ internal suspend fun dwTraceDecodeForTrace(path: String): Bitmap = withContext(D
         inSampleSize = sample
         inPreferredConfig = Bitmap.Config.ARGB_8888
     }
-    val decoded = runCatching { BitmapFactory.decodeFile(path, options) }.getOrNull()
+    val decoded = attempt { BitmapFactory.decodeFile(path, options) }.getOrNull()
         ?: throw DwTraceHostFailure(DwTraceFailureKind.IMAGE_UNREADABLE, "the decoder refused it")
 
     if (decoded.width == targetWidth && decoded.height == targetHeight) return@withContext decoded
-    val scaled = runCatching {
+    val scaled = attempt {
         Bitmap.createScaledBitmap(decoded, targetWidth, targetHeight, true)
     }.getOrNull()
     if (scaled == null || scaled === decoded) {
@@ -148,8 +149,8 @@ internal suspend fun dwTraceDecodeForTrace(path: String): Bitmap = withContext(D
 }
 
 private fun dwTraceRotationTagged(path: String): Boolean {
-    val exif = runCatching { ExifInterface(path) }.getOrNull() ?: return false
-    val orientation = runCatching {
+    val exif = attempt { ExifInterface(path) }.getOrNull() ?: return false
+    val orientation = attempt {
         exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
     }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
     return orientation != ExifInterface.ORIENTATION_NORMAL &&

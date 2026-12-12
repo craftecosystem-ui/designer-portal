@@ -131,8 +131,8 @@ object NotificationInboxRules {
 
 fun notificationInstant(value: String?): Instant? {
     val text = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-    return runCatching { OffsetDateTime.parse(text).toInstant() }.getOrNull()
-        ?: runCatching { Instant.parse(text) }.getOrNull()
+    return attempt { OffsetDateTime.parse(text).toInstant() }.getOrNull()
+        ?: attempt { Instant.parse(text) }.getOrNull()
 }
 
 fun notificationWorkshopId(link: String?): String? {
@@ -155,7 +155,7 @@ object NotificationStore {
     fun load(context: Context, userId: String): NotificationInbox {
         val target = file(context, userId)
         if (!target.exists()) return NotificationInbox(userId = userId)
-        return runCatching { json.decodeFromString(NotificationInbox.serializer(), target.readText()) }
+        return attempt { json.decodeFromString(NotificationInbox.serializer(), target.readText()) }
             .getOrNull()
             ?.takeIf { it.userId == userId }
             ?: NotificationInbox(userId = userId)
@@ -184,7 +184,7 @@ object NotificationStore {
         }
 
     fun forget(context: Context, userId: String) {
-        val _ = runCatching { file(context, userId).delete() }
+        val _ = attempt { file(context, userId).delete() }
     }
 }
 
@@ -220,12 +220,12 @@ object NotificationSync {
             NotificationState.publish(before)
             val body = NotificationInboxRules.replayBody(before)
             if (body != null) {
-                val sent = if (body.ids.isEmpty()) Result.success(Unit) else runCatching { api.markRead(body) }
+                val sent = if (body.ids.isEmpty()) Result.success(Unit) else attempt { api.markRead(body) }
                 if (sent.isSuccess || NotificationInboxRules.replayRefusedForGood((sent.exceptionOrNull() as? HttpException)?.code())) {
                     NotificationStore.update(app, userId) { NotificationInboxRules.replayed(it, body, before.pendingReadAll) }
                 }
             }
-            val page = runCatching { api.list(NotificationInboxRules.KEEP) }.getOrNull() ?: return null
+            val page = attempt { api.list(NotificationInboxRules.KEEP) }.getOrNull() ?: return null
             var alerts: List<AppNotificationDto> = emptyList()
             val stored = NotificationStore.update(app, userId) { current ->
                 val merged = NotificationInboxRules.merge(current, page, Instant.now().toString())
@@ -297,7 +297,7 @@ object LocalAlerts {
     @android.annotation.SuppressLint("MissingPermission")
     fun post(context: Context, alerts: List<AppNotificationDto>) {
         if (alerts.isEmpty() || !permitted(context)) return
-        val _ = runCatching {
+        val _ = attempt {
             ensureChannel(context)
             val manager = NotificationManagerCompat.from(context)
             val tap = openIntent(context)
@@ -314,7 +314,7 @@ object LocalAlerts {
                         .setContentText(alerts.first().title)
                         .build()
                 )
-                return@runCatching
+                return@attempt
             }
             alerts.forEach { alert ->
                 manager.notify(
@@ -329,7 +329,7 @@ object LocalAlerts {
     }
 
     fun cancelAll(context: Context) {
-        val _ = runCatching {
+        val _ = attempt {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
             manager.activeNotifications
                 .filter { it.notification.channelId == CHANNEL_ID }

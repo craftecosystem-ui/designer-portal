@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.ActionRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -74,7 +75,7 @@ internal fun DwMediaAiVerbsRow(
         val workshop = surface.serverWorkshopId?.takeIf { it.isNotBlank() }
         val repository = surface.repository
         if (MEDIA_VERB_SUBTITLES in verbs && repository != null && workshop != null) {
-            subtitled = runCatching {
+            subtitled = attempt {
                 repository.designWorkshopAiLayers(workshop, kind = "SUBTITLES")
                     .items
                     .filter { it.deletedAt == null }
@@ -104,7 +105,7 @@ internal fun DwMediaAiVerbsRow(
         }
         running = verb
         scope.launch {
-            runCatching {
+            attempt {
                 if (verb == MEDIA_VERB_SUBTITLES) {
                     repository.designWorkshopSubtitleMedia(context, workshop, mediaId)
                 } else {

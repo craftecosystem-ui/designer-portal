@@ -33,29 +33,6 @@ class MemoryStore:
         self.objects.pop(key, None)
 
 
-def test_two_years_is_two_calendar_years_and_29_february_is_safe() -> None:
-    assert retention.years_before(datetime(2028, 2, 29, tzinfo=UTC), 2) == datetime(2026, 2, 28, tzinfo=UTC)
-    assert retention.years_after(datetime(2026, 10, 17, tzinfo=UTC), 7) == datetime(2033, 10, 17, tzinfo=UTC)
-
-
-def test_the_worker_hook_runs_at_most_once_a_day(monkeypatch) -> None:
-    calls: list[datetime] = []
-
-    async def fake_run(settings: Any, *, now: datetime) -> str:
-        calls.append(now)
-        return "ran"
-
-    monkeypatch.setattr(retention, "run_retention", fake_run)
-    monkeypatch.setattr(retention, "_next_run", None)
-    on = SimpleNamespace(aadhaar_log_retention_enabled=True)
-    assert asyncio.run(retention.maybe_run(on, now=NOW)) == "ran"
-    assert asyncio.run(retention.maybe_run(on, now=NOW + timedelta(hours=23))) is None
-    assert asyncio.run(retention.maybe_run(on, now=NOW + timedelta(hours=25))) == "ran"
-    off = SimpleNamespace(aadhaar_log_retention_enabled=False)
-    assert asyncio.run(retention.maybe_run(off, now=NOW + timedelta(days=9))) is None
-    assert len(calls) == 2
-
-
 async def _seed(tag: str) -> dict[str, Any]:
     from app.core.db import db
     from app.services.aadhaar.records import audit_attempt

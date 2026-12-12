@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Description
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.FieldCircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -118,7 +119,7 @@ private fun looksLikeImage(name: String?, mimeType: String?): Boolean {
 }
 
 private suspend fun renderFirstPage(file: File, widthPx: Int): DocState = withContext(Dispatchers.IO) {
-    runCatching {
+    attempt {
         ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
             PdfRenderer(descriptor).use { renderer ->
                 if (renderer.pageCount < 1) {
@@ -180,9 +181,9 @@ internal fun dwTrimDocPreviewCache(keep: File) {
 
 private suspend fun cacheRemote(context: Context, mediaId: String, url: String): File? =
     withContext(Dispatchers.IO) {
-        runCatching {
+        attempt {
             val target = docPreviewDir(context).resolve(dwDocCacheName(mediaId))
-            if (target.exists() && target.length() > 0L) return@runCatching target
+            if (target.exists() && target.length() > 0L) return@attempt target
             val partial = File(target.parentFile, "${target.name}.${UUID.randomUUID()}$DW_DOC_PART_SUFFIX")
             try {
                 URL(url).openStream().use { input ->
@@ -328,7 +329,7 @@ internal fun DwDocumentPreview(
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
-                        runCatching { context.startActivity(intent) }
+                        attempt { context.startActivity(intent) }
                             .onSuccess { openFailed = false }
                             .onFailure { openFailed = true }
                     }) {

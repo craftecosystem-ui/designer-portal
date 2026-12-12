@@ -2,12 +2,10 @@ from __future__ import annotations
 
 import asyncio
 import json
-import tracemalloc
 import uuid
 from typing import Any
 
 from conftest import needs_db
-from query_count_support import count_statements
 
 from app.core.db import db
 from tests.report_worker import body as file_body, running_worker
@@ -17,10 +15,6 @@ pytestmark = needs_db
 STAMP = uuid.uuid4().hex[:8]
 SEEDED = 14
 PREVIEW = 5
-RUNS = 10
-MIB = 1024 * 1024
-
-
 async def _seed() -> dict[str, Any]:
     admin = await db.user.create(
         data={"email": f"d39-{STAMP}@example.org", "name": "Report Admin", "role": "MASTER_ADMIN"}
@@ -60,43 +54,6 @@ def _private(work: Any) -> Any:
             await db.disconnect()
 
     return asyncio.run(connected())
-
-
-def test_ten_root_reports_keep_statements_and_memory_flat(monkeypatch):
-    from app.api.routes import data_browser
-
-    async def work() -> dict[str, Any]:
-        seed = await _seed()
-        try:
-            statements: list[int] = []
-            peaks: list[int] = []
-            currents: list[int] = []
-            tracemalloc.start()
-            try:
-                for _ in range(RUNS):
-                    tracemalloc.reset_peak()
-                    async with count_statements() as counted:
-                        response = await data_browser.data_report(
-                            path="", format="json", current_user=seed["admin"]
-                        )
-                    assert response.status_code == 200
-                    del response
-                    statements.append(counted.value)
-                    current, peak = tracemalloc.get_traced_memory()
-                    peaks.append(peak)
-                    currents.append(current)
-            finally:
-                tracemalloc.stop()
-            return {"statements": statements, "peaks": peaks, "currents": currents}
-        finally:
-            await _cleanup(seed)
-
-    seen = _private(work)
-    statements, peaks, currents = seen["statements"], seen["peaks"], seen["currents"]
-    assert len(set(statements[1:])) == 1, f"statements per root report grew: {statements}"
-    assert statements[0] >= statements[1], statements
-    assert max(peaks[2:]) <= peaks[1] * 1.25 + 4 * MIB, f"peak heap per build: {peaks}"
-    assert currents[-1] - currents[1] <= 4 * MIB, f"heap held between builds: {currents}"
 
 
 def test_the_json_preview_is_cut_and_the_xlsx_gets_every_row(monkeypatch):

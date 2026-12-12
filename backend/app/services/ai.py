@@ -43,7 +43,7 @@ from app.services.user_ai_keys import AiCredential
 from app.transcription import audio as transcription_audio, service as transcription_service
 from app.transcription.chain import ChainHooks, ChainState, run_chain
 from app.transcription.contract import DISABLED_BY_DEFAULT, ApiKey, AudioInput, SttOptions
-from app.transcription.format import diarized_markdown, speaker_count, speaker_turns
+from app.transcription.format import diarized_markdown
 from app.transcription.providers import (
     ADAPTERS,
     deepgram as deepgram_adapter,
@@ -189,15 +189,6 @@ def craft_keyterms() -> tuple[str, ...]:
 
 def _deepgram_keyterms() -> list[str]:
     return deepgram_adapter.keyterms_within_budget(craft_keyterms())
-
-
-
-def _speaker_turns(fragments: list[tuple[Any, str]]) -> list[tuple[Any, str]]:
-    return speaker_turns(fragments)
-
-
-def _speaker_count(turns: list[tuple[Any, str]]) -> int:
-    return speaker_count(turns)
 
 
 def _diarized_markdown(turns: list[tuple[Any, str]]) -> str | None:
@@ -418,10 +409,6 @@ def _elevenlabs_model(settings: Settings | None) -> str:
     )
 
 
-def _elevenlabs_fields(settings: Settings | None, *, conservative: bool) -> list[tuple[str, str]]:
-    return ADAPTERS["elevenlabs"].fields(_stt_options(settings), conservative=conservative)
-
-
 def _elevenlabs_text(payload: dict[str, Any]) -> tuple[str, int]:
     return elevenlabs_adapter.parse_text(payload)
 
@@ -444,10 +431,6 @@ def _post_elevenlabs_transcription(
 
 def _deepgram_params(settings: Settings | None, *, conservative: bool) -> dict[str, Any]:
     return ADAPTERS["deepgram"].params(_stt_options(settings), conservative=conservative)
-
-
-def _deepgram_text(payload: dict[str, Any]) -> tuple[str, int]:
-    return deepgram_adapter.parse_text(payload)
 
 
 def _post_deepgram_transcription(
@@ -611,26 +594,6 @@ _PROVIDER_CALLS = {
 
 _AUTH_STATUSES = {401, 403}
 _DEFER_STATUSES = {429, 503}
-
-
-def _rate_limited_result(provider: str, response: Any, code: int) -> dict[str, Any]:
-    retry_after = None
-    if response is not None:
-        try:
-            header = response.headers.get("Retry-After")
-            retry_after = float(header) if header else None
-        except (TypeError, ValueError):
-            retry_after = None
-    name = _PROVIDER_NAMES.get(provider, provider)
-    return {
-        "available": True,
-        "status": "RATE_LIMITED",
-        "text": None,
-        "formattedTranscript": None,
-        "retryAfter": retry_after,
-        "provider": provider,
-        "message": f"{name} is busy just now; will retry automatically.",
-    }
 
 
 def _transcribe_sync(
@@ -838,21 +801,6 @@ def _refine_prompts(text: str, translate_to_english: bool) -> tuple[str, str]:
     return system, user
 
 
-def _refine_sync(text: str, translate_to_english: bool, settings: Settings) -> dict[str, Any]:
-    system, user = _refine_prompts(text, translate_to_english)
-    refined = _post_openai_chat(
-        [{"role": "system", "content": system}, {"role": "user", "content": user}],
-        settings,
-    )
-    return {
-        "available": True,
-        "status": "COMPLETED" if refined else "EMPTY",
-        "refined": refined,
-        "model": settings.openai_chat_model,
-        "translated": translate_to_english,
-    }
-
-
 def _refine_keyed_sync(
     text: str, translate_to_english: bool, credential: AiCredential, settings: Settings
 ) -> dict[str, Any]:
@@ -1033,23 +981,6 @@ def _chat_verb_dispatch(
         "text": text or None,
         "provider": provider,
         "model": model,
-    }
-
-
-def _chat_verb_sync(
-    system: str, user: str, settings: Settings, *, temperature: float
-) -> dict[str, Any]:
-    text = _post_openai_chat(
-        [{"role": "system", "content": system}, {"role": "user", "content": user}],
-        settings,
-        temperature=temperature,
-    )
-    return {
-        "available": True,
-        "status": "COMPLETED" if text else "EMPTY",
-        "text": text,
-        "provider": "openai",
-        "model": settings.openai_chat_model,
     }
 
 

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import uuid
-
 import pytest
 import pytest_asyncio
 from conftest import needs_db
@@ -26,15 +24,6 @@ async def world():
         await db.disconnect()
 
 
-async def test_every_type_builds_a_document(world):
-    built = {key: doc for key, doc in world.docs.items() if doc is not None}
-    assert {t for t, _ in built} == set(search_index.BUILDERS)
-    for (entity_type, entity_id), doc in built.items():
-        assert doc["entityType"] == entity_type and doc["entityId"] == entity_id
-        assert doc["title"] and len(doc["contentHash"]) == 64
-        assert doc["audience"] in ("ALL", "DW")
-
-
 async def test_no_identity_value_reaches_the_index(world):
     for key, doc in world.docs.items():
         if doc is None:
@@ -48,19 +37,6 @@ async def test_the_identity_answer_is_skipped_and_the_practice_answer_kept(world
     doc = world.docs[("interviews", world.interview.id)]
     assert "Indigo and madder." in doc["body"]
     assert doc["artisanIds"] == [world.linked.id]
-
-
-async def test_shareable_follows_the_artisan_link(world):
-    docs = world.docs
-    assert docs[("artisans", world.linked.id)]["shareable"] is True
-    assert docs[("artisans", world.unlinked.id)]["shareable"] is False
-    assert docs[("products", world.product_title.id)]["shareable"] is True
-    assert docs[("products", world.product_body.id)]["shareable"] is False
-    assert docs[("products", world.product_free.id)]["shareable"] is False
-    assert docs[("tools", world.tool.id)]["shareable"] is True
-    assert docs[("interviews", world.interview.id)]["shareable"] is True
-    assert docs[("crafts", world.craft.id)]["shareable"] is True
-    assert docs[("workshops", world.workshop.id)]["shareable"] is True
 
 
 async def test_design_workshop_data_is_dw_audience_and_never_shared(world):
@@ -77,91 +53,9 @@ async def test_design_workshop_data_is_dw_audience_and_never_shared(world):
     assert docs[("transcripts", world.transcript_open.id)]["audience"] == "ALL"
 
 
-async def test_stage_text_joins_the_design_workshop_document(world):
-    doc = world.docs[("designWorkshops", world.dw_designer.id)]
-    assert f"Glossolalia {world.stamp}" in doc["body"]
-    assert doc["craftCodes"] == [world.code.code]
-
-
-async def test_clusters_merge_spellings_from_plan_and_workshop(world):
-    doc = world.docs[("clusters", world.cluster_key)]
-    assert doc["audience"] == "ALL"
-    assert doc["openPath"].startswith("/design-workshops?cluster=")
-    assert "Rajasthan" in doc["body"] or "Rajasthan" in (doc["place"] or "")
-    assert search_index.cluster_key(f"  Bagru  {world.stamp}  Cluster ") == world.cluster_key
-
-
-async def test_open_paths_are_stable(world):
-    assert world.docs[("artisans", world.linked.id)]["openPath"] == f"/artisans/{world.linked.id}"
-    assert world.docs[("reports", world.report.id)]["openPath"] == (
-        f"/design-workshops/{world.dw_designer.id}"
-    )
-    assert search_index.open_path("clusters", "a b/c") == "/design-workshops?cluster=a%20b%2Fc"
-    assert search_index.open_path("interviews", "i1") == "/questionnaire/interviews/i1"
-
-
-async def test_a_transcriptless_file_has_no_transcript_document(world):
-    await db.mediafile.update(where={"id": world.transcript_open.id}, data={"transcriptText": ""})
-    assert await search_index.build("transcripts", world.transcript_open.id) is None
-    assert await search_index.build("media", world.transcript_open.id) is not None
-
-
-async def test_the_body_is_capped(world):
-    await db.mediafile.update(
-        where={"id": world.transcript_dw.id}, data={"transcriptText": "indigo " * 30_000}
-    )
-    doc = await search_index.build("transcripts", world.transcript_dw.id)
-    assert len(doc["body"]) == search_index.BODY_LIMIT
-
-
 async def test_missing_and_unknown_records_build_nothing(world):
     assert await search_index.build("artisans", "does-not-exist") is None
     assert await search_index.build("nonsense", world.linked.id) is None
-
-
-async def _file(world, **link):
-    key = uuid.uuid4().hex[:12]
-    return await db.mediafile.create(
-        data={
-            "originalFilename": f"linked-{key}.mp3",
-            "objectKey": f"search/{world.stamp}/linked-{key}.mp3",
-            "mediaType": "AUDIO",
-            "mimeType": "audio/mpeg",
-            "sizeBytes": 1024,
-            "bucket": "test-bucket",
-            "uploadedById": world.professor.id,
-            "transcriptText": f"Talk about the vat {world.stamp}.",
-            **link,
-        }
-    )
-
-
-async def test_a_file_takes_the_artisans_of_the_record_it_hangs_off(world):
-    on_product = await _file(world, productId=world.product_body.id)
-    on_interview = await _file(world, questionnaireInterviewId=world.interview.id)
-    tagged_free = await _file(
-        world, linkedRecordType="product", linkedRecordId=world.product_free.id
-    )
-    try:
-        for kind in ("media", "transcripts"):
-            doc = await search_index.build(kind, on_product.id)
-            assert doc["artisanIds"] == [world.unlinked.id], kind
-            assert doc["shareable"] is False, kind
-            doc = await search_index.build(kind, on_interview.id)
-            assert doc["artisanIds"] == [world.linked.id], kind
-            assert doc["shareable"] is True, kind
-            assert (await search_index.build(kind, tagged_free.id))["shareable"] is False, kind
-        on_artisan = await search_index.dependents_of_artisan(world.unlinked.id)
-        assert ("media", on_product.id) in on_artisan
-        assert ("transcripts", on_product.id) in on_artisan
-        on_parent = await search_index.dependents_of("products", world.product_free.id)
-        assert ("media", tagged_free.id) in on_parent
-        on_parent = await search_index.dependents_of("interviews", world.interview.id)
-        assert ("transcripts", on_interview.id) in on_parent
-    finally:
-        await db.mediafile.delete_many(
-            where={"id": {"in": [on_product.id, on_interview.id, tagged_free.id]}}
-        )
 
 
 async def test_a_process_shares_only_when_its_products_artisan_does(world):

@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Security
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.toolArtisanNames
 import com.designprototype.workshop.data.ArtisanDto
 import com.designprototype.workshop.data.CraftDto
@@ -165,7 +166,7 @@ suspend fun appSearchRemoteItems(
     if (unified != null) {
         val items = unifiedSearchItems(unified, openRecord, openCluster, openRemote)
         if (!includeCustomQuestionnaires) return items
-        val questionnaires = runCatching { repository.customQuestionnaires(pageSize = 10, search = query).items }
+        val questionnaires = attempt { repository.customQuestionnaires(pageSize = 10, search = query).items }
         (questionnaires.exceptionOrNull() as? CancellationException)?.let { throw it }
         return items + questionnaires.getOrNull().orEmpty().map { q ->
             AppSearchItem(
@@ -184,12 +185,12 @@ private suspend fun appSearchLegacyItems(
     openRecord: (recordType: String, recordId: String) -> Unit,
     openCustomQuestionnaire: (questionnaireId: String) -> Unit
 ): List<AppSearchItem> = coroutineScope {
-    val search = async { runCatching { repository.search(q = query, pageSize = 10) } }
-    val crafts = async { runCatching { repository.searchCrafts(query) } }
-    val processes = async { runCatching { repository.searchProcesses(query) } }
-    val interviews = async { runCatching { repository.searchInterviews(query) } }
+    val search = async { attempt { repository.search(q = query, pageSize = 10) } }
+    val crafts = async { attempt { repository.searchCrafts(query) } }
+    val processes = async { attempt { repository.searchProcesses(query) } }
+    val interviews = async { attempt { repository.searchInterviews(query) } }
     val questionnaires = if (includeCustomQuestionnaires) {
-        async { runCatching { repository.customQuestionnaires(pageSize = 10, search = query).items } }
+        async { attempt { repository.customQuestionnaires(pageSize = 10, search = query).items } }
     } else {
         null
     }

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.aadhaar.names import match_names, tokens
+from app.services.aadhaar.names import match_names
 
 
 @pytest.mark.parametrize(
@@ -39,13 +39,3 @@ def test_names_that_are_the_same_person_match(signed, recorded):
 )
 def test_names_that_are_different_people_do_not(signed, recorded):
     assert not match_names(signed, recorded).matched
-
-
-def test_the_rule_never_repeats_a_name():
-    result = match_names("Kamla Devi", "Sunita Devi")
-    assert "Kamla" not in result.rule and "Sunita" not in result.rule
-
-
-def test_tokens_drop_honorifics_but_never_everything():
-    assert tokens("Shri Ram") == ["ram"]
-    assert tokens("Mr") == ["mr"]

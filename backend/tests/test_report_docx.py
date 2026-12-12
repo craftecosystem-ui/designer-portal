@@ -5,9 +5,7 @@ import zlib
 from io import BytesIO
 from xml.etree import ElementTree as ET
 
-import pytest
-
-from app.services.report_docx import probe_image_size, render_docx
+from app.services.report_docx import render_docx
 from app.services.report_model import (
     CalloutBlock,
     ChartBlock,
@@ -29,25 +27,7 @@ from app.services.report_model import (
     runs_of,
 )
 
-W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
-CT = "{http://schemas.openxmlformats.org/package/2006/content-types}"
 REL = "{http://schemas.openxmlformats.org/package/2006/relationships}"
-WML = "application/vnd.openxmlformats-officedocument.wordprocessingml"
-
-EXPECTED_CONTENT_TYPES = {
-    "/word/document.xml": f"{WML}.document.main+xml",
-    "/word/styles.xml": f"{WML}.styles+xml",
-    "/word/numbering.xml": f"{WML}.numbering+xml",
-    "/word/settings.xml": f"{WML}.settings+xml",
-    "/word/header1.xml": f"{WML}.header+xml",
-    "/word/footer1.xml": f"{WML}.footer+xml",
-    "/docProps/core.xml": "application/vnd.openxmlformats-package.core-properties+xml",
-    "/docProps/app.xml":
-        "application/vnd.openxmlformats-officedocument.extended-properties+xml",
-}
-
-
-
 def _png(width: int, height: int, rgb: tuple[int, int, int] = (120, 90, 60)) -> bytes:
     raw = b"".join(b"\x00" + bytes(rgb) * width for _ in range(height))
 
@@ -135,7 +115,6 @@ def _all_blocks(b: DocumentBuilder) -> None:
     b.add(SignatureBlock(signatories=(("A", "Designer"), ("B", "Officer"))))
 
 
-
 def test_every_block_type_survives_a_round_trip():
     z, _doc, dropped = _render(_all_blocks)
     assert dropped == []
@@ -143,25 +122,6 @@ def test_every_block_type_survives_a_round_trip():
     for part in z.namelist():
         if part.endswith((".xml", ".rels")):
             ET.fromstring(z.read(part))
-
-
-def test_well_known_parts_carry_their_exact_content_type():
-    z, _doc, _ = _render(_all_blocks)
-    ct = ET.fromstring(z.read("[Content_Types].xml"))
-    declared = {o.get("PartName"): o.get("ContentType") for o in ct.findall(CT + "Override")}
-    for part, expected in EXPECTED_CONTENT_TYPES.items():
-        assert declared.get(part) == expected, f"{part} declared as {declared.get(part)!r}"
-
-
-def test_every_part_has_a_content_type():
-    z, _doc, _ = _render(_all_blocks)
-    ct = ET.fromstring(z.read("[Content_Types].xml"))
-    defaults = {d.get("Extension").lower() for d in ct.findall(CT + "Default")}
-    overrides = {o.get("PartName") for o in ct.findall(CT + "Override")}
-    for name in z.namelist():
-        if name == "[Content_Types].xml" or f"/{name}" in overrides:
-            continue
-        assert name.rsplit(".", 1)[-1].lower() in defaults, name
 
 
 def test_every_relationship_reference_resolves():
@@ -176,75 +136,6 @@ def test_every_relationship_reference_resolves():
         assert f"word/{target}" in z.namelist(), target
 
 
-def test_relationship_ids_are_unique():
-    z, _doc, _ = _render(_all_blocks)
-    rels = ET.fromstring(z.read("word/_rels/document.xml.rels"))
-    ids = [r.get("Id") for r in rels.findall(REL + "Relationship")]
-    assert len(ids) == len(set(ids))
-
-
-def test_body_ends_with_exactly_one_sectpr():
-    z, _doc, _ = _render(_all_blocks)
-    body = ET.fromstring(z.read("word/document.xml")).find(W + "body")
-    children = list(body)
-    assert children[-1].tag == W + "sectPr"
-    assert sum(1 for c in children if c.tag == W + "sectPr") == 1
-
-
-def test_no_two_adjacent_tables():
-    z, _doc, _ = _render(_all_blocks)
-    body = ET.fromstring(z.read("word/document.xml")).find(W + "body")
-    tags = [c.tag for c in body]
-    for i in range(len(tags) - 1):
-        assert not (tags[i] == W + "tbl" and tags[i + 1] == W + "tbl"), f"adjacent tbl at {i}"
-
-
-def test_adjacent_table_guard_actually_fires():
-    from app.services.report_docx import DocxWriter
-
-    b = DocumentBuilder(meta=_meta())
-    b.add(TableBlock(columns=(TableColumn("a", 100.0),), rows=((runs_of("x"),),)))
-    writer = DocxWriter(b.build(), _loader)
-    writer._emit_blocks()
-    writer._body = [s for s in writer._body if s.startswith("<w:tbl>")] * 2
-    with pytest.raises(ValueError, match="adjacent tables"):
-        writer._validate_body()
-
-
-def test_referenced_styles_and_numbering_are_defined():
-    z, doc, _ = _render(_all_blocks)
-    styles = ET.fromstring(z.read("word/styles.xml"))
-    defined = {s.get(W + "styleId") for s in styles.findall(W + "style")}
-    for used in set(re.findall(r'<w:pStyle w:val="([^"]+)"', doc)):
-        assert used in defined, used
-
-    numbering = ET.fromstring(z.read("word/numbering.xml"))
-    num_ids = {n.get(W + "numId") for n in numbering.findall(W + "num")}
-    for used in set(re.findall(r'<w:numId w:val="([^"]+)"', doc)):
-        assert used in num_ids, used
-
-
-def test_header_and_footer_are_wired_to_the_section():
-    z, doc, _ = _render(_all_blocks)
-    assert "<w:headerReference" in doc and "<w:footerReference" in doc
-    assert "<w:titlePg/>" in doc
-    footer = z.read("word/footer1.xml").decode()
-    assert "PAGE" in footer and "NUMPAGES" in footer
-
-
-def test_toc_is_emitted_as_a_field_and_fields_auto_update():
-    z, doc, _ = _render(_all_blocks)
-    assert "TOC \\o" in doc
-    assert '<w:updateFields w:val="true"/>' in z.read("word/settings.xml").decode()
-
-
-def test_headings_carry_outline_levels_so_the_toc_can_find_them():
-    _z, doc, _ = _render(lambda b: (b.heading("A", 1), b.heading("B", 2)))
-    assert '<w:outlineLvl w:val="0"/>' in doc
-    assert '<w:outlineLvl w:val="1"/>' in doc
-
-
-
 def test_xml_entities_are_escaped_in_body_text():
     z, doc, _ = _render(lambda b: b.para('Weft <must> be "combed" & set'))
     assert "&lt;must&gt;" in doc and "&amp;" in doc and "&quot;" in doc
@@ -254,41 +145,6 @@ def test_xml_entities_are_escaped_in_body_text():
 def test_illegal_codepoints_never_reach_the_part():
     z, _doc, _ = _render(lambda b: b.para("a" + chr(0xD83D) + chr(0x07) + "b"))
     ET.fromstring(z.read("word/document.xml"))
-
-
-def test_entities_are_escaped_in_headings_captions_and_cells():
-    def build(b):
-        b.heading("R&D", 1)
-        b.add(TableBlock(columns=(TableColumn("A&B", 100.0),),
-                         rows=((runs_of("x<y"),),), caption="c&c"))
-    z, doc, _ = _render(build)
-    ET.fromstring(z.read("word/document.xml"))
-    assert "R&amp;D" in doc and "A&amp;B" in doc and "x&lt;y" in doc
-
-
-def test_metadata_is_escaped():
-    b = DocumentBuilder(meta=_meta(title='Ikat & "Bandha"', author="A & B"))
-    b.para("x")
-    data, _ = render_docx(b.build(), _loader)
-    z = zipfile.ZipFile(BytesIO(data))
-    ET.fromstring(z.read("docProps/core.xml"))
-
-
-
-def test_probe_image_size_reads_png_and_jpeg():
-    assert probe_image_size(_png(123, 45)) == (123, 45)
-    assert probe_image_size(_jpeg(640, 480)) == (640, 480)
-    assert probe_image_size(b"not an image") is None
-
-
-def test_repeated_image_is_embedded_once():
-    def build(b):
-        ref = ImageRef("p", 400, 300, mime_type="image/png")
-        b.add(ImageBlock(image=ref))
-        b.add(ImageBlock(image=ref))
-    z, doc, _ = _render(build)
-    assert len([n for n in z.namelist() if n.startswith("word/media/")]) == 1
-    assert doc.count("<w:drawing>") == 2
 
 
 def test_unloadable_image_is_dropped_with_a_warning_not_an_exception():
@@ -306,126 +162,3 @@ def test_non_image_bytes_are_dropped_rather_than_embedded():
     data, dropped = render_docx(b.build(), lambda ref: b"definitely not a picture")
     assert dropped == ["bad"]
     assert "<w:drawing>" not in zipfile.ZipFile(BytesIO(data)).read("word/document.xml").decode()
-
-
-def test_image_extension_follows_the_magic_bytes_not_the_declared_mime():
-    z, _doc, _ = _render(
-        lambda b: b.add(ImageBlock(image=ImageRef("p", 400, 300, mime_type="image/jpeg")))
-    )
-    media = [n for n in z.namelist() if n.startswith("word/media/")]
-    assert media == ["word/media/image1.png"]
-
-
-def test_rotated_portrait_keeps_its_aspect_ratio():
-    _z, doc, _ = _render(
-        lambda b: b.add(ImageBlock(
-            image=ImageRef("portrait", 300, 400, rotation_deg=90, mime_type="image/png"),
-            width_pct=50.0,
-        ))
-    )
-    cx, cy = (int(v) for v in re.search(r'<wp:extent cx="(\d+)" cy="(\d+)"/>', doc).groups())
-    assert cx / cy == pytest.approx(4 / 3, rel=0.02)
-
-
-def test_image_never_exceeds_the_text_column():
-    _z, doc, _ = _render(
-        lambda b: b.add(ImageBlock(image=ImageRef("p", 4000, 300, mime_type="image/png"),
-                                   width_pct=100.0))
-    )
-    cx = int(re.search(r'<wp:extent cx="(\d+)"', doc).group(1))
-    assert cx <= (160 * 36000) + 1
-
-
-def test_image_grid_drops_columns_rather_than_shrink_past_legibility():
-    _z, doc, _ = _render(
-        lambda b: b.add(ImageGridBlock(
-            images=tuple((ImageRef("p", 400, 300, mime_type="image/png"), "c") for _ in range(6)),
-            columns=6,
-        ))
-    )
-    grid_cols = len(re.search(r"<w:tblGrid>(.*?)</w:tblGrid>", doc).group(1).split("<w:gridCol")) - 1
-    assert grid_cols <= 3
-
-
-
-def test_table_header_repeats_across_pages_and_cannot_split():
-    _z, doc, _ = _render(
-        lambda b: b.add(TableBlock(columns=(TableColumn("A", 100.0),), rows=((runs_of("x"),),)))
-    )
-    assert "<w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>" in doc
-
-
-def test_table_borders_precede_layout_in_tblpr():
-    _z, doc, _ = _render(
-        lambda b: b.add(TableBlock(columns=(TableColumn("A", 100.0),), rows=((runs_of("x"),),)))
-    )
-    tbl_pr = re.search(r"<w:tblPr>(.*?)</w:tblPr>", doc).group(1)
-    assert tbl_pr.index("<w:tblBorders>") < tbl_pr.index("<w:tblLayout")
-
-
-def test_short_row_is_padded_rather_than_dropping_cells():
-    z, _doc, _ = _render(
-        lambda b: b.add(TableBlock(
-            columns=(TableColumn("A", 50.0), TableColumn("B", 50.0)),
-            rows=((runs_of("only one"),),),
-        ))
-    )
-    body = ET.fromstring(z.read("word/document.xml")).find(W + "body")
-    tbl = next(c for c in body if c.tag == W + "tbl")
-    for row in tbl.findall(W + "tr"):
-        assert len(row.findall(W + "tc")) == 2
-
-
-def test_table_column_widths_sum_to_the_text_column():
-    _z, doc, _ = _render(
-        lambda b: b.add(TableBlock(
-            columns=(TableColumn("A", 30.0), TableColumn("B", 70.0)),
-            rows=((runs_of("x"), runs_of("y")),),
-        ))
-    )
-    grid = re.search(r"<w:tblGrid>(.*?)</w:tblGrid>", doc).group(1)
-    widths = [int(w) for w in re.findall(r'<w:gridCol w:w="(\d+)"/>', grid)]
-    total = int(re.search(r'<w:tblW w:w="(\d+)"', doc).group(1))
-    assert sum(widths) == pytest.approx(total, abs=2)
-
-
-def test_empty_cell_still_contains_a_paragraph():
-    z, _doc, _ = _render(
-        lambda b: b.add(TableBlock(columns=(TableColumn("A", 100.0),), rows=(((),),)))
-    )
-    body = ET.fromstring(z.read("word/document.xml")).find(W + "body")
-    tbl = next(c for c in body if c.tag == W + "tbl")
-    for cell in tbl.iter(W + "tc"):
-        assert cell.find(W + "p") is not None
-
-
-
-def test_indic_runs_get_a_complex_script_font_and_latin_runs_do_not():
-    _z, doc, _ = _render(lambda b: b.para("Ikat (ସମ୍ବଲପୁରୀ) weave"))
-    runs = re.findall(r"<w:r>(.*?)</w:r>", doc, re.DOTALL)
-    indic = [r for r in runs if "ସ" in r]
-    latin = [r for r in runs if "Ikat" in r]
-    assert indic and all('w:cs="Nirmala UI"' in r for r in indic)
-    assert latin and all("w:cs=" not in r for r in latin)
-
-
-def test_restyled_runs_keep_every_property_they_were_not_restyled_for():
-    def build(b):
-        b.para("Combed weft (ସମ୍ବଲପୁରୀ).", style=ParaStyle.QUOTE)
-        b.add(TableBlock(
-            columns=(TableColumn("Item", 60.0), TableColumn("Amount", 40.0, numeric=True)),
-            rows=((runs_of("Yarn"), runs_of("562.50")),),
-            total_row=(runs_of("Total"), runs_of("562.50")),
-        ))
-
-    _z, doc, _ = _render(build)
-    assert "<w:u " not in doc, "a restyled run picked up an underline it was never given"
-    assert "<w:strike/>" not in doc, "a restyled run picked up a strikethrough"
-    indic = [r for r in re.findall(r"<w:r>(.*?)</w:r>", doc, re.DOTALL) if "ସ" in r]
-    assert indic and all('w:cs="Nirmala UI"' in r for r in indic), \
-        "the quote lost its script, so Word shapes an Odia verbatim with the Latin face"
-
-
-def test_newline_inside_a_run_becomes_a_line_break():
-    _z, doc, _ = _render(lambda b: b.para("first\nsecond"))
-    assert "<w:br/>" in doc

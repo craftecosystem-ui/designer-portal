@@ -22,10 +22,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.data.DwArtisanImportDto
 import com.designprototype.workshop.data.DwArtisanImportReportDto
 import com.designprototype.workshop.data.WorkshopRepository
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.dwRosterHistoryLine
 import com.designprototype.workshop.data.dwRosterProblemWhere
 import com.designprototype.workshop.data.dwRosterTallies
@@ -52,7 +52,7 @@ internal fun DwRosterImportCard(
 
     fun reloadHistory(id: String) {
         scope.launch {
-            history = runCatching { repository.rosterImports(id).imports }.getOrDefault(emptyList())
+            history = attempt { repository.rosterImports(id).imports }.getOrDefault(emptyList())
         }
     }
 
@@ -63,7 +63,7 @@ internal fun DwRosterImportCard(
         note = null
         report = null
         scope.launch {
-            runCatching { repository.uploadRoster(context, id, uri) }
+            attempt { repository.uploadRoster(context, id, uri) }
                 .onSuccess {
                     report = it
                     reloadHistory(id)
@@ -99,7 +99,7 @@ internal fun DwRosterImportCard(
                         busy = "download"
                         note = null
                         scope.launch {
-                            note = runCatching { repository.downloadRosterProForma(context, serverId) }
+                            note = attempt { repository.downloadRosterProForma(context, serverId) }
                                 .fold(
                                     onSuccess = { "Saved to $it." },
                                     onFailure = { it.userMessage("Couldn't download the pro-forma. Try again.") },

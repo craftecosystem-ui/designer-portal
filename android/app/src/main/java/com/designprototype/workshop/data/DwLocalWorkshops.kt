@@ -197,7 +197,7 @@ private suspend fun <T, P> dwLoadAllotted(
         heldLoad = dwLocalLoad(file)
         onCached(held, heldLoad)
     }
-    val attempt = runCatching { fetch() }
+    val attempt = attempt { fetch() }
     attempt.exceptionOrNull()?.let { if (it is CancellationException) throw it }
     val page = attempt.getOrNull()
     val fresh = page?.let(rowsOf)?.filter(isCurrent)

@@ -31,6 +31,7 @@ import com.designprototype.workshop.data.DwTranscriptItemDto
 import com.designprototype.workshop.data.WorkshopDraftStore
 import com.designprototype.workshop.data.WorkshopRepository
 import com.designprototype.workshop.data.apiErrorMessage
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.dwDecisionLine
 import com.designprototype.workshop.data.dwLayerKindWords
 import com.designprototype.workshop.data.dwRegisterableTranscripts
@@ -76,7 +77,7 @@ fun DwAiLayersScreen(
     LaunchedEffect(workshopId, reload) {
         loading = true
         error = null
-        val remote = runCatching { WorkshopDraftStore.load(appContext, workshopId)?.remoteId }.getOrNull()
+        val remote = attempt { WorkshopDraftStore.load(appContext, workshopId)?.remoteId }.getOrNull()
             ?: workshopId.takeUnless { isLocalOnlyWorkshop(it) }
         serverId = remote
         resolved = true
@@ -84,10 +85,10 @@ fun DwAiLayersScreen(
             loading = false
             return@LaunchedEffect
         }
-        runCatching { repository.designWorkshopAiLayers(remote, includeDeleted = true) }
+        attempt { repository.designWorkshopAiLayers(remote, includeDeleted = true) }
             .onSuccess { layers = it.items }
             .onFailure { error = it.apiErrorMessage("Couldn't load the suggestions. Try again.") }
-        runCatching { repository.designWorkshopTranscripts(remote) }
+        attempt { repository.designWorkshopTranscripts(remote) }
             .onSuccess { transcripts = it.items }
         loading = false
     }
@@ -146,7 +147,7 @@ fun DwAiLayersScreen(
                             onClick = {
                                 busy = layer.id
                                 scope.launch {
-                                    runCatching { repository.designWorkshopAiLayer(remote, layer.id) }
+                                    attempt { repository.designWorkshopAiLayer(remote, layer.id) }
                                         .onSuccess { read ->
                                             read.layer.text?.let { texts[layer.id] = it }
                                             decisions[layer.id] = read.decisions
@@ -181,7 +182,7 @@ fun DwAiLayersScreen(
                                 notice = null
                                 error = null
                                 scope.launch {
-                                    runCatching { repository.registerDesignWorkshopAiLayer(remote, item.mediaId) }
+                                    attempt { repository.registerDesignWorkshopAiLayer(remote, item.mediaId) }
                                         .onSuccess { result ->
                                             notice = dwRegisteredNotice(result.total)
                                             reload++
@@ -205,7 +206,7 @@ fun DwAiLayersScreen(
                     onClick = {
                         busy = "history"
                         scope.launch {
-                            runCatching { repository.designWorkshopAiLayerDecisions(remote) }
+                            attempt { repository.designWorkshopAiLayerDecisions(remote) }
                                 .onSuccess { history = it.items }
                                 .onFailure { error = it.apiErrorMessage("Couldn't load the history. Try again.") }
                             busy = null
