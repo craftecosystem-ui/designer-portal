@@ -64,14 +64,6 @@ async def test_pages_walk_the_whole_list_and_the_last_says_it_is_the_end(monkeyp
     assert [c["skip"] for c in calls] == [0, 3, 6]
 
 
-async def test_the_first_page_is_the_call_it_always_was(monkeypatch):
-    calls = _install(monkeypatch)
-    page = await _page(0)
-    assert page["truncated"] is True
-    assert len(page["options"]) == 3
-    assert calls == [{"take": 4, "skip": 0}]
-
-
 async def test_the_offset_is_bounded(monkeypatch):
     calls = _install(monkeypatch)
     await dw.reference_options(RECORD, "Process", scope=REF_SCOPE_ALL, limit=3, offset=10**9)

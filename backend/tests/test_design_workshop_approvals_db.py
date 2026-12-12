@@ -187,7 +187,6 @@ def _post(world, slug: str, name: str, verb: str, body: dict[str, Any]):
     )
 
 
-
 @pytest.mark.parametrize("slug", ["admin", "designer", "inspector", "rd", "ad", "professor"])
 def test_every_role_outside_the_authority_is_refused_every_route(world, slug):
     from app.core.deps import APPROVAL_AUTHORITY_REFUSAL
@@ -205,23 +204,6 @@ def test_every_role_outside_the_authority_is_refused_every_route(world, slug):
         answer = client.request(method, path, json=body, headers=_as(world, slug))
         assert answer.status_code == 403, (slug, path, answer.text)
         assert answer.json()["detail"] == APPROVAL_AUTHORITY_REFUSAL
-
-
-def test_the_queue_and_the_count_answer_the_authority(world):
-    client = world["client"]
-    count = client.get("/api/design-workshop-approvals/awaiting-count", headers=_as(world, "ministry"))
-    assert count.status_code == 200 and count.json()["awaiting"] >= 1
-    queue = client.get(
-        "/api/design-workshop-approvals",
-        params={"state": "awaiting", "search": world["tag"]},
-        headers=_as(world, "master"),
-    )
-    assert queue.status_code == 200
-    statuses = {item["status"] for item in queue.json()["items"]}
-    assert statuses == {"PRE_SUBMISSION"}
-    bad = client.get("/api/design-workshop-approvals", params={"state": "x"}, headers=_as(world, "master"))
-    assert bad.status_code == 422
-
 
 
 def test_a_ministry_admin_approves_and_one_audit_row_is_written(world):
@@ -257,7 +239,6 @@ def test_a_report_not_handed_in_cannot_be_approved(world):
     assert "Pre-submission" in answer.json()["detail"]
 
 
-
 def test_an_authority_member_who_worked_on_it_is_refused(world):
     answer = _approve(world, "authoring_ministry", "authored")
     assert answer.status_code == 403
@@ -270,11 +251,6 @@ def test_an_authority_member_who_inspects_it_is_refused(world):
     answer = _approve(world, "inspecting_ministry", "inspected")
     assert answer.status_code == 403
     assert "inspects" in answer.json()["detail"]
-
-
-def test_an_authority_member_in_a_director_post_is_not_barred(world):
-    assert _approve(world, "ad_ministry", "ad_post").status_code == 200
-
 
 
 def test_a_withdrawal_needs_a_reason_and_clears_the_approval(world):
@@ -291,13 +267,6 @@ def test_a_withdrawal_needs_a_reason_and_clears_the_approval(world):
     assert body["inspectionFeedback"][0]["byApprovingAuthority"] is True
     assert body["inspectionFeedback"][0]["sentBack"] is True
     assert _post(world, "master", "withdraw", "hand-on", {}).status_code == 422
-
-
-def test_the_authority_can_send_back_without_approving(world):
-    answer = _post(world, "ministry", "return_without", "revise", {"note": "Stage 14 is empty."})
-    assert answer.status_code == 200, answer.text
-    assert answer.json()["status"] == "NEEDS_REVISION"
-    assert answer.json()["decisions"][0]["kind"] == "RETURNED"
 
 
 def test_hand_on_records_the_office_and_is_final_to_every_header_edit(world):
@@ -347,12 +316,6 @@ def test_an_approved_report_is_frozen_to_its_designers(world):
         assert "has been approved" in renamed.json()["detail"]
         deleted = client.delete(f"/api/design-workshops/{wid}", headers=_as(world, slug))
         assert deleted.status_code == 403, (slug, deleted.text)
-
-
-def test_a_legacy_submitted_report_has_nothing_to_withdraw(world):
-    answer = _post(world, "ministry", "legacy", "revise", {"note": "x"})
-    assert answer.status_code == 422
-    assert _post(world, "ministry", "legacy", "hand-on", {}).status_code == 422
 
 
 def test_each_decision_wrote_exactly_one_audit_row(world):

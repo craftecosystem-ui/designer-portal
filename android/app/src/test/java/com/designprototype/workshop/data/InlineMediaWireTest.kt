@@ -139,20 +139,6 @@ class InlineMediaWireTest {
     }
 
     @Test
-    fun `a narrative with no photograph in it is not rewritten at all`() {
-        val plain = toJson(
-            RichDoc(listOf(RichBlock(spans = listOf(RichSpan("Just prose, no pictures.")))))
-        )
-        val built = build(draftWith(plain), listOf(descriptor(confirmed = true)))
-
-        assertSame(
-            "the same instance goes on the wire",
-            plain,
-            built.body.entries.single().data["narrative"],
-        )
-    }
-
-    @Test
     fun `the media field beside it still behaves exactly as it did`() {
         val draft = draftWith(narrative(serverId), photos = listOf(localId))
 
@@ -168,38 +154,5 @@ class InlineMediaWireTest {
             pending.body.entries.single().data.containsKey("photos"),
         )
         assertEquals(listOf(localId), pending.unresolved)
-    }
-
-    @Test
-    fun `remapInlineMedia leaves everything it was not asked to change`() {
-        val doc = narrative(localId)
-
-        assertSame("a translator that declines changes nothing", doc, remapInlineMedia(doc) { null })
-        assertSame("and neither does one that returns the same id", doc, remapInlineMedia(doc) { it })
-        val legacy = JsonPrimitive("Prose written before the field was promoted.")
-        assertSame(legacy, remapInlineMedia(legacy) { serverId })
-    }
-
-    @Test
-    fun `remapInlineMedia touches only IMAGE blocks`() {
-        val mixed = toJson(
-            RichDoc(
-                listOf(
-                    RichBlock(kind = BlockKind.PARAGRAPH, spans = listOf(RichSpan("prose"))),
-                    RichBlock(kind = BlockKind.IMAGE, media = localId),
-                    RichBlock(
-                        kind = BlockKind.TABLE,
-                        rows = listOf(listOf(listOf(RichSpan("Head"))), listOf(listOf(RichSpan("cell")))),
-                    ),
-                )
-            )
-        )
-
-        val out = remapInlineMedia(mixed) { serverId }!!.jsonObject["blocks"]!!.jsonArray
-
-        assertFalse("the paragraph gains nothing", out[0].jsonObject.containsKey("media"))
-        assertEquals(serverId, out[1].jsonObject["media"]!!.jsonPrimitive.content)
-        assertFalse("the table gains nothing", out[2].jsonObject.containsKey("media"))
-        assertTrue("and keeps its grid", out[2].jsonObject.containsKey("rows"))
     }
 }

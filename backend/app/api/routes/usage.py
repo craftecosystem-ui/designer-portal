@@ -1,5 +1,6 @@
 import logging
 from datetime import UTC, datetime, timedelta
+from enum import Enum
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -302,7 +303,7 @@ class UsageConsentWithdrawIn(APIModel):
     note: str | None = Field(default=None, max_length=500)
 
 
-def _consent_enum(raw: str, kind: type, *, what: str) -> Any:
+def _consent_enum[E: Enum](raw: str, kind: type[E], *, what: str) -> E:
     try:
         return kind(str(raw or "").strip().upper())
     except ValueError as exc:

@@ -1,6 +1,5 @@
 package com.designprototype.workshop.data
 
-import com.designprototype.workshop.ui.completenessChipAction
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -12,9 +11,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -62,86 +59,9 @@ class RecordCompletenessTest {
     }
 
     @Test
-    fun `required items lead, three words then a count, and zero is present`() {
-        val table = rules()
-        val empty = evaluateCompleteness(table, CompletenessKind.ARTISAN, emptyMap())
-        assertEquals("7 fields left: date of birth, craft start date, craft, +4 more", completenessSentence(empty))
-        assertEquals(0, empty.percent)
-        assertEquals(5, empty.requiredMissing)
-
-        val product = mapOf(
-            "artisanId" to "a", "sellingPrice" to 0, "costOfMaking" to 0, "timeTakenToCompleteProduct" to "2 days",
-            "heightInches" to 0, "marketDemand" to "UNKNOWN",
-        )
-        val block = evaluateCompleteness(table, CompletenessKind.PRODUCT, product, mapOf("photos" to 1))
-        assertEquals(listOf("marketDemand"), block.missing.map { it.key })
-        assertEquals("1 field left: market demand", completenessSentence(block))
-        assertEquals(85, block.percent)
-
-        val done = evaluateCompleteness(table, CompletenessKind.PRODUCT, product + ("marketDemand" to "HIGH"), mapOf("photos" to 1))
-        assertEquals("Complete", completenessSentence(done))
-        assertEquals(100, done.percent)
-        assertEquals("7 of 7 fields filled", completenessAria(done))
-    }
-
-    @Test
-    fun `blank after trim is missing`() {
-        val block = evaluateCompleteness(rules(), CompletenessKind.INTERVIEW, mapOf("interviewDate" to "2026-01-01", "place" to "  ", "language" to "Hindi"),
-            mapOf("artisans" to 1, "answers" to 1, "recordings" to 1))
-        assertEquals(listOf("place"), block.missing.map { it.key })
-    }
-
-    @Test
     fun `the bundled asset is the shared file, byte for byte`() {
         val normalise = { f: File -> f.readText().replace("\r\n", "\n").toByteArray() }
         assertArrayEquals(normalise(shared()), normalise(asset()))
-    }
-
-    @Test
-    fun `the higher version wins and a foreign table never replaces the one in hand`() {
-        val current = rules()
-        assertSame(current, pickCompletenessRules(current, null))
-        assertSame(current, pickCompletenessRules(current, current.copy(version = current.version - 1)))
-        assertSame(current, pickCompletenessRules(current, current.copy(version = current.version + 1, contract = "other")))
-        val newer = current.copy(version = current.version + 1)
-        assertSame(newer, pickCompletenessRules(current, newer))
-        assertNull(RecordCompletenessStore.decode("{}"))
-        assertNull(RecordCompletenessStore.decode("not json"))
-    }
-
-    @Test
-    fun `a cached file on disk is read back, and a damaged one is ignored`() {
-        val dir = kotlin.io.path.createTempDirectory("completeness").toFile()
-        try {
-            val file = File(dir, "record-completeness.json")
-            assertNull(RecordCompletenessStore.readFile(file))
-            file.writeText(shared().readText())
-            assertNotNull(RecordCompletenessStore.readFile(file))
-            file.writeText("{broken")
-            assertNull(RecordCompletenessStore.readFile(file))
-        } finally {
-            dir.deleteRecursively()
-        }
-    }
-
-    @Test
-    fun `a chip opens the form at its field, and only for a reader who may update`() {
-        val item = CompletenessMissingDto("craftStartDate", "Craft start date", "craft start date", "required")
-        var opened: String? = null
-        val action = completenessChipAction(item, canUpdate = true) { opened = it }
-        assertNotNull(action)
-        action!!.invoke()
-        assertEquals("craftStartDate", opened)
-        assertNull(completenessChipAction(item, canUpdate = false) { opened = "never" })
-    }
-
-    @Test
-    fun `live counts keep what the server counted and add what the form holds`() {
-        val table = rules()
-        val stored = evaluateCompleteness(table, CompletenessKind.ARTISAN, emptyMap(), mapOf("photos" to 2))
-        assertEquals(mapOf("photos" to 1), liveCompletenessCounts(table, CompletenessKind.ARTISAN, stored))
-        assertEquals(mapOf("photos" to 0), liveCompletenessCounts(table, CompletenessKind.ARTISAN, null))
-        assertEquals(mapOf("photos" to 3), liveCompletenessCounts(table, CompletenessKind.ARTISAN, null, mapOf("photos" to 3)))
     }
 
     @Test

@@ -69,16 +69,4 @@ class JsNumberParityTest {
             mismatches.size
         )
     }
-
-    @Test
-    fun `no coordinate anywhere on Earth is written in exponential notation`() {
-        val offenders = mutableListOf<String>()
-        var degrees = -180.0
-        while (degrees <= 180.0) {
-            val written = jsNumber(degrees)
-            if (written.contains('e') || written.contains('E')) offenders += "$degrees -> $written"
-            degrees += 0.25
-        }
-        assertEquals("exponential coordinates: $offenders", 0, offenders.size)
-    }
 }

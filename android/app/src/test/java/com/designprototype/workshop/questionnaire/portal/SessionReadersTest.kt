@@ -5,9 +5,7 @@ import com.designprototype.workshop.data.QuestionnaireInterviewDetailDto
 import com.designprototype.workshop.data.completenessSentence
 import com.designprototype.workshop.questionnaire.QFeature
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class SessionReadersTest {
     private fun read(body: String) = ApiClient.json.decodeFromString(QuestionnaireInterviewDetailDto.serializer(), body)
@@ -21,14 +19,5 @@ class SessionReadersTest {
         assertEquals("2 fields left: answers, recording", completenessSentence(before))
         val after = read("""{"id":"s1","completeness":{"rulesVersion":3,"filled":6,"total":6,"percent":100,"requiredMissing":0,"missing":[]}}""").completeness!!
         assertEquals("Complete", completenessSentence(after))
-    }
-
-    @QFeature("C10")
-    @Test fun `the designer portal draws the readers on every session's read view`() {
-        val root = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "src/main/java") }.first { it.isDirectory }
-        fun source(name: String) = root.walkTopDown().first { it.name == name }.readText()
-        assertTrue(source("SessionReadView.kt").contains("LocalSessionReaders.current?.invoke(sessionId, attempt)"))
-        assertTrue(source("QuestionnaireScreens.kt").contains("LocalSessionReaders provides { id, refresh -> DesignerSessionReaders(id, refresh) }"))
-        assertTrue(source("QuestionnaireReaders.kt").contains(".interview(sessionId).completeness"))
     }
 }

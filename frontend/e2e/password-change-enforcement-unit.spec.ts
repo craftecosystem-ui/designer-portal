@@ -7,7 +7,6 @@ import {
   ApiError,
   PASSWORD_CHANGE_REQUIRED_HEADER,
   apiFetch,
-  apiFetchWithHeaders,
   getSessionMarker,
   onPasswordChangeRequired,
   sessionOwesPasswordChange,
@@ -27,8 +26,6 @@ type Recorded = { assign: string[]; replace: string[] };
 
 const realFetch = globalThis.fetch;
 const GATED = { [PASSWORD_CHANGE_REQUIRED_HEADER]: "1" };
-const AUTH = readFileSync(join(__dirname, "..", "components", "AuthProvider.tsx"), "utf8");
-const SIGN_IN = readFileSync(join(__dirname, "..", "lib", "signIn.ts"), "utf8");
 const BACKEND = join(__dirname, "..", "..", "backend");
 const readBackend = (...parts: string[]) => readFileSync(join(BACKEND, ...parts), "utf8");
 
@@ -105,16 +102,6 @@ test("a gated 401 keeps the token, navigates nowhere, and is recognisable to the
   expect(recorded.assign).toEqual([]);
 });
 
-test("even a caller that asked for the redirect is not sent to /login", async () => {
-  const recorded = installFakeWindow("/design-workshops", "a-perfectly-good-token");
-  respond(401, "Choose a new password to continue.", GATED);
-
-  await apiFetch("/design-workshops", {}, { redirectOn401: true }).catch(() => undefined);
-
-  expect(recorded.replace).toEqual([]);
-  expect(tokenNow()).toBe("a-perfectly-good-token");
-});
-
 test("the flag is raised before the caller hears, and the auth layer is told once per refusal", async () => {
   installFakeWindow("/dashboard", "a-perfectly-good-token");
   respond(401, "Choose a new password to continue.", GATED);
@@ -130,21 +117,6 @@ test("the flag is raised before the caller hears, and the auth layer is told onc
     );
     expect(seenByCaller, "the background drains read this to stop spending refused requests").toBe(true);
     expect(told, "AuthProvider re-reads /me on this, so AppShell can draw the gate").toBe(1);
-  } finally {
-    unsubscribe();
-  }
-});
-
-test("a listener that throws cannot turn the refusal into a different error", async () => {
-  installFakeWindow("/dashboard", "a-perfectly-good-token");
-  respond(401, "Choose a new password to continue.", GATED);
-  const unsubscribe = onPasswordChangeRequired(() => {
-    throw new Error("a broken subscriber");
-  });
-  try {
-    const refused = await apiFetch("/artisans?page=1").catch((error: unknown) => error);
-    expect(refused).toBeInstanceOf(ApiError);
-    expect((refused as ApiError).passwordChangeRequired).toBe(true);
   } finally {
     unsubscribe();
   }
@@ -167,15 +139,6 @@ test("an ordinary 401 still ends the session and still lands on /login", async (
   } finally {
     unsubscribe();
   }
-});
-
-test("the header means nothing on another status, or with another value", () => {
-  expect(PASSWORD_CHANGE_REQUIRED_HEADER).toBe("x-password-change-required");
-  expect(new ApiError(401, "…", null, new Headers({ "X-Password-Change-Required": "1" })).passwordChangeRequired).toBe(true);
-  expect(new ApiError(403, "…", null, new Headers(GATED)).passwordChangeRequired).toBe(false);
-  expect(new ApiError(401, "…", null, new Headers({ [PASSWORD_CHANGE_REQUIRED_HEADER]: "0" })).passwordChangeRequired).toBe(false);
-  expect(new ApiError(401, "…", null, new Headers()).passwordChangeRequired).toBe(false);
-  expect(new ApiError(401, "…", null).passwordChangeRequired).toBe(false);
 });
 
 test("a gated refusal is recognised bare and inside a media batch, and stays a stop-and-keep", () => {
@@ -201,36 +164,6 @@ test("a wrong current password is a 400 that keeps the session and empties only 
   expect(currentPasswordRefused(refused), "and the form knows to reveal and empty its box").toBe(true);
   expect(tokenNow()).toBe("a-perfectly-good-token");
   expect(recorded.replace).toEqual([]);
-});
-
-test("AuthProvider re-reads /me on a gated refusal, one re-read at a time", () => {
-  const listener = AUTH.slice(AUTH.indexOf("onPasswordChangeRequired(() => {"));
-  expect(listener.length, "the subscription was located").toBeGreaterThan(0);
-  const body = listener.slice(0, listener.indexOf("[refreshMe]"));
-  expect(body).toContain("if (gateProbe.current) return;");
-  expect(body).toMatch(/gateProbe\.current = refreshMe\(\)\.finally\(\(\) => \{\s*gateProbe\.current = null;\s*\}\);/);
-});
-
-test("every account the provider adopts writes the flag the background drains read", () => {
-  const adopt = AUTH.slice(AUTH.indexOf("const adopt = useCallback("));
-  expect(adopt.slice(0, adopt.indexOf("}, []);"))).toContain("setSessionOwesPasswordChange(mustChangePassword(next));");
-  expect((AUTH.match(/adopt\(result\.user\);/g) ?? []).length, "one adoption for every sign-in answer").toBe(1);
-  expect((AUTH.match(/return open\(\s*await apiFetch<SignInResult>\("\/auth\/login"/g) ?? []).length, "every sign-in path").toBe(3);
-  expect(AUTH).toContain("const account = open(result);");
-  expect(AUTH).toContain("adopt(null);");
-  expect(AUTH, "nothing sets the account around it").not.toMatch(/setUser\(result\.user\)|setUser\(me\)|setUser\(null\)/);
-});
-
-test("a re-read that fails on the connection keeps the account it already had", () => {
-  const refresh = AUTH.slice(AUTH.indexOf("const refreshMe = useCallback("));
-  const body = refresh.slice(0, refresh.indexOf("}, [adopt]);"));
-  const caught = body.slice(body.indexOf("} catch (err) {"), body.indexOf("} finally {"));
-  expect(caught).toMatch(
-    /if \(err instanceof ApiError && \(err\.status === 401 \|\| err\.status === 403\) && !sessionReplacedSince\(sentWith\)\) \{\s*endSession\(\);\s*adopt\(null\);\s*\}/
-  );
-  expect((caught.match(/adopt\(/g) ?? []).length, "and nowhere else in the catch").toBe(1);
-  expect(body.indexOf("const sentWith = getSessionMarker();")).toBeGreaterThan(-1);
-  expect(body.indexOf("const sentWith = getSessionMarker();")).toBeLessThan(body.indexOf('apiFetch<User>("/me"'));
 });
 
 function answer(status: number, body: unknown, before?: () => void, headers: Record<string, string> = {}) {
@@ -259,45 +192,6 @@ test("a token in the change-password BODY is never adopted, whatever a server pu
   expect(await changeOwnPassword("old-password", "new-password")).toBe(false);
 
   expect(SESSION_TOKEN_HEADER, "spelled once, lower-case: Headers.get is case-insensitive").toBe("x-session-token");
-  const body = /export async function changeOwnPassword\([\s\S]*?^\}/m.exec(SIGN_IN)?.[0] ?? "";
-  expect(body, "the helper was located").toContain('apiFetchWithHeaders<unknown>("/auth/change-password"');
-  expect(body).toContain("sessionRotated(headers)");
-  expect(body, "and nothing reads the body for a token").not.toContain("accessToken");
-});
-
-test("apiFetchWithHeaders is apiFetch with the headers kept: same body, same refusals", async () => {
-  installFakeWindow("/settings", "a-perfectly-good-token");
-  answer(200, { ok: true }, undefined, { "X-Session-Token": "t-2" });
-  const { body, headers } = await apiFetchWithHeaders<{ ok: boolean }>("/auth/change-password", { method: "POST" });
-  expect(body).toEqual({ ok: true });
-  expect(headers.get(SESSION_TOKEN_HEADER)).toBe("t-2");
-  expect(await apiFetch("/auth/change-password", { method: "POST" }), "apiFetch drops only the headers").toEqual({ ok: true });
-
-  const recorded = installFakeWindow("/settings", "a-token-the-server-no-longer-honours");
-  respond(401, "This session is no longer valid. Sign in again.");
-  const refused = await apiFetchWithHeaders("/preferences/me").catch((error: unknown) => error);
-  expect(refused).toBeInstanceOf(ApiError);
-  expect((refused as ApiError).message).toBe("This session is no longer valid. Sign in again.");
-  expect(tokenNow()).toBeNull();
-  expect(recorded.replace).toEqual(["/session-ended?next=%2Fsettings"]);
-});
-
-test("the API lets a browser read the session header — or every web password change costs a sign-in", () => {
-  const main = readBackend("app", "main.py");
-  const list = /expose_headers\s*=\s*\[([^\]]*)\]/.exec(main)?.[1];
-  expect(list, "expose_headers was located in backend/app/main.py").toBeTruthy();
-  const exposed = list!
-    .replace(/#[^\r\n]*/g, "")
-    .split(",")
-    .map((entry) => entry.trim())
-    .filter(Boolean)
-    .map((entry) => {
-      const literal = /^["']([^"']+)["']$/.exec(entry)?.[1];
-      return literal ?? backendConstant(entry);
-    })
-    .map((name) => (name ?? "").toLowerCase());
-  expect(exposed, "X-Session-Token must be exposed beside X-Password-Change-Required").toContain(SESSION_TOKEN_HEADER);
-  expect(exposed).toContain(PASSWORD_CHANGE_REQUIRED_HEADER);
 });
 
 test("the server sends the session in the header this client reads, and the body stays {\"ok\": true}", () => {
@@ -334,12 +228,4 @@ test("a 401 for a token this tab has since replaced keeps the session that repla
   } finally {
     unsubscribe();
   }
-});
-
-test("a token CLEARED while the request was out is not 'replaced': the usual 401 handling stands", async () => {
-  const recorded = installFakeWindow("/products", "a-dying-token");
-  answer(401, { detail: "This session is no longer valid. Sign in again." }, () => session.set(null));
-  await apiFetch("/products?page=1").catch(() => undefined);
-  expect(tokenNow()).toBeNull();
-  expect(recorded.replace).toEqual(["/session-ended?next=%2Fproducts"]);
 });

@@ -18,19 +18,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.transcript.ui.TranscriptEntry
 import com.designprototype.workshop.ui.FieldCircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -61,7 +58,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.data.ConnectivityObserver
 import com.designprototype.workshop.data.DW_TIER1_CATALOGUE
 import com.designprototype.workshop.data.DW_DICTATION_BUSY
@@ -81,7 +77,6 @@ import com.designprototype.workshop.data.DwDictationPlan
 import com.designprototype.workshop.data.DwDictationRecorder
 import com.designprototype.workshop.data.DwDictationRun
 import com.designprototype.workshop.data.DwDictationRung
-import com.designprototype.workshop.data.DwPackState
 import com.designprototype.workshop.data.apiErrorMessage
 import com.designprototype.workshop.data.dwDictationLadder
 import com.designprototype.workshop.data.dwDictationNothingLeftSentence
@@ -136,7 +131,7 @@ private var lastDictationTag: String = DW_DICTATION_LANGUAGES.first().tag
 internal fun rememberDictationAvailable(): Boolean {
     val context = LocalContext.current
     return remember(context) {
-        runCatching { SpeechRecognizer.isRecognitionAvailable(context) }.getOrDefault(false) ||
+        attempt { SpeechRecognizer.isRecognitionAvailable(context) }.getOrDefault(false) ||
             DwDictationRun.repository() != null
     }
 }
@@ -221,8 +216,8 @@ internal fun DwDictationButton(
     val currentKept by rememberUpdatedState(onKept)
 
     fun release() {
-        val _ = runCatching { recognizer?.stopListening() }
-        val _ = runCatching { recognizer?.destroy() }
+        val _ = attempt { recognizer?.stopListening() }
+        val _ = attempt { recognizer?.destroy() }
         recognizer = null
         uploadJob?.cancel()
         uploadJob = null
@@ -240,7 +235,7 @@ internal fun DwDictationButton(
         onNetworkFailure: () -> Unit,
         onLanguageUnavailable: () -> Unit,
     ): SpeechRecognizer? {
-        val created = runCatching {
+        val created = attempt {
             if (onDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
             } else {
@@ -317,7 +312,7 @@ internal fun DwDictationButton(
 
     fun onDeviceAvailable(): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }.getOrDefault(false)
+            attempt { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }.getOrDefault(false)
 
     fun labelOf(chosen: String): String =
         DW_DICTATION_LANGUAGES.firstOrNull { it.tag == chosen }?.label ?: chosen
@@ -329,7 +324,7 @@ internal fun DwDictationButton(
             languageLabel = labelOf(tag),
             packState = dwPackState(tag, packs.support),
             onDeviceEngine = onDeviceAvailable(),
-            networkRecogniser = runCatching { SpeechRecognizer.isRecognitionAvailable(context) }
+            networkRecogniser = attempt { SpeechRecognizer.isRecognitionAvailable(context) }
                 .getOrDefault(false),
             online = ConnectivityObserver.isOnline(context),
             serverRouteUnavailable = DwDictationRun.serverRouteUnavailable ||
@@ -377,7 +372,7 @@ internal fun DwDictationButton(
         }
         recognizer = built
         state = DwDictationState.WORKING
-        runCatching { built.startListening(intentFor()) }.onFailure {
+        attempt { built.startListening(intentFor()) }.onFailure {
             release()
             currentError("Couldn't start speech recognition.")
         }
@@ -392,7 +387,7 @@ internal fun DwDictationButton(
             return
         }
         dwDictationOversize(clip.length())?.let { refusal ->
-            val _ = runCatching { clip.delete() }
+            val _ = attempt { clip.delete() }
             release()
             currentError(refusal)
             return
@@ -400,7 +395,7 @@ internal fun DwDictationButton(
         val repository = DwDictationRun.repository()
         val sendUnder = sendingUnder
         if (repository == null || sendUnder == null) {
-            val _ = runCatching { clip.delete() }
+            val _ = attempt { clip.delete() }
             advance(DwDictationRung.SERVER_DICTATE)
             return
         }
@@ -412,13 +407,13 @@ internal fun DwDictationButton(
             try {
                 answer = repository.designWorkshopDictate(sendUnder, clip, tag)
             } catch (e: CancellationException) {
-                val _ = runCatching { clip.delete() }
+                val _ = attempt { clip.delete() }
                 sendingClip = null
                 throw e
             } catch (e: Throwable) {
                 failure = e
             }
-            val _ = runCatching { clip.delete() }
+            val _ = attempt { clip.delete() }
             sendingClip = null
             uploadJob = null
 
@@ -576,8 +571,8 @@ internal fun DwDictationButton(
     DisposableEffect(Unit) {
         DwDictationRun.sweepScratchOnce(context)
         onDispose {
-            val _ = runCatching { recognizer?.cancel() }
-            val _ = runCatching { recognizer?.destroy() }
+            val _ = attempt { recognizer?.cancel() }
+            val _ = attempt { recognizer?.destroy() }
             uploadJob?.cancel()
             recorder.discard()
         }
@@ -627,7 +622,7 @@ internal fun DwDictationButton(
                     onClick = {
                         when (state) {
                             DwDictationState.LISTENING, DwDictationState.WORKING -> {
-                                val _ = runCatching { recognizer?.stopListening() }
+                                val _ = attempt { recognizer?.stopListening() }
                             }
                             DwDictationState.RECORDING -> finishRecording()
                             DwDictationState.RECORDING_FOR_THIS_PHONE -> pcm.requestStop()
@@ -887,7 +882,7 @@ internal fun dictatable(type: com.designprototype.workshop.data.DwFieldType): Bo
         type == com.designprototype.workshop.data.DwFieldType.LONG_TEXT
 
 internal fun dictationUnavailableNote(context: Context): String? = when {
-    runCatching { SpeechRecognizer.isRecognitionAvailable(context) }.getOrDefault(false) -> null
+    attempt { SpeechRecognizer.isRecognitionAvailable(context) }.getOrDefault(false) -> null
     DwDictationRun.repository() != null -> null
     else -> "Dictation isn't available right now. Type instead."
 }

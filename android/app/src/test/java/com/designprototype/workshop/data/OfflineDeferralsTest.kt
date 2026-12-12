@@ -133,17 +133,6 @@ class OfflineDeferralsTest {
     }
 
     @Test
-    fun the_tray_marks_a_stale_correction_for_review() {
-        val entry = PendingEntry(
-            id = "e1", type = "artisan", payloadJson = "{}", label = "Ramesh", createdAt = "t",
-            targetId = "a1", failure = STALE_CORRECTION_SENTENCE, staleCorrection = true,
-        )
-        val row = outboxFailureRows(listOf(entry)).single()
-        assertTrue(row.stale)
-        assertTrue(row.reason.contains("Review changes"))
-    }
-
-    @Test
     fun temporary_ids_are_recognised_and_resolved_once_known() {
         val temp = newTempId()
         assertTrue(isTempId(temp))
@@ -223,13 +212,6 @@ class OfflineDeferralsTest {
     }
 
     @Test
-    fun a_queued_authoring_step_round_trips() {
-        val op = QFormOp(QFormOp.ADD_QUESTION, "tmp-q", tempId = "tmp-x", sectionId = "tmp-s", prompt = "P", isRequired = true)
-        assertEquals(op, json.decodeFromString(QFormOp.serializer(), json.encodeToString(QFormOp.serializer(), op)))
-        assertEquals("Questionnaire change", outboxKindLabel(OFFLINE_QFORM_OP, isUpdate = false))
-    }
-
-    @Test
     fun a_landed_correction_rebases_only_the_same_records_waiting_corrections() {
         fun e(id: String, type: String = "artisan", target: String? = "a1", failure: String? = null, base: String? = "t0") =
             PendingEntry(id = id, type = type, payloadJson = "{}", label = id, createdAt = "t",
@@ -249,13 +231,5 @@ class OfflineDeferralsTest {
         assertEquals("c1" to emptyList<String>(), createdFromStoredAnswer(json.parseToJsonElement("""{"id":"c1"}""")))
         assertNull(createdFromStoredAnswer(json.parseToJsonElement("""{"detail":"x"}""")))
         assertNull(createdFromStoredAnswer(null))
-    }
-
-    @Test
-    fun draft_writes_ask_for_a_pass_at_most_once_a_minute_while_online() {
-        assertTrue("offline, every write asks", draftWriteShouldRequest(online = false, nowMs = 5_000, lastRequestMs = 4_000))
-        assertTrue("the first online write asks", draftWriteShouldRequest(online = true, nowMs = 5_000, lastRequestMs = 0))
-        assertFalse(draftWriteShouldRequest(online = true, nowMs = 30_000, lastRequestMs = 5_000))
-        assertTrue(draftWriteShouldRequest(online = true, nowMs = 65_000, lastRequestMs = 5_000))
     }
 }

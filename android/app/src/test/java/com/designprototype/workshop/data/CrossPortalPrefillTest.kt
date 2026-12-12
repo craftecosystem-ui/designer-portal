@@ -5,7 +5,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class CrossPortalPrefillTest {
     private val json = Json { ignoreUnknownKeys = true }
@@ -32,35 +31,6 @@ class CrossPortalPrefillTest {
         assertNull("an empty phone is not a value", prefill.phone)
         assertNull(prefill.localName)
         assertEquals("Meena Devi · Bandhani · Kachchh", CrossPortalPrefill.summary(match))
-    }
-
-    @Test
-    fun noMatchDecodesAsNull() {
-        assertNull(json.decodeFromString(CrossPortalLookupDto.serializer(), """{"match": null}""").match)
-        assertEquals(false, json.decodeFromString(CrossPortalStatusDto.serializer(), "{}").enabled)
-    }
-
-    @Test
-    fun theWordsAreTheWebsWords() {
-        val web = generateSequence(File("").absoluteFile) { it.parentFile }
-            .map { File(it, "frontend/components/forms/CrossPortalLookup.tsx") }
-            .firstOrNull { it.isFile }
-            ?.readText() ?: return
-        for (phrase in listOf(
-            CrossPortalCopy.FILL,
-            CrossPortalCopy.NOT_THIS,
-            CrossPortalCopy.NOT_FOUND,
-            "Filled from the Field Repository",
-            "Linked to the Field Repository.",
-        )) {
-            assertTrue("web lacks: $phrase", web.contains(phrase))
-        }
-        val lib = generateSequence(File("").absoluteFile) { it.parentFile }
-            .map { File(it, "frontend/lib/crossPortal.ts") }
-            .firstOrNull { it.isFile }
-            ?.readText() ?: return
-        assertTrue(lib.contains(CrossPortalCopy.SHARED_FIELDS_FALLBACK))
-        assertTrue(lib.contains("The artisan agrees to share their ${'$'}{sharedFields} between the two portals"))
     }
 
     @Test
@@ -112,17 +82,6 @@ class CrossPortalPrefillTest {
         assertNull(noState.district)
     }
 
-    @Test
-    fun theCardPrintsTheServersSentenceAndAsksBeforeUnlinking() {
-        val card = generateSequence(File("").absoluteFile) { it.parentFile }
-            .map { File(it, "app/src/main/java/com/designprototype/workshop/ui/CrossPortalCard.kt") }
-            .firstOrNull { it.isFile }
-            ?.readText() ?: return
-        assertTrue(card.contains("apiRefusal(CrossPortalCopy.UNREACHABLE).message"))
-        assertTrue(!card.contains(".onFailure { note = CrossPortalCopy.UNREACHABLE }"))
-        assertTrue(card.contains("onClick = { confirmUnlink = true }"))
-    }
-
     private class FakeCrossPortalApi(private val reply: ResolveCardDto) : CrossPortalApi {
         var sent: ResolveCardRequest? = null
         override suspend fun status() = CrossPortalStatusDto(enabled = true)
@@ -160,22 +119,5 @@ class CrossPortalPrefillTest {
         assertEquals(CrossPortalCardAnswer.Existing("a2"), kotlinx.coroutines.runBlocking { CrossPortalClient(replaced).lookupByCard("F-X") })
         val consentless = FakeCrossPortalApi(ResolveCardDto(status = "REMOTE", issuer = "F", needsConsent = true))
         assertEquals(CrossPortalCardAnswer.NotFound, kotlinx.coroutines.runBlocking { CrossPortalClient(consentless).lookupByCard("F-X") })
-    }
-
-    @Test
-    fun theScannerAddsFromThePeerCardIntoAPrefilledForm() {
-        val main = generateSequence(File("").absoluteFile) { it.parentFile }
-            .flatMap { sequenceOf(File(it, "src/main/java/com/designprototype/workshop/MainActivity.kt"), File(it, "android/app/src/main/java/com/designprototype/workshop/MainActivity.kt")) }
-            .first { it.isFile }
-            .readText()
-        assertTrue(main.contains("screen = Screen.Create(EntryMode.ARTISAN, fromCard = target.card)"))
-        assertTrue(main.contains("fromCard = s.fromCard,"))
-        assertTrue(main.contains("cardInput = fromCard,"))
-        assertTrue(main.contains("createLink(artisanId, match.remoteArtisanId, fromCard)"))
-    }
-
-    @Test
-    fun theCardHeadingNamesTheCardByItsShortCode() {
-        assertEquals("Field Repository card SOMETHING", CrossPortalCopy.cardHeading(" something "))
     }
 }

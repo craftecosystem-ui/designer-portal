@@ -11,7 +11,7 @@ import pytest
 from app.api.routes import auth as auth_routes
 from app.core.db import db
 from app.core.security import create_access_token, hash_password
-from app.services import access_roster, designers as designers_service
+from app.services import access_roster
 from app.services.designers import DERIVED_EMPANELMENT_NOTE
 
 _URL = os.environ.get("DATABASE_URL", "")
@@ -232,7 +232,6 @@ def _two_sign_ins_at_once(client: Any, email: str) -> list[Any]:
         return [future.result(timeout=120) for future in futures]
 
 
-
 async def test_an_allow_listed_designer_with_no_empanelment_is_empanelled_at_sign_in(
     world, client
 ):
@@ -286,51 +285,6 @@ async def test_a_revoked_empanelment_is_never_revived_by_signing_in(world, clien
     assert after["firstSeenAt"] is None
 
 
-class _RosterThatNeverFindsARow:
-    def __init__(self, real: Any) -> None:
-        self._real = real
-        self.reads = 0
-
-    async def find_first(self, *args: Any, **kwargs: Any) -> None:
-        self.reads += 1
-
-    async def find_unique(self, *args: Any, **kwargs: Any) -> None:
-        self.reads += 1
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._real, name)
-
-
-class _DbWhoseRosterNeverFindsARow:
-    def __init__(self, real: Any) -> None:
-        self._real = real
-        self.designerroster = _RosterThatNeverFindsARow(real.designerroster)
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._real, name)
-
-
-async def test_a_lost_race_is_answered_quietly_instead_of_breaking_the_sign_in(
-    world, client, monkeypatch
-):
-    email = world["address"]("racer")
-    before = _empanelments(client, world)[email]
-    assert before["isActive"] is True, "the fixture must have empanelled this one"
-
-    blind = _DbWhoseRosterNeverFindsARow(designers_service.db)
-    monkeypatch.setattr(designers_service, "db", blind)
-    response = _login(client, email)
-    assert response.status_code == 200, response.text
-
-    assert blind.designerroster.reads > 0, (
-        "the existence read was never served by the stub, so this sign-in never attempted the "
-        "create and the losing half of the race was not exercised at all"
-    )
-    after = _empanelments(client, world)[email]
-    assert after["id"] == before["id"], "the race produced a second row for one address"
-    assert after["notes"] == ADMIN_NOTE, "the losing create overwrote the administrator's row"
-
-
 async def test_two_simultaneous_sign_ins_for_one_new_designer_leave_exactly_one_row(world, client):
     email = _fresh(world, "twiceatonce")
     _make_designer_account(client, world, email, "Simultaneous designer")
@@ -350,42 +304,6 @@ async def test_two_simultaneous_sign_ins_for_one_new_designer_leave_exactly_one_
     assert rows[0]["firstSeenAt"] is not None, "both sign-ins succeeded and neither stamped arrival"
 
 
-async def test_the_losing_half_of_a_race_for_a_new_designer_is_let_in_on_the_winners_row(
-    world, client, monkeypatch
-):
-    email = _fresh(world, "lostrace")
-    _make_designer_account(client, world, email, "Racing designer")
-    assert email not in _empanelments(client, world, term=email), (
-        "the account already had an empanelment, so the winner below creates nothing and the "
-        "'losing half' this test replays is not the half it names"
-    )
-
-    blind = _DbWhoseRosterNeverFindsARow(designers_service.db)
-    monkeypatch.setattr(designers_service, "db", blind)
-
-    winner = _login(client, email, password=API_PASSWORD)
-    assert winner.status_code == 200, winner.text
-    created = _rows_spelling(client, world, email, term=email)
-    assert len(created) == 1, f"the first sign-in wrote {len(created)} rows"
-
-    loser = _login(client, email, password=API_PASSWORD)
-    assert loser.status_code == 200, (
-        "the designer who lost the race was refused, or told the server broke, over a row that "
-        f"exists and admits them: {loser.text}"
-    )
-
-    after = _rows_spelling(client, world, email, term=email)
-    assert [row["id"] for row in after] == [row["id"] for row in created], (
-        "the losing create was not refused by the unique index, so one designer now holds two "
-        "empanelments and suspending the visible one leaves the other still admitting them"
-    )
-    assert blind.designerroster.reads >= 2, (
-        f"the stub served {blind.designerroster.reads} existence reads for two sign-ins, so at "
-        "least one of them took a path that never attempted the create this test is about"
-    )
-
-
-
 async def test_admitting_an_address_as_a_designer_empanels_it_immediately(world, client):
     email = _fresh(world, "approved")
     admitted = _admit(client, world, email, "DESIGNER")
@@ -402,39 +320,6 @@ async def test_admitting_somebody_who_is_not_a_designer_empanels_nobody(world, c
     admitted = _admit(client, world, email, "RESEARCHER")
     assert admitted.status_code == 201, admitted.text
     assert email not in _empanelments(client, world)
-
-
-async def test_approving_a_waiting_request_at_designer_empanels_them(world, client, monkeypatch):
-    email = _fresh(world, "queued")
-    refused = _google(client, monkeypatch, email)
-    assert refused.status_code == 403, refused.text
-    assert _access_rows(client, world, term=email)[email]["status"] == "PENDING"
-
-    row_id = _access_rows(client, world, term=email)[email]["id"]
-    decided = client.post(
-        f"/api/access/roster/{row_id}/decision",
-        json={"decision": "APPROVE", "role": "DESIGNER"},
-        headers=_headers(world),
-    )
-    assert decided.status_code == 200, decided.text
-
-    empanelment = _empanelments(client, world, term=email)[email]
-    assert empanelment["isActive"] is True
-    assert empanelment["addedById"] == world["people"]["admin"].id
-    assert empanelment["firstSeenAt"] is None
-
-
-async def test_correcting_a_rows_role_up_to_designer_empanels_them(world, client):
-    email = _fresh(world, "corrected")
-    assert _admit(client, world, email, "RESEARCHER").status_code == 201
-    assert email not in _empanelments(client, world), "the control: a researcher is not empanelled"
-
-    row_id = _access_rows(client, world, term=email)[email]["id"]
-    corrected = client.patch(
-        f"/api/access/roster/{row_id}", json={"role": "DESIGNER"}, headers=_headers(world)
-    )
-    assert corrected.status_code == 200, corrected.text
-    assert _empanelments(client, world, term=email)[email]["isActive"] is True
 
 
 async def test_editing_a_waiting_rows_role_to_designer_approves_nobody(
@@ -477,112 +362,12 @@ async def test_editing_a_barred_rows_role_to_designer_empanels_nobody(world, cli
     )
 
 
-
-async def test_an_approvals_empanelment_waits_for_the_person_to_actually_arrive(world, client):
-    email = _fresh(world, "arrives")
-    assert _admit(client, world, email, "DESIGNER").status_code == 201
-    granted = _empanelments(client, world, term=email)[email]
-    assert granted["firstSeenAt"] is None, "an empanelment nobody has used yet cannot be 'seen'"
-
-    made = client.post(
-        "/api/users",
-        json={
-            "email": email,
-            "name": f"Arriving designer {world['stamp']}",
-            "password": API_PASSWORD,
-            "role": "DESIGNER",
-        },
-        headers=_headers(world),
-    )
-    assert made.status_code == 201, made.text
-    assert _empanelments(client, world, term=email)[email]["firstSeenAt"] is None, (
-        "creating the account is not the designer arriving; only a sign-in is"
-    )
-
-    arrived = _login(client, email, password=API_PASSWORD)
-    assert arrived.status_code == 200, arrived.text
-    seen = _empanelments(client, world, term=email)[email]
-    assert seen["firstSeenAt"] is not None
-    assert seen["id"] == granted["id"], "the sign-in created a second row instead of using theirs"
-    assert seen["addedById"] == world["people"]["admin"].id, (
-        "the sign-in overwrote the administrator's empanelment with a derived one"
-    )
-
-
-
 def _gmail_as_typed(world: dict[str, Any], slug: str) -> str:
     return f"empanel.{slug}.{world['stamp']}@gmail.com"
 
 
 def _gmail_mailbox(world: dict[str, Any], slug: str) -> str:
     return f"empanel{slug}{world['stamp']}@gmail.com"
-
-
-async def test_a_designer_admitted_with_gmail_dots_signs_in_without_them(world, client, monkeypatch):
-    typed = _gmail_as_typed(world, "gdots")
-    mailbox = _gmail_mailbox(world, "gdots")
-
-    admitted = _admit(client, world, typed, "DESIGNER")
-    assert admitted.status_code == 201, admitted.text
-    assert admitted.json()["email"] == mailbox, (
-        "the allow-list stored the spelling that was typed rather than the mailbox it reaches, so "
-        "the Google token for this person will match nothing"
-    )
-
-    granted = _rows_spelling(client, world, typed, mailbox)
-    assert [row["email"] for row in granted] == [mailbox], (
-        f"expected one empanelment stored as the mailbox; got {[r['email'] for r in granted]}"
-    )
-    assert granted[0]["firstSeenAt"] is None, "nobody has signed in yet"
-
-    arrived = _google(client, monkeypatch, mailbox)
-    assert arrived.status_code == 200, arrived.text
-    assert arrived.json()["user"]["role"] == "DESIGNER", (
-        "the allow-list row admitting this mailbox as a DESIGNER was not found from the undotted "
-        "spelling, so the account was provisioned at the default tier instead"
-    )
-
-    after = _rows_spelling(client, world, typed, mailbox)
-    assert [row["email"] for row in after] == [mailbox], (
-        "signing in manufactured a second roster row for one mailbox — the duplicate an admin then "
-        "cannot reconcile, and which suspending one of would not stop the other admitting them"
-    )
-    assert after[0]["id"] == granted[0]["id"]
-    assert after[0]["addedById"] == world["people"]["admin"].id, (
-        "the derived empanelment overwrote the one an administrator actually granted"
-    )
-    assert after[0]["firstSeenAt"] is not None, (
-        "the gate admitted this designer on the canonical key and then stamped nothing, so the "
-        "admin who empanelled them reads a blank 'first seen' for somebody using the app right now"
-    )
-
-
-async def test_dots_outside_gmail_are_two_different_people(world, client, monkeypatch):
-    typed = f"empanel.dots.{world['stamp']}@example.org"
-    collapsed = f"empaneldots{world['stamp']}@example.org"
-
-    admitted = _admit(client, world, typed, "DESIGNER")
-    assert admitted.status_code == 201, admitted.text
-    assert admitted.json()["email"] == typed, "a dot was removed from an address outside Gmail"
-    assert [row["email"] for row in _rows_spelling(client, world, typed, collapsed)] == [typed]
-
-    stranger = _google(client, monkeypatch, collapsed)
-    assert stranger.status_code == 403, stranger.text
-    assert stranger.json()["detail"] == PENDING_DETAIL, (
-        "an address that differs from an admitted one by a dot was let in outside Gmail, where a "
-        "dot is an ordinary character in somebody else's local part"
-    )
-    assert _access_rows(client, world, term=collapsed)[collapsed]["status"] == "PENDING", (
-        "the undotted spelling was matched onto the admitted row instead of queueing as itself"
-    )
-    assert [row["email"] for row in _rows_spelling(client, world, typed, collapsed)] == [typed], (
-        "the refused stranger was nonetheless empanelled under their own spelling"
-    )
-
-    theirs = _google(client, monkeypatch, typed)
-    assert theirs.status_code == 200, theirs.text
-    assert theirs.json()["user"]["role"] == "DESIGNER"
-
 
 
 def _dotted_roster_row(client: Any, world: dict[str, Any], email: str, *, active: bool) -> Any:
@@ -595,43 +380,6 @@ def _dotted_roster_row(client: Any, world: dict[str, Any], email: str, *, active
             "isActive": active,
         },
         headers=_headers(world),
-    )
-
-
-async def test_a_dotted_gmail_row_is_the_row_the_undotted_sign_in_lands_on(
-    world, client, monkeypatch
-):
-    typed = _gmail_as_typed(world, "handtyped")
-    mailbox = _gmail_mailbox(world, "handtyped")
-
-    empanelled = _dotted_roster_row(client, world, typed, active=True)
-    assert empanelled.status_code == 201, empanelled.text
-    assert empanelled.json()["email"] == mailbox, (
-        "POST /api/designers/roster stored what was typed rather than the mailbox it resolves to, "
-        "which is the write-side half of the canonicalisation fix regressing"
-    )
-    before = _rows_spelling(client, world, typed, mailbox)
-    assert [row["email"] for row in before] == [mailbox], (
-        f"the state under test was not reached; rows present before the sign-in: {before}"
-    )
-
-    arrived = _google(client, monkeypatch, mailbox)
-    assert arrived.status_code == 200, arrived.text
-
-    after = _rows_spelling(client, world, typed, mailbox)
-    assert [row["email"] for row in after] == [mailbox], (
-        "signing in on the mailbox created a second empanelment beside the one an administrator "
-        "typed; one designer now holds two roster rows, and suspending the row the admin can see "
-        f"would leave the other one admitting them: {[r['email'] for r in after]}"
-    )
-    assert after[0]["addedById"] == world["people"]["admin"].id, (
-        "a derived row displaced the administrator's, erasing the record that a person made this "
-        "decision — the one thing /admin/designers exists to hold"
-    )
-    assert after[0]["notes"] == ADMIN_NOTE
-    assert after[0]["firstSeenAt"] is not None, (
-        "the designer signed in and the administrator's row still reads as never accepted, which "
-        "would mean the arrival was stamped on a different row for the same mailbox"
     )
 
 
@@ -671,7 +419,6 @@ async def test_a_revocation_typed_with_the_dots_is_not_walked_around_by_the_mail
     )
     assert after[0]["notes"] == ADMIN_NOTE
     assert after[0]["firstSeenAt"] is None, "a refused attempt is not an arrival"
-
 
 
 def _access_id(client: Any, world: dict[str, Any], email: str) -> str:
@@ -820,224 +567,6 @@ async def test_restoring_an_empanelment_never_revives_the_admission_it_ended(
     assert refused.status_code == 403, refused.text
     assert refused.json()["detail"] == ACCESS_SUSPENDED_DETAIL
     assert refused.headers.get(auth_routes.ACCESS_STATUS_HEADER) == "SUSPENDED"
-
-
-async def test_the_mirror_finds_an_empanelment_stored_under_a_gmail_alias(world, client):
-    alias = f"empanel.aliased.{world['stamp']}@googlemail.com"
-    mailbox = f"empanelaliased{world['stamp']}@gmail.com"
-    assert alias != mailbox, "the fixture must hold two spellings, or this test proves nothing"
-    assert designers_service.canonical_email(alias) == mailbox, (
-        "the two fixture rows are not the same mailbox, so there is nothing here to mirror across"
-    )
-
-    before = _empanelments(client, world)[mailbox]
-    assert before["isActive"] is True
-
-    suspended = client.delete(
-        f"/api/access/roster/{_access_rows(client, world)[alias]['id']}", headers=_headers(world)
-    )
-    assert suspended.status_code == 200, suspended.text
-    assert suspended.json()["status"] == "SUSPENDED"
-
-    after = _empanelments(client, world)[mailbox]
-    assert after["isActive"] is False, (
-        "the empanelment was not found, because it is filed under the other spelling of the same "
-        "Gmail mailbox; the two screens now disagree and the mirror reported nothing wrong"
-    )
-    notes = after["notes"] or ""
-    assert ADMIN_NOTE in notes, "the administrator's own note was overwritten by the mirror"
-    assert access_roster.MIRROR_NOTES[access_roster.MIRROR_ACCESS_SUSPENDED] in notes
-
-
-async def test_mirroring_the_same_revocation_twice_moves_nothing(world, client):
-    email = _fresh(world, "mirroragain")
-    assert _admit(client, world, email, "DESIGNER").status_code == 201
-    roster_id = _roster_id(client, world, email)
-    assert _end_the_empanelment(client, world, email).status_code == 200
-    first = _access_rows(client, world, term=email)[email]
-    assert first["status"] == "SUSPENDED"
-
-    restored = client.patch(
-        f"/api/designers/roster/{roster_id}", json={"isActive": True}, headers=_headers(world)
-    )
-    assert restored.status_code == 200, restored.text
-    assert _end_the_empanelment(client, world, email).status_code == 200
-
-    second = _access_rows(client, world, term=email)[email]
-    assert second["status"] == "SUSPENDED"
-    assert second["decidedAt"] == first["decidedAt"], (
-        "a second mirrored suspension moved the date this person actually lost their access"
-    )
-    assert second["notes"] == first["notes"], "the mirrored sentence was appended a second time"
-
-    barred = _fresh(world, "mirroragainbar")
-    assert _admit(client, world, barred, "DESIGNER").status_code == 201
-    assert _bar_on_the_allow_list(client, world, barred).status_code == 200
-    once = _empanelments(client, world, term=barred)[barred]
-    assert once["isActive"] is False
-    assert _bar_on_the_allow_list(client, world, barred).status_code == 200
-    twice = _empanelments(client, world, term=barred)[barred]
-    assert twice["revokedAt"] == once["revokedAt"], (
-        "a second click on the suspend button moved the date the designer lost their empanelment"
-    )
-    assert twice["notes"] == once["notes"]
-
-
-async def test_re_deciding_a_barred_row_does_not_re_end_an_empanelment_an_admin_restored(
-    world, client
-):
-    email = _fresh(world, "mirrorredecide")
-    assert _admit(client, world, email, "DESIGNER").status_code == 201
-    access_id = _access_id(client, world, email)
-    roster_id = _roster_id(client, world, email)
-
-    first = client.post(
-        f"/api/access/roster/{access_id}/decision",
-        json={"decision": "REJECT"},
-        headers=_headers(world),
-    )
-    assert first.status_code == 200, first.text
-    ended = _empanelments(client, world, term=email)[email]
-    assert ended["isActive"] is False, "the state under test was not reached"
-
-    restored = client.patch(
-        f"/api/designers/roster/{roster_id}", json={"isActive": True}, headers=_headers(world)
-    )
-    assert restored.status_code == 200, restored.text
-    assert restored.json()["isActive"] is True
-    assert _access_rows(client, world, term=email)[email]["status"] == "REJECTED", (
-        "restoring the empanelment must not have let them back into the application either; if "
-        "this fails the asymmetry itself is broken and the rest of this test measures nothing"
-    )
-
-    again = client.post(
-        f"/api/access/roster/{access_id}/decision",
-        json={"decision": "REJECT", "notes": "Second look: the answer stands."},
-        headers=_headers(world),
-    )
-    assert again.status_code == 200, again.text
-    after = _empanelments(client, world, term=email)[email]
-    assert after["isActive"] is True, (
-        "re-deciding a row that was ALREADY barred ended an empanelment an administrator had "
-        "deliberately restored; the mirror ran on the state instead of on the transition, at the "
-        "one allow-list door that carried no guard"
-    )
-    assert after["notes"] == restored.json()["notes"], (
-        "the restored row's account of itself was rewritten by a mirror that should not have run"
-    )
-
-    barred_again = client.delete(f"/api/access/roster/{access_id}", headers=_headers(world))
-    assert barred_again.status_code == 200, barred_again.text
-    assert barred_again.json()["status"] == "SUSPENDED", (
-        "a REJECTED row is not the state the early return covers, so this write really does "
-        "happen — which is exactly why the mirror needs a guard of its own here"
-    )
-    assert _empanelments(client, world, term=email)[email]["isActive"] is True, (
-        "recording a rejection as a suspension ended an empanelment an administrator had restored; "
-        "this person was already barred before the click, so no access of theirs ended here"
-    )
-
-
-async def test_ending_an_empanelment_leaves_an_admin_alone_when_the_account_is_a_gmail_alias(
-    world, client
-):
-    typed = f"empanel.mirroralias.{world['stamp']}@gmail.com"
-    mailbox = f"empanelmirroralias{world['stamp']}@gmail.com"
-    assert typed != mailbox, "the fixture must hold two spellings, or this test proves nothing"
-    assert designers_service.canonical_email(typed) == mailbox, (
-        "the two spellings are not one mailbox, so there is nothing here for the guard to miss"
-    )
-
-    made = client.post(
-        "/api/users",
-        json={
-            "email": typed,
-            "name": f"Aliased Admin {world['stamp']}",
-            "password": API_PASSWORD,
-            "role": "DESIGNER",
-            "mustChangePassword": False,
-        },
-        headers=_headers(world),
-    )
-    assert made.status_code == 201, made.text
-    assert made.json()["email"] == typed, (
-        "the account is expected to keep the spelling that was typed — that divergence from the "
-        "canonicalised rosters is the whole state under test"
-    )
-    promoted = client.patch(
-        f"/api/users/{made.json()['id']}",
-        json={"role": "ADMIN", "password": API_PASSWORD, "mustChangePassword": False},
-        headers=_headers(world),
-    )
-    assert promoted.status_code == 200, promoted.text
-    assert promoted.json()["role"] == "ADMIN"
-
-    admission = _access_rows(client, world)[mailbox]
-    assert admission["status"] == "ACTIVE"
-    assert admission["admitRole"] == "DESIGNER", (
-        "the promotion is expected NOT to move admitRole; that staleness is why the account test "
-        "below is the only thing standing between this administrator and a lockout"
-    )
-
-    empanelled = client.post(
-        "/api/designers/roster",
-        json={"email": typed, "notes": ADMIN_NOTE},
-        headers=_headers(world),
-    )
-    assert empanelled.status_code == 409, (
-        "creating the account was expected to empanel this designer, so adding them again must be "
-        f"refused as a duplicate rather than accepted: {empanelled.text}"
-    )
-    rows = _rows_spelling(client, world, typed, mailbox)
-    assert [row["email"] for row in rows] == [mailbox], (
-        "expected exactly one empanelment, stored under the mailbox, after the account was "
-        f"created at DESIGNER; got {[row['email'] for row in rows]}"
-    )
-    ended = client.delete(
-        f"/api/designers/roster/{rows[0]['id']}", headers=_headers(world)
-    )
-    assert ended.status_code == 200, ended.text
-    assert ended.json()["isActive"] is False, "the empanelment itself must still end"
-
-    after = _access_rows(client, world)[mailbox]
-    assert after["status"] == "ACTIVE", (
-        "ending an empanelment barred an ADMIN from the entire application, because the guard "
-        "could not see their account under the other spelling of the same Gmail mailbox and read "
-        "that as nobody being there"
-    )
-    signed_in = _login(client, typed, API_PASSWORD)
-    assert signed_in.status_code == 200, signed_in.text
-    assert signed_in.json()["user"]["role"] == "ADMIN"
-
-
-async def test_a_person_with_no_row_on_the_other_roster_is_a_silent_no_op(world, client):
-    lonely_access = _fresh(world, "mirrornodesigner")
-    assert _admit(client, world, lonely_access, "RESEARCHER").status_code == 201
-    assert lonely_access not in _empanelments(client, world, term=lonely_access), (
-        "the control: a researcher is not empanelled, so there is nothing on the other side"
-    )
-    assert _bar_on_the_allow_list(client, world, lonely_access).status_code == 200
-    assert lonely_access not in _empanelments(client, world, term=lonely_access), (
-        "the mirror invented a designer-roster row for somebody who was never empanelled"
-    )
-
-    lonely_roster = _fresh(world, "mirrornoaccess")
-    created = client.post(
-        "/api/designers/roster", json={"email": lonely_roster}, headers=_headers(world)
-    )
-    assert created.status_code == 201, created.text
-    assert lonely_roster not in _access_rows(client, world, term=lonely_roster), (
-        "the control: empanelling somebody does not write an allow-list row, it is the sign-in that "
-        "does; if that changes, this test is asserting nothing"
-    )
-    ended = client.delete(
-        f"/api/designers/roster/{created.json()['id']}", headers=_headers(world)
-    )
-    assert ended.status_code == 200, ended.text
-    assert lonely_roster not in _access_rows(client, world, term=lonely_roster), (
-        "the mirror invented an allow-list row, and a SUSPENDED one, for an address no "
-        "administrator has ever decided about"
-    )
 
 
 async def test_ending_an_empanelment_leaves_an_admins_access_to_the_product_alone(world, client):

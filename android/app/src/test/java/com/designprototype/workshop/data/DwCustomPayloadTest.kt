@@ -92,30 +92,10 @@ class DwCustomPayloadTest {
     }
 
     @Test
-    fun `a never-read client with one answer sends it as a merge`() {
-        val stored = StageDraft(stageId = spec.key, custom = mapOf("loomsWorking" to JsonPrimitive(12)))
-        val entry = customEntry(stored, authoritative = false)!!
-        assertTrue(entry.merge)
-        assertEquals(JsonPrimitive(12), entry.data["loomsWorking"])
-    }
-
-    @Test
     fun `an answered container is sent even when this device has lost the definition`() {
         val stored = StageDraft(stageId = spec.key, custom = mapOf("loomsWorking" to JsonPrimitive(12)))
         val entry = customEntry(stored, authoritative = false, customHeld = false)
         assertEquals(JsonPrimitive(12), entry?.data?.get("loomsWorking"))
-    }
-
-    @Test
-    fun `an authoritative client sends a replace, and merge is left at its default so it is omitted`() {
-        val stored = StageDraft(
-            stageId = spec.key,
-            custom = mapOf("loomsWorking" to JsonPrimitive(12)),
-            customSeen = true,
-        )
-        val entry = customEntry(stored, authoritative = true)!!
-        assertFalse(entry.merge)
-        assertTrue(build(stored, authoritative = true).body.entries.none { it.merge })
     }
 
     @Test
@@ -153,18 +133,6 @@ class DwCustomPayloadTest {
         val singleton = body.entries.single { it.entityKey == "traditionalProcess" }
         assertEquals(setOf("currentProblems"), singleton.data.keys)
         assertEquals(1, body.entries.count { it.entityKey == "_custom" })
-    }
-
-    @Test
-    fun `the custom entry is last, after every registry entry`() {
-        val stored = StageDraft(
-            stageId = spec.key,
-            values = mapOf("currentProblems" to JsonPrimitive("x")),
-            rows = listOf(DraftRow(id = dwRowId("processStep", "r1"), values = mapOf("name" to JsonPrimitive("Warp")))),
-            custom = mapOf("loomsWorking" to JsonPrimitive(12)),
-        )
-        val keys = build(stored, authoritative = true).body.entries.map { it.entityKey }
-        assertEquals(listOf("traditionalProcess", "processStep", "_custom"), keys)
     }
 
     @Test

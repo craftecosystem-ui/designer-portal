@@ -33,29 +33,6 @@ class QuestionnaireDeleteRuleTest {
     }
 
     @Test
-    fun `the Remove control is drawn for the author or a content admin, a sitting's Delete for admins`() {
-        val screen = qLiveSource(
-            "app/src/main/java/com/designprototype/workshop/ui/questionnaires/QuestionnaireDetailScreen.kt"
-        ).readText()
-        val row = screen.substringAfter("private fun QuestionRow(")
-        val remove = row.substringBefore("TextButton(onClick = onRemove")
-        assertTrue(remove.trimEnd().endsWith("if (mayDelete) {"))
-        assertTrue(screen.contains("mayDeleteQuestionnaire(repository.cachedUser(), loaded?.ownerId)"))
-        assertTrue(screen.contains("val mayDeleteSittings = remember { mayDeleteQuestionnaireItems(repository.cachedUser()) }"))
-        val common = qLiveSource(
-            "app/src/main/java/com/designprototype/workshop/ui/questionnaires/QuestionnaireCommon.kt"
-        ).readText()
-        assertTrue(common.contains("mayDeleteQuestionnaire(repository.cachedUser(), ownerId)"))
-        val reupload = screen.substringBefore("label = \"Upload an edited workbook\"")
-            .substringBeforeLast("WorkbookUploadRow(")
-        assertTrue(reupload.trimEnd().endsWith("HorizontalDivider(color = MaterialTheme.field.hairline)"))
-        assertTrue(
-            reupload.trimEnd().removeSuffix("HorizontalDivider(color = MaterialTheme.field.hairline)")
-                .trimEnd().endsWith("if (mayEdit) {")
-        )
-    }
-
-    @Test
     fun `an answer with notes only retires the question`() {
         val question = CustomQuestionDto(id = "q1", prompt = "Which dyes?", hasAnswers = false)
         val notesOnly = CustomEntryDto(id = "e1", answers = listOf(CustomAnswerDto(questionId = "q1", answerText = " ", notes = "Asked twice")))

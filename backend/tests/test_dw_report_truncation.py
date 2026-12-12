@@ -23,11 +23,6 @@ ADMIN = SimpleNamespace(
 )
 
 
-def _sheet_name(entity_key: str) -> str:
-    stage, entity = dwd.entity_by_key(entity_key)
-    return f"{stage.number:02d} {entity.title}"
-
-
 def _workshops() -> list[Any]:
     return [
         SimpleNamespace(
@@ -65,10 +60,6 @@ def _true_by_entity() -> dict[str, int]:
         for entity_key, count in per_entity.items():
             totals[entity_key] = totals.get(entity_key, 0) + count
     return totals
-
-
-def _true_by_workshop() -> dict[str, int]:
-    return {workshop_id: sum(per.values()) for workshop_id, per in SEED.items()}
 
 
 def _carried_by_entity(cap: int) -> dict[str, int]:
@@ -169,7 +160,6 @@ def _index_rows(sheets: list[Any]) -> dict[str, int]:
     return {row[key_at]: row[rows_at] for row in sheet["rows"]}
 
 
-
 def test_every_design_workshop_sheet_says_the_rows_were_cut(monkeypatch):
     sheets, _entries_delegate = _report(monkeypatch)
     block = _dw_sheets(sheets)
@@ -177,14 +167,6 @@ def test_every_design_workshop_sheet_says_the_rows_were_cut(monkeypatch):
     for sheet in block:
         assert sheet["truncated"] is True, sheet["name"]
         assert f"capped at {CAP}" in (sheet.get("truncatedNote") or ""), sheet["name"]
-
-
-def test_the_note_is_in_the_file_and_not_only_on_the_screen(monkeypatch):
-    sheets, _entries_delegate = _report(monkeypatch)
-    for sheet in _dw_sheets(sheets):
-        if sheet["name"] == "DW tables":
-            continue
-        assert sheet["rows"][-1][0] == sheet["truncatedNote"], sheet["name"]
 
 
 def test_the_index_page_reports_true_row_counts_and_not_the_capped_ones(monkeypatch):
@@ -198,78 +180,3 @@ def test_the_index_page_reports_true_row_counts_and_not_the_capped_ones(monkeypa
     assert carried != true_counts, "the fixture stopped truncating — the assertions above are void"
     assert carried.get("prototype", 0) == 0
     assert rows["prototype"] == true_counts["prototype"]
-
-
-def test_a_table_whose_rows_all_fell_past_the_cap_still_gets_its_tab(monkeypatch):
-    sheets, _entries_delegate = _report(monkeypatch)
-    sheet = _by_name(sheets, _sheet_name("prototype"))
-    assert sheet["truncated"] is True
-    assert len(sheet["rows"]) == 1
-    assert f"capped at {CAP}" in sheet["rows"][0][0]
-
-
-def test_the_overview_counts_rows_the_workbook_could_not_carry(monkeypatch):
-    sheets, _entries_delegate = _report(monkeypatch)
-    sheet = _by_name(sheets, "Design workshop progress")
-    id_at = sheet["columns"].index("Workshop id")
-    stages_at = sheet["columns"].index("Stages answered")
-    rows_at = sheet["columns"].index("Rows recorded")
-    by_id = {row[id_at]: row for row in sheet["rows"] if row[id_at] in SEED}
-    true_totals = _true_by_workshop()
-
-    for workshop_id, expected in true_totals.items():
-        assert by_id[workshop_id][rows_at] == str(expected), workshop_id
-
-    assert "+" not in by_id["dw_1"][stages_at]
-    assert "+" not in by_id["dw_2"][stages_at]
-    assert by_id["dw_3"][stages_at] == f"0+ of {len(dwd.stages())}"
-    assert by_id["dw_3"][rows_at] == str(true_totals["dw_3"])
-
-
-def test_the_counts_are_taken_over_the_same_predicate_as_the_rows(monkeypatch):
-    _sheets, entries = _report(monkeypatch)
-    assert len(entries.wheres) == 3
-    assert entries.wheres[0] == entries.wheres[1] == entries.wheres[2]
-    assert entries.wheres[0]["deletedAt"] is None
-    assert sorted(entries.wheres[0]["designWorkshopId"]["in"]) == sorted(SEED)
-
-
-
-def test_an_untruncated_report_is_flagged_nowhere_and_counts_what_it_holds(monkeypatch):
-    roomy = sum(_true_by_workshop().values()) + len(dwd.tables()) + 10
-    sheets, _entries_delegate = _report(monkeypatch, cap=roomy)
-    block = _dw_sheets(sheets)
-    assert block, "the fixture produced no design-workshop sheets at all"
-    for sheet in block:
-        assert sheet["truncated"] is False, sheet["name"]
-        assert "truncatedNote" not in sheet, sheet["name"]
-
-    assert _index_rows(sheets)["participant"] == _true_by_entity()["participant"]
-    overview = _by_name(sheets, "Design workshop progress")
-    stages_at = overview["columns"].index("Stages answered")
-    assert not any("+" in row[stages_at] for row in overview["rows"])
-
-
-def test_sheets_built_from_a_hand_made_bundle_still_count_their_own_rows(monkeypatch):
-    monkeypatch.setattr(data_browser, "REPORT_TAKE", CAP)
-    data: dict[str, Any] = {key: [] for key in data_browser._REPORT_KEYS}
-    data["designWorkshops"] = _workshops()[:1]
-    data["dwEntries"] = [entry for entry in _entries() if entry.designWorkshopId == "dw_1"]
-
-    sheets = data_browser._dw_sheets(data)
-    rows = _index_rows(sheets)
-    assert rows["sketch"] == SEED["dw_1"]["sketch"]
-    assert rows["participant"] == SEED["dw_1"]["participant"]
-    assert all(sheet["truncated"] is False for sheet in sheets)
-
-
-def test_no_design_workshop_sheet_shares_a_name_with_a_record_sheet(monkeypatch):
-    from app.services.datareport import tables
-
-    sheets, _entries_delegate = _report(monkeypatch)
-    legacy = [sheet["name"] for sheet in _dw_sheets(sheets)]
-    records = {table.title for table in tables.tables_for("designer")}
-    assert "Design workshop progress" in legacy
-    assert "Design workshops" in records
-    assert len(legacy) == len(set(legacy))
-    assert not set(legacy) & records

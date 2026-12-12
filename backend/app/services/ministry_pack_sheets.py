@@ -9,6 +9,7 @@ from typing import Any
 from app.services.ministry_dashboard import STANDING_GROUPS, group_of
 from app.services.records import mask_identity_number
 from app.services.stage_schema import ENUMS
+from app.services.text_format import group_indian_digits
 
 UNSTATED = "UNSTATED"
 UNSTATED_LABEL = "Scheme not yet stated"
@@ -223,15 +224,7 @@ def indian_number(value: Any) -> str:
     amount = _money(value) or Decimal(0)
     negative = amount < 0
     whole, _, fraction = f"{abs(amount):.2f}".partition(".")
-    if len(whole) > 3:
-        head, tail = whole[:-3], whole[-3:]
-        groups = []
-        while len(head) > 2:
-            groups.insert(0, head[-2:])
-            head = head[:-2]
-        if head:
-            groups.insert(0, head)
-        whole = ",".join(groups) + "," + tail
+    whole = group_indian_digits(whole)
     text = whole if fraction == "00" else f"{whole}.{fraction}"
     return f"-{text}" if negative else text
 
@@ -395,8 +388,8 @@ def _workshop_sheet(
                 _text(row.get("sponsor")),
                 _text(row.get("sanctionOrderNo")),
                 _day(row.get("sanctionOrderDate")),
-                float(_money(row.get("sanctionAmount")))
-                if _money(row.get("sanctionAmount")) is not None
+                float(amount)
+                if (amount := _money(row.get("sanctionAmount"))) is not None
                 else None,
                 _day(row.get("handedOnAt")),
             ]

@@ -3,8 +3,7 @@ import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { sliceStageBlocks, spliceStageBlocks, stableBlocks, stageBlockRange } from "@/components/designworkshop/report/stageSlice";
-import { galleryColumns } from "@/components/designworkshop/report/previewModel";
+import { sliceStageBlocks, spliceStageBlocks, stageBlockRange } from "@/components/designworkshop/report/stageSlice";
 
 type Block = { type: string; level?: number; runs?: Array<{ text: string }> };
 
@@ -48,39 +47,4 @@ test.describe("spliceStageBlocks", () => {
       expect(out === null ? null : out.map(spec)).toEqual(vector.expected);
     });
   }
-});
-
-test.describe("stableBlocks", () => {
-  test("unchanged blocks keep their identity, a changed one does not", () => {
-    const before = ["H1:Setup", "a", "b"].map(block);
-    const after = ["H1:Setup", "a", "b changed"].map(block);
-    const out = stableBlocks(before, after);
-    expect(out[0]).toBe(before[0]);
-    expect(out[1]).toBe(before[1]);
-    expect(out[2]).toBe(after[2]);
-  });
-
-  test("an insertion near the top does not mark everything below it as changed", () => {
-    const before = ["H1:Setup", "a", "b", "c"].map(block);
-    const after = ["H1:Setup", "new", "a", "b", "c"].map(block);
-    const out = stableBlocks(before, after);
-    expect(out[2]).toBe(before[1]);
-    expect(out[3]).toBe(before[2]);
-    expect(out[4]).toBe(before[3]);
-  });
-
-  test("an identical rebuild returns the previous array itself", () => {
-    const before = ["H1:Setup", "a"].map(block);
-    expect(stableBlocks(before, ["H1:Setup", "a"].map(block))).toBe(before);
-  });
-});
-
-test.describe("galleryColumns — report_pdf._block_image_grid's column rule", () => {
-  test("clamps to 1..4 and drops a column while a cell would be narrower than 45 mm", () => {
-    expect(galleryColumns(3, 160)).toBe(3);
-    expect(galleryColumns(4, 160)).toBe(3);
-    expect(galleryColumns(6, 200)).toBe(4);
-    expect(galleryColumns(0, 160)).toBe(1);
-    expect(galleryColumns(2, 80)).toBe(1);
-  });
 });

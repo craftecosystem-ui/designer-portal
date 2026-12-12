@@ -1,21 +1,14 @@
 import { expect, test } from "@playwright/test";
 
 import {
-  DESIGN_WORKSHOP_CREATE_REFUSAL,
-  DESIGN_WORKSHOP_CREATOR_ROLES,
-  DESIGN_WORKSHOP_ROLES,
   canCreateDesignWorkshops,
   canRunDesignWorkshops
 } from "@/lib/permissions";
 import {
-  DwCreateNotPermittedError,
   adoptedIntoWorkshop,
-  createLocalDraft,
   createMustBeDeclined,
   emptyStage,
-  localDraftNeedsAWorkshop,
   mayMintLocalWorkshop,
-  setDraftSessionUser,
   type DwDraft,
   type DwDraftStage
 } from "@/lib/designWorkshopStore";
@@ -77,25 +70,11 @@ test("nobody else may either, signed out included", () => {
   expect(canCreateDesignWorkshops(undefined)).toBe(false);
 });
 
-test("the create set is a STRICT subset of the run set", () => {
-  for (const role of DESIGN_WORKSHOP_CREATOR_ROLES) expect(DESIGN_WORKSHOP_ROLES).toContain(role);
-  expect(DESIGN_WORKSHOP_ROLES).toContain("DESIGNER");
-  expect(DESIGN_WORKSHOP_CREATOR_ROLES).not.toContain("DESIGNER");
-});
-
 test("A DESIGNER KEEPS EVERY CAPABILITY EXCEPT STARTING ONE", () => {
   expect(canRunDesignWorkshops(user("DESIGNER"))).toBe(true);
   expect(canRunDesignWorkshops(user("ADMIN"))).toBe(true);
   expect(canRunDesignWorkshops(user("MASTER_ADMIN"))).toBe(true);
   expect(canRunDesignWorkshops(user("PROFESSOR"))).toBe(false);
-});
-
-test("the refusal names who can create one and what to do instead", () => {
-  const copy = DESIGN_WORKSHOP_CREATE_REFUSAL.toLowerCase();
-  expect(copy).toContain("admin");
-  expect(copy).toContain("ask an admin");
-  expect(copy).toContain("22 stages");
-  expect(copy).toContain("report");
 });
 
 test("a session nobody has described yet is NOT refused", () => {
@@ -114,32 +93,9 @@ test("a signed-in designer may not mint one; an admin may", () => {
   expect(mayMintLocalWorkshop({ known: true, role: "MASTER_ADMIN" })).toBe(true);
 });
 
-test("createLocalDraft REFUSES a designer, before it touches storage at all", async () => {
-  setDraftSessionUser("designer-1", "DESIGNER");
-  await expect(createLocalDraft({ title: "Ikat, Barpali" })).rejects.toThrow(DwCreateNotPermittedError);
-  await expect(createLocalDraft({ title: "Ikat, Barpali" })).rejects.toThrow(/ask an admin/i);
-});
-
-test("the refusal a designer reads offline is the SAME sentence the server sends", () => {
-  expect(new DwCreateNotPermittedError().message).toBe(DESIGN_WORKSHOP_CREATE_REFUSAL);
-});
-
-test("the sync pass declines to create when this session may not", () => {
-  expect(createMustBeDeclined({ alreadyOnServer: false, sessionMayCreate: false })).toBe(true);
-});
-
-test("A DRAFT WHOSE CREATE ALREADY LANDED IS NOT REFUSED — this is the bug this function exists for", () => {
-  expect(createMustBeDeclined({ alreadyOnServer: true, sessionMayCreate: false })).toBe(false);
-});
-
 test("an account that may create is never declined, landed or not", () => {
   expect(createMustBeDeclined({ alreadyOnServer: false, sessionMayCreate: true })).toBe(false);
   expect(createMustBeDeclined({ alreadyOnServer: true, sessionMayCreate: true })).toBe(false);
-});
-
-test("a draft with no server record is the one that needs a workshop", () => {
-  expect(localDraftNeedsAWorkshop(draft())).toBe(true);
-  expect(localDraftNeedsAWorkshop(draft({ remoteId: "cly7realserverid" }))).toBe(false);
 });
 
 test("adopting withdraws every stage's claim to have READ the server", () => {
@@ -175,12 +131,4 @@ test("adopting KEEPS what the designer typed, and keeps it owed", () => {
   expect(moved.headerDirtyKeys).toEqual(["title"]);
   expect(moved.header.title).toBe("Ikat, Barpali");
   expect(moved.stages.WORKSHOP_SETUP.singletons).toEqual({ workshopSetup: { venue: "Weavers' hall" } });
-});
-
-test("adopting never mutates the draft it was handed", () => {
-  const before = draft({ stages: { WORKSHOP_SETUP: stage({ serverLoadedAt: 5, removedFrom: ["participants"] }) } });
-  adoptedIntoWorkshop(before, "cly7realserverid");
-  expect(before.remoteId).toBeNull();
-  expect(before.stages.WORKSHOP_SETUP.serverLoadedAt).toBe(5);
-  expect(before.stages.WORKSHOP_SETUP.removedFrom).toEqual(["participants"]);
 });

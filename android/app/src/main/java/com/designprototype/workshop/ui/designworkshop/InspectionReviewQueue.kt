@@ -1,6 +1,5 @@
 package com.designprototype.workshop.ui.designworkshop
 
-import com.designprototype.workshop.ui.ActionRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.FieldCircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.data.DesignWorkshopDto
 import com.designprototype.workshop.data.DwInspectionAttempt
 import com.designprototype.workshop.data.DwInspectionReviewQueue
@@ -78,7 +77,7 @@ fun InspectionAwaitingSection(
         } catch (e: Exception) {
             loadError = e.inspectionFailure(DwInspectionAttempt.READ)
         }
-        notes = runCatching { repository.queuedInspectionNotes(appContext) }.getOrDefault(emptyList())
+        notes = attempt { repository.queuedInspectionNotes(appContext) }.getOrDefault(emptyList())
         loading = false
     }
 

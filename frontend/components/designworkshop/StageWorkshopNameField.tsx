@@ -51,7 +51,6 @@ export function StageWorkshopNameField({
   value,
   workshopKind,
   onChange,
-  labelId,
   describedBy,
   invalid,
   disabled,
@@ -61,7 +60,6 @@ export function StageWorkshopNameField({
   value: DwValue | undefined;
   workshopKind: string;
   onChange: (next: DwValue) => void;
-  labelId: string;
   describedBy?: string;
   invalid?: boolean;
   disabled?: boolean;
@@ -149,6 +147,7 @@ export function StageWorkshopNameField({
           disabled={disabled}
           ariaLabel={field.label}
           describedBy={describedBy}
+          invalid={invalid}
           serverQuery={{ value: term, onChange: setTerm, pending }}
           createAction={{ label: workshopNameCreateLabel, onCreate: onChange }}
         />

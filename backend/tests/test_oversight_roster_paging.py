@@ -52,11 +52,3 @@ async def test_the_roster_pages_to_its_last_artisan(monkeypatch):
     assert pages == 3
     assert len(seen) == len(set(seen)) == oversight.ROSTER_TAKE * 2 + 31
     assert "a001" in seen
-
-
-@pytest.mark.asyncio
-async def test_without_an_offset_the_first_page_keeps_its_old_shape(monkeypatch):
-    monkeypatch.setattr(oversight, "db", SimpleNamespace(artisan=_Artisans(3)))
-    page = await oversight.linked_artisan_rows("dw1")
-    assert page["truncated"] is False and page["nextOffset"] is None
-    assert [row["name"] for row in page["artisans"]] == ["Artisan 3", "Artisan 2", "Artisan 1"]

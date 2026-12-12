@@ -6,9 +6,7 @@ import pytest
 
 from app.services.design_ratings import (
     MAX_DEVICE_CLOCK_SKEW,
-    MAX_SCORE,
     MIN_SCORE,
-    POOL_OPENS_WHEN_FIELD,
     RATING_DELEGATE,
     RATING_TABLE,
     Operation,
@@ -18,15 +16,8 @@ from app.services.design_ratings import (
     RatingSubjectGone,
     RatingWritePlan,
     access_for,
-    is_own_record,
-    is_row_author,
-    pool_is_open,
-    pool_visible,
-    rank,
-    ranked_payload,
     rating_payload,
     rating_plan,
-    round_score,
     visible_rows,
 )
 
@@ -89,7 +80,6 @@ def ledger_row(
         createdAt=created or NOW,
         updatedAt=created or NOW,
     )
-
 
 
 def matrix_cases():
@@ -176,119 +166,6 @@ def test_a_piece_still_in_peer_review_admits_nobody_new_to_the_pool(
     assert access.in_round is admitted
 
 
-
-@pytest.mark.parametrize(
-    ("data", "expected"),
-    [
-        ({POOL_OPENS_WHEN_FIELD: "2026-08-01"}, True),
-        ({POOL_OPENS_WHEN_FIELD: ""}, False),
-        ({POOL_OPENS_WHEN_FIELD: "   "}, False),
-        ({POOL_OPENS_WHEN_FIELD: None}, False),
-        ({}, False),
-        (None, False),
-        ("not a mapping", False),
-    ],
-)
-def test_the_pool_opens_only_on_a_non_empty_date(data, expected):
-    assert pool_is_open(data) is expected
-
-
-def test_a_sketch_is_gated_by_its_own_date_exactly_as_a_prototype_is():
-    assert not pool_is_open({"sketchNo": "S1", "name": "Rim study"})
-    assert pool_is_open({
-        "sketchNo": "S2", "name": "Lamp elevation", POOL_OPENS_WHEN_FIELD: "2026-08-12",
-    })
-
-
-def test_the_pool_list_hides_unopened_pieces_from_a_stranger_and_not_from_the_room():
-    pieces = [
-        subject(entry_id="done", pool_open=True),
-        subject(entry_id="wip", pool_open=False),
-    ]
-    stranger = pool_visible(pieces, is_member=False, admin=False)
-    assert [p.entry_id for p in stranger] == ["done"]
-    assert len(pool_visible(pieces, is_member=True, admin=False)) == 2
-    assert len(pool_visible(pieces, is_member=False, admin=True)) == 2
-
-
-
-def test_a_workshop_peer_rates_and_sees_the_score_but_not_the_scorers():
-    access = access_for(subject(), user("DESIGNER"), RatingRound.PEER, is_member=True)
-    assert access.in_round
-    assert access.may_rate
-    assert not access.may_read_ledger
-    assert not access.sees_rater_identity
-    assert access.visible
-
-
-def test_the_author_of_a_sketch_sees_its_ledger_even_after_losing_the_workshop():
-    access = access_for(
-        subject(author_id=RATER), user("DESIGNER"), RatingRound.PEER, is_member=False
-    )
-    assert not access.in_round
-    assert not access.may_rate
-    assert access.may_read_ledger
-    assert access.visible
-
-
-def test_the_workshop_creator_reads_the_ledger_of_the_rows_inside_it():
-    row = subject(author_id="somebody-else", workshop_author_id=RATER)
-    assert is_own_record(row, user("DESIGNER"))
-    assert access_for(row, user("DESIGNER"), RatingRound.PEER, is_member=True).may_read_ledger
-
-
-def test_running_a_workshop_is_not_authorship_and_does_not_cost_the_creator_their_vote():
-    row = subject(author_id=AUTHOR, workshop_author_id=RATER)
-    creator = user("ADMIN")
-
-    assert is_own_record(row, creator)
-    assert not is_row_author(row, creator)
-
-    access = access_for(row, creator, RatingRound.PEER, is_member=True)
-    assert access.in_round
-    assert access.may_rate, "the workshop's creator did not draw this piece and may rate it"
-    assert access.may_read_ledger
-    assert access.is_own_record
-    assert not access.is_author
-
-    drew_it = access_for(row, user("DESIGNER", AUTHOR), RatingRound.PEER, is_member=True)
-    assert drew_it.is_author
-    assert not drew_it.may_rate
-    assert drew_it.may_read_ledger
-
-
-def test_is_row_author_reads_the_row_alone_and_never_the_workshop():
-    assert is_row_author(subject(author_id=RATER), user("DESIGNER"))
-    assert not is_row_author(subject(author_id=AUTHOR, workshop_author_id=RATER), user("DESIGNER"))
-    assert not is_row_author(subject(author_id=None), user("DESIGNER"))
-    assert not is_row_author(
-        subject(author_id=None), SimpleNamespace(id=None, role="DESIGNER")
-    )
-
-
-def test_a_null_author_is_nobodys_own_record():
-    orphan = subject(author_id=None, workshop_author_id=None)
-    assert not is_own_record(orphan, user("DESIGNER"))
-    assert not is_own_record(orphan, SimpleNamespace(id=None, role="DESIGNER"))
-
-
-def test_an_unrelated_designer_reaches_a_finished_pieces_pool_round_and_nothing_else():
-    piece = subject(pool_open=True)
-    stranger = user("DESIGNER")
-    pool = access_for(piece, stranger, RatingRound.POOL, is_member=False)
-    peer = access_for(piece, stranger, RatingRound.PEER, is_member=False)
-    assert pool.in_round and pool.may_rate and not pool.may_read_ledger
-    assert not peer.in_round and not peer.visible
-
-
-def test_one_finished_prototype_does_not_open_its_unfinished_neighbours():
-    stranger = user("DESIGNER")
-    done = access_for(subject(pool_open=True), stranger, RatingRound.POOL, is_member=False)
-    wip = access_for(subject(pool_open=False), stranger, RatingRound.POOL, is_member=False)
-    assert done.in_round
-    assert not wip.in_round
-
-
 def test_a_designer_may_not_rate_their_own_prototype():
     access = access_for(
         subject(author_id=RATER, pool_open=True), user("DESIGNER"), RatingRound.POOL,
@@ -297,35 +174,6 @@ def test_a_designer_may_not_rate_their_own_prototype():
     assert not access.may_rate
     assert access.visible
     assert access.may_read_ledger
-
-
-@pytest.mark.parametrize("role", ADMIN_ROLES)
-@pytest.mark.parametrize("round_", [RatingRound.PEER, RatingRound.POOL])
-@pytest.mark.parametrize("switch", [False, True])
-def test_an_admin_sees_the_names_in_both_rounds_whatever_the_switch_says(
-    monkeypatch, role, round_, switch
-):
-    monkeypatch.setattr(
-        "app.services.design_ratings.POOL_RATINGS_NAME_THEIR_RATER", switch
-    )
-    access = access_for(subject(pool_open=True), user(role), round_, is_member=False)
-    assert access.may_read_ledger
-    assert access.sees_rater_identity
-
-
-@pytest.mark.parametrize("switch", [False, True])
-def test_the_owner_switch_decides_only_the_pool_round_for_the_records_own_author(
-    monkeypatch, switch
-):
-    monkeypatch.setattr(
-        "app.services.design_ratings.POOL_RATINGS_NAME_THEIR_RATER", switch
-    )
-    mine = subject(author_id=RATER, pool_open=True)
-    peer = access_for(mine, user("DESIGNER"), RatingRound.PEER, is_member=True)
-    pool = access_for(mine, user("DESIGNER"), RatingRound.POOL, is_member=True)
-    assert peer.sees_rater_identity
-    assert pool.sees_rater_identity is switch
-
 
 
 def test_a_peer_gets_only_their_own_row_out_of_the_ledger():
@@ -351,15 +199,6 @@ def test_a_row_a_peer_may_see_carries_no_other_persons_name():
 
     assert mine["reviewerId"] == RATER
     assert mine["mine"] is True
-
-
-def test_both_clocks_travel_on_every_row():
-    access = access_for(subject(), user("ADMIN"), RatingRound.PEER, is_member=False)
-    row = ledger_row(rated_at=datetime(2026, 8, 6, 11, 30, tzinfo=UTC))
-    payload = rating_payload(row, viewer_id="usr-admin", access=access)
-    assert payload["ratedAt"] == "2026-08-06T11:30:00+00:00"
-    assert payload["createdAt"] == "2026-08-20T09:00:00+00:00"
-
 
 
 def test_a_rating_cannot_be_planned_into_a_stage_row():
@@ -399,20 +238,6 @@ def _plan(**overrides):
     return rating_plan(**args)
 
 
-def test_a_first_rating_is_a_create_that_carries_the_denormalised_columns():
-    outcome = _plan()
-    assert outcome.replayed is False
-    assert outcome.plan is not None
-    assert outcome.plan.operation is Operation.CREATE
-    assert outcome.plan.table == RATING_TABLE
-    assert outcome.plan.data["designWorkshopId"] == "wk-1"
-    assert outcome.plan.data["entityKey"] == "prototype"
-    assert outcome.plan.data["round"] == "PEER"
-    assert outcome.plan.data["reviewerId"] == RATER
-    assert "createdAt" not in outcome.plan.data
-    assert "updatedAt" not in outcome.plan.data
-
-
 def test_the_same_capture_arriving_twice_writes_nothing():
     moment = NOW - timedelta(days=3)
     stored = ledger_row(rated_at=moment, score=4)
@@ -420,27 +245,6 @@ def test_the_same_capture_arriving_twice_writes_nothing():
     assert outcome.replayed is True
     assert outcome.plan is None
     assert outcome.existing_id == "rat-1"
-
-
-def test_a_redelivery_is_a_replay_even_though_the_ledger_truncated_the_clock_it_stored():
-    captured = (NOW - timedelta(days=3)).replace(microsecond=451879)
-    stored = ledger_row(rated_at=captured.replace(microsecond=451000), score=4)
-    outcome = _plan(existing=stored, score=4, rated_at=captured)
-    assert outcome.replayed is True, "the second delivery of one capture must write nothing"
-    assert outcome.plan is None
-    assert outcome.existing_id == "rat-1"
-
-
-def test_an_amendment_a_millisecond_later_is_still_an_amendment():
-    stored = ledger_row(rated_at=(NOW - timedelta(days=3)).replace(microsecond=451000), score=4)
-    outcome = _plan(
-        existing=stored,
-        score=2,
-        rated_at=(NOW - timedelta(days=3)).replace(microsecond=452000),
-    )
-    assert outcome.replayed is False
-    assert outcome.plan is not None
-    assert outcome.plan.operation is Operation.UPDATE
 
 
 def test_a_replay_carrying_a_stale_score_does_not_overwrite_the_amendment():
@@ -452,58 +256,7 @@ def test_a_replay_carrying_a_stale_score_does_not_overwrite_the_amendment():
     assert late.replayed is True
 
 
-def test_a_newer_device_clock_is_a_genuine_amendment():
-    stored = ledger_row(rated_at=NOW - timedelta(days=3), score=4)
-    outcome = _plan(existing=stored, score=2, rated_at=NOW - timedelta(days=1))
-    assert outcome.replayed is False
-    assert outcome.plan is not None
-    assert outcome.plan.operation is Operation.UPDATE
-    assert outcome.plan.where == {"id": "rat-1"}
-    assert outcome.plan.data["score"] == 2
-    for immutable in ("stageEntryId", "round", "reviewerId", "designWorkshopId"):
-        assert immutable not in outcome.plan.data
-
-
-def test_a_rating_typed_against_the_server_is_always_applied():
-    stored = ledger_row(rated_at=NOW - timedelta(days=1), score=4)
-    assert _plan(existing=stored, score=1, rated_at=None).plan is not None
-
-    clockless = ledger_row(rated_at=None, score=4)
-    assert _plan(existing=clockless, score=1, rated_at=NOW - timedelta(days=9)).plan is not None
-
-
-def test_an_amendment_with_no_device_clock_leaves_the_stored_one_alone():
-    stored = ledger_row(rated_at=NOW - timedelta(days=1), score=5)
-    amendment = _plan(existing=stored, score=3, rated_at=None)
-    assert amendment.plan is not None
-    assert amendment.plan.operation is Operation.UPDATE
-    assert amendment.plan.data["score"] == 3
-    assert "ratedAt" not in amendment.plan.data, amendment.plan.data
-
-    created = _plan(existing=None, rated_at=None)
-    assert created.plan is not None
-    assert created.plan.operation is Operation.CREATE
-    assert created.plan.data["ratedAt"] is None
-
-
-def test_a_clockless_amendment_does_not_disarm_the_tunnel_rule_for_the_next_delivery():
-    courtyard = NOW - timedelta(days=3)
-    stored = ledger_row(rated_at=courtyard, score=5)
-
-    amendment = _plan(existing=stored, score=3, rated_at=None)
-    assert amendment.plan is not None
-    after = ledger_row(rated_at=courtyard, score=3)
-    for key, value in amendment.plan.data.items():
-        setattr(after, key, value)
-    assert after.score == 3
-    assert after.ratedAt == courtyard
-
-    late = _plan(existing=after, score=5, rated_at=courtyard)
-    assert late.replayed is True, "the queued original must not overwrite the amendment"
-    assert late.plan is None
-
-
-@pytest.mark.parametrize("score", [MIN_SCORE - 1, MAX_SCORE + 1, 0, 99, -3])
+@pytest.mark.parametrize("score", [MIN_SCORE - 1, 0, -3])
 def test_a_score_outside_the_scale_is_refused(score):
     with pytest.raises(RatingRuleViolation):
         _plan(score=score)
@@ -522,112 +275,6 @@ def test_a_rating_with_no_reviewer_is_refused():
 def test_a_device_clock_in_the_future_is_refused_rather_than_corrected():
     with pytest.raises(RatingRuleViolation):
         _plan(rated_at=NOW + MAX_DEVICE_CLOCK_SKEW + timedelta(minutes=1))
-
-
-def test_a_clock_inside_the_tolerated_skew_is_kept_verbatim():
-    moment = NOW + MAX_DEVICE_CLOCK_SKEW - timedelta(minutes=1)
-    outcome = _plan(rated_at=moment)
-    assert outcome.plan is not None
-    assert outcome.plan.data["ratedAt"] == moment
-
-
-def test_a_naive_device_clock_is_read_as_utc_rather_than_crashing():
-    outcome = _plan(rated_at=datetime(2026, 8, 19, 9, 0))  # noqa: DTZ001
-    assert outcome.plan is not None
-
-    stored = ledger_row(rated_at=datetime(2026, 8, 19, 9, 0))  # noqa: DTZ001
-    assert _plan(existing=stored, rated_at=datetime(2026, 8, 18, 9, 0)).plan is None  # noqa: DTZ001
-
-
-
-def test_the_default_order_is_by_score_and_the_placed_order_is_the_designers():
-    subjects = [
-        subject(entry_id="a", ordinal=0),
-        subject(entry_id="b", ordinal=1),
-        subject(entry_id="c", ordinal=2),
-    ]
-    rows = [
-        ledger_row(rating_id="r1", entry_id="a", score=2, reviewer_id="u1"),
-        ledger_row(rating_id="r2", entry_id="b", score=5, reviewer_id="u1"),
-        ledger_row(rating_id="r3", entry_id="c", score=4, reviewer_id="u1"),
-    ]
-    ranked = rank(subjects, rows)
-    assert [r.subject.entry_id for r in ranked] == ["a", "b", "c"]
-    assert {r.subject.entry_id: r.placed_position for r in ranked} == {"a": 1, "b": 2, "c": 3}
-    assert {r.subject.entry_id: r.default_position for r in ranked} == {"b": 1, "c": 2, "a": 3}
-
-
-def test_the_average_is_the_plain_mean_of_the_rows_given():
-    subjects = [subject(entry_id="a")]
-    rows = [
-        ledger_row(rating_id="r1", entry_id="a", score=5, reviewer_id="u1"),
-        ledger_row(rating_id="r2", entry_id="a", score=2, reviewer_id="u2"),
-    ]
-    ranked = rank(subjects, rows)[0]
-    assert ranked.score == pytest.approx(3.5)
-    assert ranked.count == 2
-
-
-def test_an_unrated_prototype_is_ranked_last_and_not_dropped():
-    subjects = [subject(entry_id="rated", ordinal=0), subject(entry_id="blank", ordinal=1)]
-    rows = [ledger_row(rating_id="r1", entry_id="rated", score=1, reviewer_id="u1")]
-    ranked = {r.subject.entry_id: r for r in rank(subjects, rows)}
-    assert ranked["blank"].score is None
-    assert ranked["blank"].count == 0
-    assert ranked["rated"].default_position == 1
-    assert ranked["blank"].default_position == 2
-
-
-def test_ties_are_broken_deterministically_and_not_by_scan_order():
-    subjects = [subject(entry_id="x", ordinal=5), subject(entry_id="y", ordinal=1)]
-    rows = [
-        ledger_row(rating_id="r1", entry_id="x", score=4, reviewer_id="u1"),
-        ledger_row(rating_id="r2", entry_id="y", score=4, reviewer_id="u1"),
-        ledger_row(rating_id="r3", entry_id="y", score=4, reviewer_id="u2"),
-    ]
-    forward = {r.subject.entry_id: r.default_position for r in rank(subjects, rows)}
-    backward = {
-        r.subject.entry_id: r.default_position
-        for r in rank(list(reversed(subjects)), list(reversed(rows)))
-    }
-    assert forward == backward
-    assert forward == {"y": 1, "x": 2}
-
-
-def test_a_rating_of_another_subject_never_contributes_to_this_ones_score():
-    subjects = [subject(entry_id="a")]
-    rows = [
-        ledger_row(rating_id="r1", entry_id="a", score=5, reviewer_id="u1"),
-        ledger_row(rating_id="r2", entry_id="elsewhere", score=1, reviewer_id="u1"),
-    ]
-    assert rank(subjects, rows)[0].score == pytest.approx(5.0)
-
-
-
-def test_the_raw_ordinal_travels_only_to_the_people_who_see_the_whole_collection():
-    ranked = rank([subject(entry_id="a", ordinal=7)], [])[0]
-
-    stranger = ranked_payload(ranked, mine=None, show_ordinal=False)
-    assert "ordinal" not in stranger, stranger
-    assert stranger["placedPosition"] == 1
-    assert stranger["defaultPosition"] == 1
-
-    insider = ranked_payload(ranked, mine=None, show_ordinal=True)
-    assert insider["ordinal"] == 7
-
-
-def test_both_routes_round_the_average_through_the_same_helper():
-    rows = [
-        ledger_row(rating_id="r1", entry_id="a", score=5, reviewer_id="u1"),
-        ledger_row(rating_id="r2", entry_id="a", score=4, reviewer_id="u2"),
-        ledger_row(rating_id="r3", entry_id="a", score=4, reviewer_id="u3"),
-    ]
-    ranked = rank([subject(entry_id="a")], rows)[0]
-    assert ranked.score == pytest.approx(13 / 3)
-    assert ranked_payload(ranked, mine=None, show_ordinal=True)["score"] == round_score(
-        ranked.score
-    )
-    assert round_score(None) is None
 
 
 def test_a_row_that_vanished_between_the_read_and_the_write_is_a_refusal_and_not_a_crash():

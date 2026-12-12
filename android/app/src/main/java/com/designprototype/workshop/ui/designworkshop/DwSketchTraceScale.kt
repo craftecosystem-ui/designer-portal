@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import com.designprototype.workshop.data.ExportScale
+import com.designprototype.workshop.data.attempt
 import com.offlinetracer.export.PhotoScale
 import com.offlinetracer.export.TrueScale
 
@@ -65,7 +66,7 @@ fun dwTraceScaledSvg(
     mmPerPx: Double?,
 ): String {
     if (mmPerPx == null || !TrueScale.isScale(mmPerPx) || geometry == null) return svg
-    val built = runCatching { dwTraceKotlinDocumentOf(geometry, width, height, background) }.getOrNull()
+    val built = attempt { dwTraceKotlinDocumentOf(geometry, width, height, background) }.getOrNull()
         ?: return svg
     return dwTraceKotlinSvgOf(built.document, mmPerPx).svg
 }

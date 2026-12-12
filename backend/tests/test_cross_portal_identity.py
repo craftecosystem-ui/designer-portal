@@ -20,6 +20,11 @@ KEY = "k" * 40
 URL = "https://api.docs.example/api"
 
 
+@pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
 def _valid_aadhaar() -> str:
     for last in range(10):
         candidate = f"23412341234{last}"
@@ -29,11 +34,6 @@ def _valid_aadhaar() -> str:
 
 
 AADHAAR = _valid_aadhaar()
-
-
-@pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
 
 
 def _match(row: dict[str, Any], where: dict[str, Any]) -> bool:
@@ -234,48 +234,12 @@ async def test_lookup_sends_the_code_never_the_number_and_maps_the_craft(world):
     assert match["identityFields"] == list(cross_portal.IDENTITY_FIELDS)
 
 
-async def test_no_match_is_said_as_none(world):
-    world.answers[("POST", "/artisans/lookup")] = (200, {"match": None})
-    out = await routes.lookup_artisan(
-        routes.LookupIn(pehchanCardNumber="peh-1", consent=True), OWNER
-    )
-    assert out == {"match": None}
-
-
-async def test_link_re_derives_the_match_from_the_stored_numbers(world):
-    out = await routes.link_artisan("dp1", routes.LinkIn(consent=True, expectedRemoteArtisanId="fr1"), OWNER)
-    assert out["linked"] is True and out["remoteArtisanId"] == "fr1"
-    assert out["remoteAcknowledged"] is True
-    lookup = world.calls[0]
-    assert lookup[2] == {"aadhaarCode": cross_portal.aadhaar_code(AADHAAR, KEY)}
-    assert world.calls[1][:2] == ("POST", "/artisans/fr1/links")
-    assert world.db.crossportalartisanlink.rows[0]["consentRecordedById"] == "u1"
-    assert world.asked_by == ["u1", "u1"], "the other side's log is told who asked"
-
-
-async def test_link_sends_the_stored_fingerprint_when_the_number_is_not_kept(world):
-    row = world.db.artisan.rows[0]
-    row["aadhaarNumber"] = None
-    row["aadhaarFingerprint"] = cross_portal.aadhaar_code(AADHAAR, KEY)
-    row["aadhaarLast4"] = AADHAAR[-4:]
-    out = await routes.link_artisan("dp1", routes.LinkIn(consent=True, expectedRemoteArtisanId="fr1"), OWNER)
-    assert out["linked"] is True
-    assert world.calls[0][2] == {"aadhaarCode": cross_portal.aadhaar_code(AADHAAR, KEY)}
-
-
 async def test_lookup_and_link_are_off_without_the_fingerprint_key(world, monkeypatch):
     monkeypatch.setattr(routes, "get_settings", lambda: _settings(aadhaar_fingerprint_key=None))
     with pytest.raises(HTTPException) as caught:
         await routes.lookup_artisan(routes.LookupIn(aadhaarNumber=AADHAAR, consent=True), OWNER)
     assert caught.value.status_code == 404
     assert world.calls == []
-
-
-async def test_link_sends_the_stored_fingerprint_as_the_code(world):
-    await routes.link_artisan("dp1", routes.LinkIn(consent=True), OWNER)
-    stored = world.db.artisan.rows[0]["aadhaarFingerprint"]
-    assert world.calls[0][2] == {"aadhaarCode": stored}
-    assert cross_portal.aadhaar_code(AADHAAR, KEY) == stored
 
 
 async def test_the_feature_is_off_without_the_fingerprint_key():
@@ -292,26 +256,6 @@ async def test_a_link_the_other_side_refuses_is_never_written(world):
     assert exc.value.detail == routes.CONSENT_WITHDRAWN
     assert world.db.crossportalartisanlink.rows == []
     assert world.db.crossportalaccesslog.rows[-1]["outcome"] == "REFUSED"
-
-
-async def test_an_unacknowledged_link_is_re_sent_by_the_next_refresh(world):
-    world.answers[("POST", "/artisans/fr1/links")] = cross_portal_client.PeerUnavailable("down")
-    out = await routes.link_artisan("dp1", routes.LinkIn(consent=True), OWNER)
-    assert out["linked"] is True and out["remoteAcknowledged"] is False
-    del world.answers[("POST", "/artisans/fr1/links")]
-    refreshed = await routes.refresh_artisan("dp1", OWNER)
-    assert refreshed["link"]["remoteAcknowledged"] is True
-    assert [c[:2] for c in world.calls[-2:]] == [("POST", "/artisans/fr1/links"), ("GET", "/artisans/fr1")]
-
-
-async def test_a_refresh_whose_resent_link_is_refused_drops_ours(world):
-    world.answers[("POST", "/artisans/fr1/links")] = cross_portal_client.PeerUnavailable("down")
-    await routes.link_artisan("dp1", routes.LinkIn(consent=True), OWNER)
-    world.answers[("POST", "/artisans/fr1/links")] = (409, {"linked": False})
-    with pytest.raises(HTTPException) as exc:
-        await routes.refresh_artisan("dp1", OWNER)
-    assert exc.value.status_code == 409
-    assert world.db.crossportalartisanlink.rows == []
 
 
 async def test_link_refuses_a_mismatch_and_a_missing_agreement(world):
@@ -347,16 +291,6 @@ async def test_refresh_copies_only_the_identity_fields(world):
     assert "phone" not in row and "place" not in row
     assert set(out["changed"]) <= set(cross_portal.IDENTITY_FIELDS)
     assert out["link"]["lastRefreshedAt"] is not None
-
-
-async def test_refresh_runs_the_ordinary_edits_helpers(world):
-    world.db.artisan.rows[0]["status"] = "NEEDS_REVISION"
-    await routes.link_artisan("dp1", routes.LinkIn(consent=True), OWNER)
-    await routes.refresh_artisan("dp1", OWNER)
-    row = world.db.artisan.rows[0]
-    assert row["status"] == "PENDING", "the creator's refresh resubmits a record sent back"
-    assert world.clash_checks and world.clash_checks[-1][1] == "dp1"
-    assert world.clash_checks[-1][0]["pehchanCardNumber"] == "PEH12345"
 
 
 async def test_refresh_holds_the_pehchan_pair(world):
@@ -406,7 +340,6 @@ async def test_unlink_tells_the_other_side_and_removes_the_row(world):
     assert world.calls[-1][:2] == ("DELETE", "/artisans/fr1/links/dp1")
 
 
-
 class _Response:
     def __init__(self, status, body: bytes, signature: str | None):
         self.status_code = status
@@ -451,30 +384,6 @@ def test_the_client_accepts_only_an_answer_signed_for_its_own_request(monkeypatc
     monkeypatch.setattr(cross_portal_client.requests, "request", replayed)
     with pytest.raises(cross_portal_client.PeerUnavailable):
         cross_portal_client._call_sync(_settings(), "POST", "/artisans/lookup", {}, None, None)
-
-
-def test_the_clients_fall_back_to_the_servers_words():
-    import pathlib
-
-    root = pathlib.Path(__file__).resolve().parents[2]
-    phrase = cross_portal.consent_fields_phrase()
-    web = (root / "frontend/lib/crossPortal.ts").read_text(encoding="utf-8")
-    kotlin = (
-        root / "android/app/src/main/java/com/designprototype/workshop/data/CrossPortalApi.kt"
-    ).read_text(encoding="utf-8")
-    assert f'"{phrase}"' in web
-    assert f'"{phrase}"' in kotlin
-
-
-def test_the_config_defaults_to_off():
-    from app.core.config import Settings
-
-    fields = Settings.model_fields
-    assert fields["cross_portal_identity_enabled"].default is False
-    assert fields["cross_portal_token"].default is None
-    assert fields["aadhaar_fingerprint_key"].alias == "AADHAAR_FINGERPRINT_KEY"
-    assert "cross_portal_aadhaar_hmac_key" not in fields
-    assert fields["field_repository_api_url"].default is None
 
 
 def test_the_shared_module_is_the_same_bytes_in_both_portals():

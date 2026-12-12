@@ -4,29 +4,25 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.insert
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.questionnaire.portal.sessionLocationCard
 import com.designprototype.workshop.questionnaire.ui.LocalSessionLocationCard
 import com.designprototype.workshop.transcript.data.SpokenLanguageChoices
 import com.designprototype.workshop.transcript.data.TranscribeChoices
-import com.designprototype.workshop.ui.FieldRadioButton
 import com.designprototype.workshop.transcript.ui.TranscribeChoiceItem
 import com.designprototype.workshop.transcript.ui.TranscribeChoiceRows
 import com.designprototype.workshop.data.workshopDisplayTitle
 import com.designprototype.workshop.data.toolRowLabel
 import com.designprototype.workshop.data.toolArtisanNames
 import com.designprototype.workshop.data.toolArtisanLabel
-import com.designprototype.workshop.data.toolArtisanIds
 import com.designprototype.workshop.data.toolArtisanName
 import com.designprototype.workshop.data.plural
-import com.designprototype.workshop.data.interviewAnswersToSend
 import com.designprototype.workshop.ui.ActionRow
 import com.designprototype.workshop.ui.destructiveAction
 import android.Manifest
 import android.app.DownloadManager
-import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.content.pm.PackageManager
@@ -98,8 +94,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.Timeline
 import com.designprototype.workshop.ui.CachedCopyNote
 import com.designprototype.workshop.ui.FormDraftHandle
 import com.designprototype.workshop.ui.FormDraftRestoredNote
@@ -107,7 +101,6 @@ import com.designprototype.workshop.ui.draftDate
 import com.designprototype.workshop.ui.draftList
 import com.designprototype.workshop.ui.parseDraftList
 import com.designprototype.workshop.ui.rememberFormDraft
-import com.designprototype.workshop.ui.FieldDateField
 import com.designprototype.workshop.ui.parseFieldDate
 import com.designprototype.workshop.ui.FieldIslandNav
 import com.designprototype.workshop.ui.accountLastSignIn
@@ -151,11 +144,13 @@ import com.designprototype.workshop.data.resolvePendingCards
 import com.designprototype.workshop.data.serverDidNotAnswer
 import com.designprototype.workshop.data.sessionExpired
 import com.designprototype.workshop.data.shouldReprobeServer
+import com.designprototype.workshop.data.MemoryOnlySignIn
 import com.designprototype.workshop.data.ServerReachability
 import com.designprototype.workshop.data.connectionNotice
 import com.designprototype.workshop.ui.BANNER_STACK_GAP
 import com.designprototype.workshop.ui.LocalBannerClearance
 import com.designprototype.workshop.ui.LocalIslandClearance
+import com.designprototype.workshop.ui.MemoryOnlySignInNotice
 import com.designprototype.workshop.ui.OfflineNotice
 import com.designprototype.workshop.ui.OutboxDeviceBannerCard
 import com.designprototype.workshop.ui.AttachedUploadsLine
@@ -233,10 +228,8 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -248,7 +241,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -261,6 +253,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.content.FileProvider
 import com.designprototype.workshop.data.ApiClient
 import com.designprototype.workshop.data.OfflineQueueResult
@@ -268,7 +261,6 @@ import com.designprototype.workshop.data.ReadCache
 import com.designprototype.workshop.data.CompletenessDto
 import com.designprototype.workshop.data.CompletenessFilter
 import com.designprototype.workshop.data.CompletenessKind
-import com.designprototype.workshop.data.RecordCompletenessStore
 import com.designprototype.workshop.data.completenessSentence
 import com.designprototype.workshop.data.evaluateCompleteness
 import com.designprototype.workshop.data.liveCompletenessCounts
@@ -288,7 +280,6 @@ import com.designprototype.workshop.data.workshopUnfiledReasons
 import com.designprototype.workshop.data.DwReferenceStore
 import com.designprototype.workshop.data.DwReferenceList
 import com.designprototype.workshop.data.DwReferenceOption
-import com.designprototype.workshop.data.interviewArtisanScope
 import com.designprototype.workshop.data.loadAllottedFieldWorkshops
 import com.designprototype.workshop.data.OutboxCounts
 import com.designprototype.workshop.data.offlineSavedMessage
@@ -322,8 +313,6 @@ import com.designprototype.workshop.data.CraftCatalogueCache
 import com.designprototype.workshop.data.CraftCreateRequest
 import com.designprototype.workshop.data.catalogueCraftDto
 import com.designprototype.workshop.ui.CraftPickerField
-import com.designprototype.workshop.data.DataAccessGrantDto
-import com.designprototype.workshop.data.DataAccessScopeItemDto
 import com.designprototype.workshop.data.DataAccessTierInfo
 import com.designprototype.workshop.data.DwMeasurementMarkers
 import com.designprototype.workshop.data.DwMeasurementReading
@@ -348,18 +337,9 @@ import com.designprototype.workshop.data.oidcCallbackErrorMessage
 import com.designprototype.workshop.ui.OidcProviderMark
 import com.designprototype.workshop.data.LocationRequest
 import com.designprototype.workshop.data.ProductCreateRequest
-import com.designprototype.workshop.data.QuestionnaireInterviewCreateRequest
 import com.designprototype.workshop.data.QuestionnaireInterviewDetailDto
-import com.designprototype.workshop.data.QuestionnaireInterviewUpdateRequest
 import com.designprototype.workshop.data.isQuestionnaireBundleDelivery
-import com.designprototype.workshop.data.QuestionnaireQuestionCreateRequest
-import com.designprototype.workshop.data.QuestionnaireQuestionDto
-import com.designprototype.workshop.data.QuestionnaireQuestionUpdateRequest
-import com.designprototype.workshop.data.QuestionnaireResponseRequest
-import com.designprototype.workshop.data.QuestionnaireSectionCreateRequest
 import com.designprototype.workshop.data.QuestionnaireSectionDto
-import com.designprototype.workshop.data.questionnaireSaveRefusal
-import com.designprototype.workshop.data.QuestionnaireSectionUpdateRequest
 import com.designprototype.workshop.data.TokenStore
 import com.designprototype.workshop.data.LocalAlerts
 import com.designprototype.workshop.data.NotificationInboxRules
@@ -394,8 +374,6 @@ import com.designprototype.workshop.ui.CAMERA_REFUSED_SENTENCE
 import com.designprototype.workshop.ui.MICROPHONE_PERMISSION
 import com.designprototype.workshop.ui.MICROPHONE_REFUSED_SENTENCE
 import com.designprototype.workshop.ui.LoadFailedCard
-import com.designprototype.workshop.data.DW_DICTATION_MAX_BYTES
-import com.designprototype.workshop.data.dwDictationServerAnswerSentence
 import com.designprototype.workshop.data.signInErrorMessage
 import com.designprototype.workshop.data.PasswordChangeSignal
 import com.designprototype.workshop.data.SessionEndedSignal
@@ -480,10 +458,6 @@ import com.designprototype.workshop.ui.workshopListNotice
 import com.designprototype.workshop.ui.listIsAnswerable
 import com.designprototype.workshop.ui.fieldWorkshopOptions
 import com.designprototype.workshop.ui.unscopedEmptyLine
-import com.designprototype.workshop.ui.loadingListLine
-import com.designprototype.workshop.ui.couldNotListLine
-import com.designprototype.workshop.ui.offlineListLine
-import com.designprototype.workshop.ui.atWorkshopEmptyLine
 import com.designprototype.workshop.ui.RegisterLoad
 import com.designprototype.workshop.ui.RegisterSource
 import com.designprototype.workshop.ui.registerListNotice
@@ -504,7 +478,6 @@ import com.designprototype.workshop.data.ScanTarget
 import com.designprototype.workshop.data.dispatchScan
 import com.designprototype.workshop.ui.RecordCodeSection
 import com.designprototype.workshop.ui.RecordOpen
-import com.designprototype.workshop.ui.OpenableCard
 import com.designprototype.workshop.ui.openable
 import com.designprototype.workshop.ui.RecordEditHistorySection
 import com.designprototype.workshop.ui.RecordProseField
@@ -543,31 +516,12 @@ import com.designprototype.workshop.questionnaire.ui.QuestionnaireV2Nav
 import com.designprototype.workshop.questionnaire.ui.LocalScreenMemory
 import com.designprototype.workshop.questionnaire.ui.ScreenMemories
 import com.designprototype.workshop.questionnaire.ui.rememberKept
-import com.designprototype.workshop.ui.questionnaires.QuestionnaireAnswerBox
 import com.designprototype.workshop.ui.questionnaires.QuestionnaireAnswerScreen
 import com.designprototype.workshop.ui.questionnaires.questionnaireAnswerPlain
 import com.designprototype.workshop.ui.questionnaires.QUESTIONNAIRE_CLIP_MAX_MILLIS
-import com.designprototype.workshop.ui.questionnaires.QuestionnaireQuickTranscript
 import com.designprototype.workshop.ui.questionnaires.QuestionnaireTranscriptActions
 import com.designprototype.workshop.ui.questionnaires.TRANSCRIPT_DOCUMENT_MIME
-import com.designprototype.workshop.ui.questionnaires.QuestionnaireTranscriptOutcome
-import com.designprototype.workshop.ui.questionnaires.QUESTIONNAIRE_RECORDED_ANSWER_HINT
-import com.designprototype.workshop.ui.questionnaires.QuestionnaireAnswerDisplay
-import com.designprototype.workshop.ui.questionnaires.QuestionnaireMergeConflictReport
-import com.designprototype.workshop.ui.questionnaires.QuestionnaireMergeOffer
-import com.designprototype.workshop.ui.questionnaires.questionnaireAcceptOffer
-import com.designprototype.workshop.ui.questionnaires.questionnaireAnswerDisplay
-import com.designprototype.workshop.ui.questionnaires.questionnaireCaptionBelongsToSection
-import com.designprototype.workshop.ui.questionnaires.questionnaireMergeConflictReport
-import com.designprototype.workshop.ui.questionnaires.questionnaireMergeOffer
-import com.designprototype.workshop.ui.questionnaires.questionnaireMergedSentence
-import com.designprototype.workshop.ui.questionnaires.questionnaireSectionsToReveal
 import com.designprototype.workshop.ui.questionnaires.questionnaireClipCapLine
-import com.designprototype.workshop.ui.questionnaires.questionnaireClipTooLongLine
-import com.designprototype.workshop.ui.questionnaires.questionnaireClipTooLongToDictate
-import com.designprototype.workshop.ui.questionnaires.questionnaireNoWorkshopLine
-import com.designprototype.workshop.ui.questionnaires.questionnaireSectionClipKey
-import com.designprototype.workshop.ui.questionnaires.questionnaireTranscriptOutcome
 import com.designprototype.workshop.ui.questionnaires.QuestionnaireDetailScreen
 import com.designprototype.workshop.ui.questionnaires.QuestionnaireListScreen
 import com.designprototype.workshop.ui.DesignWorkshopTheme
@@ -610,10 +564,8 @@ import com.designprototype.workshop.ui.WalkthroughDialog
 import com.designprototype.workshop.ui.markWalkthroughSeen
 import com.designprototype.workshop.ui.walkthroughSeen
 import kotlinx.coroutines.launch
-import coil3.compose.AsyncImage
 import retrofit2.HttpException
 import androidx.activity.compose.BackHandler
-import com.designprototype.workshop.ui.FieldCheckbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DrawerValue
@@ -638,7 +590,6 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Gesture
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Architecture
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.LockOpen
@@ -646,9 +597,6 @@ import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DesignServices
@@ -659,7 +607,6 @@ import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.GridView
@@ -684,7 +631,6 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import com.designprototype.workshop.data.ArtisanDto
 import com.designprototype.workshop.data.artisanCardData
 import com.designprototype.workshop.data.withCardData
@@ -694,22 +640,20 @@ import com.designprototype.workshop.data.ArtisanAnswerDto
 import com.designprototype.workshop.data.ArtisanDetailDto
 import com.designprototype.workshop.data.ArtisanQuestionnaireDto
 import com.designprototype.workshop.data.CraftDto
-import com.designprototype.workshop.data.AnswerDrafts
-import com.designprototype.workshop.ui.AnswerDraftsCard
 import com.designprototype.workshop.data.CrossPortalClient
 import com.designprototype.workshop.data.CrossPortalCopy
 import com.designprototype.workshop.data.CrossPortalMatchDto
 import com.designprototype.workshop.data.CrossPortalPrefill
 import com.designprototype.workshop.ui.CrossPortalFindCard
 import com.designprototype.workshop.ui.CrossPortalLinkCard
-import com.designprototype.workshop.data.CreatedRecordDto
 import com.designprototype.workshop.data.AppScope
-import com.designprototype.workshop.data.AddressReferenceDto
 import com.designprototype.workshop.data.LocationDto
 import com.designprototype.workshop.data.AppReleaseDto
 import com.designprototype.workshop.data.DW_UPDATE_DOWNLOAD_RETRY_MESSAGE
 import com.designprototype.workshop.BuildConfig
 import com.designprototype.workshop.data.FeedbackDto
+import com.designprototype.workshop.data.feedbackHasMore
+import com.designprototype.workshop.data.mergeFeedbackPage
 import com.designprototype.workshop.data.FeedbackReportCreateRequest
 import com.designprototype.workshop.data.FeedbackReportDto
 import com.designprototype.workshop.data.FeedbackUpsertRequest
@@ -726,7 +670,6 @@ import com.designprototype.workshop.data.TaskDto
 import com.designprototype.workshop.data.WorkshopAccessLevelDto
 import com.designprototype.workshop.data.WorkshopAssignmentDto
 import com.designprototype.workshop.data.DW_INTERVIEW_LANGUAGE_PLACEHOLDER
-import com.designprototype.workshop.data.DW_INTERVIEW_LANGUAGES
 import com.designprototype.workshop.data.StandardValues
 import com.designprototype.workshop.data.dwInterviewLanguageOptions
 import com.designprototype.workshop.data.WorkshopMappingRowDto
@@ -742,7 +685,6 @@ import kotlinx.coroutines.CompletableDeferred
 import com.designprototype.workshop.recording.MicBusyException
 import com.designprototype.workshop.recording.MicFailure
 import com.designprototype.workshop.recording.MicLock
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -751,7 +693,6 @@ import kotlinx.coroutines.async
 import com.designprototype.workshop.data.ProductDetailDto
 import com.designprototype.workshop.data.ProcessCreateRequest
 import com.designprototype.workshop.data.ProcessDetailDto
-import com.designprototype.workshop.data.ProcessStepDto
 import com.designprototype.workshop.data.ProcessStepRequest
 import com.designprototype.workshop.data.ToolDetailDto
 import com.designprototype.workshop.data.WorkshopDetailDto
@@ -765,7 +706,6 @@ import com.designprototype.workshop.ui.MediaViewerDialog
 import com.designprototype.workshop.ui.ProvenanceSection
 import com.designprototype.workshop.ui.RecordingIndicator
 import java.io.File
-import java.io.FileOutputStream
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -980,7 +920,7 @@ private fun screenTokens(vararg tokens: String?): String = packScreenTokens(toke
 private fun decodeScreen(raw: String): Screen = when (raw) {
     "home" -> Screen.Dashboard
     "data" -> Screen.DataBrowser
-    else -> runCatching { decodeScreenTokens(unpackScreenTokens(raw)) }.getOrNull() ?: Screen.Dashboard
+    else -> attempt { decodeScreenTokens(unpackScreenTokens(raw)) }.getOrNull() ?: Screen.Dashboard
 }
 
 private fun decodeScreenTokens(t: List<String?>): Screen? {
@@ -1250,7 +1190,7 @@ private fun RepositoryApp(
                 loading = false
             }
             is OidcAuthClient.Outcome.Code -> scope.launch {
-                runCatching {
+                attempt {
                     repository.loginWithOidc(
                         OidcLoginRequest(
                             oidcProvider = provider.name,
@@ -1294,7 +1234,7 @@ private fun RepositoryApp(
     }
 
     suspend fun refreshSession() {
-        runCatching { repository.refreshUser() }
+        attempt { repository.refreshUser() }
             .onSuccess { user = it }
             .onFailure { err ->
                 when (err.sessionVerdict()) {
@@ -1367,6 +1307,7 @@ private fun RepositoryApp(
     var pendingUploads by remember { mutableStateOf(0) }
     var online by remember { mutableStateOf(repository.isOnline(appContext)) }
     val serverUnreachable by ServerReachability.unreachable.collectAsState()
+    val signInInMemory by MemoryOnlySignIn.active.collectAsStateWithLifecycle()
     val islandClearance = remember { mutableStateOf(0.dp) }
     var bannerStackHeight by remember { mutableStateOf(0.dp) }
     val bannerReserve = remember { mutableStateOf(0.dp) }
@@ -1381,20 +1322,20 @@ private fun RepositoryApp(
         }
         DwInductionFlusher.resumeAfterPasswordGate(appContext)
         while (true) {
-            val _ = runCatching { repository.syncOutbox(appContext) }
-            outboxCounts = runCatching { repository.outboxCounts(appContext) }.getOrDefault(outboxCounts)
+            val _ = attempt { repository.syncOutbox(appContext) }
+            outboxCounts = attempt { repository.outboxCounts(appContext) }.getOrDefault(outboxCounts)
             pendingUploads = outboxCounts.waiting
             if (user?.let { FieldPermissions.canManageAccessRoster(it) } == true) {
-                runCatching { repository.pendingAccessCount() }
+                attempt { repository.pendingAccessCount() }
                     .onSuccess { pendingAccessRequests = it.pending }
             }
             if (user?.let { FieldPermissions.canInspectDesignWorkshops(it) } == true) {
-                runCatching { repository.awaitingInspectionCount() }
+                attempt { repository.awaitingInspectionCount() }
                     .onSuccess { awaitingInspections = it.awaiting }
             }
-            val _ = runCatching { repository.syncNotifications(appContext) }
+            val _ = attempt { repository.syncNotifications(appContext) }
             if (ServerReachability.unreachable.value && online) {
-                val _ = runCatching { repository.currentUser() }
+                val _ = attempt { repository.currentUser() }
             }
             delay(if (pendingUploads > 0 || ServerReachability.unreachable.value) 12_000L else 45_000L)
         }
@@ -1407,7 +1348,7 @@ private fun RepositoryApp(
                 val wasOnline = online
                 online = nowOnline
                 if (shouldReprobeServer(wasOnline, nowOnline, ServerReachability.unreachable.value)) {
-                    scope.launch { val _ = runCatching { repository.currentUser() } }
+                    scope.launch { val _ = attempt { repository.currentUser() } }
                 }
             }
 
@@ -1415,8 +1356,8 @@ private fun RepositoryApp(
                 com.designprototype.workshop.data.RequestGate.shared.networkReturned()
                 scope.launch {
                     settle(repository.isOnline(appContext))
-                    val _ = runCatching { repository.syncOutbox(appContext) }
-                    outboxCounts = runCatching { repository.outboxCounts(appContext) }.getOrDefault(outboxCounts)
+                    val _ = attempt { repository.syncOutbox(appContext) }
+                    outboxCounts = attempt { repository.outboxCounts(appContext) }.getOrDefault(outboxCounts)
                     pendingUploads = outboxCounts.waiting
                 }
             }
@@ -1431,8 +1372,8 @@ private fun RepositoryApp(
                 scope.launch { online = false }
             }
         }
-        val _ = runCatching { cm?.registerDefaultNetworkCallback(callback) }
-        onDispose { val _ = runCatching { cm?.unregisterNetworkCallback(callback) } }
+        val _ = attempt { cm?.registerDefaultNetworkCallback(callback) }
+        onDispose { val _ = attempt { cm?.unregisterNetworkCallback(callback) } }
     }
 
     val bannersHeld = user == null || passwordHeld || usageConsentBlocks(user)
@@ -1442,8 +1383,9 @@ private fun RepositoryApp(
         null
     }
     val connectionLine = if (!bannersHeld) connectionNotice(online, serverUnreachable) else null
+    val signInLine = !bannersHeld && signInInMemory
     val rootImeOpen by rememberIslandImeVisible()
-    val bannersShown = !rootImeOpen && (banner != null || connectionLine != null)
+    val bannersShown = !rootImeOpen && (banner != null || connectionLine != null || signInLine)
     bannerReserve.value = bannerClearance(bannerStackHeight, bannersShown)
     val rootDensity = LocalDensity.current
 
@@ -1504,7 +1446,7 @@ private fun RepositoryApp(
                     refusal = AccessRefusal.NOT_REFUSED
                     signInHint = SignInHint.NONE
                     doorPassword = ""
-                    runCatching { oidcAuthClient.start(provider) }
+                    attempt { oidcAuthClient.start(provider) }
                         .onSuccess { started ->
                             pendingOidc = "${provider.id.name}|${started.rawNonce}"
                             oidcLauncher.launch(started.intent)
@@ -1526,7 +1468,7 @@ private fun RepositoryApp(
                         refusal = AccessRefusal.NOT_REFUSED
                         signInHint = SignInHint.NONE
                         doorPassword = password
-                        runCatching { repository.login(email, password) }
+                        attempt { repository.login(email, password) }
                             .onSuccess { outcome ->
                                 when (outcome) {
                                     is SignInOutcome.SignedIn -> {
@@ -1552,7 +1494,7 @@ private fun RepositoryApp(
                         refusal = AccessRefusal.NOT_REFUSED
                         signInHint = SignInHint.NONE
                         doorPassword = ""
-                        runCatching {
+                        attempt {
                             val idToken = googleAuthClient.getIdToken()
                             repository.loginWithGoogle(idToken)
                         }
@@ -1578,7 +1520,7 @@ private fun RepositoryApp(
                 onSatisfied = { user = it },
                 onSignOut = {
                     scope.launch {
-                        val _ = runCatching { googleAuthClient.clear() }
+                        val _ = attempt { googleAuthClient.clear() }
                         repository.logout(appContext)
                         consentDoor.reset()
                         doorPassword = ""
@@ -1596,7 +1538,7 @@ private fun RepositoryApp(
                 },
                 onSignOut = {
                     scope.launch {
-                        val _ = runCatching { googleAuthClient.clear() }
+                        val _ = attempt { googleAuthClient.clear() }
                         repository.logout(appContext)
                         consentDoor.reset()
                         doorPassword = ""
@@ -1605,7 +1547,7 @@ private fun RepositoryApp(
                 },
                 onSessionEnded = { message ->
                     scope.launch {
-                        val _ = runCatching { googleAuthClient.clear() }
+                        val _ = attempt { googleAuthClient.clear() }
                         repository.logout(appContext)
                         consentDoor.reset()
                         doorPassword = ""
@@ -1632,7 +1574,7 @@ private fun RepositoryApp(
                 onIncomingQuestionnaireConsumed = onIncomingQuestionnaireConsumed,
                 onLogout = {
                     scope.launch {
-                        val _ = runCatching { googleAuthClient.clear() }
+                        val _ = attempt { googleAuthClient.clear() }
                         repository.logout(appContext)
                         consentDoor.reset()
                         doorPassword = ""
@@ -1651,6 +1593,7 @@ private fun RepositoryApp(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 connectionLine?.let { OfflineNotice(text = it, modifier = Modifier.fillMaxWidth()) }
+                if (signInLine) MemoryOnlySignInNotice(modifier = Modifier.fillMaxWidth())
                 banner?.let {
                     OutboxDeviceBannerCard(
                         banner = it,
@@ -1667,7 +1610,7 @@ private fun RepositoryApp(
                 onClose = { showOutboxTray = false },
                 onChanged = {
                     scope.launch {
-                        outboxCounts = runCatching { repository.outboxCounts(appContext) }
+                        outboxCounts = attempt { repository.outboxCounts(appContext) }
                             .getOrDefault(outboxCounts)
                         pendingUploads = outboxCounts.waiting
                     }
@@ -1899,7 +1842,7 @@ internal suspend fun <T> loadCachedRegister(
         onList(cached.items.mapNotNull(decode))
         load = RegisterLoad(source = RegisterSource.CACHED, fetchedAt = cached.fetchedAt)
     }
-    val attempt = runCatching { fetch() }
+    val attempt = attempt { fetch() }
     val fetched = attempt.getOrNull()
     if (fetched != null) {
         onList(fetched)
@@ -1925,7 +1868,7 @@ internal suspend fun loadCraftRegister(
             fetchedAt = CraftCatalogueCache.fetchedAt()?.takeIf { it > 0 }?.let { Instant.ofEpochMilli(it).toString() },
         )
     }
-    val attempt = runCatching { repository.craftCatalogue(context) }
+    val attempt = attempt { repository.craftCatalogue(context) }
     val fresh = attempt.getOrNull()
     if (fresh != null && CraftCatalogueCache.lastRefreshReachedServer) {
         onList(fresh.crafts.map(::catalogueCraftDto))
@@ -1985,7 +1928,7 @@ internal suspend fun loadArtisanProductFallback(
     artisanName: String?,
     broadProducts: List<ProductDetailDto>,
 ): List<ProductDetailDto> {
-    val linked = runCatching { repository.productsForArtisan(artisanId, artisanName) }.getOrDefault(emptyList())
+    val linked = attempt { repository.productsForArtisan(artisanId, artisanName) }.getOrDefault(emptyList())
     val byName = broadProducts.filter { p ->
         (p.artisanId != null && p.artisanId == artisanId) ||
             (!artisanName.isNullOrBlank() && p.artisanName.trim().equals(artisanName, ignoreCase = true))
@@ -2098,7 +2041,7 @@ private fun HomeScreen(
     var updateError by remember { mutableStateOf<String?>(null) }
     var pushingUpdate by remember { mutableStateOf(false) }
     suspend fun checkForUpdate() {
-        val _ = runCatching {
+        val _ = attempt {
             val latest = repository.latestAppRelease()
             if (latest.versionCode > repository.installedVersionCode(context) && !latest.url.isNullOrBlank()) {
                 pendingUpdate = latest
@@ -2126,16 +2069,12 @@ private fun HomeScreen(
 
     fun showMessage(text: String?) {
         if (text.isNullOrBlank()) return
-        val lower = text.lowercase()
-        if ("left the composition" in lower || "was cancelled" in lower || "job was cancelled" in lower) return
         if (offlineLineSays(text)) return
         message = text
     }
 
     fun showError(text: String?) {
         if (text.isNullOrBlank()) return
-        val lower = text.lowercase()
-        if ("left the composition" in lower || "was cancelled" in lower || "job was cancelled" in lower) return
         if (offlineLineSays(text)) return
         messageState.showError(text)
     }
@@ -2207,7 +2146,7 @@ private fun HomeScreen(
 
     fun refresh() {
         scope.launch {
-            runCatching { repository.stats() }
+            attempt { repository.stats() }
                 .onSuccess { stats = it }
                 .onFailure { showError(it.userMessage("Couldn't load the dashboard numbers.")) }
         }
@@ -2227,7 +2166,7 @@ private fun HomeScreen(
     LaunchedEffect(Unit) {
         refresh()
         loadLookups()
-        runCatching { repository.questionnaireSections() }
+        attempt { repository.questionnaireSections() }
             .onSuccess { sections = it }
             .onFailure { showError(it.userMessage("Couldn't load the questionnaire sections.")) }
     }
@@ -2549,7 +2488,7 @@ private fun HomeScreen(
                                 pushingUpdate = true
                                 Toast.makeText(context, "Publishing this update for everyone…", Toast.LENGTH_SHORT).show()
                                 scope.launch {
-                                    runCatching { repository.publishAppUpdate(context) }
+                                    attempt { repository.publishAppUpdate(context) }
                                         .onSuccess { rel ->
                                             Toast.makeText(
                                                 context,
@@ -3456,7 +3395,7 @@ private fun HomeScreen(
                                     updateBusy = true
                                     updateError = null
                                     scope.launch {
-                                        runCatching {
+                                        attempt {
                                             if (!canInstallUpdates(context)) {
                                                 requestInstallPermission(context)
                                                 throw IllegalStateException("Allow “Install unknown apps” for Design Workshop, then tap Update now again.")
@@ -3514,7 +3453,7 @@ private fun canInstallUpdates(context: Context): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
 
 private fun requestInstallPermission(context: Context) {
-    val _ = runCatching {
+    val _ = attempt {
         context.startActivity(
             Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -3533,7 +3472,7 @@ private fun launchApkInstaller(context: Context, apk: File) {
 }
 
 private fun openWebPortal(context: Context) {
-    runCatching {
+    attempt {
         context.startActivity(
             Intent(Intent.ACTION_VIEW, Uri.parse("https://designer-repository.vercel.app"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -3644,7 +3583,7 @@ private fun SettingsScreen(
     LaunchedEffect(loadAttempt) {
         loading = true
         loadError = null
-        runCatching { repository.appSettings() }
+        attempt { repository.appSettings() }
             .onSuccess { s ->
                 windowEnabled = s.batchWindowEnabled
                 startTime = s.batchWindowStart
@@ -3687,7 +3626,7 @@ private fun SettingsScreen(
             onClick = {
                 scope.launch {
                     saving = true
-                    runCatching {
+                    attempt {
                         repository.updateAppSettings(
                             AppSettingUpdateRequest(
                                 batchWindowEnabled = windowEnabled,
@@ -4624,8 +4563,6 @@ private fun UserDto.isMasterAdminUser(): Boolean = role == "MASTER_ADMIN"
 
 private fun UserDto.canCreateRecords(): Boolean = roleRank(role) >= RANK_RESEARCHER
 
-private fun UserDto.canManageDesignerRoster(): Boolean = roleRank(role) >= RANK_ADMIN
-
 private fun UserDto.canAccessReview(): Boolean = roleRank(role) >= RANK_FIELD_CONTRIBUTOR || canReview
 
 private fun UserDto.canDownloadTheDataset(): Boolean = roleRank(role) >= RANK_PROFESSOR || canDownloadDataset
@@ -4654,7 +4591,7 @@ internal class UnsavedGuard {
     }
 
     fun discard() {
-        val _ = runCatching { onDiscard?.invoke() }
+        val _ = attempt { onDiscard?.invoke() }
         clear()
     }
 }
@@ -4731,7 +4668,7 @@ private fun MediaCaptureState.restoreDraft(slot: String, values: Map<String, Str
     }
     values["location:$slot"]?.let { text ->
         location = text.takeIf { it.isNotBlank() }?.let {
-            runCatching { offlineFormJson.decodeFromString<LocationRequest>(it) }.getOrNull()
+            attempt { offlineFormJson.decodeFromString<LocationRequest>(it) }.getOrNull()
         }
     }
 }
@@ -4755,7 +4692,7 @@ private fun startEagerUpload(
     media.stagedProgress = media.stagedProgress + (uri to 0f)
     val deferred = AppScope.io.async {
         var lastPct = -1
-        runCatching {
+        attempt {
             repository.preuploadObject(context, uri) { sent, total ->
                 val pct = if (total > 0L) ((sent * 100) / total).toInt() else 0
                 if (pct != lastPct) {
@@ -4783,14 +4720,14 @@ private fun LocalDate.toIsoInstant(): String =
 
 private fun parseIsoToLocalDate(value: String?): LocalDate? {
     if (value.isNullOrBlank()) return null
-    return runCatching { java.time.OffsetDateTime.parse(value).toLocalDate() }.getOrNull()
-        ?: runCatching { Instant.parse(value).atZone(ZoneId.systemDefault()).toLocalDate() }.getOrNull()
-        ?: runCatching { LocalDate.parse(value.take(10)) }.getOrNull()
+    return attempt { java.time.OffsetDateTime.parse(value).toLocalDate() }.getOrNull()
+        ?: attempt { Instant.parse(value).atZone(ZoneId.systemDefault()).toLocalDate() }.getOrNull()
+        ?: attempt { LocalDate.parse(value.take(10)) }.getOrNull()
 }
 
 private fun formatIsoDate(value: String?): String? {
     val date = parseIsoToLocalDate(value) ?: return null
-    return runCatching {
+    return attempt {
         date.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy"))
     }.getOrNull()
 }
@@ -4918,7 +4855,7 @@ private suspend fun uploadAttachments(
     media.uris.forEachIndexed { index, uri ->
         val staged = media.stagedDeferred[uri]?.let { runCatching { it.await() }.getOrNull() } ?: media.staged[uri]
         val purpose = mediaPurposeMetadata(media.purposes[uri])
-        val result = runCatching {
+        val result = attempt {
             if (staged != null) {
                 repository.completeStaged(
                     staged = staged,
@@ -4956,7 +4893,7 @@ private suspend fun uploadAttachments(
         }
     }
     if (failures.isNotEmpty()) {
-        val rescued = runCatching {
+        val rescued = attempt {
             repository.queueMediaForSavedRecord(
                 context = context,
                 recordType = recordType,
@@ -5025,7 +4962,7 @@ private fun GridMeasurementSection(
         if (group == "lengthBreadth") proposedLengthBreadth = null else proposedHeight = null
         scope.launch {
             if (group == "lengthBreadth") {
-                runCatching { repository.analyzeMeasurementLengthBreadth(context, uri) }
+                attempt { repository.analyzeMeasurementLengthBreadth(context, uri) }
                     .onSuccess { reading ->
                         val length = reading.lengthInches
                         val breadth = reading.breadthInches
@@ -5042,7 +4979,7 @@ private fun GridMeasurementSection(
                     }
                     .onFailure { status = status + (group to "Analysis failed — enter it manually") }
             } else {
-                runCatching { repository.analyzeMeasurement(context, uri, "height") }
+                attempt { repository.analyzeMeasurement(context, uri, "height") }
                     .onSuccess { reading ->
                         val value = reading.valueInches
                         if (value != null && value > 0.0) {
@@ -5847,7 +5784,7 @@ internal fun AudioClipRecorder(
     fun stopAndSave() {
         if (phase != RecPhase.RECORDING && phase != RecPhase.PAUSED) return
         var finished: File? = null
-        runCatching {
+        attempt {
             val stopped = LegacyMic.stop(recorder, micOwner)
             recordingFile?.let {
                 if (stopped && it.length() > 0) {
@@ -5866,10 +5803,10 @@ internal fun AudioClipRecorder(
 
     fun startNow() {
         var target: File? = null
-        runCatching {
+        attempt {
             val file = createAppFile(context, "question-audio-", ".m4a").also { target = it }
             recorder = LegacyMic.start(context, file, micOwner) { rec ->
-                val _ = runCatching { rec.setMaxDuration(QUESTIONNAIRE_CLIP_MAX_MILLIS.toInt()) }
+                val _ = attempt { rec.setMaxDuration(QUESTIONNAIRE_CLIP_MAX_MILLIS.toInt()) }
                 rec.setOnInfoListener { _, what, _ ->
                     if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) {
                         capNotice = questionnaireClipCapLine()
@@ -5897,7 +5834,7 @@ internal fun AudioClipRecorder(
     DisposableEffect(micOwner) {
         LegacyMic.register(micOwner) { stopAndSave() }
         onDispose {
-            val _ = runCatching { stopAndSave() }
+            val _ = attempt { stopAndSave() }
             LegacyMic.unregister(micOwner)
         }
     }
@@ -5922,7 +5859,7 @@ internal fun AudioClipRecorder(
             RecPhase.RECORDING -> {
                 ActionRow {
                     OutlinedButton(
-                        onClick = { runCatching { recorder?.pause(); phase = RecPhase.PAUSED }.onFailure { onError(it.userMessage("Unable to pause")) } },
+                        onClick = { attempt { recorder?.pause(); phase = RecPhase.PAUSED }.onFailure { onError(it.userMessage("Unable to pause")) } },
                         contentPadding = pad
                     ) {
                         Icon(Icons.Filled.Pause, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -5938,7 +5875,7 @@ internal fun AudioClipRecorder(
             RecPhase.PAUSED -> {
                 ActionRow {
                     OutlinedButton(
-                        onClick = { runCatching { recorder?.resume(); phase = RecPhase.RECORDING }.onFailure { onError(it.userMessage("Unable to resume")) } },
+                        onClick = { attempt { recorder?.resume(); phase = RecPhase.RECORDING }.onFailure { onError(it.userMessage("Unable to resume")) } },
                         contentPadding = pad
                     ) { Text("Resume ●", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge) }
                     OutlinedButton(onClick = { stopAndSave() }, contentPadding = pad) {
@@ -5989,7 +5926,7 @@ internal fun AudioClipRecorder(
         }
         if (phase == RecPhase.RECORDING || phase == RecPhase.PAUSED) {
             RecordingIndicator(
-                getAmplitude = { runCatching { recorder?.maxAmplitude ?: 0 }.getOrDefault(0) },
+                getAmplitude = { attempt { recorder?.maxAmplitude ?: 0 }.getOrDefault(0) },
                 paused = phase == RecPhase.PAUSED
             )
         }
@@ -6112,7 +6049,7 @@ internal fun MediaCaptureSection(
             DisposableEffect(micOwner) {
                 LegacyMic.register(micOwner) { stopHeld() }
                 onDispose {
-                    val _ = runCatching { stopHeld() }
+                    val _ = attempt { stopHeld() }
                     LegacyMic.unregister(micOwner)
                 }
             }
@@ -6122,7 +6059,7 @@ internal fun MediaCaptureSection(
                         capturePermission.ask(MICROPHONE_PERMISSION, MICROPHONE_REFUSED_SENTENCE)
                     } else if (!recording) {
                         var target: File? = null
-                        runCatching {
+                        attempt {
                             val file = createAppFile(context, "field-audio-", ".m4a").also { target = it }
                             recorder = LegacyMic.start(context, file, micOwner)
                             recordingFile = file
@@ -6130,7 +6067,7 @@ internal fun MediaCaptureSection(
                             onMessage("Recording audio...")
                         }.onFailure { onError(micFailureSentence(context, it, target)) }
                     } else {
-                        runCatching {
+                        attempt {
                             stopHeld()
                         }.onFailure { onError(it.userMessage("Unable to stop audio recording")) }
                         recorder = null
@@ -6143,7 +6080,7 @@ internal fun MediaCaptureSection(
             ) { if (recording) StopSquareLabel("Stop audio") else Text("Record audio ●", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge) }
         }
         if (recording) {
-            RecordingIndicator(getAmplitude = { runCatching { recorder?.maxAmplitude ?: 0 }.getOrDefault(0) })
+            RecordingIndicator(getAmplitude = { attempt { recorder?.maxAmplitude ?: 0 }.getOrDefault(0) })
         }
         beforeLocation?.invoke()
         LocationAddressEditor(
@@ -6266,68 +6203,6 @@ internal fun MediaStagingEffect(repository: WorkshopRepository, media: MediaCapt
 }
 
 @Composable
-private fun AttachedUploadsCard(
-    context: Context,
-    media: MediaCaptureState,
-    label: String,
-    repository: WorkshopRepository,
-    uris: List<Uri> = media.uris,
-    onRemove: (Uri) -> Unit
-) {
-    if (uris.isEmpty()) return
-    val scope = rememberCoroutineScope()
-    val doneCount = uris.count { media.staged.containsKey(it) }
-    val failedCount = uris.count { it in media.stagedFailed && !media.staged.containsKey(it) }
-    val tileInk = MaterialTheme.field.onBrandTile
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(color = MaterialTheme.field.brandTile, shape = RoundedCornerShape(12.dp))
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Text("${plural(uris.size, label)} attached", color = tileInk, fontWeight = FontWeight.SemiBold)
-        val overall = uris.map { (media.stagedProgress[it] ?: 0f).coerceIn(0f, 1f) }.average().toFloat()
-        val status = attachedUploadsStatus(total = uris.size, done = doneCount, failed = failedCount, fraction = overall)
-        if (status.showProgress) {
-            FieldLinearProgressIndicator(
-                progress = { overall },
-                modifier = Modifier.fillMaxWidth().height(6.dp),
-                color = FieldProgressDefaults.onBrandTileIndicator,
-                trackColor = FieldProgressDefaults.onBrandTileTrack
-            )
-        }
-        AttachedUploadsLine(status, if (status.failed) MaterialTheme.field.errorOnBrandTile else MaterialTheme.field.onBrandTileMuted)
-        var expanded by remember { mutableStateOf(false) }
-        val cap = 8
-        val shown = if (expanded) uris else uris.take(cap)
-        shown.forEach { uri ->
-            AndroidUriPreview(
-                context = context,
-                uri = uri,
-                progress = media.stagedProgress[uri],
-                failed = uri in media.stagedFailed,
-                onRetry = { startEagerUpload(repository, context, media, uri, scope) },
-                downloadable = true,
-                onTile = tileInk,
-                onRemove = { onRemove(uri) }
-            )
-        }
-        if (uris.size > cap) {
-            ActionRow {
-                OutlinedButton(
-                    onClick = { expanded = !expanded },
-                    colors = onTileButtonColors(tileInk),
-                    border = onTileBorder(tileInk)
-                ) {
-                    Text(if (expanded) "Show fewer" else "+${uris.size - cap} more")
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun LoadingCard(mode: EntryMode, failed: String? = null, onRetry: () -> Unit = {}) {
     if (failed != null) {
         RecordCard(title = "Couldn't open this ${mode.label.lowercase()}") {
@@ -6392,7 +6267,7 @@ private fun RecordPickerScreen(
     val pickerContext = LocalContext.current.applicationContext
     val completenessKind = CompletenessKind.forMode(mode.name)
     var completenessFilter by remember(mode) { mutableStateOf(CompletenessFilterMemory.read(pickerContext, mode.name)) }
-    LaunchedEffect(Unit) { val _ = runCatching { repository.completenessRules(pickerContext) } }
+    LaunchedEffect(Unit) { val _ = attempt { repository.completenessRules(pickerContext) } }
     var cachedNote by remember(mode) { mutableStateOf<String?>(null) }
     val mediaV2 = remember { com.designprototype.workshop.questionnaire.data.QuestionnaireV2.get(pickerContext) }
     val (mediaFilters, setMediaFilters) = com.designprototype.workshop.questionnaire.ui.rememberKeptFilters(mediaV2, com.designprototype.workshop.questionnaire.data.FilterStore.MEDIA)
@@ -6434,7 +6309,7 @@ private fun RecordPickerScreen(
         moreFailed = false
         val search = query.trim().ifBlank { null }
         cachedNote = null
-        runCatching {
+        attempt {
           val wire = completenessFilter.wire.takeIf { completenessKind != null }
           pickerReadCached(pickerContext, mode, search ?: "".takeIf { mediaNarrowed }, wire, onCached = { cachedNote = it }) {
             fetchPicker(1, search, wire)
@@ -6466,7 +6341,7 @@ private fun RecordPickerScreen(
             moreFailed = false
             val search = query.trim().ifBlank { null }
             val wire = completenessFilter.wire.takeIf { completenessKind != null }
-            runCatching { fetchPicker(pagesRead + 1, search, wire) }
+            attempt { fetchPicker(pagesRead + 1, search, wire) }
                 .onSuccess { (count, fetched) ->
                     val merged = (rows + fetched).distinctBy { it.id }
                     rows = merged
@@ -6887,10 +6762,10 @@ private fun EditScreen(
             var answersLoading by remember(recordId) { mutableStateOf(true) }
             LaunchedEffect(recordId, loadAttempt) {
                 loadFailed = null
-                runCatching { cachedRecordForCorrection(editContext, "artisan", recordId, ArtisanDetailDto.serializer(), { recordCachedNote = it }) { repository.artisan(recordId) } }
+                attempt { cachedRecordForCorrection(editContext, "artisan", recordId, ArtisanDetailDto.serializer(), { recordCachedNote = it }) { repository.artisan(recordId) } }
                     .onSuccess { detail = it; loaded = true }
                     .onFailure { loadFailed = it.recordLoadFailure("artisan") }
-                runCatching { repository.artisanQuestionnaire(recordId) }
+                attempt { repository.artisanQuestionnaire(recordId) }
                     .onSuccess { answers = it.answered }
                 answersLoading = false
             }
@@ -6914,7 +6789,7 @@ private fun EditScreen(
             var detail by remember(recordId) { mutableStateOf<ProductDetailDto?>(null) }
             LaunchedEffect(recordId, loadAttempt) {
                 loadFailed = null
-                runCatching { cachedRecordForCorrection(editContext, "product", recordId, ProductDetailDto.serializer(), { recordCachedNote = it }) { repository.product(recordId) } }
+                attempt { cachedRecordForCorrection(editContext, "product", recordId, ProductDetailDto.serializer(), { recordCachedNote = it }) { repository.product(recordId) } }
                     .onSuccess { detail = it; loaded = true }
                     .onFailure { loadFailed = it.userMessage("Unable to load product") }
             }
@@ -6938,7 +6813,7 @@ private fun EditScreen(
             var detail by remember(recordId) { mutableStateOf<ProcessDetailDto?>(null) }
             LaunchedEffect(recordId, loadAttempt) {
                 loadFailed = null
-                runCatching { cachedRecordForCorrection(editContext, "process", recordId, ProcessDetailDto.serializer(), { recordCachedNote = it }) { repository.process(recordId) } }
+                attempt { cachedRecordForCorrection(editContext, "process", recordId, ProcessDetailDto.serializer(), { recordCachedNote = it }) { repository.process(recordId) } }
                     .onSuccess { detail = it; loaded = true }
                     .onFailure { loadFailed = it.userMessage("Unable to load process") }
             }
@@ -6960,7 +6835,7 @@ private fun EditScreen(
             var detail by remember(recordId) { mutableStateOf<ToolDetailDto?>(null) }
             LaunchedEffect(recordId, loadAttempt) {
                 loadFailed = null
-                runCatching { cachedRecordForCorrection(editContext, "tool", recordId, ToolDetailDto.serializer(), { recordCachedNote = it }) { repository.tool(recordId) } }
+                attempt { cachedRecordForCorrection(editContext, "tool", recordId, ToolDetailDto.serializer(), { recordCachedNote = it }) { repository.tool(recordId) } }
                     .onSuccess { detail = it; loaded = true }
                     .onFailure { loadFailed = it.userMessage("Unable to load tool") }
             }
@@ -6984,7 +6859,7 @@ private fun EditScreen(
             var detail by remember(recordId) { mutableStateOf<WorkshopDetailDto?>(null) }
             LaunchedEffect(recordId, loadAttempt) {
                 loadFailed = null
-                runCatching { cachedRecordForCorrection(editContext, "workshop", recordId, WorkshopDetailDto.serializer(), { recordCachedNote = it }) { repository.workshop(recordId) } }
+                attempt { cachedRecordForCorrection(editContext, "workshop", recordId, WorkshopDetailDto.serializer(), { recordCachedNote = it }) { repository.workshop(recordId) } }
                     .onSuccess { detail = it; loaded = true }
                     .onFailure { loadFailed = it.userMessage("Unable to load workshop") }
             }
@@ -7007,7 +6882,7 @@ private fun EditScreen(
             var detail by remember(recordId) { mutableStateOf<CraftDto?>(null) }
             LaunchedEffect(recordId, loadAttempt) {
                 loadFailed = null
-                runCatching { cachedRecordForCorrection(editContext, "craft", recordId, CraftDto.serializer(), { recordCachedNote = it }) { repository.craft(recordId) } }
+                attempt { cachedRecordForCorrection(editContext, "craft", recordId, CraftDto.serializer(), { recordCachedNote = it }) { repository.craft(recordId) } }
                     .onSuccess { detail = it; loaded = true }
                     .onFailure { loadFailed = it.userMessage("Unable to load craft") }
             }
@@ -7066,12 +6941,12 @@ private fun CraftForm(
     var access by remember(editing?.id) { mutableStateOf(editing?.editAccess) }
     LaunchedEffect(editing?.id) {
         val id = editing?.id ?: return@LaunchedEffect
-        if (access == null) access = runCatching { repository.craft(id).editAccess }.getOrNull()
+        if (access == null) access = attempt { repository.craft(id).editAccess }.getOrNull()
     }
     val craftCatalogue by CraftCatalogueCache.catalogue.collectAsState()
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) { CraftCatalogueCache.cached(context) }
-        val _ = runCatching { repository.craftCatalogue(context) }
+        val _ = attempt { repository.craftCatalogue(context) }
     }
     var subCategoryError by remember { mutableStateOf<String?>(null) }
     val workshop = rememberWorkshopPicker(repository, isEdit, editing?.workshopId, editing)
@@ -7125,7 +7000,7 @@ private fun CraftForm(
                 workshopId = workshop.value(),
                 recordedAt = if (isEdit) null else Instant.now().toString()
             )
-            val queuedOffline = runCatching {
+            val queuedOffline = attempt {
                 trySaveOffline(repository, context, isEdit, "craft", offlineFormJson.encodeToString(body),
                     name.trim(), media, name.trim(), "Field media for ${name.trim()}",
                     editingId = editing?.id,
@@ -7148,7 +7023,7 @@ private fun CraftForm(
                 return@launch
             }
             var landed = false
-            runCatching {
+            attempt {
                 val craftId = if (isEdit) {
                     repository.updateCraft(
                         editing!!.id,
@@ -7439,7 +7314,7 @@ private fun ArtisanForm(
         aadhaarDuplicate = null
         if (aadhaar.isBlank() || aadhaarValidationError(aadhaar) != null) return@LaunchedEffect
         delay(400)
-        val match = runCatching { repository.lookupArtisanByAadhaar(aadhaar) }.getOrNull()?.artisan
+        val match = attempt { repository.lookupArtisanByAadhaar(aadhaar) }.getOrNull()?.artisan
         if (match == null || match.id == editing?.id) return@LaunchedEffect
         val where = listOfNotNull(
             match.place?.takeIf { it.isNotBlank() },
@@ -7472,29 +7347,29 @@ private fun ArtisanForm(
         phoneError = null
         DwTextFormats.emailError(email)?.let { message ->
             emailError = message
-            val _ = runCatching { emailFocus.requestFocus() }
+            val _ = attempt { emailFocus.requestFocus() }
             onError("Fix the email highlighted above."); return
         }
         emailError = null
         if (aadhaarRequired && aadhaar.isBlank()) {
             aadhaarError = "Enter the 12-digit Aadhaar number."
-            val _ = runCatching { aadhaarFocus.requestFocus() }
+            val _ = attempt { aadhaarFocus.requestFocus() }
             onError("Aadhaar number required — see the highlighted field."); return
         }
         aadhaarValidationError(aadhaar)?.let { msg ->
             aadhaarError = msg
-            val _ = runCatching { aadhaarFocus.requestFocus() }
+            val _ = attempt { aadhaarFocus.requestFocus() }
             onError("Fix the Aadhaar number highlighted above."); return
         }
         aadhaarError = null
         if (pehchanAvailable == null) {
             pehchanError = "Answer whether the artisan has a Pehchan card."
-            val _ = runCatching { pehchanFocus.requestFocus() }
+            val _ = attempt { pehchanFocus.requestFocus() }
             onError("Answer the Pehchan card question."); return
         }
         if (pehchanAvailable == true && pehchanNumber.isBlank()) {
             pehchanError = "Enter the Pehchan Card number, or set the card to 'No'."
-            val _ = runCatching { pehchanFocus.requestFocus() }
+            val _ = attempt { pehchanFocus.requestFocus() }
             onError("Fix the highlighted Pehchan Card details."); return
         }
         pehchanError = null
@@ -7503,7 +7378,7 @@ private fun ArtisanForm(
         scope.launch {
             if (!isEdit && !forceOffline && retry == null && repository.isOnline(context)) {
                 saving = true
-                val found = runCatching {
+                val found = attempt {
                     repository.checkDuplicates(
                         DuplicateCheckRequest(
                             name = name.trim(),
@@ -7560,7 +7435,7 @@ private fun ArtisanForm(
                 formContract = ARTISAN_FORM_CONTRACT,
                 duplicateAcknowledged = if (isEdit) null else PossibleDuplicates.acknowledged(duplicateAcked)
             )
-            val queuedOffline = runCatching {
+            val queuedOffline = attempt {
                 trySaveOffline(repository, context, isEdit, "artisan", offlineFormJson.encodeToString(body),
                     name.trim(), media, name.trim(), "Field media for ${name.trim()}",
                     editingId = editing?.id,
@@ -7583,7 +7458,7 @@ private fun ArtisanForm(
                 return@launch
             }
             var landed = false
-            runCatching {
+            attempt {
                 val artisanId = if (isEdit) {
                     repository.updateArtisan(
                         editing!!.id,
@@ -7599,7 +7474,7 @@ private fun ArtisanForm(
                 landed = true
                 if (!isEdit) {
                     crossMatch?.let { match ->
-                        val _ = runCatching { CrossPortalClient.create(context).createLink(artisanId, match.remoteArtisanId, fromCard) }
+                        val _ = attempt { CrossPortalClient.create(context).createLink(artisanId, match.remoteArtisanId, fromCard) }
                     }
                 }
                 uploadAttachments(repository, context, media, "artisan", artisanId, name, "Field media for ${name.trim()}")
@@ -7987,7 +7862,7 @@ private fun WorkshopForm(
     var access by remember(editing?.id) { mutableStateOf(editing?.editAccess) }
     LaunchedEffect(editing?.id) {
         val id = editing?.id ?: return@LaunchedEffect
-        if (access == null) access = runCatching { repository.workshop(id).editAccess }.getOrNull()
+        if (access == null) access = attempt { repository.workshop(id).editAccess }.getOrNull()
     }
     var startDate by remember(editing) { mutableStateOf(parseIsoToLocalDate(editing?.startDate)) }
     var endDate by remember(editing) { mutableStateOf(parseIsoToLocalDate(editing?.endDate)) }
@@ -8092,7 +7967,7 @@ private fun WorkshopForm(
                 "artisanIds" to editing?.artisans.orEmpty().map { it.artisanId },
                 "craftIds" to editing?.crafts.orEmpty().map { it.craftId },
             )
-            val queuedOffline = runCatching {
+            val queuedOffline = attempt {
                 trySaveOffline(repository, context, isEdit, "workshop", offlineFormJson.encodeToString(body),
                     title.trim(), media, title.trim(), "Field media for ${title.trim()}",
                     editingId = editing?.id,
@@ -8113,7 +7988,7 @@ private fun WorkshopForm(
                 return@launch
             }
             var landed = false
-            runCatching {
+            attempt {
                 val workshopId = if (isEdit) {
                     repository.updateWorkshop(
                         editing!!.id,
@@ -8427,7 +8302,7 @@ private fun ProductForm(
                 workshopId = link.workshopId(),
                 workshopName = link.field.workshops.firstOrNull { it.id == link.workshopId() }?.title
             )
-            val queuedOffline = runCatching {
+            val queuedOffline = attempt {
                 trySaveOffline(repository, context, isEdit, "product", offlineFormJson.encodeToString(body),
                     productName.trim(), media, productName.trim(), "Field media for ${productName.trim()}",
                     editingId = editing?.id,
@@ -8451,7 +8326,7 @@ private fun ProductForm(
                 return@launch
             }
             var landed = false
-            runCatching {
+            attempt {
                 val productId = if (isEdit) {
                     repository.updateProduct(
                         editing!!.id,
@@ -8918,7 +8793,7 @@ private fun ToolForm(
                 "artisanIds" to editing?.artisanLinks.orEmpty().map { it.artisanId },
             )
             if (forceOffline || !repository.isOnline(context)) {
-                val queued = runCatching {
+                val queued = attempt {
                     val items = media.uris.mapIndexed { i, uri ->
                         com.designprototype.workshop.data.OfflineMediaSpec(uri = uri, caption = "Field media for ${toolkitName.trim()}", recordName = toolkitName.trim(), batchIndex = i + 1, purpose = media.purposes[uri])
                     } + stages.uris.mapIndexed { i, uri ->
@@ -8948,7 +8823,7 @@ private fun ToolForm(
                 saving = false; return@launch
             }
             var landed = false
-            runCatching {
+            attempt {
                 val toolId = if (isEdit) {
                     repository.updateTool(
                         editing!!.id,
@@ -9238,7 +9113,7 @@ private fun ToolStagesSection(
             DisposableEffect(micOwner) {
                 LegacyMic.register(micOwner) { stopHeld() }
                 onDispose {
-                    val _ = runCatching { stopHeld() }
+                    val _ = attempt { stopHeld() }
                     LegacyMic.unregister(micOwner)
                 }
             }
@@ -9248,7 +9123,7 @@ private fun ToolStagesSection(
                         capturePermission.ask(MICROPHONE_PERMISSION, MICROPHONE_REFUSED_SENTENCE)
                     } else if (!recording) {
                         var target: File? = null
-                        runCatching {
+                        attempt {
                             val file = createAppFile(context, "stage-audio-", ".m4a").also { target = it }
                             recorder = LegacyMic.start(context, file, micOwner)
                             recordingFile = file
@@ -9256,7 +9131,7 @@ private fun ToolStagesSection(
                             onMessage("Recording stage audio…")
                         }.onFailure { onError(micFailureSentence(context, it, target)) }
                     } else {
-                        runCatching {
+                        attempt {
                             stopHeld()
                         }.onFailure { onError(it.userMessage("Unable to stop stage audio")) }
                         recorder = null; recordingFile = null; recording = false
@@ -9266,7 +9141,7 @@ private fun ToolStagesSection(
             ) { if (recording) StopSquareLabel("Stop") else Text("Audio step ●") }
         }
         if (recording) {
-            RecordingIndicator(getAmplitude = { runCatching { recorder?.maxAmplitude ?: 0 }.getOrDefault(0) })
+            RecordingIndicator(getAmplitude = { attempt { recorder?.maxAmplitude ?: 0 }.getOrDefault(0) })
         }
         if (stages.uris.isNotEmpty()) {
             Text("${plural(stages.uris.size, "stage step")} captured", color = Muted, style = MaterialTheme.typography.bodySmall)
@@ -9398,7 +9273,7 @@ private fun ProcessForm(
             status = v["status"] ?: status
             preMedia.restoreDraft("pre", v)
             v["steps"]?.let { text ->
-                val restored = runCatching {
+                val restored = attempt {
                     kotlinx.serialization.json.Json.parseToJsonElement(text) as kotlinx.serialization.json.JsonArray
                 }.getOrNull()
                 if (restored != null) {
@@ -9452,8 +9327,8 @@ private fun ProcessForm(
         }
         productsLoading = true
         val selectedArtisanName = artisans.firstOrNull { it.id == artisanId }?.name?.trim()
-        val result = runCatching {
-            val broad = if (products.isNotEmpty()) products else runCatching { repository.products() }.getOrDefault(emptyList())
+        val result = attempt {
+            val broad = if (products.isNotEmpty()) products else attempt { repository.products() }.getOrDefault(emptyList())
             loadArtisanProductFallback(repository, artisanId, selectedArtisanName, broad)
         }
         productsLoading = false
@@ -9474,7 +9349,7 @@ private fun ProcessForm(
     fun submit(forceOffline: Boolean = false, retry: OnlineAttempt<ProcessCreateRequest>? = null) {
         nameError = null; productError = null; stepsError = null; preMediaError = null; artisanError = null
         var firstInvalid = false
-        if (name.isBlank()) { nameError = "This field cannot be empty"; if (!firstInvalid) { firstInvalid = true; val _ = runCatching { nameFocus.requestFocus() } } }
+        if (name.isBlank()) { nameError = "This field cannot be empty"; if (!firstInvalid) { firstInvalid = true; val _ = attempt { nameFocus.requestFocus() } } }
         if (artisans.isNotEmpty() && artisanId.isBlank()) artisanError = "Please select an artisan"
         if (artisanProducts.isNotEmpty() && productId.isBlank()) productError = "Please select a product"
         if (preProcessAvailable && preMedia.uris.isEmpty() && (editing?.media?.isEmpty() != false)) {
@@ -9485,7 +9360,7 @@ private fun ProcessForm(
             step.nameError = null
             if (step.name.isBlank()) {
                 step.nameError = "This field cannot be empty"
-                if (!firstInvalid) { firstInvalid = true; val _ = runCatching { step.nameFocus.requestFocus() } }
+                if (!firstInvalid) { firstInvalid = true; val _ = attempt { step.nameFocus.requestFocus() } }
             }
         }
         val blocked = nameError != null || productError != null || stepsError != null ||
@@ -9529,7 +9404,7 @@ private fun ProcessForm(
                 workshopName = link.field.workshops.firstOrNull { it.id == link.workshopId() }?.title
             )
             if (forceOffline || !repository.isOnline(context)) {
-                val queued = runCatching {
+                val queued = attempt {
                     val items = mutableListOf<com.designprototype.workshop.data.OfflineMediaSpec>()
                     if (preProcessAvailable) {
                         preMedia.uris.forEachIndexed { i, uri ->
@@ -9572,7 +9447,7 @@ private fun ProcessForm(
                 return@launch
             }
             var landed = false
-            runCatching {
+            attempt {
                 val detail = if (isEdit) {
                     repository.updateProcess(
                         editing!!.id,
@@ -9765,7 +9640,7 @@ private fun ProcessForm(
                         media = saved,
                         onDelete = {
                             scope.launch {
-                                runCatching { repository.deleteMedia(saved.id) }
+                                attempt { repository.deleteMedia(saved.id) }
                                     .onSuccess { existingPreMedia = existingPreMedia.filterNot { it.id == saved.id } }
                                     .onFailure { error -> onError(error.userMessage("Unable to remove media")) }
                             }
@@ -9807,7 +9682,7 @@ private fun ProcessForm(
                                 media = saved,
                                 onDelete = {
                                     scope.launch {
-                                        runCatching { repository.deleteMedia(saved.id) }
+                                        attempt { repository.deleteMedia(saved.id) }
                                             .onSuccess { step.existingMedia = step.existingMedia.filterNot { it.id == saved.id } }
                                             .onFailure { error -> onError(error.userMessage("Unable to remove media")) }
                                     }
@@ -10017,7 +9892,7 @@ private fun MyActivityScreen(
     val activityContext = LocalContext.current.applicationContext
     var cachedNote by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
-        runCatching {
+        attempt {
             var partial: MyActivityResult? = null
             val read = ReadCache.read(
                 activityContext,
@@ -10137,7 +10012,7 @@ private fun ToolAssignScreen(
     }
     LaunchedEffect(toolId) {
         if (toolId.isBlank()) { assigned = emptyList(); return@LaunchedEffect }
-        runCatching { repository.toolArtisans(toolId) }.onSuccess { assigned = it }.onFailure { assigned = emptyList() }
+        attempt { repository.toolArtisans(toolId) }.onSuccess { assigned = it }.onFailure { assigned = emptyList() }
     }
 
     val artisansForCrafts = remember(artisans, craftIds) {
@@ -10182,7 +10057,7 @@ private fun ToolAssignScreen(
                 if (toolId.isBlank() || artisanIds.isEmpty()) { onError("Pick a tool and at least one artisan."); return@Button }
                 scope.launch {
                     saving = true
-                    runCatching { repository.assignToolArtisans(toolId, artisanIds.toList()) }
+                    attempt { repository.assignToolArtisans(toolId, artisanIds.toList()) }
                         .onSuccess { result -> assigned = result; artisanIds = emptySet(); info = "Linked to ${plural(result.size, "artisan")}." }
                         .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; onError(it.userMessage("Assignment failed")) }
                     saving = false
@@ -10208,7 +10083,7 @@ private fun ToolAssignScreen(
                         )
                         TextButton(onClick = {
                             scope.launch {
-                                runCatching { repository.unassignToolArtisan(toolId, artisan.id) }
+                                attempt { repository.unassignToolArtisan(toolId, artisan.id) }
                                     .onSuccess { assigned = assigned.filter { it.id != artisan.id } }
                                     .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; onError(it.userMessage("Could not remove")) }
                             }
@@ -10263,7 +10138,7 @@ private fun MediaWithTranscript(
         transcribing = true
         liveStatus = "PROCESSING"
         scope.launch {
-            runCatching { repo.transcribeNow(media.id) }
+            attempt { repo.transcribeNow(media.id) }
                 .onSuccess { updated ->
                     transcriptText = updated.transcriptText
                     liveStatus = updated.transcriptStatus ?: "COMPLETED"
@@ -10390,7 +10265,7 @@ private fun ArtisanQuestionnaireData(repository: WorkshopRepository, artisanId: 
     var data by remember(artisanId) { mutableStateOf<ArtisanQuestionnaireDto?>(null) }
     var loading by remember(artisanId) { mutableStateOf(true) }
     LaunchedEffect(artisanId) {
-        runCatching { repository.artisanQuestionnaire(artisanId) }.onSuccess { data = it }
+        attempt { repository.artisanQuestionnaire(artisanId) }.onSuccess { data = it }
         loading = false
     }
     val loaded = data
@@ -10451,7 +10326,7 @@ private fun TranscriptRefineControls(
         scope.launch {
             refining = true
             refineError = null
-            runCatching { repository.refineTranscript(media.id, translate) }
+            attempt { repository.refineTranscript(media.id, translate) }
                 .onSuccess { resp ->
                     when {
                         !resp.refined.isNullOrBlank() -> { refined = resp.refined; refinedTranslated = translate }
@@ -10511,7 +10386,7 @@ private fun TranscriptRefineControls(
                         scope.launch {
                             applying = true
                             refineError = null
-                            runCatching { repository.applyTranscript(media.id, md) }
+                            attempt { repository.applyTranscript(media.id, md) }
                                 .onSuccess {
                                     onApplied(md)
                                     appliedNote = "Saved as the transcript"
@@ -10629,7 +10504,7 @@ private fun RecordMediaSection(
     var loading by remember(linkedType, recordId) { mutableStateOf(true) }
     LaunchedEffect(linkedType, recordId) {
         loading = true
-        runCatching { repository.mediaForRecord(linkedType, recordId) }
+        attempt { repository.mediaForRecord(linkedType, recordId) }
             .onSuccess { media = it }
             .onFailure { onError(it.userMessage("Unable to load media")) }
         loading = false
@@ -10781,7 +10656,7 @@ private fun FeedbackReportSection(repository: WorkshopRepository, onError: (Stri
     var mineTotal by remember { mutableStateOf(0) }
 
     suspend fun reloadMine() {
-        runCatching { repository.myFeedbackReports() }
+        attempt { repository.myFeedbackReports() }
             .onSuccess { page -> mine = page.items; mineTotal = page.total }
             .onFailure { if (it !is kotlinx.coroutines.CancellationException) mine = mine ?: emptyList() }
     }
@@ -10802,7 +10677,7 @@ private fun FeedbackReportSection(repository: WorkshopRepository, onError: (Stri
     )
     val reportContext = LocalContext.current.applicationContext
     LaunchedEffect(Unit) {
-        runCatching { repository.feedbackVocabularyCached(reportContext).value }
+        attempt { repository.feedbackVocabularyCached(reportContext).value }
             .onSuccess { served ->
                 vocabulary = served
                 if (kind.isBlank()) kind = served.kind.firstOrNull()?.value.orEmpty()
@@ -10862,7 +10737,7 @@ private fun FeedbackReportSection(repository: WorkshopRepository, onError: (Stri
                         }
                         scope.launch {
                             sending = true
-                            runCatching {
+                            attempt {
                                 repository.fileFeedbackReportOrQueue(
                                     reportContext,
                                     FeedbackReportCreateRequest(
@@ -10997,7 +10872,7 @@ private fun FeedbackScreen(repository: WorkshopRepository, onError: (String) -> 
 
     LaunchedEffect(Unit) {
         loading = true
-        runCatching { repository.myFeedback() }
+        attempt { repository.myFeedback() }
             .onSuccess { fb ->
                 if (fb.id.isNotBlank()) {
                     existing = fb
@@ -11074,7 +10949,7 @@ private fun FeedbackScreen(repository: WorkshopRepository, onError: (String) -> 
                     }
                     scope.launch {
                         saving = true
-                        runCatching {
+                        attempt {
                             repository.saveMyFeedback(
                                 context,
                                 FeedbackUpsertRequest(
@@ -11143,13 +11018,38 @@ private fun MasterFeedbackCard(repository: WorkshopRepository, onError: (String)
     var feedback by remember { mutableStateOf<List<FeedbackDto>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var selectedUserId by remember { mutableStateOf("") }
+    var total by remember { mutableStateOf<Int?>(null) }
+    var nextPage by remember { mutableStateOf<Int?>(null) }
+    var loadingMore by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         loading = true
-        runCatching { repository.allFeedback() }
-            .onSuccess { feedback = it }
+        attempt { repository.feedbackPage(1) }
+            .onSuccess { page ->
+                feedback = page.items
+                total = page.total
+                nextPage = if (feedbackHasMore(page.items.size, page.items.size, page.total)) 2 else null
+            }
             .onFailure { onError(it.userMessage("Unable to load feedback")) }
         loading = false
+    }
+
+    fun showMore() {
+        val page = nextPage ?: return
+        if (loadingMore) return
+        loadingMore = true
+        scope.launch {
+            attempt { repository.feedbackPage(page) }
+                .onSuccess { next ->
+                    val merged = mergeFeedbackPage(feedback, next.items)
+                    feedback = merged
+                    total = next.total
+                    nextPage = if (next.items.isNotEmpty() && feedbackHasMore(merged.size, next.items.size, next.total)) page + 1 else null
+                }
+                .onFailure { onError(it.userMessage("Unable to load more feedback")) }
+            loadingMore = false
+        }
     }
 
     RecordCard(title = "User feedback") {
@@ -11159,8 +11059,10 @@ private fun MasterFeedbackCard(repository: WorkshopRepository, onError: (String)
             feedback.isEmpty() -> Text("No feedback submitted yet.", color = Muted, style = MaterialTheme.typography.bodySmall)
             else -> {
                 val avg = feedback.mapNotNull { it.rating }.takeIf { it.isNotEmpty() }?.average()
+                val everyone = total ?: feedback.size
+                val across = if (feedback.size < everyone) " across the ${feedback.size} shown" else ""
                 Text(
-                    "${plural(feedback.size, "user")} gave feedback" + (avg?.let { " · average rating ${"%.1f".format(it)} / 5" } ?: ""),
+                    "${plural(everyone, "user")} gave feedback" + (avg?.let { " · average rating ${"%.1f".format(it)} / 5$across" } ?: ""),
                     color = Body,
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold
@@ -11178,6 +11080,18 @@ private fun MasterFeedbackCard(repository: WorkshopRepository, onError: (String)
                     placeholder = "Select a user",
                     includeNone = false
                 ) { selectedUserId = it }
+                if (nextPage != null) {
+                    Text(
+                        total?.let { "Showing ${feedback.size} of $it." } ?: "Showing ${feedback.size}.",
+                        color = Muted,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    ActionRow {
+                        OutlinedButton(onClick = { showMore() }, enabled = !loadingMore) {
+                            Text(if (loadingMore) "Loading…" else "Show more")
+                        }
+                    }
+                }
                 feedback.firstOrNull { it.userId == selectedUserId }?.let { fb ->
                     Column(
                         modifier = Modifier
@@ -11236,7 +11150,7 @@ private fun OrphanRecordingsCard(repository: WorkshopRepository, onError: (Strin
         val map = targetOptions.toMutableMap()
         types.forEach { t ->
             if (map.containsKey(t)) return@forEach
-            runCatching {
+            attempt {
                 when (t.lowercase()) {
                     "questionnaire", "questionnaireinterview" -> repository.interviews().map { it.id to it.title.ifBlank { "Untitled interview" } }
                     "product" -> repository.products().map { it.id to "${it.productName} · ${it.artisanName}" }
@@ -11253,7 +11167,7 @@ private fun OrphanRecordingsCard(repository: WorkshopRepository, onError: (Strin
 
     LaunchedEffect(Unit) {
         loading = true
-        runCatching { repository.orphanedMedia() }
+        attempt { repository.orphanedMedia() }
             .onSuccess {
                 orphans = it
                 loadOptionsFor(it.mapNotNull { m -> m.linkedRecordType }.toSet())
@@ -11302,7 +11216,7 @@ private fun OrphanRecordingsCard(repository: WorkshopRepository, onError: (Strin
                                     if (target.isNullOrBlank()) { onError("Pick a record to re-link to first."); return@Button }
                                     scope.launch {
                                         busy = busy + m.id
-                                        runCatching { repository.relinkMedia(m.id, m.linkedRecordType ?: "", target) }
+                                        attempt { repository.relinkMedia(m.id, m.linkedRecordType ?: "", target) }
                                             .onSuccess { orphans = orphans.filterNot { it.id == m.id }; selections.remove(m.id) }
                                             .onFailure { onError(it.userMessage("Unable to re-link this recording")) }
                                         busy = busy - m.id
@@ -11343,7 +11257,7 @@ private fun OrphanRecordingsCard(repository: WorkshopRepository, onError: (Strin
                         pendingDelete = null
                         scope.launch {
                             busy = busy + toDelete.id
-                            runCatching { repository.deleteMedia(toDelete.id) }
+                            attempt { repository.deleteMedia(toDelete.id) }
                                 .onSuccess { orphans = orphans.filterNot { it.id == toDelete.id }; selections.remove(toDelete.id) }
                                 .onFailure { onError(it.userMessage("Unable to delete this recording")) }
                             busy = busy - toDelete.id
@@ -11403,7 +11317,7 @@ private fun AdminHubScreen(
     onError: (String) -> Unit
 ) {
     var directory by remember { mutableStateOf<List<UserDto>>(emptyList()) }
-    LaunchedEffect(Unit) { runCatching { repository.userDirectory() }.onSuccess { directory = it } }
+    LaunchedEffect(Unit) { attempt { repository.userDirectory() }.onSuccess { directory = it } }
 
     val entries = adminHubEntriesFor(isMasterAdmin = isMasterAdmin, canReview = canReview)
     val current = section
@@ -11534,7 +11448,7 @@ private fun ViewDataScreen(
         selectedId = ""
         selectedArtisanIds = emptySet()
         if (mode == EntryMode.QUESTIONNAIRE) {
-            runCatching {
+            attempt {
                 val interviewsRead = ReadCache.read(
                     viewContext,
                     "view-interviews",
@@ -11552,7 +11466,7 @@ private fun ViewDataScreen(
                 }
                 val interviews = interviewsRead.value
                 val arts = artisansRead.value
-                questionnaireSections = runCatching { repository.questionnaireSections() }.getOrDefault(emptyList())
+                questionnaireSections = attempt { repository.questionnaireSections() }.getOrDefault(emptyList())
                 interviews to arts
             }.onSuccess { (interviews, arts) ->
                 interviewsDetailed = interviews
@@ -11565,7 +11479,7 @@ private fun ViewDataScreen(
             }.onFailure { onError(it.userMessage("Unable to load questionnaires")) }
         } else {
             listCachedNote = null
-            runCatching { loadViewEntriesCached(viewContext, repository, mode, onCached = { listCachedNote = it }) }
+            attempt { loadViewEntriesCached(viewContext, repository, mode, onCached = { listCachedNote = it }) }
                 .onSuccess { options = it }
                 .onFailure { onError(it.userMessage("Unable to load list")) }
         }
@@ -11783,7 +11697,7 @@ private fun ReviewApprovalCard(
         scope.launch {
             loading = true
             loadError = null
-            runCatching { repository.pendingReviews(pageSize = REVIEW_QUEUE_PAGE_SIZE) }
+            attempt { repository.pendingReviews(pageSize = REVIEW_QUEUE_PAGE_SIZE) }
                 .onSuccess { queue = it }
                 .onFailure { loadError = it.userMessage("The review queue could not be read.") }
             loading = false
@@ -11794,7 +11708,7 @@ private fun ReviewApprovalCard(
         val cursor = queue.nextBefore ?: return
         scope.launch {
             loadingOlder = true
-            runCatching { repository.pendingReviews(pageSize = REVIEW_QUEUE_PAGE_SIZE, before = cursor) }
+            attempt { repository.pendingReviews(pageSize = REVIEW_QUEUE_PAGE_SIZE, before = cursor) }
                 .onSuccess { older ->
                     val seen = queue.items.map { it.recordType to it.id }.toSet()
                     val merged = queue.items + older.items.filterNot { (it.recordType to it.id) in seen }
@@ -11884,7 +11798,7 @@ private fun PendingReviewRow(
     fun act(ok: String, resolves: Boolean, block: suspend () -> Unit) {
         scope.launch {
             busy = true
-            runCatching { block() }
+            attempt { block() }
                 .onSuccess { if (resolves) onResolved(ok) else onInfo(ok) }
                 .onFailure { onError(it.apiErrorMessage("That review action didn't go through")) }
             busy = false
@@ -11893,7 +11807,7 @@ private fun PendingReviewRow(
 
     LaunchedEffect(panel) {
         if (panel != "edit" || original != null || fields.isEmpty()) return@LaunchedEffect
-        runCatching { loadReviewRecordValues(repository, item.recordType, item.id) }
+        attempt { loadReviewRecordValues(repository, item.recordType, item.id) }
             .onSuccess { values ->
                 original = values
                 edited.clear()
@@ -12115,7 +12029,7 @@ private fun DatasetDownloadCard(repository: WorkshopRepository, onError: (String
                 done = 0
                 total = 0
                 scope.launch {
-                    runCatching {
+                    attempt {
                         repository.downloadDataset(context) { d, t -> done = d; total = t }
                     }.onSuccess { res ->
                         resultMessage = "Saved to ${res.displayLocation} — ${res.saved}/${res.total} files" +
@@ -12150,7 +12064,7 @@ private fun DatasetDownloadCard(repository: WorkshopRepository, onError: (String
                 reportMessage = null
                 reportBusy = true
                 scope.launch {
-                    runCatching { repository.downloadReport(context) }
+                    attempt { repository.downloadReport(context) }
                         .onSuccess { location -> reportMessage = "Report saved to $location" }
                         .onFailure { onError(it.userMessage("Unable to download the report")) }
                     reportBusy = false
@@ -12208,7 +12122,7 @@ private fun CompletionMatrixCard(
     LaunchedEffect(artisanId, workshopScope.settled, workshopScope.requestKey) {
         if (!workshopScope.settled) return@LaunchedEffect
         loading = true
-        runCatching { repository.completionMatrix(artisanId, workshopScope.workshopIds) }
+        attempt { repository.completionMatrix(artisanId, workshopScope.workshopIds) }
             .onSuccess {
                 matrix = it
                 cellOverrides = emptyMap()
@@ -12382,7 +12296,7 @@ private fun CompletionMatrixCard(
             editing = null
             cellOverrides = cellOverrides + (cellToEdit to status)
             scope.launch {
-                runCatching { repository.setCompletionCell(cellToEdit.first, cellToEdit.second, status) }
+                attempt { repository.setCompletionCell(cellToEdit.first, cellToEdit.second, status) }
                     .onFailure {
                         onError(it.userMessage("Unable to update status"))
                         cellOverrides = cellOverrides - cellToEdit
@@ -12465,7 +12379,7 @@ private fun ViewDataDetail(
         EntryMode.PROCESS -> {
             var detail by remember(recordId) { mutableStateOf<ProcessDetailDto?>(null) }
             LaunchedEffect(recordId, loadAttempt) { loadFailed = null;
-                runCatching { repository.process(recordId) }.onSuccess { detail = it }.onFailure { loadFailed = it.userMessage("Unable to load process") }
+                attempt { repository.process(recordId) }.onSuccess { detail = it }.onFailure { loadFailed = it.userMessage("Unable to load process") }
             }
             val d = detail ?: return run { LoadingCard(mode, loadFailed) { loadAttempt++ } }
             RecordCard(title = d.name.ifBlank { "Process" }) {
@@ -12490,7 +12404,7 @@ private fun ViewDataDetail(
         }
         EntryMode.ARTISAN -> {
             var d by remember(recordId) { mutableStateOf<ArtisanDetailDto?>(null) }
-            LaunchedEffect(recordId, loadAttempt) { loadFailed = null; runCatching { repository.artisan(recordId) }.onSuccess { d = it; onCompleteness(it.completeness) }.onFailure { loadFailed = it.recordLoadFailure("artisan") } }
+            LaunchedEffect(recordId, loadAttempt) { loadFailed = null; attempt { repository.artisan(recordId) }.onSuccess { d = it; onCompleteness(it.completeness) }.onFailure { loadFailed = it.recordLoadFailure("artisan") } }
             val v = d ?: return run { LoadingCard(mode, loadFailed) { loadAttempt++ } }
             RecordCard(title = v.name.ifBlank { "Artisan" }) {
                 if (showProvenance) ProvenanceSection(meta = v.extraMetadata, createdByName = v.createdBy?.name)
@@ -12519,7 +12433,7 @@ private fun ViewDataDetail(
         }
         EntryMode.PRODUCT -> {
             var d by remember(recordId) { mutableStateOf<ProductDetailDto?>(null) }
-            LaunchedEffect(recordId, loadAttempt) { loadFailed = null; runCatching { repository.product(recordId) }.onSuccess { d = it; onCompleteness(it.completeness) }.onFailure { loadFailed = it.userMessage("Unable to load product") } }
+            LaunchedEffect(recordId, loadAttempt) { loadFailed = null; attempt { repository.product(recordId) }.onSuccess { d = it; onCompleteness(it.completeness) }.onFailure { loadFailed = it.userMessage("Unable to load product") } }
             val v = d ?: return run { LoadingCard(mode, loadFailed) { loadAttempt++ } }
             RecordCard(title = v.productName.ifBlank { "Product" }) {
                 if (showProvenance) ProvenanceSection(meta = v.extraMetadata, createdByName = v.createdBy?.name)
@@ -12538,7 +12452,7 @@ private fun ViewDataDetail(
         }
         EntryMode.TOOL -> {
             var d by remember(recordId) { mutableStateOf<ToolDetailDto?>(null) }
-            LaunchedEffect(recordId, loadAttempt) { loadFailed = null; runCatching { repository.tool(recordId) }.onSuccess { d = it; onCompleteness(it.completeness) }.onFailure { loadFailed = it.userMessage("Unable to load tool") } }
+            LaunchedEffect(recordId, loadAttempt) { loadFailed = null; attempt { repository.tool(recordId) }.onSuccess { d = it; onCompleteness(it.completeness) }.onFailure { loadFailed = it.userMessage("Unable to load tool") } }
             val v = d ?: return run { LoadingCard(mode, loadFailed) { loadAttempt++ } }
             RecordCard(title = v.toolkitName.ifBlank { "Tool" }) {
                 if (showProvenance) ProvenanceSection(meta = v.extraMetadata, createdByName = v.createdBy?.name)
@@ -12557,7 +12471,7 @@ private fun ViewDataDetail(
         }
         EntryMode.WORKSHOP -> {
             var d by remember(recordId) { mutableStateOf<WorkshopDetailDto?>(null) }
-            LaunchedEffect(recordId, loadAttempt) { loadFailed = null; runCatching { repository.workshop(recordId) }.onSuccess { d = it; onCompleteness(it.completeness) }.onFailure { loadFailed = it.userMessage("Unable to load workshop") } }
+            LaunchedEffect(recordId, loadAttempt) { loadFailed = null; attempt { repository.workshop(recordId) }.onSuccess { d = it; onCompleteness(it.completeness) }.onFailure { loadFailed = it.userMessage("Unable to load workshop") } }
             val v = d ?: return run { LoadingCard(mode, loadFailed) { loadAttempt++ } }
             RecordCard(title = v.title.ifBlank { "Workshop" }) {
                 if (showProvenance) ProvenanceSection(meta = v.extraMetadata, createdByName = v.createdBy?.name)
@@ -12571,7 +12485,7 @@ private fun ViewDataDetail(
         }
         EntryMode.CRAFT -> {
             var d by remember(recordId) { mutableStateOf<CraftDto?>(null) }
-            LaunchedEffect(recordId, loadAttempt) { loadFailed = null; runCatching { repository.craft(recordId) }.onSuccess { d = it }.onFailure { loadFailed = it.userMessage("Unable to load craft") } }
+            LaunchedEffect(recordId, loadAttempt) { loadFailed = null; attempt { repository.craft(recordId) }.onSuccess { d = it }.onFailure { loadFailed = it.userMessage("Unable to load craft") } }
             val v = d ?: return run { LoadingCard(mode, loadFailed) { loadAttempt++ } }
             RecordCard(title = v.name.ifBlank { "Craft" }) {
                 if (showProvenance) ProvenanceSection(meta = v.extraMetadata, createdByName = v.createdBy?.name)
@@ -12586,14 +12500,14 @@ private fun ViewDataDetail(
             var members by remember(recordId) { mutableStateOf<List<QuestionnaireInterviewDetailDto>?>(null) }
             var groupMedia by remember(recordId) { mutableStateOf<List<MediaFileDto>>(emptyList()) }
             LaunchedEffect(recordId, loadAttempt) { loadFailed = null;
-                runCatching {
+                attempt {
                     val all = repository.interviews()
                     val selected = all.firstOrNull { it.id == recordId } ?: repository.interview(recordId)
                     val key = interviewGroupKey(selected)
                     val group = all.filter { interviewGroupKey(it) == key }.ifEmpty { listOf(selected) }
                     val mediaById = LinkedHashMap<String, MediaFileDto>()
                     group.forEach { m ->
-                        runCatching { repository.mediaForRecord("questionnaire", m.id) }.getOrDefault(emptyList())
+                        attempt { repository.mediaForRecord("questionnaire", m.id) }.getOrDefault(emptyList())
                             .forEach { mediaById[it.id] = it }
                     }
                     group to mediaById.values.toList()
@@ -12633,7 +12547,7 @@ private fun ViewDataDetail(
         }
         EntryMode.MEDIA -> {
             var d by remember(recordId) { mutableStateOf<MediaFileDto?>(null) }
-            LaunchedEffect(recordId, loadAttempt) { loadFailed = null; runCatching { repository.mediaItem(recordId) }.onSuccess { d = it }.onFailure { loadFailed = it.userMessage("Unable to load media") } }
+            LaunchedEffect(recordId, loadAttempt) { loadFailed = null; attempt { repository.mediaItem(recordId) }.onSuccess { d = it }.onFailure { loadFailed = it.userMessage("Unable to load media") } }
             val v = d ?: return run { LoadingCard(mode, loadFailed) { loadAttempt++ } }
             RecordCard(title = v.originalFilename.ifBlank { "Media" }) {
                 DetailRow("Type", v.mediaType)
@@ -12671,9 +12585,9 @@ private fun RecordCollabSection(
 
     fun reload() {
         scope.launch {
-            runCatching { comments = repository.entryComments(recordType, recordId) }
+            attempt { comments = repository.entryComments(recordType, recordId) }
                 .onFailure { onError(it.userMessage("Unable to load comments")) }
-            revisions = runCatching { repository.recordRevisions(recordType, recordId) }.getOrNull()
+            revisions = attempt { repository.recordRevisions(recordType, recordId) }.getOrNull()
         }
     }
 
@@ -12698,7 +12612,7 @@ private fun RecordCollabSection(
                                 }
                                 scope.launch {
                                     busy = true
-                                    runCatching { repository.updateEntryComment(c.id, next) }
+                                    attempt { repository.updateEntryComment(c.id, next) }
                                         .onSuccess { editingId = null; reload() }
                                         .onFailure { onError(it.userMessage("Unable to save comment")) }
                                     busy = false
@@ -12717,7 +12631,7 @@ private fun RecordCollabSection(
                 onRemove = {
                     scope.launch {
                         busy = true
-                        runCatching { repository.deleteEntryComment(c.id) }
+                        attempt { repository.deleteEntryComment(c.id) }
                             .onSuccess { reload() }
                             .onFailure { onError(it.userMessage("Unable to remove the comment")) }
                         busy = false
@@ -12732,7 +12646,7 @@ private fun RecordCollabSection(
                 onClick = {
                     scope.launch {
                         busy = true
-                        runCatching { repository.addEntryComment(recordType, recordId, draft.trim()); draft = "" }
+                        attempt { repository.addEntryComment(recordType, recordId, draft.trim()); draft = "" }
                             .onSuccess { reload() }
                             .onFailure { onError(it.userMessage("Unable to post comment")) }
                         busy = false
@@ -12805,7 +12719,7 @@ private fun AndroidMediaForm(
             restoredEntryId = v["linkedEntryId"]?.takeIf { it.isNotBlank() }
             v["location"]?.let { text ->
                 location = text.takeIf { it.isNotBlank() }?.let {
-                    runCatching { offlineFormJson.decodeFromString<LocationRequest>(it) }.getOrNull()
+                    attempt { offlineFormJson.decodeFromString<LocationRequest>(it) }.getOrNull()
                 }
             }
         },
@@ -12816,7 +12730,7 @@ private fun AndroidMediaForm(
         serverDown: Boolean = false,
         signInNeeded: Boolean = false
     ): Boolean {
-        val result = runCatching {
+        val result = attempt {
             repository.queueLooseMedia(
                 context = context,
                 linkedRecordType = linkedMode?.linkedRecordType() ?: "",
@@ -12846,7 +12760,7 @@ private fun AndroidMediaForm(
 
     fun refreshMedia() {
         scope.launch {
-            runCatching { repository.media() }
+            attempt { repository.media() }
                 .onSuccess { savedMedia = it }
                 .onFailure { error -> onError(error.userMessage("Unable to load saved media")) }
         }
@@ -12878,7 +12792,7 @@ private fun AndroidMediaForm(
         val mode = linkedMode ?: return@LaunchedEffect
         loadingEntries = true
         entriesCachedNote = null
-        runCatching { loadViewEntriesCached(context, repository, mode, onCached = { entriesCachedNote = it }) }
+        attempt { loadViewEntriesCached(context, repository, mode, onCached = { entriesCachedNote = it }) }
             .onSuccess { entryOptions = it }
             .onFailure { error -> onError(error.userMessage("Unable to load ${mode.label} entries")) }
         loadingEntries = false
@@ -12930,7 +12844,7 @@ private fun AndroidMediaForm(
             DisposableEffect(micOwner) {
                 LegacyMic.register(micOwner) { stopHeld() }
                 onDispose {
-                    val _ = runCatching { stopHeld() }
+                    val _ = attempt { stopHeld() }
                     LegacyMic.unregister(micOwner)
                 }
             }
@@ -12940,7 +12854,7 @@ private fun AndroidMediaForm(
                         capturePermission.ask(MICROPHONE_PERMISSION, MICROPHONE_REFUSED_SENTENCE)
                     } else if (!recording) {
                         var target: File? = null
-                        runCatching {
+                        attempt {
                             val file = createAppFile(context, "field-audio-", ".m4a").also { target = it }
                             recorder = LegacyMic.start(context, file, micOwner)
                             recordingFile = file
@@ -12950,7 +12864,7 @@ private fun AndroidMediaForm(
                             onError(micFailureSentence(context, error, target))
                         }
                     } else {
-                        runCatching {
+                        attempt {
                             stopHeld()
                         }.onFailure { error ->
                             onError(error.userMessage("Unable to stop audio recording"))
@@ -12966,7 +12880,7 @@ private fun AndroidMediaForm(
         }
         }
         if (recording) {
-            RecordingIndicator(getAmplitude = { runCatching { recorder?.maxAmplitude ?: 0 }.getOrDefault(0) })
+            RecordingIndicator(getAmplitude = { attempt { recorder?.maxAmplitude ?: 0 }.getOrDefault(0) })
         }
         TextInput("Media title / object name", mediaTitle) { mediaTitle = it }
         DropdownField(
@@ -13094,7 +13008,7 @@ private fun AndroidMediaForm(
                     uris.forEachIndexed { index, uri ->
                         if (cancelled) return@forEachIndexed
                         var lastPct = -1
-                        val result = runCatching {
+                        val result = attempt {
                             repository.uploadMedia(
                                 context = context,
                                 uri = uri,
@@ -13213,7 +13127,7 @@ private fun AndroidMediaForm(
                     media = item,
                     onDelete = {
                         scope.launch {
-                            runCatching { repository.deleteMedia(item.id) }
+                            attempt { repository.deleteMedia(item.id) }
                                 .onSuccess {
                                     savedMedia = savedMedia.filterNot { it.id == item.id }
                                     localMessage = "Media removed"
@@ -13247,7 +13161,7 @@ private fun MediaProcessingJobsCard(
     val isAdmin = repository.cachedUser()?.role in setOf("ADMIN", "MASTER_ADMIN")
 
     LaunchedEffect(reloadKey, failedOnly, tick) {
-        runCatching {
+        attempt {
             repository.mediaJobsWithFailedCount(failedOnly = failedOnly, pageSize = 20)
         }.onSuccess { (loaded, failed) ->
             jobs = loaded
@@ -13291,7 +13205,7 @@ private fun MediaProcessingJobsCard(
                     draining = true
                     notice = null
                     scope.launch {
-                        runCatching { repository.processMediaJobs() }
+                        attempt { repository.processMediaJobs() }
                             .onSuccess { run ->
                                 notice = if (run.processed == 0) {
                                     "Nothing ran — jobs run off-peak or when a provider is free. They stay queued."
@@ -13328,7 +13242,7 @@ private fun MediaProcessingJobsCard(
                     busyJobId = job.id
                     notice = null
                     scope.launch {
-                        runCatching { repository.retryMediaJob(job.id) }
+                        attempt { repository.retryMediaJob(job.id) }
                             .onSuccess {
                                 notice = "Re-queued ${job.mediaFile?.originalFilename ?: "this file"}."
                                 tick += 1
@@ -13405,7 +13319,7 @@ private fun MediaProcessingJobRow(
 }
 
 private fun queryMediaSize(context: Context, uri: Uri): Long {
-    return runCatching {
+    return attempt {
         context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { cursor ->
             val index = cursor.getColumnIndex(android.provider.OpenableColumns.SIZE)
             if (index >= 0 && cursor.moveToFirst() && !cursor.isNull(index)) cursor.getLong(index) else 0L
@@ -13427,7 +13341,7 @@ private fun mediaKindAndSize(context: Context, uri: Uri, mediaType: String): Str
         "PDF" -> "PDF document"
         else -> "File"
     }
-    val bytes = runCatching {
+    val bytes = attempt {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
             val index = cursor.getColumnIndex(OpenableColumns.SIZE)
             if (index >= 0 && cursor.moveToFirst() && !cursor.isNull(index)) cursor.getLong(index) else null
@@ -13692,7 +13606,7 @@ private fun UserManagementForm(
     fun refreshUsers() {
         scope.launch {
             loading = true
-            runCatching { repository.users() }
+            attempt { repository.users() }
                 .onSuccess { users = it }
                 .onFailure { onError(it.userMessage("Unable to load users")) }
             loading = false
@@ -13728,7 +13642,7 @@ private fun UserManagementForm(
                 expires = formatIsoDate(link.expiresAt) ?: link.expiresAt,
                 onWithdraw = {
                     scope.launch {
-                        runCatching { repository.revokePasswordLink(link.id) }
+                        attempt { repository.revokePasswordLink(link.id) }
                             .onSuccess { issuedLink = null }
                             .onFailure { onError(it.apiErrorMessage("Unable to withdraw the link")) }
                     }
@@ -13761,7 +13675,7 @@ private fun UserManagementForm(
                     TextButton(onClick = {
                         confirmTwoStepReset = null
                         scope.launch {
-                            runCatching { repository.resetTwoFactorForUser(target.id) }
+                            attempt { repository.resetTwoFactorForUser(target.id) }
                                 .onSuccess { refreshUsers() }
                                 .onFailure { onError(it.apiErrorMessage("Unable to turn off two-step verification")) }
                         }
@@ -13873,7 +13787,7 @@ private fun UserManagementForm(
                             ) { nextRole ->
                                 if (nextRole != appUser.role) {
                                     scope.launch {
-                                        runCatching { repository.updateUserRole(appUser.id, nextRole); refreshUsers() }
+                                        attempt { repository.updateUserRole(appUser.id, nextRole); refreshUsers() }
                                             .onFailure { onError(it.apiErrorMessage("Unable to update role")) }
                                     }
                                 }
@@ -13891,7 +13805,7 @@ private fun UserManagementForm(
                             enabled = canEditGrants,
                             onToggle = { grant ->
                                 scope.launch {
-                                    runCatching { repository.updateUserQuestionnaireAccess(appUser.id, grant); refreshUsers() }
+                                    attempt { repository.updateUserQuestionnaireAccess(appUser.id, grant); refreshUsers() }
                                         .onFailure { onError(it.userMessage("Unable to update questionnaire access")) }
                                 }
                             }
@@ -13902,7 +13816,7 @@ private fun UserManagementForm(
                             enabled = actorIsAdmin && canManageTarget && roleRank(appUser.role) < RANK_FIELD_CONTRIBUTOR,
                             onToggle = { grant ->
                                 scope.launch {
-                                    runCatching { repository.updateUserReviewAccess(appUser.id, grant); refreshUsers() }
+                                    attempt { repository.updateUserReviewAccess(appUser.id, grant); refreshUsers() }
                                         .onFailure { onError(it.userMessage("Unable to update review access")) }
                                 }
                             }
@@ -13913,7 +13827,7 @@ private fun UserManagementForm(
                             enabled = actorIsAdmin && canManageTarget && roleRank(appUser.role) < RANK_ADMIN,
                             onToggle = { grant ->
                                 scope.launch {
-                                    runCatching { repository.updateUserProvenanceAccess(appUser.id, grant); refreshUsers() }
+                                    attempt { repository.updateUserProvenanceAccess(appUser.id, grant); refreshUsers() }
                                         .onFailure { onError(it.userMessage("Unable to update provenance access")) }
                                 }
                             }
@@ -13924,7 +13838,7 @@ private fun UserManagementForm(
                             enabled = canEditGrants,
                             onToggle = { grant ->
                                 scope.launch {
-                                    runCatching { repository.updateUserDatasetAccess(appUser.id, grant); refreshUsers() }
+                                    attempt { repository.updateUserDatasetAccess(appUser.id, grant); refreshUsers() }
                                         .onFailure { onError(it.userMessage("Unable to update dataset access")) }
                                 }
                             }
@@ -13936,7 +13850,7 @@ private fun UserManagementForm(
                                 onClick = {
                                     scope.launch {
                                         linkBusy = true
-                                        runCatching { repository.issuePasswordLink(appUser.id) }
+                                        attempt { repository.issuePasswordLink(appUser.id) }
                                             .onSuccess { issuedLink = appUser.name to it }
                                             .onFailure {
                                                 onError(it.apiErrorMessage("Unable to issue a password link"))
@@ -14005,7 +13919,7 @@ private fun SharingForm(
     fun reload() {
         scope.launch {
             loading = true
-            runCatching {
+            attempt {
                 tiers = repository.dataAccessTiers()
                 grants = repository.dataAccessGrants()
                 directory = repository.userDirectory().filter { it.id != myId }
@@ -14019,7 +13933,7 @@ private fun SharingForm(
     fun run(block: suspend () -> Unit, ok: String) {
         scope.launch {
             busy = true
-            runCatching { block() }
+            attempt { block() }
                 .onSuccess { reload() }
                 .onFailure { onError(it.userMessage("Action failed")) }
             busy = false
@@ -14251,16 +14165,16 @@ private fun WorkshopAssignmentCard(
     var addLevel by remember { mutableStateOf(DEFAULT_WORKSHOP_LEVEL) }
 
     LaunchedEffect(Unit) {
-        runCatching { workshops = repository.workshopsByOccurrence() }
+        attempt { workshops = repository.workshopsByOccurrence() }
             .onFailure { onError(it.apiErrorMessage("Unable to load workshops")) }
-        val _ = runCatching { levels = repository.workshopAccessLevels() }
+        val _ = attempt { levels = repository.workshopAccessLevels() }
     }
 
     fun loadRoster(workshopId: String) {
         if (workshopId.isBlank()) { roster = emptyList(); return }
         scope.launch {
             loadingRoster = true
-            runCatching { repository.workshopAssignments(workshopId) }
+            attempt { repository.workshopAssignments(workshopId) }
                 .onSuccess { roster = it }
                 .onFailure { onError(it.apiErrorMessage("Unable to load the roster")) }
             loadingRoster = false
@@ -14270,7 +14184,7 @@ private fun WorkshopAssignmentCard(
     fun act(userId: String, ok: String, block: suspend () -> Unit) {
         scope.launch {
             busyUserId = userId
-            runCatching { block() }
+            attempt { block() }
                 .onSuccess { onMessage(ok); loadRoster(selectedWorkshop) }
                 .onFailure { onError(it.apiErrorMessage("That change didn't go through")) }
             busyUserId = null
@@ -14424,16 +14338,16 @@ private fun WorkshopAccessScreen(
     var busy by remember { mutableStateOf(false) }
 
     suspend fun loadMine() {
-        runCatching { repository.myWorkshopAccess() }
+        attempt { repository.myWorkshopAccess() }
             .onSuccess { mine = it }
             .onFailure { onError(it.apiErrorMessage("Unable to load your access")) }
     }
 
     LaunchedEffect(Unit) {
         loading = true
-        runCatching { workshops = repository.workshopsByOccurrence() }
+        attempt { workshops = repository.workshopsByOccurrence() }
             .onFailure { onError(it.apiErrorMessage("Unable to load workshops")) }
-        val _ = runCatching { levels = repository.workshopAccessLevels() }
+        val _ = attempt { levels = repository.workshopAccessLevels() }
         loadMine()
         loading = false
     }
@@ -14470,7 +14384,7 @@ private fun WorkshopAccessScreen(
                 onClick = {
                     scope.launch {
                         busy = true
-                        runCatching { repository.requestWorkshopAccess(selected.toList(), level, note) }
+                        attempt { repository.requestWorkshopAccess(selected.toList(), level, note) }
                             .onSuccess { result ->
                                 val counts = result.outcomes.groupingBy { it.outcome }.eachCount()
                                 val parts = listOfNotNull(
@@ -14547,7 +14461,7 @@ private fun WorkshopAccessQueueCard(
     fun refresh() {
         scope.launch {
             loading = true
-            runCatching { repository.workshopAccessQueue(if (showAll) "ALL" else "PENDING") }
+            attempt { repository.workshopAccessQueue(if (showAll) "ALL" else "PENDING") }
                 .onSuccess { rows = it; failure = null }
                 .onFailure { error ->
                     val classified = error.workshopAccessQueueFailure()
@@ -14558,12 +14472,12 @@ private fun WorkshopAccessQueueCard(
         }
     }
     LaunchedEffect(showAll) { refresh() }
-    LaunchedEffect(Unit) { val _ = runCatching { levels = repository.workshopAccessLevels() } }
+    LaunchedEffect(Unit) { val _ = attempt { levels = repository.workshopAccessLevels() } }
 
     fun decide(row: WorkshopAssignmentDto, status: String) {
         scope.launch {
             busyId = row.id
-            runCatching {
+            attempt {
                 repository.decideWorkshopAccess(row.id, status, chosenLevel[row.id] ?: row.accessLevel)
             }
                 .onSuccess {
@@ -14748,7 +14662,7 @@ private fun MyTasksScreen(
         val seq = loadSeq.incrementAndGet()
         scope.launch {
             loading = true
-            val outcome = runCatching {
+            val outcome = attempt {
                 ReadCache.read(
                     appContext,
                     "tasks:$forView:$forStatus",
@@ -14768,7 +14682,7 @@ private fun MyTasksScreen(
                     loadFailed = true
                     onError(it.apiErrorMessage("Unable to load your tasks"))
                 }
-            runCatching { repository.taskCounts(view = view, statuses = TASK_STATUSES) }
+            attempt { repository.taskCounts(view = view, statuses = TASK_STATUSES) }
                 .onSuccess { counts = it }
                 .onFailure { counts = emptyMap() }
             loading = false
@@ -14779,7 +14693,7 @@ private fun MyTasksScreen(
     fun update(task: TaskDto, status: String? = null, progressCount: Int? = null, ok: String) {
         scope.launch {
             busyId = task.id
-            runCatching { repository.updateTaskProgress(task.id, status = status, progressCount = progressCount) }
+            attempt { repository.updateTaskProgress(task.id, status = status, progressCount = progressCount) }
                 .onSuccess { updated ->
                     tasks = tasks.map { if (it.id == updated.id) updated else it }
                     onMessage(ok)
@@ -15022,7 +14936,7 @@ private fun WorkshopMappingCard(
 
     LaunchedEffect(reloadKey) {
         loading = true
-        runCatching { repository.unmappedRecords() }
+        attempt { repository.unmappedRecords() }
             .onSuccess { plan = it; loading = false }
             .onFailure {
                 if (it is kotlinx.coroutines.CancellationException) throw it
@@ -15143,7 +15057,7 @@ private fun WorkshopMappingCard(
                         onClick = {
                             scope.launch {
                                 applying = true
-                                runCatching { repository.mapUnmappedRecords() }
+                                attempt { repository.mapUnmappedRecords() }
                                     .onSuccess {
                                         appliedTotal = it.totals.applied ?: 0
                                         reloadKey += 1
@@ -15276,7 +15190,7 @@ private fun DwUnfiledRecordCard(
                 onClick = {
                     scope.launch {
                         busy = true
-                        runCatching { repository.fileOneUnmappedRecord(bucket, row.id, chosenWorkshop) }
+                        attempt { repository.fileOneUnmappedRecord(bucket, row.id, chosenWorkshop) }
                             .onFailure { error ->
                                 if (error is CancellationException) throw error
                                 onError(error.apiErrorMessage("This $noun could not be filed."))
@@ -15317,7 +15231,7 @@ private fun DwUnfiledRecordCard(
                     onClick = {
                         scope.launch {
                             busy = true
-                            runCatching { repository.discardUnmappedRecord(bucket, row.id) }
+                            attempt { repository.discardUnmappedRecord(bucket, row.id) }
                                 .onSuccess { answer ->
                                     if (answer.mediaKept > 0) {
                                         onError(
@@ -15406,7 +15320,7 @@ private suspend fun trySaveOffline(
 
 internal fun correctionBaseFor(payloadJson: String, base: JsonObject?): com.designprototype.workshop.data.CorrectionBase? {
     if (base == null) return null
-    val request = runCatching { offlineFormJson.parseToJsonElement(payloadJson) as JsonObject }.getOrNull() ?: return null
+    val request = attempt { offlineFormJson.parseToJsonElement(payloadJson) as JsonObject }.getOrNull() ?: return null
     return com.designprototype.workshop.data.CorrectionBase(
         changedKeys = com.designprototype.workshop.data.correctionChangedKeys(request, base),
         baseUpdatedAt = (base["updatedAt"] as? kotlinx.serialization.json.JsonPrimitive)?.content,
@@ -15424,7 +15338,7 @@ internal fun onlineEditShape(payloadJson: String, base: JsonObject?): (JsonObjec
 }
 
 internal fun <T> recordBaseJson(serializer: kotlinx.serialization.KSerializer<T>, record: T?): JsonObject? =
-    record?.let { runCatching { offlineFormJson.encodeToJsonElement(serializer, it) as JsonObject }.getOrNull() }
+    record?.let { attempt { offlineFormJson.encodeToJsonElement(serializer, it) as JsonObject }.getOrNull() }
 
 @Composable
 private fun EditAccessNote(editAccess: String?) {
@@ -15483,8 +15397,6 @@ private fun SaveButton(
         }
     }
 }
-
-private const val SAVED_CONFIRM_MS = 750L
 
 @Composable
 private fun TitleCaseHint(value: String) {
@@ -15616,7 +15528,7 @@ private fun validateRequired(checks: List<RequiredCheck>): Boolean {
     checks.forEach { it.setError(null) }
     val firstMissing = checks.firstOrNull { it.isBlank } ?: return true
     firstMissing.setError("This field cannot be empty")
-    val _ = runCatching { firstMissing.focus.requestFocus() }
+    val _ = attempt { firstMissing.focus.requestFocus() }
     return false
 }
 
@@ -15647,7 +15559,7 @@ private fun saveMediaToDevice(context: Context, url: String?, filename: String, 
         return
     }
     val safeName = filename.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "media" }
-    val _ = runCatching {
+    val _ = attempt {
         val request = DownloadManager.Request(Uri.parse(url))
             .setTitle(safeName)
             .setDescription("Saving to Downloads")
@@ -15676,7 +15588,7 @@ private fun saveTranscriptToDownloads(
     scope.launch {
         val outcome = withContext(Dispatchers.IO) {
             val tmp = File(context.cacheDir, fileName)
-            runCatching {
+            attempt {
                 try {
                     tmp.writeText(text, Charsets.UTF_8)
                     repository.persistFileToDownloads(context, tmp, fileName, TRANSCRIPT_DOCUMENT_MIME)
@@ -15706,28 +15618,9 @@ private fun openUri(context: Context, uri: Uri, mimeType: String?) {
         }
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    val _ = runCatching {
+    val _ = attempt {
         context.startActivity(Intent.createChooser(intent, "Open media"))
     }
-}
-
-private fun questionnaireClipBaseName(
-    sectionCode: String?,
-    questionNumber: String?,
-    interviewName: String?,
-): String {
-    val sequence = if (questionNumber == null || questionNumber == "SEC") {
-        com.designprototype.workshop.data.Naming.sectionSequence(sectionCode)
-    } else {
-        com.designprototype.workshop.data.Naming.questionSequence(sectionCode, questionNumber)
-    }
-    return com.designprototype.workshop.data.Naming.recordingFilename(
-        entity = "Interview",
-        ext = "",
-        capturedAt = java.time.Instant.now(),
-        subject = interviewName,
-        sequence = sequence,
-    )
 }
 
 internal object LegacyMic {
@@ -15744,7 +15637,7 @@ internal object LegacyMic {
 
     fun start(context: Context, file: File, owner: Any, configure: (MediaRecorder) -> Unit = {}): MediaRecorder {
         val holder = MicLock.holder.value
-        if (holder != null && holder != owner) stoppers[holder]?.let { stop -> val _ = runCatching { stop() } }
+        if (holder != null && holder != owner) stoppers[holder]?.let { stop -> val _ = attempt { stop() } }
         if (!MicLock.acquire(owner)) throw MicBusyException()
         return try {
             createAudioRecorder(context, file).also { configure(it); it.start() }
@@ -15755,8 +15648,8 @@ internal object LegacyMic {
     }
 
     fun stop(recorder: MediaRecorder?, owner: Any): Boolean {
-        val stopped = recorder != null && runCatching { recorder.stop() }.isSuccess
-        val _ = runCatching { recorder?.release() }
+        val stopped = recorder != null && attempt { recorder.stop() }.isSuccess
+        val _ = attempt { recorder?.release() }
         MicLock.release(owner)
         return stopped
     }
@@ -15776,7 +15669,7 @@ private fun createAudioRecorder(context: Context, file: File): MediaRecorder {
         MediaRecorder()
     }
     return recorder.apply {
-        runCatching { setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION) }
+        attempt { setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION) }
             .onFailure { setAudioSource(MediaRecorder.AudioSource.MIC) }
         setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
         setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
@@ -15802,7 +15695,7 @@ private fun readLastKnownLocation(context: Context): LocationRequest? {
     val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
     val location = providers.mapNotNull { provider ->
-        runCatching { manager.getLastKnownLocation(provider) }.getOrNull()
+        attempt { manager.getLastKnownLocation(provider) }.getOrNull()
     }.maxByOrNull { it.time }
     return location?.let {
         LocationRequest(
@@ -15811,16 +15704,6 @@ private fun readLastKnownLocation(context: Context): LocationRequest? {
             altitude = it.altitude.takeIf { _ -> it.hasAltitude() },
             accuracy = it.accuracy.toDouble().takeIf { _ -> it.hasAccuracy() }
         )
-    }
-}
-
-private fun moveIds(ids: List<String>, index: Int, direction: Int): List<String> {
-    val nextIndex = index + direction
-    if (nextIndex !in ids.indices) return ids
-    return ids.toMutableList().also {
-        val item = it[index]
-        it[index] = it[nextIndex]
-        it[nextIndex] = item
     }
 }
 

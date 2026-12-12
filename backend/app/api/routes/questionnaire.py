@@ -926,13 +926,16 @@ async def _derived_completed_sections(
         if not interview_id:
             continue
         hits = {
-            section_by_question.get(row.get("question_id")),
-            section_id_by_code.get(row.get("section_code")),
-            section_id_by_norm_code.get(_norm_code(row.get("filename_token"))),
+            hit
+            for hit in (
+                section_by_question.get(row.get("question_id")),
+                section_id_by_code.get(row.get("section_code")),
+                section_id_by_norm_code.get(_norm_code(row.get("filename_token"))),
+            )
+            if hit is not None
         }
-        hits.discard(None)
         if hits:
-            by_interview.setdefault(str(interview_id), set()).update(hits)  # type: ignore[arg-type]
+            by_interview.setdefault(str(interview_id), set()).update(hits)
     completed: dict[str, set[str]] = {}
     for interview in interviews:
         recorded: set[str] = set()

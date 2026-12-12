@@ -59,6 +59,7 @@ import com.designprototype.workshop.data.UsageNoticeStore
 import com.designprototype.workshop.data.UserDto
 import com.designprototype.workshop.data.WorkshopRepository
 import com.designprototype.workshop.data.apiErrorMessage
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.usageNowStamp
 import kotlinx.coroutines.launch
 
@@ -99,7 +100,7 @@ class UsageDoorState internal constructor(private val store: UsageNoticeStore) {
 
     suspend fun refresh(context: Context) {
         fetching = notice == null
-        val fresh = runCatching { UsageClient.of(context).consentNotice() }.getOrNull()
+        val fresh = attempt { UsageClient.of(context).consentNotice() }.getOrNull()
         if (fresh != null && fresh.isUsable) {
             if (fresh.version != notice?.version) agree(false)
             notice = fresh
@@ -130,7 +131,7 @@ suspend fun usageAnswerAtTheDoor(
     if (!door.agreed) return user
     val version = door.notice?.version?.takeIf { it.isNotBlank() } ?: return user
 
-    val recorded = runCatching {
+    val recorded = attempt {
         UsageClient.of(context).recordConsent(
             UsageConsentBody(
                 decision = USAGE_CONSENT_GRANTED,
@@ -141,7 +142,7 @@ suspend fun usageAnswerAtTheDoor(
         )
     }.getOrNull() ?: return user
 
-    return runCatching { repository.refreshUser() }
+    return attempt { repository.refreshUser() }
         .getOrElse { user.copy(usageConsentGate = recorded.gate, usageConsent = recorded.consent.state) }
 }
 
@@ -403,7 +404,7 @@ fun UsageConsentGateScreen(
 
     suspend fun load() {
         read = UsageReadState.Loading
-        val answer = runCatching { UsageClient.of(context).myConsent() }.getOrNull()
+        val answer = attempt { UsageClient.of(context).myConsent() }.getOrNull()
         if (answer == null) {
             read = UsageReadState.Failed
             return
@@ -500,7 +501,7 @@ fun UsageConsentGateScreen(
                             scope.launch {
                                 sending = true
                                 sendError = null
-                                runCatching {
+                                attempt {
                                     UsageClient.of(context).recordConsent(
                                         UsageConsentBody(
                                             decision = USAGE_CONSENT_GRANTED,
@@ -510,7 +511,7 @@ fun UsageConsentGateScreen(
                                         )
                                     )
                                 }.onSuccess { recorded ->
-                                    val refreshed = runCatching { repository.refreshUser() }
+                                    val refreshed = attempt { repository.refreshUser() }
                                         .getOrElse {
                                             user.copy(
                                                 usageConsentGate = recorded.gate,

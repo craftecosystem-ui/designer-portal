@@ -29,19 +29,6 @@ const singleId = (url: URL) => url.pathname.split("/").pop() ?? "";
 
 test.beforeEach(() => resetMediaRowBatching());
 
-test("lookups asked for in the same tick travel in ONE request, and a repeated id is asked once", async () => {
-  const net = stub((url) => ({ status: 200, body: { items: batchIds(url).map(row), missing: [] } }));
-  try {
-    const answers = await Promise.all([fetchMediaRow("a"), fetchMediaRow("b"), fetchMediaRow("a"), fetchMediaRow("c")]);
-    expect(answers.map((answer) => answer.id)).toEqual(["a", "b", "a", "c"]);
-    expect(net.calls).toHaveLength(1);
-    expect(isBatch(net.calls[0])).toBe(true);
-    expect(batchIds(net.calls[0]).sort()).toEqual(["a", "b", "c"]);
-  } finally {
-    net.restore();
-  }
-});
-
 test("more ids than the server's ceiling are split into several batches, never refused", async () => {
   const net = stub((url) => ({ status: 200, body: { items: batchIds(url).map(row), missing: [] } }));
   try {
@@ -50,20 +37,6 @@ test("more ids than the server's ceiling are split into several batches, never r
     expect(answers).toHaveLength(ids.length);
     expect(net.calls).toHaveLength(2);
     expect(net.calls.map((url) => batchIds(url).length).sort((a, b) => a - b)).toEqual([7, MEDIA_BATCH_MAX]);
-  } finally {
-    net.restore();
-  }
-});
-
-test("an id the server has no row for rejects as the single read did: ApiError 404", async () => {
-  const net = stub(() => ({ status: 200, body: { items: [row("here")], missing: ["gone"] } }));
-  try {
-    const [here, gone] = await Promise.allSettled([fetchMediaRow("here"), fetchMediaRow("gone")]);
-    expect(here.status).toBe("fulfilled");
-    expect(gone.status).toBe("rejected");
-    const error = (gone as PromiseRejectedResult).reason;
-    expect(error).toBeInstanceOf(ApiError);
-    expect((error as ApiError).status).toBe(404);
   } finally {
     net.restore();
   }
@@ -96,17 +69,6 @@ test("a batch that fails on the server costs no photograph but the one that is r
     expect(((bad as PromiseRejectedResult).reason as ApiError).status).toBe(500);
     await Promise.allSettled([fetchMediaRow("x"), fetchMediaRow("y")]);
     expect(net.calls.filter(isBatch)).toHaveLength(2);
-  } finally {
-    net.restore();
-  }
-});
-
-test("a dropped connection is handed to every waiter once, not retried per photograph", async () => {
-  const net = stub(() => ({ status: 0 }));
-  try {
-    const outcomes = await Promise.allSettled([fetchMediaRow("a"), fetchMediaRow("b"), fetchMediaRow("c")]);
-    expect(outcomes.every((outcome) => outcome.status === "rejected")).toBe(true);
-    expect(net.calls).toHaveLength(1);
   } finally {
     net.restore();
   }

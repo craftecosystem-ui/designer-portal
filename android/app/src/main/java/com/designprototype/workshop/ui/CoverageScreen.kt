@@ -65,6 +65,7 @@ import com.designprototype.workshop.data.CoverageResponse
 import com.designprototype.workshop.data.CoverageShapeKey
 import com.designprototype.workshop.data.CoverageUnit
 import com.designprototype.workshop.data.CoverageUnitRecords
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.binLabels
 import com.designprototype.workshop.data.coverageMetricValue
 import com.designprototype.workshop.data.fillsFor
@@ -105,7 +106,7 @@ fun CoverageScreen(
     var shapes by remember { mutableStateOf<List<DistrictShape>?>(null) }
     var shapesFailed by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        runCatching {
+        attempt {
             withContext(Dispatchers.IO) {
                 Triple(loadIndiaGeometry(context), loadStateBorders(context), loadDistrictShapes(context.resources))
             }
@@ -132,7 +133,7 @@ fun CoverageScreen(
     LaunchedEffect(query, retry) {
         loading = true
         error = null
-        runCatching { fetchCoverage(query) }
+        attempt { fetchCoverage(query) }
             .onSuccess { body ->
                 data = body
                 val names = stateNames.toMutableMap()
@@ -509,7 +510,7 @@ private fun CoverageUnitSheet(
         loading = true
         error = null
         scope.launch {
-            runCatching { fetchUnitRecords(query, unit.stateLgd, district, bucket, cursor) }
+            attempt { fetchUnitRecords(query, unit.stateLgd, district, bucket, cursor) }
                 .onSuccess { page ->
                     val previous = records
                     records = if (bucket == null || previous == null) {

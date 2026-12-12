@@ -20,6 +20,7 @@ import {
   type TwoFactorSetup,
   type TwoFactorStatus
 } from "@/lib/twoFactor";
+import { saveBlobToDevice } from "@/lib/saveToDevice";
 import { leavingSetupDiscards, twoStepSwitchView, type TwoStepPhase } from "@/lib/twoStepSwitch";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 
@@ -132,12 +133,7 @@ export function TwoStepVerificationCard() {
   async function download(codes: string[]) {
     const { exportFilename } = await import("@/lib/naming");
     const blob = new Blob([recoveryCodesFileText(codes, user?.email ?? "")], { type: "text/plain" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = exportFilename("Account", "Recovery-Codes", "txt");
-    link.click();
-    URL.revokeObjectURL(url);
+    saveBlobToDevice(blob, exportFilename("Account", "Recovery-Codes", "txt"));
   }
 
   async function startSetup() {

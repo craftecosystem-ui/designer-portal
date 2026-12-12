@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Any
 
 from app.core.db import db
-from app.services.dictation_cap import DAY_BOUNDARY_PHRASE, ist_day
+from app.services.dictation_cap import DAY_BOUNDARY_PHRASE, CapUnavailable, ist_day
 
 logger = logging.getLogger(__name__)
 
@@ -96,6 +96,8 @@ def allowance_of(day: str, cap: int | None, rows: Any) -> VerbAllowance:
         except (TypeError, ValueError):
             logger.warning("ai_verb_cap: usage row for %s has an unreadable count", verb)
             continue
+        if count <= 0:
+            continue
         counts.append((verb, count))
         total += count
     counts.sort(key=lambda pair: (-pair[1], pair[0]))
@@ -105,35 +107,60 @@ def allowance_of(day: str, cap: int | None, rows: Any) -> VerbAllowance:
 
 async def load_allowance(user_id: str, *, now: datetime | None = None) -> VerbAllowance:
     day = ist_day(now)
-    settings_row = await _settings_row()
-    return allowance_of(day, configured_cap(settings_row), await _usage_today(user_id, day))
+    try:
+        settings_row = await _settings_row()
+        rows = await _usage_today(user_id, day)
+    except Exception as exc:
+        logger.warning("ai_verb_cap: could not read %s's allowance for %s (%s)", user_id, day, exc)
+        raise CapUnavailable(type(exc).__name__) from exc
+    return allowance_of(day, configured_cap(settings_row), rows)
 
 
 async def _settings_row() -> Any | None:
-    from app.services.app_settings import load_app_settings
+    from app.services.app_settings import read_app_settings
 
-    return await load_app_settings()
+    return await read_app_settings()
 
 
 async def _usage_today(user_id: str, day: str) -> list[Any]:
     return await db.dwaiverbdailyusage.find_many(where={"userId": user_id, "istDay": day})
 
 
+def _usage_key(user_id: str, day: str, verb: str) -> dict[str, Any]:
+    return {"userId_istDay_verb": {"userId": user_id, "istDay": day, "verb": verb}}
+
+
+async def ready(user_id: str, day: str, verb: str) -> None:
+    try:
+        await db.dwaiverbdailyusage.upsert(
+            where=_usage_key(user_id, day, verb),
+            data={
+                "create": {"userId": user_id, "istDay": day, "verb": verb, "count": 0},
+                "update": {"count": {"increment": 0}},
+            },
+        )
+    except Exception as exc:
+        logger.warning(
+            "ai_verb_cap: could not open %s's %s count for %s (%s); refusing the run", user_id, verb, day, exc
+        )
+        raise CapUnavailable(type(exc).__name__) from exc
+
+
 async def spend(user_id: str, day: str, verb: str) -> None:
     try:
         await db.dwaiverbdailyusage.upsert(
-            where={"userId_istDay_verb": {"userId": user_id, "istDay": day, "verb": verb}},
+            where=_usage_key(user_id, day, verb),
             data={
                 "create": {"userId": user_id, "istDay": day, "verb": verb, "count": 1},
                 "update": {"count": {"increment": 1}},
             },
         )
-    except Exception as exc:  # noqa: BLE001 - see the docstring: the layer is already written
+    except Exception as exc:
         logger.warning(
-            "ai_verb_cap: could not record a %s run against %s for %s (%s); this one is not counted "
-            "against their allowance",
+            "ai_verb_cap: could not record a %s run against %s for %s (%s); refusing the result",
             verb,
             user_id,
             day,
             exc,
         )
+        raise CapUnavailable(type(exc).__name__) from exc

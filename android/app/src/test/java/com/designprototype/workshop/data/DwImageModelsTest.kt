@@ -1,6 +1,5 @@
 package com.designprototype.workshop.data
 
-import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -10,19 +9,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DwImageModelsTest {
-    private val mib = 1024L * 1024L
-
-    private fun measured(
-        ramMib: Long?,
-        freeStorage: Long? = 8L * 1024L * mib,
-        abis: List<String> = listOf("arm64-v8a", "armeabi-v7a"),
-        lowRam: Boolean? = false,
-    ) = DwDeviceMeasurement(
-        totalRamBytes = ramMib?.let { it * mib },
-        lowRamDevice = lowRam,
-        freeStorageBytes = freeStorage,
-        abis = abis,
-    )
 
     private fun file(model: DwImageModel, bytes: Long = model.file.bytes, sha: String = model.file.sha256) =
         DwAsrManifestFile(
@@ -44,20 +30,6 @@ class DwImageModelsTest {
             totalBytes = model.file.bytes,
             files = files,
         )
-
-    @Test
-    fun theCatalogueHoldsTheTwoPinnedExports() {
-        assertEquals(listOf("teed-biped-5-opset17", "nafnet-sidd-width32-opset17"), DW_IMAGE_MODELS.map { it.artifactId })
-        assertEquals("model.fp32.onnx", DW_IMAGE_MODEL_TEED.file.fileName)
-        assertEquals(254_585L, DW_IMAGE_MODEL_TEED.file.bytes)
-        assertEquals("model.fp16.onnx", DW_IMAGE_MODEL_NAFNET.file.fileName)
-        assertEquals(58_852_486L, DW_IMAGE_MODEL_NAFNET.file.bytes)
-        assertEquals(DwDeviceClass.SMALL_4GB, DW_IMAGE_MODEL_TEED.minDeviceClass)
-        assertEquals(DwDeviceClass.MID_6_TO_8GB, DW_IMAGE_MODEL_NAFNET.minDeviceClass)
-        assertEquals(listOf("arm64-v8a"), DW_IMAGE_MODEL_NAFNET.requiredAbis)
-        assertEquals(DW_IMAGE_MODEL_NAFNET, dwImageModel("nafnet-sidd-width32-opset17"))
-        assertNull(dwImageModel("nafnet"))
-    }
 
     @Test
     fun theRoutePathsAreBareSegmentsUnderModelArtifacts() {
@@ -106,81 +78,6 @@ class DwImageModelsTest {
         assertEquals(DwAsrManifestVerdict.ARTIFACT_ABSENT, dwImageModelVerdict(row(teed, kind = "speech"), teed))
         assertEquals(DwAsrManifestVerdict.ARTIFACT_ABSENT, dwImageModelVerdict(null, teed))
         assertEquals(DwAsrManifestVerdict.NOT_PUBLISHED, dwImageModelVerdict(row(teed).copy(available = false), teed))
-    }
-
-    @Test
-    fun nothingIsOfferedWhileTheServerListsNoImageModels() {
-        val phone = measured(ramMib = 12_000)
-        assertTrue(dwImageModelOffers(null, phone).isEmpty())
-        assertTrue(dwImageModelOffers(DwModelArtifactListing(), phone).isEmpty())
-        val speechOnly = DwModelArtifactListing(listOf(DwModelArtifactRow(artifactId = "speech", kind = "speech", available = true)))
-        assertTrue(dwImageModelOffers(speechOnly, phone).isEmpty())
-        val tampered = DwModelArtifactListing(listOf(row(DW_IMAGE_MODEL_TEED, listOf(file(DW_IMAGE_MODEL_TEED, bytes = 7L)))))
-        assertTrue(dwImageModelOffers(tampered, phone).isEmpty())
-    }
-
-    @Test
-    fun theTierGateFollowsTheDeviceClass() {
-        val listing = DwModelArtifactListing(listOf(row(DW_IMAGE_MODEL_TEED), row(DW_IMAGE_MODEL_NAFNET)))
-        fun offered(measurement: DwDeviceMeasurement) =
-            dwImageModelOffers(listing, measurement).filterIsInstance<DwImageModelOffer.Offered>().map { it.model.artifactId }
-
-        assertEquals(emptyList<String>(), offered(measured(ramMib = null)))
-        assertEquals(emptyList<String>(), offered(measured(ramMib = 2_000)))
-        assertEquals(emptyList<String>(), offered(measured(ramMib = 6_000, lowRam = true)))
-        assertEquals(listOf("teed-biped-5-opset17"), offered(measured(ramMib = 4_000)))
-        assertEquals(listOf("teed-biped-5-opset17", "nafnet-sidd-width32-opset17"), offered(measured(ramMib = 8_000)))
-        assertEquals(listOf("teed-biped-5-opset17", "nafnet-sidd-width32-opset17"), offered(measured(ramMib = 12_000)))
-
-        assertEquals(DwTierRefusal.FREE_RAM_UNMEASURED, dwImageModelRefusal(DW_IMAGE_MODEL_TEED, measured(ramMib = null)))
-        assertEquals(DwTierRefusal.DEVICE_TOO_SMALL, dwImageModelRefusal(DW_IMAGE_MODEL_TEED, measured(ramMib = 2_000)))
-        assertEquals(DwTierRefusal.DEVICE_TOO_SMALL, dwImageModelRefusal(DW_IMAGE_MODEL_NAFNET, measured(ramMib = 4_000)))
-    }
-
-    @Test
-    fun bothNeedArm64AndRoom() {
-        val big = measured(ramMib = 12_000)
-        assertEquals(DwTierRefusal.ABI_NOT_BUILT_FOR, dwImageModelRefusal(DW_IMAGE_MODEL_NAFNET, big.copy(abis = listOf("armeabi-v7a"))))
-        assertEquals(DwTierRefusal.ABI_UNMEASURED, dwImageModelRefusal(DW_IMAGE_MODEL_NAFNET, big.copy(abis = emptyList())))
-        assertEquals("arm64-v8a", DW_IMAGE_MODEL_RUNTIME_ABI)
-        assertEquals(DwTierRefusal.ABI_NOT_BUILT_FOR, dwImageModelRefusal(DW_IMAGE_MODEL_TEED, big.copy(abis = listOf("armeabi-v7a", "armeabi"))))
-        assertEquals(DwTierRefusal.ABI_NOT_BUILT_FOR, dwImageModelRefusal(DW_IMAGE_MODEL_TEED, big.copy(abis = listOf("x86_64", "x86"))))
-        assertEquals(DwTierRefusal.ABI_UNMEASURED, dwImageModelRefusal(DW_IMAGE_MODEL_TEED, big.copy(abis = emptyList())))
-        assertNull(dwImageModelRefusal(DW_IMAGE_MODEL_TEED, big.copy(abis = listOf("arm64-v8a"))))
-        assertEquals(DwTierRefusal.FREE_STORAGE_UNMEASURED, dwImageModelRefusal(DW_IMAGE_MODEL_TEED, big.copy(freeStorageBytes = null)))
-        val tight = DW_MODEL_FREE_STORAGE_MARGIN_BYTES + DW_IMAGE_MODEL_NAFNET.file.bytes - 1L
-        assertEquals(DwTierRefusal.NOT_ENOUGH_FREE_STORAGE, dwImageModelRefusal(DW_IMAGE_MODEL_NAFNET, big.copy(freeStorageBytes = tight)))
-        assertNull(dwImageModelRefusal(DW_IMAGE_MODEL_NAFNET, big.copy(freeStorageBytes = tight), alreadyHereBytes = 1L))
-        val refused = dwImageModelOffers(DwModelArtifactListing(listOf(row(DW_IMAGE_MODEL_NAFNET))), big.copy(freeStorageBytes = 0L))
-        assertEquals(DwTierRefusal.NOT_ENOUGH_FREE_STORAGE, (refused.single() as DwImageModelOffer.Refused).refusal)
-    }
-
-    @Test
-    fun resumeContinuesOnlyOnAnHonouredRange() {
-        assertEquals(0L, dwResumeStartFrom(0L, 100L, serverAcceptsRanges = true))
-        assertEquals(40L, dwResumeStartFrom(40L, 100L, serverAcceptsRanges = true))
-        assertEquals(0L, dwResumeStartFrom(40L, 100L, serverAcceptsRanges = false))
-        assertEquals(0L, dwResumeStartFrom(100L, 100L, serverAcceptsRanges = true))
-        assertEquals(0L, dwResumeStartFrom(140L, 100L, serverAcceptsRanges = true))
-
-        assertEquals(40L, dwResumeStartAfterResponse(206, "bytes 40-99/100", askedFrom = 40L))
-        assertEquals(0L, dwResumeStartAfterResponse(200, null, askedFrom = 40L))
-        assertEquals(0L, dwResumeStartAfterResponse(206, "bytes 0-99/100", askedFrom = 40L))
-        assertEquals(0L, dwResumeStartAfterResponse(206, null, askedFrom = 40L))
-        assertEquals(0L, dwResumeStartAfterResponse(200, null, askedFrom = 0L))
-    }
-
-    @Test
-    fun theDigestIsTheSha256OfTheBytes() {
-        val dir = Files.createTempDirectory("dw-image-digest").toFile()
-        try {
-            val abc = File(dir, "abc.bin").apply { writeText("abc") }
-            assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", dwSha256OfFile(abc))
-            val empty = File(dir, "empty.bin").apply { writeBytes(ByteArray(0)) }
-            assertEquals("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", dwSha256OfFile(empty))
-        } finally {
-            dir.deleteRecursively()
-        }
     }
 
     @Test

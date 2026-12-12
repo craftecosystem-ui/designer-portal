@@ -7,7 +7,6 @@ import { cn } from "@/lib/utils";
 import {
   REVEAL_AT_FIT,
   REVEAL_DRAG_SLOP_PX,
-  REVEAL_PEEK_HOLD_MS,
   clampPan,
   isAtFit,
   panBy,

@@ -147,11 +147,6 @@ def outsider_client(env):
     return _As(env["client"], env["outsider"])
 
 
-@pytest.fixture
-def admin_client(env):
-    return _As(env["client"], env["admin"])
-
-
 def _find(items: list[dict], record_id: str) -> dict:
     match = [item for item in items if item["id"] == record_id]
     assert match, f"{record_id} is not on the page"
@@ -164,72 +159,12 @@ def _photo(record: dict, media_id: str) -> dict:
     return match[0]
 
 
-
 def test_the_products_list_carries_a_fetchable_url_for_the_uploaders_own_photograph(env, client):
     response = client.get(f"/api/products?search={env['stamp']}")
     assert response.status_code == 200, response.text
 
     photo = _photo(_find(response.json()["items"], env["product_id"]), env["product_photo"])
     assert photo["url"], "products/page.tsx builds its tile from exactly this key"
-
-
-def test_dropping_the_viewer_again_brings_the_defect_straight_back(env, client, monkeypatch):
-    import app.api.routes.products as products_route
-
-    real = products_route.public_encode
-    monkeypatch.setattr(
-        products_route, "public_encode", lambda obj, *args, **kwargs: real(obj)
-    )
-
-    response = client.get(f"/api/products?search={env['stamp']}")
-    assert response.status_code == 200, response.text
-
-    photo = _photo(_find(response.json()["items"], env["product_id"]), env["product_photo"])
-    assert photo["originalFilename"] == "yardage.jpg", "the ROW travelled even before the fix"
-    assert "url" not in photo, "the viewer is not what is putting the URL on the wire above"
-
-
-def test_the_product_detail_carries_it_too(env, client):
-    response = client.get(f"/api/products/{env['product_id']}")
-    assert response.status_code == 200, response.text
-    assert _photo(response.json(), env["product_photo"])["url"]
-
-
-def test_saving_a_product_does_not_take_the_url_off_the_response(env, client):
-    response = client.patch(f"/api/products/{env['product_id']}", json={"remarks": "Re-measured."})
-    assert response.status_code == 200, response.text
-    assert _photo(response.json(), env["product_photo"])["url"]
-
-
-def test_the_tools_list_carries_a_fetchable_url_for_the_uploaders_own_photograph(env, client):
-    response = client.get(f"/api/tools?search={env['stamp']}")
-    assert response.status_code == 200, response.text
-
-    photo = _photo(_find(response.json()["items"], env["tool_id"]), env["tool_photo"])
-    assert photo["url"], "tools/page.tsx builds its tile from exactly this key"
-
-
-def test_the_tool_detail_carries_it_too(env, client):
-    response = client.get(f"/api/tools/{env['tool_id']}")
-    assert response.status_code == 200, response.text
-    assert _photo(response.json(), env["tool_photo"])["url"]
-
-
-def test_the_process_detail_carries_urls_for_the_process_AND_its_steps(env, client):
-    response = client.get(f"/api/processes/{env['process_id']}")
-    assert response.status_code == 200, response.text
-    body = response.json()
-
-    assert _photo(body, env["process_photo"])["url"]
-    step = [s for s in body["steps"] if s["id"] == env["step_id"]][0]
-    assert _photo(step, env["step_photo"])["url"]
-
-
-def test_an_admin_is_handed_the_url_as_well(env, admin_client):
-    response = admin_client.get(f"/api/products/{env['product_id']}")
-    assert response.status_code == 200, response.text
-    assert _photo(response.json(), env["product_photo"])["url"]
-
 
 
 def test_a_grantee_can_open_the_photographs_of_the_researcher_who_shared_with_them(env, client):

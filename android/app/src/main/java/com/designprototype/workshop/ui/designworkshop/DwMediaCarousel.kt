@@ -42,7 +42,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.designprototype.workshop.ui.LocalAppPreferences
 import com.designprototype.workshop.ui.Text
@@ -206,7 +205,7 @@ internal fun DwMediaCarousel(
                         if (file.exists()) {
                             AsyncImage(
                                 model = file,
-                                contentDescription = null,
+                                contentDescription = "${subject.one} ${at + 1} of ${items.size}",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )

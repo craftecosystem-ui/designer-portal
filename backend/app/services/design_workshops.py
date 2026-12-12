@@ -452,12 +452,12 @@ def _interview_questions_answered(interview: Any) -> int:
 
 
 def _interview_last_answered(interview: Any) -> str | None:
-    stamps = [
+    answered = [
         getattr(r, "updatedAt", None)
         for r in (getattr(interview, "responses", None) or [])
         if str(getattr(r, "answerText", "") or "").strip()
     ]
-    stamps = [s for s in stamps if s is not None]
+    stamps = [s for s in answered if s is not None]
     if not stamps:
         return None
     return _iso_date(max(stamps))
@@ -1526,8 +1526,8 @@ async def attach_the_named_designer(
     workshop_id: str,
     designer_id: str,
     *,
-    granted_by_id: str,
-    creator_id: str,
+    granted_by_id: str | None,
+    creator_id: str | None,
     client: Any = None,
 ) -> bool:
     if designer_id == creator_id:
@@ -1740,7 +1740,9 @@ async def _redirect_artisan_refs(payload: Any) -> None:
         if getattr(entry, "entityKey", None) not in _ARTISAN_REF_ENTITIES:
             continue
         data = getattr(entry, "data", None)
-        ref = data.get("artisanRef") if isinstance(data, dict) else None
+        if not isinstance(data, dict):
+            continue
+        ref = data.get("artisanRef")
         if isinstance(ref, str) and ref:
             held.append((data, ref))
     if not held:
@@ -2455,11 +2457,11 @@ def reference_ids(entries: list[Any]) -> dict[str, set[str]]:
 
     found: dict[str, set[str]] = {}
     for row in entries:
-        keys = ref_keys.get(row.entityKey)
-        if not keys:
+        row_keys = ref_keys.get(row.entityKey)
+        if not row_keys:
             continue
         data = row.data or {}
-        for key, model in keys.items():
+        for key, model in row_keys.items():
             value = data.get(key)
             if isinstance(value, str) and value:
                 found.setdefault(model, set()).add(value)
@@ -2482,7 +2484,7 @@ def _reference_place(row: Any, model: str) -> tuple[str, str, str]:
 
 async def _load_one_reference_model(
     spec: ReferenceModel, ids: set[str], model: str
-) -> tuple[list[Any], dict[str, str]]:
+) -> tuple[list[Any], dict[str, ReferencePhoto]]:
     try:
         rows = await getattr(db, spec.delegate).find_many(
             where={"id": {"in": sorted(ids)}}, include=spec.include or None
@@ -2654,7 +2656,7 @@ class MediaIndex:
                     continue
                 size = len(blob)
                 if size > per_image or self.budget_spent + size > ceiling:
-                    blob = None
+                    del blob
                     self._blobs[source] = None
                     self.oversize.append(source)
                     continue

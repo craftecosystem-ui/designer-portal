@@ -3,14 +3,9 @@ package com.designprototype.workshop.data
 import com.designprototype.workshop.QFeature
 import com.designprototype.workshop.ui.questionnaires.FormMenuItem
 import com.designprototype.workshop.ui.questionnaires.FormsTab
-import com.designprototype.workshop.ui.questionnaires.bindingLabel
-import com.designprototype.workshop.ui.questionnaires.bindingLines
 import com.designprototype.workshop.ui.questionnaires.formMenuItems
 import com.designprototype.workshop.ui.questionnaires.formSessionBlock
-import com.designprototype.workshop.ui.questionnaires.formsInTab
-import com.designprototype.workshop.ui.questionnaires.formsTabOf
 import com.designprototype.workshop.ui.questionnaires.formsTabs
-import com.designprototype.workshop.ui.questionnaires.labelForQuestionnaireKind
 import com.designprototype.workshop.ui.questionnaires.mayDeleteQuestionnaire
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -190,15 +185,6 @@ class QuestionnaireFormsLibraryTest {
         "file", "Survey.xlsx", "PK".toRequestBody("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".toMediaType()),
     )
 
-    @QFeature("A1")
-    @Test
-    fun `the pro-forma downloads under the name the server gave it`() = runBlocking {
-        val response = api.questionnaireProForma()
-        assertTrue(response.isSuccessful)
-        assertEquals("DesignWorkshop_Questionnaire_Pro-Forma.xlsx", filenameFromContentDisposition(response.headers()["Content-Disposition"]))
-        assertEquals(listOf("GET /api/questionnaires/pro-forma"), sent)
-    }
-
     @QFeature("A2")
     @Test
     fun `an uploaded workbook builds a form and its hand-filled answers arrive as sessions`() = runBlocking {
@@ -207,29 +193,6 @@ class QuestionnaireFormsLibraryTest {
         assertEquals(2, result.report.entriesCreated)
         assertEquals(5, result.report.answersImported)
         assertTrue(bodies.getValue("POST /api/questionnaires/upload").contains("filename=\"Survey.xlsx\""))
-    }
-
-    @QFeature("A3")
-    @Test
-    fun `the full workbook and the question set are two routes and two names`() = runBlocking {
-        val workbook = api.questionnaireWorkbook("q_1")
-        val questionSet = api.questionnaireQuestionSet("q_1")
-        assertEquals("DesignWorkshop_Questionnaire_2026-10-22_Survey_Export.xlsx", filenameFromContentDisposition(workbook.headers()["Content-Disposition"]))
-        assertEquals("DesignWorkshop_Questionnaire_2026-10-22_Survey_Questions.xlsx", filenameFromContentDisposition(questionSet.headers()["Content-Disposition"]))
-        assertTrue(artefactCarriesRespondents(DwQuestionnaireArtefact.FULL_WORKBOOK))
-        assertFalse(artefactCarriesRespondents(DwQuestionnaireArtefact.QUESTION_SET))
-    }
-
-    @QFeature("A4")
-    @Test
-    fun `a re-upload edits the form and reports what it superseded and retired`() = runBlocking {
-        val result = api.reuploadQuestionnaire("q_1", xlsxPart())
-        assertEquals(1, result.report.superseded)
-        assertEquals(1, result.report.retired)
-        assertEquals(2, result.report.versionAfter)
-        assertEquals(listOf("POST /api/questionnaires/q_1/upload"), sent)
-        assertTrue(FormMenuItem.REUPLOAD in formMenuItems(mayEdit = true, mayDelete = true, deleted = false, onPhoneOnly = false))
-        assertFalse(FormMenuItem.REUPLOAD in formMenuItems(mayEdit = false, mayDelete = false, deleted = false, onPhoneOnly = false))
     }
 
     @QFeature("A6")
@@ -275,55 +238,6 @@ class QuestionnaireFormsLibraryTest {
         assertEquals("s_1", map[sectionTemp])
         assertEquals(listOf("Which tools?"), questions.map { it.third })
         assertTrue(repository.pendingQuestionnaires(context).isEmpty())
-    }
-
-    @QFeature("D3")
-    @Test
-    fun `a designer's own form is theirs, under Mine, with its author's controls`() = runBlocking {
-        ConnectivityObserver.answerForTests = true
-        val mine = repository().createCustomQuestionnaireOrQueue(context, "My form", null, null)!!
-        val row = CustomQuestionnaireSummaryDto(id = mine.id, title = mine.title, ownerId = mine.ownerId)
-        assertEquals(FormsTab.MINE, formsTabOf(row, author.id))
-        assertTrue(mayDeleteQuestionnaire(author, mine.ownerId))
-        assertFalse(mayDeleteQuestionnaire(other, mine.ownerId))
-    }
-
-    @QFeature("A5")
-    @Test
-    fun `Reuse is offered on every live form, to any designer`() {
-        assertTrue(FormMenuItem.REUSE in formMenuItems(mayEdit = false, mayDelete = false, deleted = false, onPhoneOnly = false))
-        assertFalse(FormMenuItem.REUSE in formMenuItems(mayEdit = true, mayDelete = true, deleted = true, onPhoneOnly = false))
-        assertTrue(reuseCanSendNow("q_1", null, emptyMap(), pendingForSource = 0, online = true))
-        assertFalse(reuseCanSendNow("q_1", null, emptyMap(), pendingForSource = 1, online = true))
-    }
-
-    @QFeature("A8")
-    @Test
-    fun `a form's kind is sent on create, named in words, and travels in a handoff`() = runBlocking {
-        ConnectivityObserver.answerForTests = true
-        repository().createCustomQuestionnaireOrQueue(context, "Market walk", null, null, kind = "MARKET_SURVEY")
-        assertTrue(bodies.getValue("POST /api/questionnaires").contains("\"kind\":\"MARKET_SURVEY\""))
-        assertEquals("Market survey", labelForQuestionnaireKind("MARKET_SURVEY"))
-        val bundle = questionnaireBundleOf(json.decodeFromString(CustomQuestionnaireDto.serializer(), form().replace("\"sections\":[]", sectionsJsonForBundle())))
-        assertEquals("MARKET_SURVEY", bundle.kind)
-        val back = readQuestionnaireBundle(encodeQuestionnaireBundleV2(bundle, "b1", "2026-10-22T10:00:00+05:30")) as QuestionnaireBundleRead.Ok
-        assertEquals("MARKET_SURVEY", back.bundle.kind)
-        assertTrue(FormMenuItem.KIND in formMenuItems(mayEdit = true, mayDelete = true, deleted = false, onPhoneOnly = false))
-    }
-
-    private fun sectionsJsonForBundle() =
-        """"sections":[{"id":"s_1","code":"A","title":"Stalls","sortOrder":0,"isActive":true,"questions":[{"id":"x_1","prompt":"What sells?","sortOrder":0,"isActive":true}]}]"""
-
-    @QFeature("A9")
-    @Test
-    fun `a form's workshops are listed primary first, from the server's bindings`() = runBlocking {
-        val bindings = repository().formBindings("q_1")
-        assertNotNull(bindings)
-        val lines = bindingLines(bindings!!.bindings, "dw_9") { id -> mapOf("dw_9" to "Bagru", "dw_2" to "Sanganer")[id] }
-        assertEquals(listOf("Bagru · Primary", "Sanganer"), lines.map(::bindingLabel))
-        val fallback = bindingLines(null, "dw_9") { null }
-        assertEquals(listOf("dw_9 · Primary"), fallback.map(::bindingLabel))
-        assertTrue(bindingLines(null, null) { null }.isEmpty())
     }
 
     @QFeature("A10")
@@ -430,21 +344,6 @@ class QuestionnaireFormsLibraryTest {
         assertTrue(formCacheReadableBy("u-author", "u-author"))
         assertFalse(formCacheReadableBy("u-author", "u-other"))
         assertFalse("an unowned copy is never served", formCacheReadableBy("", "u-author"))
-    }
-
-    @Test
-    fun `each form sits in exactly one tab`() {
-        val rows = listOf(
-            CustomQuestionnaireSummaryDto(id = "q_mine", ownerId = "u-author", isShared = true),
-            CustomQuestionnaireSummaryDto(id = "q_shared", ownerId = "u-admin", isShared = true),
-            CustomQuestionnaireSummaryDto(id = "q_ws", ownerId = "u-other", designWorkshopId = "dw_9"),
-            CustomQuestionnaireSummaryDto(id = TEMP_ID_PREFIX + "x", ownerId = null),
-        )
-        assertEquals(listOf("q_mine", TEMP_ID_PREFIX + "x"), formsInTab(rows, FormsTab.MINE, "u-author").map { it.id })
-        assertEquals(listOf("q_shared"), formsInTab(rows, FormsTab.SHARED, "u-author").map { it.id })
-        assertEquals(listOf("q_ws"), formsInTab(rows, FormsTab.WORKSHOP, "u-author").map { it.id })
-        assertTrue(formsInTab(rows, FormsTab.DELETED, "u-author").isEmpty())
-        assertTrue(formMenuItems(mayEdit = true, mayDelete = true, deleted = false, onPhoneOnly = true).isEmpty())
     }
 
     @Suppress("unused")

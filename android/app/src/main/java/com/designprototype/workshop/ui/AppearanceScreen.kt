@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -29,7 +27,6 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Policy
@@ -76,6 +73,7 @@ import com.designprototype.workshop.ui.designworkshop.DwAsrModelRun
 import com.designprototype.workshop.ui.designworkshop.rememberDwLanguagePacks
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import com.designprototype.workshop.data.attempt
 
 const val THEME_SYSTEM: String = "system"
 
@@ -165,10 +163,10 @@ suspend fun syncAppPreferences(
     local: AppPreferences,
     store: AppPreferencesStore? = null
 ): AppPreferences {
-    val remote = runCatching { repository.myPreferences() }.getOrNull()
+    val remote = attempt { repository.myPreferences() }.getOrNull()
     val pending = store?.pendingSince()
     if (remote == null || localPreferencesWin(pending, remote.updatedAt)) {
-        runCatching { repository.savePreferences(local.toBody()) }
+        attempt { repository.savePreferences(local.toBody()) }
             .onSuccess { store?.clearPending(pending) }
         return local
     }
@@ -180,7 +178,7 @@ suspend fun syncAppPreferences(
 
 internal fun localPreferencesWin(pendingSince: Long?, remoteUpdatedAt: String?): Boolean {
     if (pendingSince == null) return false
-    val remoteAt = remoteUpdatedAt?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
+    val remoteAt = remoteUpdatedAt?.let { attempt { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
         ?: return true
     return pendingSince > remoteAt
 }
@@ -312,7 +310,7 @@ fun AppearanceScreen(
         prefsStore.markPending(changedAt)
         saveJob = scope.launch {
             saving = true
-            runCatching { repository.savePreferences(next.toBody()) }
+            attempt { repository.savePreferences(next.toBody()) }
                 .onSuccess { prefsStore.clearPending(changedAt) }
                 .onFailure {
                     if (it is kotlinx.coroutines.CancellationException) return@onFailure
@@ -429,7 +427,7 @@ fun AppearanceScreen(
                         digestError = null
                         digestSaving = true
                         scope.launch {
-                            runCatching { repository.saveWeeklyDigestPreference(next) }
+                            attempt { repository.saveWeeklyDigestPreference(next) }
                                 .onSuccess { digest = it }
                                 .onFailure {
                                     digest = before

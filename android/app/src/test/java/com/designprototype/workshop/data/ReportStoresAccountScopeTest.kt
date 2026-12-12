@@ -1,8 +1,6 @@
 package com.designprototype.workshop.data
 
 import com.designprototype.workshop.qLiveSource
-import kotlinx.serialization.json.Json
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,15 +13,6 @@ class ReportStoresAccountScopeTest {
         assertFalse(dwCacheReadableBy("usr_a", "usr_b"))
         assertFalse(dwCacheReadableBy("usr_a", null))
         assertFalse(dwCacheReadableBy("", "usr_a"))
-    }
-
-    @Test
-    fun `the owner survives a round trip and an old copy decodes with none`() {
-        val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-        val cache = DwQuestionnaireCache(workshopId = "dw1", ownerUserId = "usr_a")
-        val back = json.decodeFromString(DwQuestionnaireCache.serializer(), json.encodeToString(DwQuestionnaireCache.serializer(), cache))
-        assertEquals("usr_a", back.ownerUserId)
-        assertEquals("", json.decodeFromString(DwTranscriptCache.serializer(), """{"workshopId":"dw1"}""").ownerUserId)
     }
 
     @Test

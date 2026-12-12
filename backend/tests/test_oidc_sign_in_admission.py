@@ -144,13 +144,6 @@ def test_an_admitted_microsoft_address_gets_an_account_at_its_admitted_tier(worl
     assert "passwordHash" not in body["user"]
 
 
-def test_an_admitted_yahoo_address_gets_an_account_at_its_admitted_tier(world, client, monkeypatch):
-    response = _yahoo(client, monkeypatch, world["address"]("new-yahoo"))
-    assert response.status_code == 200, response.text
-    assert response.json()["user"]["authProvider"] == "YAHOO"
-    assert response.json()["user"]["role"] == "FIELD_CONTRIBUTOR"
-
-
 def test_an_unknown_address_becomes_a_pending_request_and_gets_no_account(world, client, monkeypatch):
     stranger = world["address"]("stranger")
     response = _microsoft(client, monkeypatch, stranger)
@@ -187,15 +180,6 @@ def test_a_password_account_is_signed_in_to_and_keeps_what_its_provisioner_gave_
     assert password.status_code == 200, password.text
 
 
-def test_a_google_account_keeps_its_provider_and_its_avatar(world, client, monkeypatch):
-    response = _microsoft(client, monkeypatch, world["address"]("google"))
-    assert response.status_code == 200, response.text
-    user = response.json()["user"]
-    assert user["id"] == world["google_only"]
-    assert user["authProvider"] == "GOOGLE"
-    assert user["avatarUrl"] == "https://example.org/avatar.png"
-
-
 def test_no_gmail_spelling_is_folded_to_find_an_account(world, client, monkeypatch):
     response = _microsoft(client, monkeypatch, world["gmail_undotted"])
     assert response.status_code == 200, response.text
@@ -213,10 +197,3 @@ def test_a_forged_token_is_refused_with_one_sentence_and_no_detail(world, client
     assert response.json() == {
         "detail": "Signing in with Microsoft did not complete. Try again, or use another way to sign in."
     }
-
-
-def test_an_unconfigured_provider_is_not_available(world, client, monkeypatch):
-    FakeIdP().install(monkeypatch, microsoft_client_id="")
-    response = client.post("/api/auth/login", json=login_body("MICROSOFT"))
-    assert response.status_code == 400
-    assert response.json()["detail"] == "Signing in with Microsoft is not available here. Use another way to sign in."

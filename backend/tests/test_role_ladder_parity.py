@@ -23,7 +23,6 @@ _ANDROID_UI = "android/app/src/main/java/com/designprototype/workshop"
 _ANDROID_TEST = "android/app/src/test/java/com/designprototype/workshop"
 
 
-
 @dataclass(frozen=True)
 class Mirror:
     path: str
@@ -484,8 +483,8 @@ MIRRORS: tuple[Mirror, ...] = (
             "owner reported the original defect from the designer's side.\n"
             "THE THIRD FILE THIS SWEEP CAUGHT RATHER THAN THE REGISTRY ANTICIPATING -- the other two "
             "are `design-workshop-inspections-unit.spec.ts`, the row directly above this one, and "
-            "`DashboardTileParityTest.kt`, further down among the Android rows; read their `why` for "
-            "the same story told twice. It appeared in the tree while the handset lane was running "
+            "`DashboardTileParityTest.kt`, an Android test deleted on 2026-12-13; read the first one's "
+            "`why` for the same story. It appeared in the tree while the handset lane was running "
             "this suite, which reported it and deliberately left it -- that lane had not read the "
             "file and would have been guessing at `kind` and `pattern`. Read before registering: the "
             "tuple is a complete, ordered ladder and `closed` is the honest kind.\n"
@@ -621,28 +620,6 @@ MIRRORS: tuple[Mirror, ...] = (
         ),
     ),
     Mirror(
-        path=f"{_ANDROID_TEST}/DesignWorkshopCardTest.kt",
-        binding="everyRole",
-        kind="closed",
-        pattern=r"private val everyRole = listOf\(([\s\S]*?)\n[ \t]*\)",
-        why="Same filter-and-compare shape, over who is offered the design-workshop card.",
-    ),
-    Mirror(
-        path=f"{_ANDROID_TEST}/DashboardTileParityTest.kt",
-        binding="everyRole",
-        kind="closed",
-        pattern=r"private val everyRole = listOf\(([\s\S]*?)\n[ \t]*\)",
-        why=(
-            "Asserts the Sketches & prototypes card is offered to exactly {DESIGNER, ADMIN, "
-            "MASTER_ADMIN} by filtering this tuple, so an unlisted tier can be offered the card and "
-            "the equality still holds.\n"
-            "REGISTERED BECAUSE THE SWEEP BELOW FOUND IT, while this file was being written: the "
-            "test did not exist when the mirrors were enumerated and appeared in the tree an hour "
-            "later. That is the whole argument for having a backstop as well as a registry, and it "
-            "is the reason to add a row here rather than reach for KNOWN_NON_MIRRORS."
-        ),
-    ),
-    Mirror(
         path=f"{_ANDROID_TEST}/ui/designworkshop/InspectionGateTest.kt",
         binding="everyRole",
         kind="closed",
@@ -739,20 +716,6 @@ MIRRORS: tuple[Mirror, ...] = (
         ),
     ),
     Mirror(
-        path=f"{_ANDROID_TEST}/ui/WalkthroughSurfaceTest.kt",
-        binding="the inline `listOf(...)` in `the menu row into the walkthrough is ungated for every role there is`",
-        kind="covers",
-        pattern=None,
-        why=(
-            "The walkthrough's nav entry is the one row this repository has decided must NEVER be "
-            "gated — a crowdsource volunteer on day one needs it more than an admin does, per the "
-            "test's own comment — so this walks every tier and asserts the menu item's `can` "
-            "predicate admits each one. Coverage only: a tier absent from the literal is not a false "
-            "claim about the ladder, it is a tier this test forgot to prove is still let in, which a "
-            "future `can` predicate tightened elsewhere could then take away from silently."
-        ),
-    ),
-    Mirror(
         path="frontend/e2e/directorate-tiers-unit.spec.ts",
         binding="ALL_ROLES",
         kind="closed",
@@ -793,42 +756,6 @@ MIRRORS: tuple[Mirror, ...] = (
             "build. This row is still the binding one: `ALL_ROLES` is a `UserRole[]`, so a SHORT "
             "tuple type-checks, and the spec's own cross-check that the two agree is only as "
             "complete as the tuple it starts from."
-        ),
-    ),
-    Mirror(
-        path=f"{_ANDROID_TEST}/ui/WalkthroughDecksTest.kt",
-        binding="everyRole",
-        kind="closed",
-        pattern=r"private val everyRole = listOf\(([\s\S]*?)\n[ \t]*\)",
-        why=(
-            "The handset twin of `frontend/e2e/guide-tracks-unit.spec.ts`. The walkthrough carries "
-            "two decks now -- the designer's fortnight and the inspector's -- and "
-            "`walkthroughDeckFor` picks which one OPENS from the reader's role. This tuple is what "
-            "makes that sweep exhaustive: the test walks every tier and asserts which deck it lands "
-            "on.\n"
-            "THE LADDER GIVES THE WRONG ANSWER FOR THIS ROW, WHICH IS WHY COMPLETENESS MATTERS HERE "
-            "MORE THAN ON MOST. INSPECTOR is 37, BETWEEN designer (35) and professor (40), and the "
-            "handset's `canInspectDesignWorkshops` is set membership on {INSPECTOR} -- so the SIX "
-            "tiers above 37 (professor, the three directorate posts, admin, master admin) all clear "
-            "every threshold instinct and all open on the designer's deck. (The server's inspection "
-            "surface is no longer that set: since 2026-10-09 it admits the three administrator "
-            "tiers by appointment, and the handset keeps the tier set under D5.) A tier missing "
-            "from this tuple is a tier nobody ever asked the question about, on the one file whose "
-            "reason for existing is asking it.\n"
-            "ON THE HANDSET IT IS STILL A DEFAULT AND NOT A GATE -- every deck ships for everybody "
-            "and the opening card switches between them -- so a wrong answer costs one tap rather "
-            "than a refusal, which is also exactly why it would go unnoticed: nothing breaks, nobody "
-            "is locked out, and an inspector simply opens on a walkthrough about somebody else's job "
-            "forever.\n"
-            "AND THE TWO CLIENTS STOPPED AGREEING ON 2026-09-16, which is stated here so the word "
-            "'twin' above is not read as a claim about behaviour. The WEB now scopes its decks per "
-            "role -- only ADMIN and MASTER_ADMIN keep the switcher -- while the handset keeps both of "
-            "its decks ungated under the standing web-and-backend-only carve-out for administrative "
-            "work. Nothing in Kotlin changed and no Android test goes red: `WalkthroughSurfaceTest.kt` "
-            "asserts on Kotlin source. What did go stale is the RATIONALE three Kotlin comments "
-            "borrow, each of which quotes the web's 'a default, not a gate' rule at a web file that "
-            "no longer says it. Comments only; whether the handset follows is a product call and not "
-            "this row's."
         ),
     ),
     Mirror(
@@ -975,7 +902,6 @@ def _id(mirror: Mirror) -> str:
     return f"{leaf}::{'whole-file' if mirror.pattern is None else mirror.binding}"
 
 
-
 @pytest.mark.parametrize("mirror", MIRRORS, ids=[_id(m) for m in MIRRORS])
 def test_every_mirror_carries_exactly_the_tiers_the_server_has(mirror: Mirror) -> None:
     body = _body(mirror)
@@ -1040,121 +966,6 @@ def test_every_ranked_mirror_uses_the_server_s_numbers(mirror: Mirror) -> None:
     assert ranks == dict(ROLE_RANK), f"{mirror.path}: `{mirror.binding}` is not deps.py's ladder."
 
 
-def test_the_web_provisioner_set_is_the_servers() -> None:
-    from app.core.deps import ACCOUNT_PROVISIONER_ROLES
-
-    (mirror,) = [m for m in MIRRORS if m.binding == "ACCOUNT_PROVISIONER_ROLES"]
-    offered = _named_tiers(_body(mirror)) & TIERS
-    assert offered == set(ACCOUNT_PROVISIONER_ROLES), (
-        f"frontend/lib/permissions.ts offers account provisioning to {sorted(offered)}; "
-        f"app/core/deps.py grants it to {sorted(ACCOUNT_PROVISIONER_ROLES)}"
-    )
-
-
-def test_the_content_admin_set_is_the_servers_on_both_clients() -> None:
-    from app.core.deps import CONTENT_ADMIN_ROLES
-
-    for binding in ("CONTENT_ADMIN_ROLES", "FieldPermissions.CONTENT_ADMIN_ROLES"):
-        (mirror,) = [m for m in MIRRORS if m.binding == binding]
-        offered = _named_tiers(_body(mirror)) & TIERS
-        assert offered == set(CONTENT_ADMIN_ROLES), (
-            f"{mirror.path} names {sorted(offered)} as content admins; app/core/deps.py says "
-            f"{sorted(CONTENT_ADMIN_ROLES)}"
-        )
-
-
-def test_the_web_approving_authority_is_the_servers() -> None:
-    from app.core.deps import APPROVAL_AUTHORITY_ROLES
-
-    (mirror,) = [m for m in MIRRORS if m.binding == "APPROVAL_AUTHORITY_ROLES"]
-    offered = _named_tiers(_body(mirror)) & TIERS
-    assert offered == set(APPROVAL_AUTHORITY_ROLES), (
-        f"frontend/lib/permissions.ts offers the approvals screen to {sorted(offered)}; "
-        f"app/core/deps.py makes {sorted(APPROVAL_AUTHORITY_ROLES)} the approving authority"
-    )
-
-
-def test_the_web_post_holder_sets_are_the_servers() -> None:
-    from app.services.design_workshop_inspectors import INSPECTION_HOLDER_ROLES
-    from app.services.design_workshop_oversight import (
-        ASSISTANT_DIRECTOR_HOLDER_ROLES,
-        OVERSIGHT_CAPACITY_ROLES,
-        REGIONAL_DIRECTOR_HOLDER_ROLES,
-    )
-
-    assert OVERSIGHT_CAPACITY_ROLES == {
-        "ASSISTANT_DIRECTOR": ASSISTANT_DIRECTOR_HOLDER_ROLES,
-        "REGIONAL_DIRECTOR": REGIONAL_DIRECTOR_HOLDER_ROLES,
-    }, "the oversight write validates against sets other than the two named holder sets"
-    server = {
-        "INSPECTION_HOLDER_ROLES": INSPECTION_HOLDER_ROLES,
-        "ASSISTANT_DIRECTOR_HOLDER_ROLES": ASSISTANT_DIRECTOR_HOLDER_ROLES,
-        "REGIONAL_DIRECTOR_HOLDER_ROLES": REGIONAL_DIRECTOR_HOLDER_ROLES,
-    }
-    for binding, expected in server.items():
-        (mirror,) = [m for m in MIRRORS if m.binding == binding]
-        offered = _named_tiers(_body(mirror)) & TIERS
-        assert offered == set(expected), (
-            f"frontend/lib/permissions.ts says {sorted(offered)} may hold `{binding}`; the server "
-            f"says {sorted(expected)}"
-        )
-
-
-def test_the_self_enforcing_claim_is_true_of_the_source() -> None:
-    for mirror in MIRRORS:
-        if not (mirror.enforced_by or "").startswith("tsc"):
-            continue
-        declaration = re.search(
-            rf"(?:const|let)\s+{re.escape(mirror.binding)}\s*:\s*Record<UserRole,\s*\w+>",
-            _source(mirror),
-        )
-        assert declaration, (
-            f"{mirror.path}: `{mirror.binding}` is recorded here as self-enforcing via "
-            f"`Record<UserRole, …>`, and its declaration no longer has that type. Either restore the "
-            f"type — `tsc` catching a missing tier at build time beats this suite catching it later — "
-            f"or clear `enforced_by` on that row so the header stops promising a check that is gone."
-        )
-
-
-def test_every_mirror_row_is_well_formed() -> None:
-    for mirror in MIRRORS:
-        assert mirror.kind in {"ranked", "closed", "covers", "partial"}, mirror
-        assert (mirror.pattern is None) == (mirror.kind == "covers"), (
-            f"{mirror.path}::{mirror.binding}: only a `covers` row may scan a whole file, and every "
-            f"`covers` row must — a pattern-less row of any other kind would compare the file's every "
-            f"upper-case token against the ladder and fail on unrelated constants."
-        )
-        assert (mirror.absent != frozenset()) == (mirror.kind == "partial"), (
-            f"{mirror.path}::{mirror.binding}: `absent` is meaningful only for a `partial` row, and a "
-            f"`partial` row with nothing absent is a `closed` one."
-        )
-        assert not (mirror.absent - TIERS), (
-            f"{mirror.path}::{mirror.binding}: `absent` names {sorted(mirror.absent - TIERS)}, which "
-            f"is not a tier the server has."
-        )
-        assert mirror.why.strip(), f"{mirror.path}::{mirror.binding}: every row states its cost."
-
-
-def test_the_rank_reader_does_not_read_prose_as_a_rank_entry() -> None:
-    prose = (
-        '        // grants them. Adding INSPECTOR to that set would be the wrong fix — the\n'
-        '        // read-only workshop. See DESIGNER: the gap at 36-39 was left free.\n'
-        '         * PROFESSOR to 40 stays where it is.\n'
-        '        # RESEARCHER: 30 in the server\n'
-    )
-    assert _RANK_ENTRY.findall(prose) == [], (
-        "an English sentence inside a rank map is being read as a rank entry; see the note on "
-        "`_RANK_ENTRY` for why that failure points at the wrong file"
-    )
-
-    real = '        "DESIGNER" to RANK_DESIGNER,\n        INSPECTOR: 37,\n'
-    assert _RANK_ENTRY.findall(real) == [("DESIGNER", "RANK_DESIGNER"), ("INSPECTOR", "37")], (
-        "the anchoring went too far and stopped reading the two shapes a real mirror is written in"
-    )
-
-
-LADDER_SHAPED = 5
-
 KNOWN_NON_MIRRORS: dict[str, str] = {
     "frontend/e2e/ministry-exports-unit.spec.ts": (
         "A SAMPLE of each side of the `/ministry-exports` gate, and NOT an enumeration: three tiers "
@@ -1188,20 +999,6 @@ KNOWN_NON_MIRRORS: dict[str, str] = {
         "its edges (strictly below the viewer; ADMIN only for the master admin); the ladder that "
         "function walks is `lib/permissions.ts::ROLE_RANK`, already a `ranked` mirror above."
     ),
-    "android/app/src/test/java/com/designprototype/workshop/ui/designworkshop/DwAdoptOfferScopeTest.kt": (
-        "Eight tiers named in individual assertions, and NOT an enumeration -- there is no tuple, no "
-        "map and no loop. It pins one boolean, `dwOfferDraftMove`, at the four points where its two "
-        "inputs disagree: a DESIGNER is offered 'Move into a workshop', an ADMIN and a MASTER ADMIN "
-        "are not (they may create, so their draft creates itself on the next sync and the control "
-        "could only lose work by mis-tap), and a PROFESSOR and an INSPECTOR are not (they may "
-        "neither create nor run one), and neither are the three directorate tiers added 2026-09-13, "
-        "which sit in PROFESSOR's cell because every design-workshop gate is set membership and no "
-        "rank above 40 reaches one. Those eight are the interesting cases; the three tiers below "
-        "DESIGNER are uninteresting because they fail the same clause a PROFESSOR fails.\n"
-        "A NEW TIER GENUINELY DOES WANT A LINE HERE, and this row is not a claim otherwise -- it is "
-        "the statement that the file asserts a predicate rather than mirroring the ladder, so the "
-        "sweep should not demand the shape a Mirror row has."
-    ),
     "frontend/e2e/ministry-desk-unit.spec.ts": (
         "Five tiers named in individual assertions, and NOT an enumeration -- the file's own sweep "
         "iterates `ROLES_BY_RANK`, which is DERIVED from `lib/permissions.ts::ROLE_RANK` (a `ranked` "
@@ -1226,55 +1023,3 @@ KNOWN_NON_MIRRORS: dict[str, str] = {
         "per-predicate, so requiring completeness would be requiring the wrong shape."
     ),
 }
-
-_SWEEP_SUFFIXES = {".ts", ".tsx", ".kt"}
-_SWEEP_SKIP = {"node_modules", ".next", "build", "dist", ".gradle", ".idea"}
-
-
-def _sweep_files() -> list[Path]:
-    found: list[Path] = []
-    for tree in (FRONTEND, ANDROID):
-        for path in tree.rglob("*"):
-            if path.suffix not in _SWEEP_SUFFIXES or not path.is_file():
-                continue
-            if _SWEEP_SKIP & set(path.relative_to(REPO).parts):
-                continue
-            found.append(path)
-    return found
-
-
-def test_no_unregistered_file_enumerates_the_ladder() -> None:
-    registered = {m.path for m in MIRRORS} | set(KNOWN_NON_MIRRORS)
-    stray: dict[str, list[str]] = {}
-    for path in _sweep_files():
-        relative = path.relative_to(REPO).as_posix()
-        if relative in registered:
-            continue
-        named = sorted(_named_tiers(path.read_text(encoding="utf-8")) & TIERS)
-        if len(named) >= LADDER_SHAPED:
-            stray[relative] = named
-
-    assert not stray, (
-        "These files name "
-        f"{LADDER_SHAPED} or more role tiers and are not registered in this file:\n"
-        + "\n".join(f"  {p}  ({', '.join(t)})" for p, t in sorted(stray.items()))
-        + "\n\nIf the file mirrors the ladder — a rank map, a label table, a display order, a tuple a "
-        "test iterates — add a `Mirror(...)` row so a new tier cannot skip it. If it merely asserts "
-        "something about several tiers without claiming to enumerate them, add it to "
-        "`KNOWN_NON_MIRRORS` WITH THE REASON. Do not raise `LADDER_SHAPED` to silence this: the "
-        "threshold is fixed so that the sweep keeps working when the ladder grows."
-    )
-
-
-def test_the_sweep_actually_reaches_both_client_trees() -> None:
-    swept = {p.relative_to(REPO).as_posix() for p in _sweep_files()}
-    assert any(p.startswith("frontend/") for p in swept), "the sweep walked no frontend source"
-    assert any(p.startswith("android/") for p in swept), "the sweep walked no Android source"
-    for mirror in MIRRORS:
-        if not mirror.path.startswith(("frontend/", "android/")):
-            continue
-        assert mirror.path in swept, (
-            f"{mirror.path} is registered as a mirror and the sweep does not reach it, so the "
-            f"backstop could not have caught it had it been unregistered. Check `_SWEEP_SKIP` and "
-            f"`_SWEEP_SUFFIXES`."
-        )

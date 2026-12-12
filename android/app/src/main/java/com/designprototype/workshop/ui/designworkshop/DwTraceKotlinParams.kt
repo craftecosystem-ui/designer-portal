@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import com.designprototype.workshop.data.attempt
 import com.offlinetracer.pipeline.AutoMode
 import com.offlinetracer.pipeline.AutoParams
 import com.offlinetracer.pipeline.CleanupParams
@@ -77,12 +78,12 @@ internal fun dwTraceNestLeaves(leaves: Map<String, DwTraceValue>): TraceParams =
     dwTraceApplyLeaves(TraceParams(), leaves)
 
 internal fun dwTraceParamsOfWire(wire: String): TraceParams {
-    val root = runCatching { dwTraceParamsJson.parseToJsonElement(wire) }.getOrNull() as? JsonObject
+    val root = attempt { dwTraceParamsJson.parseToJsonElement(wire) }.getOrNull() as? JsonObject
         ?: throw DwTraceHostFailure(
             DwTraceFailureKind.PROTOCOL_UNREADABLE,
             "a parameter tree that is not a JSON object",
         )
-    val decoded = runCatching {
+    val decoded = attempt {
         dwTraceParamsJson.decodeFromJsonElement(TraceParams.serializer(), dwTraceSignColours(root))
     }.getOrElse { cause ->
         throw DwTraceHostFailure(

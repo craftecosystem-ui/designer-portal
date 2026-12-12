@@ -172,7 +172,7 @@ def _seal_aadhaar(data: dict[str, Any], previous: Any = None) -> str | None:
 
 
 async def _identity_conflict(
-    field: str, value: str, exclude_id: str | None = None, existing: Any = None
+    field: str, value: str | None, exclude_id: str | None = None, existing: Any = None
 ) -> HTTPException:
     if existing is None and value:
         where = (
@@ -356,7 +356,7 @@ async def list_artisans(
     completeness: str | None = None,
     page: int = Query(1, ge=1),
     pageSize: int = Query(20, ge=1, le=100),
-    request: Request = None,  # type: ignore[assignment]  # FastAPI injects it; direct calls may omit it
+    request: Request = None,  # type: ignore[assignment]
 ) -> dict[str, Any]:
     page, page_size, skip = normalize_pagination(page, pageSize)
     where: dict[str, Any] = {}
@@ -421,7 +421,7 @@ async def list_artisans(
 async def create_artisan(
     payload: ArtisanCreate,
     current_user: Any = Depends(require_record_creator),
-    request: Request = None,  # type: ignore[assignment]  # FastAPI injects it; direct calls may omit it
+    request: Request = None,  # type: ignore[assignment]
 ) -> dict[str, Any]:
     acknowledged = payload.duplicateAcknowledged
     data = clean_data(payload.model_dump(exclude={"duplicateAcknowledged"}))
@@ -678,7 +678,7 @@ async def _artisan_consent(artisan_id: str) -> dict[str, Any]:
     from app.services import dictation_consent
 
     row = (await dictation_consent.artisan_rows([artisan_id])).get(artisan_id) or {}
-    recorded_at = row.get("recordedAt")
+    recorded_at: object = row.get("recordedAt")
     return {
         "artisanId": artisan_id,
         "purpose": "EXTERNAL_PROCESSING",
@@ -710,7 +710,12 @@ async def record_artisan_consent(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only someone who may edit this artisan can record their consent.",
         )
+    actor_id = str(get_value(current_user, "id"))
     await dictation_consent.record_artisan_consent(
-        artisan_id, state=payload.state, actor_id=str(get_value(current_user, "id")), note=payload.note
+        artisan_id, state=payload.state, actor_id=actor_id, note=payload.note
     )
+    if payload.state == "GRANTED":
+        from app.services import questionnaire_transcription
+
+        await questionnaire_transcription.requeue_held(artisan_id=artisan_id, requested_by_id=actor_id)
     return await _artisan_consent(artisan_id)
