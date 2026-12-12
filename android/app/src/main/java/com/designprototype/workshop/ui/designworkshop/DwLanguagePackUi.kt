@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.ActionRow
 import android.content.Context
 import android.content.Intent
@@ -123,7 +124,7 @@ internal class DwLanguagePackController(
     private fun engine(): SpeechRecognizer? {
         recognizer?.let { return it }
         if (!platformCanAnswer) return null
-        val created = runCatching {
+        val created = attempt {
             when {
                 SpeechRecognizer.isOnDeviceRecognitionAvailable(context) ->
                     SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
@@ -198,7 +199,7 @@ internal class DwLanguagePackController(
             askWithListener(engine, intent, tag, label)
         } else {
             requests[tag] = DwPackRequestNote(DW_PACK_NO_PROGRESS_ON_13)
-            runCatching { engine.triggerModelDownload(intent) }.onFailure {
+            attempt { engine.triggerModelDownload(intent) }.onFailure {
                 requests[tag] = DwPackRequestNote(
                     "Request for $label refused. Add it in the phone's speech settings.",
                     failed = true,
@@ -210,7 +211,7 @@ internal class DwLanguagePackController(
     fun release() {
         checkJob?.cancel()
         checkJob = null
-        val _ = runCatching { recognizer?.destroy() }
+        val _ = attempt { recognizer?.destroy() }
         recognizer = null
         checking = false
     }
@@ -245,7 +246,7 @@ internal class DwLanguagePackController(
 
             override fun onError(error: Int) = onFailure(error)
         }
-        runCatching {
+        attempt {
             engine.checkRecognitionSupport(probeIntent(), ContextCompat.getMainExecutor(context), callback)
         }.onFailure {
             onFailure(SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT)
@@ -279,7 +280,7 @@ internal class DwLanguagePackController(
                 )
             }
         }
-        runCatching { engine.triggerModelDownload(intent, ContextCompat.getMainExecutor(context), listener) }
+        attempt { engine.triggerModelDownload(intent, ContextCompat.getMainExecutor(context), listener) }
             .onFailure {
                 requests[tag] = DwPackRequestNote(
                     "Request for $label refused.",

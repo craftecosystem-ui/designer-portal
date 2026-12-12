@@ -49,9 +49,9 @@ object StagedJournal {
         val file = file(dir)
         if (unrescued == file.path) unrescued = null
         if (!file.exists()) return emptyList()
-        val text = runCatching { file.readText() }.getOrElse { return quarantine(dir, file, keptFile(file), emptyList()) }
+        val text = attempt { file.readText() }.getOrElse { return quarantine(dir, file, keptFile(file), emptyList()) }
         if (text.isBlank()) return quarantine(dir, file, keptFile(file), emptyList())
-        return runCatching { json.decodeFromString<List<StagedObject>>(text) }
+        return attempt { json.decodeFromString<List<StagedObject>>(text) }
             .getOrElse { quarantine(dir, file, keptFile(file), salvage(text)) }
     }
 
@@ -62,14 +62,14 @@ object StagedJournal {
         recovered: List<StagedObject>
     ): List<StagedObject> {
         val orphaned = recovered.map { it.copy(owner = RECOVERED_OWNER) }
-        val setAside = runCatching {
+        val setAside = attempt {
             Files.move(file.toPath(), kept.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }.isSuccess
         if (!setAside) {
             unrescued = file.path
             return orphaned
         }
-        val _ = runCatching { write(dir, orphaned) }
+        val _ = attempt { write(dir, orphaned) }
         return orphaned
     }
 
@@ -98,7 +98,7 @@ object StagedJournal {
                 '}' -> {
                     depth--
                     if (depth == 0 && start >= 0) {
-                        runCatching { json.decodeFromString<StagedObject>(text.substring(start, index + 1)) }
+                        attempt { json.decodeFromString<StagedObject>(text.substring(start, index + 1)) }
                             .onSuccess { recovered.add(it) }
                         start = -1
                     }
@@ -130,7 +130,7 @@ object StagedJournal {
             }
             Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
         } catch (e: Throwable) {
-            val _ = runCatching { temp.delete() }
+            val _ = attempt { temp.delete() }
             throw e
         }
     }

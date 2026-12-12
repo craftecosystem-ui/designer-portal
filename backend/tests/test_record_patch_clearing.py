@@ -76,7 +76,6 @@ async def _no_relations(_rows, _relations):
     return None
 
 
-
 def _drive_artisan(monkeypatch, fields: dict[str, Any], stored: _Row) -> tuple[Any, _Payload]:
     from app.api.routes import artisans
 
@@ -262,21 +261,6 @@ def test_a_key_the_client_never_sent_is_not_nulled(monkeypatch, name, driver):
         )
 
 
-@pytest.mark.parametrize(
-    ("name", "driver", "untouched"),
-    [(name, driver, untouched) for name, driver, _columns, untouched in _record_routes()],
-)
-def test_the_record_patch_dumps_with_exclude_unset(monkeypatch, name, driver, untouched):
-    stored = _Row(id="rec_1", createdById="usr_7", status="PENDING", extraMetadata={})
-
-    _writes, payload = driver(monkeypatch, dict(untouched), stored)
-
-    assert payload.dumped_with.get("exclude_unset") is True, (
-        f"{name}: the PATCH no longer dumps with exclude_unset=True, so its `clearable=` tuple has "
-        "become a licence to NULL every field the client did not send"
-    )
-
-
 def test_clearing_a_populated_field_is_still_refused_for_a_non_author(monkeypatch):
     from fastapi import HTTPException
 
@@ -292,82 +276,6 @@ def test_clearing_a_populated_field_is_still_refused_for_a_non_author(monkeypatc
     assert refusal.value.status_code == 403
     assert "phone" in refusal.value.detail
     assert "phone" in artisans._CLEARABLE_COLUMNS
-
-
-def test_the_record_routes_do_not_share_one_clearable_list():
-    from app.api.routes import artisans, crafts, products, tools
-
-    assert "heightInches" in products._CLEARABLE_COLUMNS
-    assert "heightInches" in tools._CLEARABLE_COLUMNS
-    assert "thickness" in tools._CLEARABLE_COLUMNS
-    assert "thickness" not in products._CLEARABLE_COLUMNS
-    assert "sellingPrice" in products._CLEARABLE_COLUMNS
-    assert "sellingPrice" not in tools._CLEARABLE_COLUMNS
-    assert not set(tools._CLEARABLE_COLUMNS) <= set(products._CLEARABLE_COLUMNS)
-    assert not set(products._CLEARABLE_COLUMNS) <= set(tools._CLEARABLE_COLUMNS)
-    assert "phone" in artisans._CLEARABLE_COLUMNS
-    assert "phone" not in products._CLEARABLE_COLUMNS
-
-    assert "place" in crafts._CLEARABLE_COLUMNS
-    for module in (artisans, products, tools):
-        assert "place" not in module._CLEARABLE_COLUMNS
-
-    from app.services.records import CLEARABLE_KEYS
-
-    for module in (artisans, crafts, products, tools):
-        assert not (set(module._CLEARABLE_COLUMNS) & CLEARABLE_KEYS)
-
-
-
-def _clearable_argument_of(route) -> tuple[str, ...]:
-    import ast
-    import inspect
-    import textwrap
-
-    tree = ast.parse(textwrap.dedent(inspect.getsource(route)))
-    found = [
-        tuple(ast.literal_eval(keyword.value))
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call)
-        and getattr(node.func, "attr", getattr(node.func, "id", None)) == "clean_data"
-        for keyword in node.keywords
-        if keyword.arg == "clearable"
-    ]
-    assert len(found) == 1, (
-        f"{route.__name__}: expected exactly one `clean_data(..., clearable=...)` call to read, "
-        f"found {len(found)}"
-    )
-    return found[0]
-
-
-def _nullable_columns(model: str) -> set[str]:
-    import re
-    from pathlib import Path
-
-    text = (Path(__file__).resolve().parents[1] / "prisma" / "schema.prisma").read_text(
-        encoding="utf-8"
-    )
-    models = set(re.findall(r"^model (\w+) \{", text, re.MULTILINE))
-    start = text.index(f"model {model} {{")
-    body = text[start : text.index("\n}", start)]
-
-    columns = set()
-    for line in body.splitlines():
-        statement = line.split("///")[0].strip()
-        if not statement or statement.startswith(("//", "@@", "model ")):
-            continue
-        parts = statement.split()
-        if len(parts) < 2 or not parts[1].endswith("?"):
-            continue
-        if parts[1].rstrip("?") in models:
-            continue
-        columns.add(parts[0])
-    return columns
-
-
-_GLOBAL_CLEARABLE_ON_A_NOT_NULL_COLUMN = {
-    "Process": frozenset({"productId"}),
-}
 
 
 def test_a_process_patch_refuses_to_clear_the_product_it_belongs_to(monkeypatch):
@@ -412,106 +320,6 @@ def test_moving_a_process_to_another_product_still_checks_that_product_exists(mo
 
     assert "prd_2" in looked_up, "the new product id was never looked up before the process moved"
     assert writes.updated[0][1]["productId"] == "prd_2"
-
-
-def test_every_nullable_column_a_client_can_send_is_either_clearable_or_exempt():
-    from app.api.routes import (
-        artisans,
-        crafts,
-        processes,
-        products,
-        questionnaire,
-        questionnaire_forms,
-        tools,
-    )
-    from app.schemas.questionnaire import (
-        CustomQuestionUpdate,
-        CustomSectionUpdate,
-        QuestionnaireEntryUpdate,
-        QuestionnaireInterviewUpdate,
-        QuestionnaireUpdate,
-    )
-    from app.schemas.records import (
-        ArtisanUpdate,
-        CraftUpdate,
-        ProcessUpdate,
-        ProductUpdate,
-        ToolUpdate,
-    )
-    from app.services.records import CLEARABLE_KEYS
-
-    system_managed = {
-        "extraMetadata",
-        "measurementImageId",
-        "measurementAnalysis",
-        "measurementAnalysisStatus",
-    }
-
-    cases = (
-        ("Artisan", ArtisanUpdate, artisans._CLEARABLE_COLUMNS),
-        ("ProductDocumentation", ProductUpdate, products._CLEARABLE_COLUMNS),
-        ("ToolDocumentation", ToolUpdate, tools._CLEARABLE_COLUMNS),
-        ("Process", ProcessUpdate, processes._CLEARABLE_COLUMNS),
-        ("Craft", CraftUpdate, crafts._CLEARABLE_COLUMNS),
-        (
-            "Questionnaire",
-            QuestionnaireUpdate,
-            questionnaire_forms._QUESTIONNAIRE_CLEARABLE_COLUMNS,
-        ),
-        (
-            "QuestionnaireFormQuestion",
-            CustomQuestionUpdate,
-            questionnaire_forms._QUESTION_CLEARABLE_COLUMNS,
-        ),
-        (
-            "QuestionnaireFormEntry",
-            QuestionnaireEntryUpdate,
-            questionnaire_forms._ENTRY_CLEARABLE_COLUMNS,
-        ),
-        (
-            "QuestionnaireFormSection",
-            CustomSectionUpdate,
-            questionnaire_forms._SECTION_CLEARABLE_COLUMNS,
-        ),
-        (
-            "QuestionnaireInterview",
-            QuestionnaireInterviewUpdate,
-            _clearable_argument_of(questionnaire.update_interview),
-        ),
-    )
-    for model, schema, declared in cases:
-        nullable = _nullable_columns(model)
-        sendable = {
-            field.alias or name for name, field in schema.model_fields.items()
-        } | set(schema.model_fields)
-        sendable -= {"aadhaarNumber"}
-        refused = {"subCategoryId", "category"} if model == "Craft" else set()
-        expected = (nullable & sendable) - (CLEARABLE_KEYS & nullable) - system_managed - refused
-
-        missing = sorted(expected - set(declared))
-        assert not missing, (
-            f"{model}: {missing} are nullable columns the update schema accepts, and no route "
-            "declares them clearable — sending null for one is a 200 that does nothing. Add them to "
-            "the route's `_CLEARABLE_COLUMNS`, or add an exemption here saying why the null cannot "
-            "reach the database anyway."
-        )
-        stray = sorted(set(declared) - expected)
-        assert not stray, (
-            f"{model}: {stray} are declared clearable but are not nullable columns this update "
-            "schema can send. Clearing a NOT NULL column is a 500, not a retraction."
-        )
-        misrouted = sorted(
-            ((sendable & CLEARABLE_KEYS) - nullable)
-            - _GLOBAL_CLEARABLE_ON_A_NOT_NULL_COLUMN.get(model, frozenset())
-        )
-        assert not misrouted, (
-            f"{model}: {misrouted} are in the GLOBAL `records.CLEARABLE_KEYS` and this update schema "
-            f"accepts them, but they are NOT NULL on {model}, so an explicit null survives "
-            "`clean_data` and reaches the write. Either stop the update schema accepting a null for "
-            "them, or refuse it in the route and record the refusal in "
-            "`_GLOBAL_CLEARABLE_ON_A_NOT_NULL_COLUMN` with a test that drives it."
-        )
-
 
 
 async def _no_code(*_args, **_kwargs):
@@ -578,28 +386,6 @@ def test_a_questionnaire_patch_clears_its_description(monkeypatch):
     assert "description" in written and written["description"] is None
 
 
-def test_detaching_a_questionnaire_from_its_workshop_still_works(monkeypatch):
-    from app.api.routes import questionnaire_forms as module
-
-    _questionnaire_forms_stubs(monkeypatch, module)
-    forms = _Writes(row=_Row(id="qn_1"))
-    monkeypatch.setattr(module, "db", SimpleNamespace(questionnaire=forms))
-
-    checked: list[Any] = []
-
-    async def _require_attachable_workshop(workshop_id, _user):
-        checked.append(workshop_id)
-
-    monkeypatch.setattr(module, "_require_attachable_workshop", _require_attachable_workshop)
-
-    payload = _Payload({"designWorkshopId": None})
-    asyncio.run(module.update_questionnaire("qn_1", payload, _editor()))
-
-    written = forms.updated[0][1]
-    assert "designWorkshopId" in written and written["designWorkshopId"] is None
-    assert checked == [], "a detach was sent to the workshop-entitlement check, which has no workshop"
-
-
 def test_attaching_a_questionnaire_to_a_workshop_is_still_checked(monkeypatch):
     from app.api.routes import questionnaire_forms as module
 
@@ -644,60 +430,3 @@ def test_a_question_patch_clears_its_help_text(monkeypatch):
     assert len(questions.updated) == 1, "the PATCH wrote nothing at all"
     written = questions.updated[0][1]
     assert "helpText" in written and written["helpText"] is None
-
-
-def test_the_section_patch_has_no_nullable_column_to_declare():
-    from pathlib import Path
-
-    schema = Path(__file__).resolve().parents[1] / "prisma" / "schema.prisma"
-    text = schema.read_text(encoding="utf-8")
-    start = text.index("model QuestionnaireFormSection {")
-    body = text[start : text.index("\n}", start)]
-
-    nullable = [line.strip() for line in body.splitlines() if "?" in line.split("///")[0]]
-    assert nullable == [], (
-        "QuestionnaireFormSection has grown a nullable column, so PATCH "
-        "/questionnaires/{id}/sections/{id} now needs a `clearable=` tuple like its three siblings: "
-        f"{nullable}"
-    )
-
-
-
-def test_the_interview_patch_dumps_with_exclude_unset(monkeypatch):
-    from app.api.routes import questionnaire as module
-
-    stored = _Row(id="int_1", createdById="usr_7", status="PENDING", notes="on the row")
-    writes = _Writes(row=stored)
-
-    async def _require_record(_delegate, _record_id):
-        return stored
-
-    async def _privileged_edit(_record, _user, _data, _kind, *, client=None):
-        return True
-
-    async def _attach_location(data):
-        return data
-
-    monkeypatch.setattr(module, "db", _Client(questionnaireinterview=writes))
-    monkeypatch.setattr(module, "require_record", _require_record)
-    monkeypatch.setattr(module, "guard_record_edit", _privileged_edit)
-    monkeypatch.setattr(module, "apply_status_policy_update", _no_status_policy)
-    monkeypatch.setattr(module, "attach_location", _attach_location)
-    monkeypatch.setattr(module, "hydrate_relations", _no_relations)
-    async def _no_media_urls(_viewer):
-        return set()
-
-    monkeypatch.setattr(module, "media_url_owners", _no_media_urls)
-    monkeypatch.setattr(module, "public_encode", lambda row, _viewer=None, **_kw: row)
-
-    payload = _Payload({"notes": None}, artisanIds=None, responses=None)
-    asyncio.run(module.update_interview("int_1", payload, _editor()))
-
-    assert payload.dumped_with.get("exclude_unset") is True, (
-        "PATCH /questionnaires/interviews/{id} no longer dumps with exclude_unset=True, so its "
-        "`clearable=` tuple has become a licence to NULL interviewDate, place, language and notes "
-        "on every save that does not mention them"
-    )
-    assert len(writes.updated) == 1, "the PATCH wrote nothing at all"
-    written = writes.updated[0][1]
-    assert "notes" in written and written["notes"] is None

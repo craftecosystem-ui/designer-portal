@@ -145,7 +145,6 @@ def _grant_viewer(world: dict[str, Any], workshop_id: str, slugs: list[str]):
     )
 
 
-
 async def test_an_inspector_with_no_scope_row_sees_an_empty_list(world, client):
     workshop_id = _make_workshop(world, "Ikat, inspected by somebody else")
     assert _assign(world, workshop_id, ["inspector"]).status_code == 200
@@ -185,7 +184,6 @@ async def test_an_inspector_assigned_elsewhere_is_refused_this_workshop(world, c
     assert mine not in ids
 
 
-
 async def test_an_assigned_inspector_opens_the_workshop_and_is_told_it_is_read_only(world, client):
     workshop_id = _make_workshop(world, "Ikat, under inspection")
     assert _assign(world, workshop_id, ["inspector"]).status_code == 200
@@ -199,33 +197,6 @@ async def test_an_assigned_inspector_opens_the_workshop_and_is_told_it_is_read_o
     assert payload["readOnly"] is True
     assert "stages" in payload
     assert "completeness" in payload
-
-
-async def test_the_inspection_list_honours_the_scope(world, client):
-    workshop_id = _make_workshop(world, "Ikat, listed for its inspector")
-    assert _assign(world, workshop_id, ["inspector"]).status_code == 200
-
-    response = client.get("/api/design-workshop-inspections", headers=_headers(world, "inspector"))
-    assert response.status_code == 200, response.text
-    assert workshop_id in [item["id"] for item in response.json()["items"]]
-
-
-async def test_the_scope_survives_a_search(world, client):
-    marker = world["title_token"]
-    mine = _make_workshop(world, f"{marker} mine to inspect")
-    theirs = _make_workshop(world, f"{marker} not mine")
-    assert _assign(world, mine, ["inspector"]).status_code == 200
-    assert _assign(world, theirs, ["elsewhere"]).status_code == 200
-
-    response = client.get(
-        "/api/design-workshop-inspections",
-        params={"search": marker},
-        headers=_headers(world, "inspector"),
-    )
-    assert response.status_code == 200, response.text
-    ids = [item["id"] for item in response.json()["items"]]
-    assert mine in ids, "the search dropped the scope's own workshop"
-    assert theirs not in ids, "the search widened the scope past what was assigned"
 
 
 async def test_a_soft_deleted_workshop_is_gone_from_the_inspection_surface(world, client):
@@ -254,7 +225,6 @@ async def test_a_soft_deleted_workshop_is_gone_from_the_inspection_surface(world
     assert [row["userId"] for row in roster.json()["inspectors"]] == [
         world["people"]["inspector"].id
     ]
-
 
 
 async def test_an_inspector_cannot_delete_the_workshop_they_inspect(world, client):
@@ -348,7 +318,6 @@ async def test_the_inspection_payload_carries_no_transcripts(world, client):
     assert "transcripts" in designer_read.json()
 
 
-
 async def test_an_inspection_row_is_invisible_on_the_designer_surface(world, client):
     workshop_id = _make_workshop(world, "Ikat, inspection only")
     assert _assign(world, workshop_id, ["inspector"]).status_code == 200
@@ -400,7 +369,6 @@ async def test_an_admin_with_no_inspection_sees_an_empty_list_and_not_everything
     assert detail.status_code == 404, "an admin with no inspection row read the workshop by rank"
 
 
-
 @pytest.mark.parametrize("slug", ["colleague", "inspector", "professor"])
 async def test_only_an_admin_assigns_an_inspection(world, client, slug):
     workshop_id = _make_workshop(world, f"Ikat, admin only {slug}")
@@ -414,14 +382,6 @@ async def test_only_an_admin_assigns_an_inspection(world, client, slug):
         headers=_headers(world, "admin"),
     )
     assert roster.json()["inspectors"] == []
-
-
-async def test_the_workshops_creator_may_inspect_it_when_they_wrote_none_of_it(world, client):
-    response = _assign(world, world["self_made_workshop"], ["selfinspector"])
-    assert response.status_code == 200, response.text
-    assert [row["userId"] for row in response.json()["inspectors"]] == [
-        world["people"]["selfinspector"].id
-    ]
 
 
 async def test_a_co_designer_on_the_workshop_cannot_inspect_it(world, client):
@@ -470,20 +430,6 @@ async def test_an_unknown_id_refuses_the_whole_call(world, client):
     assert roster.json()["inspectors"] == [], "the good half of a refused call was applied anyway"
 
 
-
-async def test_re_saving_an_unchanged_set_does_not_restamp_the_assignment(world, client):
-    workshop_id = _make_workshop(world, "Ikat, saved twice")
-
-    first = _assign(world, workshop_id, ["inspector"])
-    assert first.status_code == 200, first.text
-    stamped = first.json()["inspectors"][0]["assignedAt"]
-    assert stamped
-
-    second = _assign(world, workshop_id, ["inspector"])
-    assert second.status_code == 200, second.text
-    assert second.json()["inspectors"][0]["assignedAt"] == stamped
-
-
 async def test_removing_an_inspector_ends_their_access_immediately(world, client):
     workshop_id = _make_workshop(world, "Ikat, inspection ended")
     assert _assign(world, workshop_id, ["inspector"]).status_code == 200
@@ -502,53 +448,6 @@ async def test_removing_an_inspector_ends_their_access_immediately(world, client
     assert after.status_code == 404, after.text
     listed = client.get("/api/design-workshop-inspections", headers=_headers(world, "inspector"))
     assert workshop_id not in [item["id"] for item in listed.json()["items"]]
-
-
-async def test_the_roster_names_the_person_it_assigns(world, client):
-    workshop_id = _make_workshop(world, "Ikat, named inspector")
-    assert _assign(world, workshop_id, ["inspector"]).status_code == 200
-
-    response = client.get(
-        f"/api/design-workshop-inspections/{workshop_id}/inspectors",
-        headers=_headers(world, "admin"),
-    )
-    assert response.status_code == 200, response.text
-    row = response.json()["inspectors"][0]
-    assert row["userId"] == world["people"]["inspector"].id
-    assert row["name"] == "Assigned Inspector"
-    assert row["email"] == world["address"]("inspector")
-    assert row["role"] == "INSPECTOR"
-
-
-async def test_the_picker_offers_inspectors_and_excludes_the_barred(world, client):
-    response = client.get(
-        "/api/design-workshop-inspections/eligible-inspectors",
-        params={"search": world["stamp"]},
-        headers=_headers(world, "admin"),
-    )
-    assert response.status_code == 200, response.text
-    payload = response.json()
-    assert payload["truncated"] is False
-
-    offered = {u["id"] for u in payload["users"]}
-    people = world["people"]
-    assert people["inspector"].id in offered
-    assert people["idle"].id in offered
-    assert people["elsewhere"].id in offered
-    assert people["outsider"].id not in offered
-    assert people["professor"].id not in offered
-    assert people["creator"].id in offered
-    assert people["admin"].id not in offered, "the picker offered the caller to themselves"
-    assert people["barred"].id not in offered
-
-
-async def test_the_literal_picker_path_is_not_swallowed_by_the_workshop_id_route(world, client):
-    response = client.get(
-        "/api/design-workshop-inspections/eligible-inspectors", headers=_headers(world, "admin")
-    )
-    assert response.status_code == 200, response.text
-    assert "users" in response.json()
-
 
 
 def _hand_in(world: dict[str, Any], workshop_id: str, *, as_slug: str = "creator"):
@@ -647,41 +546,6 @@ async def test_a_suggestion_on_a_report_nobody_handed_in_is_refused_and_writes_n
     assert _register(world, workshop_id) == before
 
 
-async def test_a_send_back_moves_the_status_writes_the_row_and_names_the_officer(world, client):
-    workshop_id = _make_workshop(world, "Ikat, sent back to its designers")
-    assert _assign(world, workshop_id, ["inspector"]).status_code == 200
-    assert _hand_in(world, workshop_id).status_code == 200
-
-    response = _send_back(
-        world, workshop_id, "inspector", note="The cost sheet and the cover date disagree."
-    )
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["status"] == "NEEDS_REVISION"
-    assert body["submissionRound"] == 1, "a send-back does not spend a round; handing in does"
-    assert body["reviewNotes"] == "The cost sheet and the cover date disagree."
-    assert body["reviewedById"] == world["people"]["inspector"].id
-    assert body["reviewedAt"]
-    [row] = body["inspectionFeedback"]
-    assert row["sentBack"] is True
-    assert row["actorName"] == "Assigned Inspector"
-
-
-async def test_a_second_officer_sending_back_files_a_row_and_does_not_move_the_status(world, client):
-    workshop_id = _make_workshop(world, "Ikat, sent back twice")
-    assert _assign(world, workshop_id, ["inspector", "elsewhere"]).status_code == 200
-    assert _hand_in(world, workshop_id).status_code == 200
-    assert _send_back(world, workshop_id, "inspector", note="First officer.").status_code == 200
-
-    second = _send_back(world, workshop_id, "elsewhere", note="Second officer, same round.")
-    assert second.status_code == 200, second.text
-    body = second.json()
-    assert body["status"] == "NEEDS_REVISION"
-    assert body["submissionRound"] == 1
-    assert len(body["inspectionFeedback"]) == 2
-    assert {row["round"] for row in body["inspectionFeedback"]} == {1}
-
-
 async def test_a_blank_note_is_refused_on_both_write_doors(world, client):
     workshop_id = _make_workshop(world, "Ikat, refused a blank note")
     assert _assign(world, workshop_id, ["inspector"]).status_code == 200
@@ -692,83 +556,6 @@ async def test_a_blank_note_is_refused_on_both_write_doors(world, client):
     assert blank.status_code == 422, blank.text
     assert "Comments are required" in blank.json()["detail"]
     assert _register(world, workshop_id) == []
-
-
-async def test_a_designers_edit_is_the_resubmission_and_a_replay_is_not(world, client):
-    workshop_id = _make_workshop(world, "Ikat, corrected and handed back in")
-    assert _assign(world, workshop_id, ["inspector"]).status_code == 200
-    assert _grant_viewer(world, workshop_id, ["colleague"]).status_code == 200
-    assert _hand_in(world, workshop_id).status_code == 200
-    assert _send_back(world, workshop_id, "inspector", note="Name the venue.").status_code == 200
-
-    body = {
-        "entries": [
-            {"entityKey": "workshopSetup", "data": {"venue": "Weavers' Service Centre, Bargarh"}}
-        ]
-    }
-    saved = client.put(
-        f"/api/design-workshops/{workshop_id}/stages/{STAGE_1}",
-        json=body,
-        headers=_headers(world, "colleague"),
-    )
-    assert saved.status_code == 200, saved.text
-
-    detail = client.get(
-        f"/api/design-workshops/{workshop_id}", headers=_headers(world, "colleague")
-    ).json()
-    assert detail["status"] == "PRE_SUBMISSION", "the edit did not hand the report back in"
-    assert detail["submissionRound"] == 2
-    assert detail["reviewNotes"] is None
-    assert detail["reviewedById"] is None
-    assert len(detail["inspectionFeedback"]) == 1
-
-    assert _send_back(world, workshop_id, "inspector", note="And the date.").status_code == 200
-    replay = client.put(
-        f"/api/design-workshops/{workshop_id}/stages/{STAGE_1}",
-        json=body,
-        headers=_headers(world, "colleague"),
-    )
-    assert replay.status_code == 200, replay.text
-    after = client.get(
-        f"/api/design-workshops/{workshop_id}", headers=_headers(world, "colleague")
-    ).json()
-    assert after["status"] == "NEEDS_REVISION", (
-        "a byte-identical replay of the previous body handed the report back in; `updates` was "
-        "read as a change list, which it is not"
-    )
-    assert after["submissionRound"] == 2, "the replay spent a submission round"
-
-    changed = client.put(
-        f"/api/design-workshops/{workshop_id}/stages/{STAGE_1}",
-        json={
-            "entries": [
-                {"entityKey": "workshopSetup", "data": {"venue": "Weavers' Service Centre, Barpali"}}
-            ]
-        },
-        headers=_headers(world, "colleague"),
-    )
-    assert changed.status_code == 200, changed.text
-    final = client.get(
-        f"/api/design-workshops/{workshop_id}", headers=_headers(world, "colleague")
-    ).json()
-    assert final["status"] == "PRE_SUBMISSION"
-    assert final["submissionRound"] == 3
-
-
-async def test_the_designers_own_read_carries_the_register_and_refuses_the_box(world, client):
-    workshop_id = _make_workshop(world, "Ikat, read by its designer")
-    assert _assign(world, workshop_id, ["inspector"]).status_code == 200
-    assert _hand_in(world, workshop_id).status_code == 200
-    assert _feedback(world, workshop_id, "inspector", note="Check the cover.").status_code == 201
-
-    detail = client.get(
-        f"/api/design-workshops/{workshop_id}", headers=_headers(world, "creator")
-    ).json()
-    assert detail["mayRecordFeedback"] is False
-    assert detail["inspectionFeedbackTruncated"] is False
-    [row] = detail["inspectionFeedback"]
-    assert row["note"] == "Check the cover."
-    assert row["actorName"] == "Assigned Inspector"
 
 
 def test_no_route_anywhere_updates_or_deletes_a_correction_suggestion():

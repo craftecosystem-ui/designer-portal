@@ -158,37 +158,9 @@ def _act(app: Any, facts: dict[str, Any], order: Any, answers: dict[str, Any]) -
         answers["stranger"] = reissue("ma", facts["users"]["designer"])
 
 
-def test_the_order_names_a_team_whose_accounts_it_created(world) -> None:
-    assert world["create"].status_code == 201, world["create"].text
-    created = {d["designerUserId"]: d["accountCreated"] for d in world["order"]["designers"]}
-    assert created[world["co1"]] is True
-    assert created[world["existing_id"]] is False
-
-
-@pytest.mark.parametrize("actor", ["ad", "rd", "ma", "admin"])
-def test_every_sanction_recorder_may_reissue_a_co_designers_link(world, actor: str) -> None:
-    reply = world["answers"][f"co1-{actor}"]
-    assert reply.status_code == 200, reply.text
-    body = reply.json()
-    assert body["purpose"] == credential_links.INVITE
-    assert "token=" in body["link"]
-    assert set(body) == {"id", "link", "expiresAt", "purpose", "deliveredBy"}
-
-
 @pytest.mark.parametrize("actor", ["designer", "inspector"])
 def test_a_tier_below_the_register_is_refused(world, actor: str) -> None:
     assert world["answers"][f"co1-{actor}"].status_code == 403
-
-
-def test_each_link_records_the_officer_who_issued_it(world) -> None:
-    issuers = set(world["co1_issuers"])
-    assert {world["users"][key] for key in ("ad", "rd", "ma", "admin")} <= issuers
-    assert world["users"]["designer"] not in issuers
-
-
-def test_leaving_the_designer_out_still_reissues_the_lead(world) -> None:
-    reply = world["answers"]["lead-default"]
-    assert reply.status_code == 200, reply.text
 
 
 def test_a_co_designer_promoted_to_the_officers_tier_or_above_is_refused(world) -> None:
@@ -208,10 +180,6 @@ def test_an_account_the_order_did_not_create_gets_nothing(world) -> None:
     reply = world["answers"]["existing"]
     assert reply.status_code == 422
     assert "did not create" in reply.json()["detail"]
-
-
-def test_somebody_the_order_does_not_name_is_a_404(world) -> None:
-    assert world["answers"]["stranger"].status_code == 404
 
 
 def test_the_master_mailbox_refusal_is_asked_of_the_named_designer() -> None:

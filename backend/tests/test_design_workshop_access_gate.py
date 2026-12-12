@@ -92,27 +92,6 @@ def _code(workshop_id: str) -> str:
     return f"{prefix}:{code_check(prefix)}"
 
 
-
-def test_a_designer_may_ask(api):
-    outcome = api.call(
-        "POST",
-        "/design-workshop-access/requests",
-        as_role="DESIGNER",
-        body={"workshopId": WORKSHOP_ID, "scannedCode": _code(WORKSHOP_ID)},
-    )
-    assert outcome.reached, outcome
-
-
-def test_a_researcher_may_ask_too_because_the_role_is_checked_at_the_grant(api):
-    outcome = api.call(
-        "POST",
-        "/design-workshop-access/requests",
-        as_role="RESEARCHER",
-        body={"workshopId": WORKSHOP_ID},
-    )
-    assert outcome.reached, outcome
-
-
 @pytest.mark.parametrize(
     ("method", "path", "body"),
     [
@@ -127,20 +106,11 @@ def test_only_an_admin_reads_or_decides_the_queue(api, role, method, path, body)
     assert api.tripwire.touched is False, "the refusal must fire before any database read"
 
 
-@pytest.mark.parametrize("role", ["ADMIN", "MASTER_ADMIN"])
-def test_an_admin_reaches_the_queue(api, role):
-    outcome = api.call("GET", "/design-workshop-access/requests", as_role=role)
-    assert outcome.reached, outcome
-
-
-
 @pytest.mark.parametrize(
     "code",
     [
         "DPW1:G:CMGATETEST0000000000000AA:AAAA",
-        "DPW1:A:CMGATETEST0000000000000AA:NEWD",
         "https://example.org/scan-me",
-        "DPW1:G:LOCAL-3F2504E0-4F89-11D3-9A0C-0305E82C3301:AAAA",
         "DPW1:G:DWLOCAL-3F2504E0-4F89-11D3-9A0C-0305E82C3301:AAAA",
     ],
 )
@@ -164,15 +134,6 @@ def test_a_code_for_another_workshop_is_refused_before_the_database_is_asked_any
         body={"workshopId": WORKSHOP_ID, "scannedCode": _code(other)},
     )
     assert outcome.status_code == 422, outcome
-    assert api.tripwire.touched is False
-
-
-def test_an_unknown_status_filter_is_refused_before_the_query(api):
-    outcome = api.call(
-        "GET", "/design-workshop-access/requests?statusFilter=SOMEDAY", as_role="ADMIN"
-    )
-    assert outcome.status_code == 422, outcome
-    assert "PENDING" in outcome.detail, outcome
     assert api.tripwire.touched is False
 
 

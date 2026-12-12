@@ -20,6 +20,20 @@ class SubtitleError(ValueError):
     pass
 
 
+def _seconds(name: str, value: object) -> float:
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        raise SubtitleError(
+            f"A caption's {name} time must be a number of seconds; this one is {value!r}. "
+            f"Make the subtitles again."
+        )
+    if not math.isfinite(float(value)) or float(value) < 0:
+        raise SubtitleError(
+            f"A cue's {name} must be a real number of seconds from the start of the "
+            f"recording; this one is {value!r}."
+        )
+    return value
+
+
 @dataclass(frozen=True, slots=True)
 class Cue:
     start: float
@@ -30,16 +44,7 @@ class Cue:
 
     def __post_init__(self) -> None:
         for name, value in (("start", self.start), ("end", self.end)):
-            if not isinstance(value, (int, float)) or isinstance(value, bool):
-                raise SubtitleError(
-                    f"A caption's {name} time must be a number of seconds; this one is {value!r}. "
-                    f"Make the subtitles again."
-                )
-            if not math.isfinite(float(value)) or float(value) < 0:
-                raise SubtitleError(
-                    f"A cue's {name} must be a real number of seconds from the start of the "
-                    f"recording; this one is {value!r}."
-                )
+            _seconds(name, value)
         if float(self.end) < float(self.start):
             raise SubtitleError(
                 f"A cue cannot end ({self.end}s) before it starts ({self.start}s). Subtitles with "
@@ -74,8 +79,8 @@ def cue_of(raw: Any) -> Cue:
             "Make the subtitles again."
         )
     return Cue(
-        start=raw.get("start"),
-        end=raw.get("end"),
+        start=_seconds("start", raw.get("start")),
+        end=_seconds("end", raw.get("end")),
         text=str(raw.get("text") or ""),
         speaker=str(raw.get("speaker") or ""),
         estimated=bool(raw.get("estimated")),

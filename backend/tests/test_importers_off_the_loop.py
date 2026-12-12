@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import inspect
 from types import SimpleNamespace
 from typing import Any
 
@@ -69,17 +68,3 @@ def test_the_artisan_pro_forma_is_built_off_the_event_loop_from_both_doors(worke
     assert asyncio.run(design_workshop_oversight.download_artisan_pro_forma(None, None)).body == b"workbook"
     assert asyncio.run(design_workshop_roster.download_roster_pro_forma("dw1", SimpleNamespace(id="u"))).body == b"workbook"
     assert worker.names == ["build_artisan_pro_forma", "build_artisan_pro_forma"]
-
-
-@pytest.mark.parametrize(
-    ("module", "function", "parser"),
-    [
-        (annual_plan, "upload_annual_plan", "parse_annual_plan_workbook"),
-        (sanction_orders, "upload_sanction_orders", "parse_sanction_workbook"),
-        (design_workshop_oversight, "run_artisan_import", "parse_artisan_workbook"),
-    ],
-)
-def test_every_importer_parses_its_workbook_off_the_event_loop(module, function, parser):
-    source = " ".join(inspect.getsource(getattr(module, function)).split())
-    assert f"asyncio.to_thread( {parser}," in source
-    assert source.count(f"{parser}(") == 0

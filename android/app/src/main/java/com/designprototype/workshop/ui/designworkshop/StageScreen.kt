@@ -150,6 +150,7 @@ import com.designprototype.workshop.ui.ActionRow
 import com.designprototype.workshop.ui.SearchableMultiSelectSheet
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.style.TextAlign
+import com.designprototype.workshop.data.attempt
 
 private const val SAVE_DEBOUNCE_MS = 800L
 
@@ -302,7 +303,7 @@ private fun StageScreenBody(
 
     LaunchedEffect(workshopId, stageKey) {
         loading = true
-        runCatching {
+        attempt {
             val schema = repository.designWorkshopSchema(appContext)
             previewSchema = schema
             val spec = schema.stages.firstOrNull { it.key == stageKey }
@@ -322,7 +323,7 @@ private fun StageScreenBody(
                 },
                 serverWorkshopId = serverId,
             )
-            definition = runCatching {
+            definition = attempt {
                 repository.dwCustomDefinition(appContext, workshopId, serverId)
             }.getOrNull()
             val local = draft?.stages?.get(stageKey)
@@ -341,7 +342,7 @@ private fun StageScreenBody(
                     )
                 }
                 DwStageRead.FOLD_SERVER_COPY -> {
-                    val remote = runCatching { repository.designWorkshopStage(remoteId!!, stageKey) }
+                    val remote = attempt { repository.designWorkshopStage(remoteId!!, stageKey) }
                         .getOrNull()
                     if (remote == null) {
                         StageLoad(
@@ -367,7 +368,7 @@ private fun StageScreenBody(
                 }
                 DwStageRead.SEED_FROM_SERVER -> {
                     val remote =
-                        runCatching { repository.designWorkshopStage(remoteId!!, stageKey) }.getOrNull()
+                        attempt { repository.designWorkshopStage(remoteId!!, stageKey) }.getOrNull()
                     if (remote != null) {
                         readBucket = remote
                         StageLoad(fromRemote(spec, remote), seen = true, downloadFailed = false)
@@ -420,7 +421,7 @@ private fun StageScreenBody(
         val bucket = readBucket ?: run {
             val id = syncId ?: return@LaunchedEffect
             if (!ConnectivityObserver.isOnline(appContext)) return@LaunchedEffect
-            runCatching { repository.designWorkshopStage(id, spec.key) }.getOrNull()
+            attempt { repository.designWorkshopStage(id, spec.key) }.getOrNull()
         } ?: return@LaunchedEffect
         readBucket = bucket
         refusals = refusals?.let { dwHoldingsFrom(it, bucket) }
@@ -437,7 +438,7 @@ private fun StageScreenBody(
         val emptiedSent = emptied
         val deletedRowsSent = deletedRows
 
-        runCatching {
+        attempt {
             persistLocally(appContext, workshopId, spec, snapshot, seen, emptiedSent, deletedRowsSent)
         }
             .onFailure { error ->
@@ -450,7 +451,7 @@ private fun StageScreenBody(
         saveState = SaveState.ON_DEVICE
 
         if (syncId == null) return
-        when (val push = runCatching {
+        when (val push = attempt {
             WorkshopSyncEngine.pushStage(appContext, repository, workshopId, spec)
         }.getOrElse {
             if (it is CancellationException) throw it
@@ -494,7 +495,7 @@ private fun StageScreenBody(
                     carried
                 } else {
                     val bucket = syncId?.let { id ->
-                        runCatching { repository.designWorkshopStage(id, spec.key) }.getOrNull()
+                        attempt { repository.designWorkshopStage(id, spec.key) }.getOrNull()
                     }
                     if (bucket == null) carried else dwHoldingsFrom(carried, bucket)
                 }
@@ -526,7 +527,7 @@ private fun StageScreenBody(
         onDispose {
             val outstanding = pending.take() ?: return@onDispose
             AppScope.io.launch {
-                runCatching {
+                attempt {
                     persistLocally(
                         appContext,
                         outstanding.workshopId,
@@ -538,7 +539,7 @@ private fun StageScreenBody(
                     )
                 }.onSuccess {
                     if (outstanding.syncable) {
-                        val _ = runCatching {
+                        val _ = attempt {
                             WorkshopSyncEngine.pushStage(
                                 appContext, repository, outstanding.workshopId, outstanding.stage,
                             )
@@ -572,7 +573,7 @@ private fun StageScreenBody(
         if (loading || prefillDone) return@LaunchedEffect
         val spec = stage ?: return@LaunchedEffect
         prefillDone = true
-        val values = runCatching { repository.designerPrefillFor(appContext, workshopId, syncId) }
+        val values = attempt { repository.designerPrefillFor(appContext, workshopId, syncId) }
             .getOrDefault(emptyMap())
         if (values.isEmpty()) return@LaunchedEffect
         val filled = designerPrefillIntoEmpty(spec, state.singleton, values)
@@ -623,7 +624,7 @@ private fun StageScreenBody(
                     val added = mutableMapOf<String, com.designprototype.workshop.data.DraftMedia>()
                     var failures = 0
                     for (uri in uris) {
-                        runCatching {
+                        attempt {
                             WorkshopDraftStore.importMedia(
                                 context = appContext,
                                 workshopId = workshopId,
@@ -654,7 +655,7 @@ private fun StageScreenBody(
             },
             detach = { id: String ->
                 scope.launch {
-                    val _ = runCatching { WorkshopDraftStore.removeMedia(appContext, workshopId, id) }
+                    val _ = attempt { WorkshopDraftStore.removeMedia(appContext, workshopId, id) }
                     mediaIndex = mediaIndex - id
                 }
             },
@@ -1009,7 +1010,7 @@ private fun StageScreenBody(
                         return@reload
                     }
                     scope.launch {
-                        val remote = runCatching { repository.designWorkshopStage(id, spec.key) }.getOrNull()
+                        val remote = attempt { repository.designWorkshopStage(id, spec.key) }.getOrNull()
                         if (remote == null) {
                             onMessage("Couldn't reload this stage. Try again.")
                             return@launch

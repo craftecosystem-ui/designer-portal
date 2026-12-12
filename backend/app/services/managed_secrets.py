@@ -445,7 +445,9 @@ def _override_is_readable(row: Any | None) -> bool:
     if row is None:
         return False
     token = getattr(row, "valueEnc", None)
-    return bool(token) and decrypt(token) is not None
+    if not token:
+        return False
+    return decrypt(token) is not None
 
 
 def _describe(
@@ -461,7 +463,7 @@ def _describe(
     else:
         source = SOURCE_UNSET
     updated_by = getattr(row, "updatedBy", None) if stored else None
-    if stored:
+    if row is not None:
         last_status, last_checked_at, last_error = row.lastStatus, row.lastCheckedAt, row.lastError
     elif verdict is not None:
         last_status, last_checked_at, last_error = (
@@ -478,12 +480,12 @@ def _describe(
         "configured": readable or bool(environment),
         "source": source,
         "overrideUnreadable": stored and not readable,
-        "hint": (row.hint if readable else _hint(environment)),
+        "hint": (row.hint if row is not None and readable else _hint(environment)),
         "lastStatus": last_status,
         "lastCheckedAt": last_checked_at,
         "lastError": last_error,
         "updatedBy": (getattr(updated_by, "name", None) or getattr(updated_by, "email", None)),
-        "updatedAt": (row.updatedAt if stored else None),
+        "updatedAt": (row.updatedAt if row is not None else None),
     }
 
 
@@ -568,6 +570,7 @@ async def test_secret(key: str) -> dict[str, Any]:
     spec = MANAGED_KEYS[key]
     value = await get_secret(key)
     checked_at = datetime.now(UTC)
+    error: str | None
     if not value:
         ok, error = False, "Not configured"
     else:

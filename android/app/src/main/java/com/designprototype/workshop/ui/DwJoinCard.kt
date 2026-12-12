@@ -5,6 +5,7 @@ import android.os.SystemClock
 import com.designprototype.workshop.data.ApiClient
 import com.designprototype.workshop.data.ConnectivityObserver
 import com.designprototype.workshop.data.TokenStore
+import com.designprototype.workshop.data.attempt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -108,7 +109,7 @@ suspend fun dwRedeemJoinCard(context: Context, row: DwPendingInduction): DwJoinO
         if (!ConnectivityObserver.isOnline(context)) {
             return@withContext DwJoinOutcome.Queued(dwJoinQueuedMessage())
         }
-        val api = runCatching {
+        val api = attempt {
             ApiClient.retrofit(TokenStore(context)).create(DwJoinCardApi::class.java)
         }.getOrNull() ?: return@withContext DwJoinOutcome.Queued(dwJoinQueuedMessage())
 
@@ -161,7 +162,7 @@ private fun dwJoinCardFallbackDetail(outcome: String): String = when (outcome) {
 private fun dwJoinCardFallbackRefusal(): String =
     "This card can't be used (cancelled or expired). Ask for a new one or ask an admin to add you."
 
-private fun dwJoinCardBodyDetail(error: HttpException): String? = runCatching {
+private fun dwJoinCardBodyDetail(error: HttpException): String? = attempt {
     val raw = error.response()?.errorBody()?.string()?.takeIf { it.isNotBlank() }
     val element = raw?.let { ApiClient.json.parseToJsonElement(it) }
     val detail = (element as? JsonObject)?.get("detail")
@@ -209,7 +210,7 @@ private suspend fun dwJoinCardCall(
     if (!ConnectivityObserver.isOnline(context)) {
         return@withContext DwJoinCardAction.Offline(dwJoinCardOfflineMessage())
     }
-    val api = runCatching {
+    val api = attempt {
         ApiClient.retrofit(TokenStore(context)).create(DwJoinCardApi::class.java)
     }.getOrNull() ?: return@withContext DwJoinCardAction.Offline(dwJoinCardOfflineMessage())
     try {

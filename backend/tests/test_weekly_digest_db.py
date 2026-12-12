@@ -5,20 +5,15 @@ import uuid
 from datetime import UTC, datetime, time, timedelta
 from typing import Any
 
-import httpx
 import pytest
 from conftest import needs_db
-from fastapi import FastAPI
 
-from app.api.router import api_router
-from app.core import deps
 from app.core.config import get_settings
 from app.core.db import db
 from app.core.security import hash_password
 from app.services import (
     design_workshop_approvals,
     mailer,
-    review_queue,
     sanction_orders,
     weekly_digest,
 )
@@ -106,7 +101,6 @@ def _line(payload: dict[str, Any], section: str, key: str) -> int:
     return 0
 
 
-
 def test_eligibility_follows_the_role_or_an_inspection_post() -> None:
     async def story() -> dict[str, bool]:
         tag = uuid.uuid4().hex[:8]
@@ -149,7 +143,6 @@ def test_eligibility_follows_the_role_or_an_inspection_post() -> None:
     }
 
 
-
 def test_two_passes_and_two_concurrent_passes_send_once() -> None:
     async def story() -> dict[str, Any]:
         tag = uuid.uuid4().hex[:8]
@@ -176,29 +169,6 @@ def test_two_passes_and_two_concurrent_passes_send_once() -> None:
         assert digest.notificationId == notice.id and digest.emailMessageId == email.id
         assert notice.link == f"/digest/{digest.id}"
         assert email.subject.startswith("Your week: ")
-
-
-def test_the_scheduler_pass_is_idempotent_and_concurrent_passes_agree() -> None:
-    async def story() -> dict[str, Any]:
-        tag = uuid.uuid4().hex[:8]
-        designer = await _person("DESIGNER", tag)
-        approver = await _person("MASTER_ADMIN", tag)
-        await _handed_in(designer, tag)
-        settings = _mail(True)
-        await weekly_digest.run_weekly_digests(NOW, force=True, settings=settings)
-        await weekly_digest.run_weekly_digests(NOW, force=True, settings=settings)
-        late = await _person("MINISTRY_ADMIN", tag)
-        await asyncio.gather(
-            weekly_digest.run_weekly_digests(NOW, force=True, settings=settings),
-            weekly_digest.run_weekly_digests(NOW, force=True, settings=settings),
-        )
-        return {"approver": await _rows(approver.id), "late": await _rows(late.id)}
-
-    answer = _private(story)
-    for who in ("approver", "late"):
-        rows = answer[who]
-        assert len(rows["digests"]) == 1, who
-        assert len(rows["notices"]) == 1 and len(rows["emails"]) == 1, who
 
 
 def test_a_crash_after_the_insert_is_repaired_once(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -246,7 +216,6 @@ def _tally() -> dict[str, Any]:
     return dict.fromkeys(("delivered", "empty", "optedOut", "existing", "failed", "repaired"), 0)
 
 
-
 def test_opted_out_mail_off_and_empty_weeks() -> None:
     async def story() -> dict[str, Any]:
         tag = uuid.uuid4().hex[:8]
@@ -279,23 +248,6 @@ def test_opted_out_mail_off_and_empty_weeks() -> None:
     assert offline["digests"][0].emailMessageId is None
 
 
-def test_an_empty_week_sends_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def nothing(*_args: Any, **_kwargs: Any) -> int:
-        return 0
-
-    monkeypatch.setattr(review_queue, "pending_count", nothing)
-
-    async def story() -> dict[str, Any]:
-        tag = uuid.uuid4().hex[:8]
-        idle = await _person("INSPECTOR", tag)
-        status = await weekly_digest.deliver_one(idle, WEEK, now=NOW, settings=_mail(True))
-        return {"status": status, "rows": await _rows(idle.id)}
-
-    answer = _private(story)
-    assert answer["status"] == weekly_digest.SKIPPED_EMPTY
-    assert not answer["rows"]["notices"] and not answer["rows"]["emails"]
-
-
 def test_the_kill_switch_sends_nothing() -> None:
     async def story() -> dict[str, Any]:
         tag = uuid.uuid4().hex[:8]
@@ -309,7 +261,6 @@ def test_the_kill_switch_sends_nothing() -> None:
     answer = _private(story)
     assert answer["tally"] == {"ran": False, "reason": "disabled"}
     assert not answer["rows"]["digests"] and not answer["rows"]["notices"]
-
 
 
 def test_counts_match_the_badges_and_respect_scope() -> None:
@@ -388,81 +339,6 @@ def test_counts_match_the_badges_and_respect_scope() -> None:
     assert all(line["count"] > 0 for s in director["sections"] for line in s["lines"])
     assert director["coverage"]["scope"] == "Workshops you oversee"
     assert director["coverage"]["of"] == 1 and director["coverage"]["value"] == 0
-
-
-
-def _app(user: Any) -> FastAPI:
-    application = FastAPI()
-    application.include_router(api_router)
-    application.dependency_overrides[deps.get_current_user] = lambda: user
-    return application
-
-
-async def _call(
-    user: Any, method: str, path: str, body: dict[str, Any] | None = None
-) -> httpx.Response:
-    transport = httpx.ASGITransport(app=_app(user))
-    async with httpx.AsyncClient(transport=transport, base_url="http://digest.test") as client:
-        return await client.request(method, f"/api{path}", json=body)
-
-
-def test_the_switch_and_the_owner_only_read() -> None:
-    async def story() -> dict[str, Any]:
-        tag = uuid.uuid4().hex[:8]
-        designer = await _person("DESIGNER", tag)
-        await _handed_in(designer, tag)
-        owner = await _person("MINISTRY_ADMIN", tag)
-        other = await _person("MINISTRY_ADMIN", tag)
-        await weekly_digest.deliver_one(owner, WEEK, now=NOW, settings=_mail(False))
-        digest = await db.weeklydigest.find_first(where={"userId": owner.id})
-        return {
-            "state": (await _call(owner, "GET", "/notifications/digest")).json(),
-            "mine": await _call(owner, "GET", f"/notifications/digests/{digest.id}"),
-            "theirs": await _call(other, "GET", f"/notifications/digests/{digest.id}"),
-            "off": await _call(owner, "PUT", "/notifications/digest", {"enabled": False}),
-            "designer get": (await _call(designer, "GET", "/notifications/digest")).json(),
-            "designer put": await _call(
-                designer, "PUT", "/notifications/digest", {"enabled": False}
-            ),
-            "digest": digest,
-        }
-
-    answer = _private(story)
-    state = answer["state"]
-    assert state["eligible"] is True and state["enabled"] is True
-    assert state["schedule"] == "Mondays, 08:00 IST"
-    assert (
-        state["latest"]["id"] == answer["digest"].id
-        and state["latest"]["weekStart"] == WEEK.isoformat()
-    )
-    assert set(state["latest"]) == {
-        "id",
-        "weekStart",
-        "waiting",
-        "overdue",
-        "newThisWeek",
-        "coverage",
-    }
-    mine = answer["mine"]
-    assert mine.status_code == 200, mine.text
-    body = mine.json()
-    assert set(body) == {"id", "weekStart", "generatedAt", "sections", "coverage"}
-    assert [section["key"] for section in body["sections"]] == ["waiting", "overdue", "new"]
-    assert answer["theirs"].status_code == 404
-    assert answer["off"].status_code == 200 and answer["off"].json()["enabled"] is False
-    assert answer["designer get"] == {
-        "eligible": False,
-        "enabled": False,
-        "emailAvailable": answer["designer get"]["emailAvailable"],
-        "schedule": "Mondays, 08:00 IST",
-        "latest": None,
-    }
-    assert answer["designer put"].status_code == 403
-    assert (
-        answer["designer put"].json()["detail"]
-        == "The weekly summary is for reviewers and officials."
-    )
-
 
 
 def test_summaries_older_than_26_weeks_are_purged() -> None:

@@ -25,6 +25,7 @@ import com.designprototype.workshop.data.DwTransferControlState
 import com.designprototype.workshop.data.DwTransferMeter
 import com.designprototype.workshop.data.DwTransferPhase
 import com.designprototype.workshop.data.DwTransferReadout
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.dwIsDiskFull
 import com.designprototype.workshop.data.dwParseContentRangeStart
 import com.designprototype.workshop.data.dwPartialFileName
@@ -326,7 +327,7 @@ internal fun dwTier2ReadStatus(context: Context, artifact: DwTier2Artifact): DwT
     val marker = dwTier2MarkerFile(context, artifact)
     if (target.exists()) {
         val expected = dwTier2MarkerText(artifact, target.length(), target.lastModified())
-        val recorded = runCatching { marker.readText() }.getOrNull()
+        val recorded = attempt { marker.readText() }.getOrNull()
         if (recorded == expected && target.length() == artifact.bytes) {
             return DwTier2ModelStatus(DwTier2ModelState.INSTALLED)
         }

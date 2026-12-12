@@ -8,7 +8,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import Enum
-from typing import Any
+from typing import Any, overload
 
 from app.core.db import db
 from app.services.concurrency import gather_reads
@@ -490,6 +490,10 @@ def consent_decision_plans(
     )
 
 
+@overload
+def _as_utc_moment(moment: datetime) -> datetime: ...
+@overload
+def _as_utc_moment(moment: None) -> None: ...
 def _as_utc_moment(moment: datetime | None) -> datetime | None:
     if moment is None or moment.tzinfo is not None:
         return moment
@@ -1228,6 +1232,7 @@ async def usage_timeline(
                 }
             )
             continue
+        people = int(row["identified_users"] or 0)
         entry = {
             "bucket": label,
             "requests": int(row["requests"] or 0),
@@ -1237,10 +1242,9 @@ async def usage_timeline(
             "errorRate": _error_rate(
                 row["requests"], row["client_errors"], row["server_errors"]
             ),
-            "identifiedUsers": int(row["identified_users"] or 0),
+            "identifiedUsers": people,
             "withheld": False,
         }
-        people = entry["identifiedUsers"]
         if 0 < people < MIN_IDENTIFIED_USERS_FOR_ROUTE:
             entry = _withhold(entry, metrics, what=f"this {unit}")
         series.append(entry)
@@ -1327,17 +1331,17 @@ async def usage_latency(
                 }
             )
             continue
+        people = int(row["identified_users"] or 0)
         entry = {
             "routeTemplate": name,
             "requests": int(row["requests"] or 0),
-            "identifiedUsers": int(row["identified_users"] or 0),
+            "identifiedUsers": people,
             "withheld": False,
             "p50Ms": _round_ms(row["p50"]),
             "p95Ms": _round_ms(row["p95"]),
             "p99Ms": _round_ms(row["p99"]),
             "maxDurationMs": int(row["max_ms"] or 0),
         }
-        people = entry["identifiedUsers"]
         if 0 < people < MIN_IDENTIFIED_USERS_FOR_ROUTE:
             entry = _withhold(entry, metrics, what="this screen in this period")
         out.append(entry)
@@ -1414,6 +1418,7 @@ async def usage_clients(
                 }
             )
             continue
+        people = int(row["identified_users"] or 0)
         entry = {
             "clientApp": name,
             "requests": int(row["requests"] or 0),
@@ -1423,11 +1428,10 @@ async def usage_clients(
             "errorRate": _error_rate(
                 row["requests"], row["client_errors"], row["server_errors"]
             ),
-            "identifiedUsers": int(row["identified_users"] or 0),
+            "identifiedUsers": people,
             "avgDurationMs": _round_ms(row["avg_ms"]),
             "withheld": False,
         }
-        people = entry["identifiedUsers"]
         if 0 < people < MIN_IDENTIFIED_USERS_FOR_ROUTE:
             entry = _withhold(entry, metrics, what="this client in this period")
         out.append(entry)

@@ -73,6 +73,7 @@ import com.designprototype.workshop.ui.designworkshop.DwAsrModelRun
 import com.designprototype.workshop.ui.designworkshop.rememberDwLanguagePacks
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import com.designprototype.workshop.data.attempt
 
 const val THEME_SYSTEM: String = "system"
 
@@ -162,10 +163,10 @@ suspend fun syncAppPreferences(
     local: AppPreferences,
     store: AppPreferencesStore? = null
 ): AppPreferences {
-    val remote = runCatching { repository.myPreferences() }.getOrNull()
+    val remote = attempt { repository.myPreferences() }.getOrNull()
     val pending = store?.pendingSince()
     if (remote == null || localPreferencesWin(pending, remote.updatedAt)) {
-        runCatching { repository.savePreferences(local.toBody()) }
+        attempt { repository.savePreferences(local.toBody()) }
             .onSuccess { store?.clearPending(pending) }
         return local
     }
@@ -177,7 +178,7 @@ suspend fun syncAppPreferences(
 
 internal fun localPreferencesWin(pendingSince: Long?, remoteUpdatedAt: String?): Boolean {
     if (pendingSince == null) return false
-    val remoteAt = remoteUpdatedAt?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
+    val remoteAt = remoteUpdatedAt?.let { attempt { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
         ?: return true
     return pendingSince > remoteAt
 }
@@ -309,7 +310,7 @@ fun AppearanceScreen(
         prefsStore.markPending(changedAt)
         saveJob = scope.launch {
             saving = true
-            runCatching { repository.savePreferences(next.toBody()) }
+            attempt { repository.savePreferences(next.toBody()) }
                 .onSuccess { prefsStore.clearPending(changedAt) }
                 .onFailure {
                     if (it is kotlinx.coroutines.CancellationException) return@onFailure
@@ -426,7 +427,7 @@ fun AppearanceScreen(
                         digestError = null
                         digestSaving = true
                         scope.launch {
-                            runCatching { repository.saveWeeklyDigestPreference(next) }
+                            attempt { repository.saveWeeklyDigestPreference(next) }
                                 .onSuccess { digest = it }
                                 .onFailure {
                                     digest = before
