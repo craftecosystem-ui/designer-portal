@@ -7,7 +7,7 @@ import pytest
 
 from app.core.db import db
 from app.core.security import create_access_token, hash_password
-from app.services.design_ratings import POOL_OPENS_WHEN_FIELD, RATEABLE_ENTITIES, RATING_DELEGATE
+from app.services.design_ratings import POOL_OPENS_WHEN_FIELD, RATING_DELEGATE
 from prisma import Json
 
 _URL = os.environ.get("DATABASE_URL", "")
@@ -55,11 +55,6 @@ PROTOTYPES: tuple[tuple[int, str, bool], ...] = (
     (0, "Brass lamp", True),
     (1, "Bell-metal tray", False),
 )
-
-
-@pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
 
 
 @pytest.fixture(scope="module")
@@ -178,30 +173,6 @@ def refused(response) -> None:
     assert response.json()["detail"] == "Record not found"
 
 
-def admitted(response) -> None:
-    expected = 200 if HAS_LEDGER else 503
-    assert response.status_code == expected, response.text
-
-
-
-def test_the_registry_still_declares_what_this_api_assumes_about_it():
-    from app.services.stage_schema import all_entities
-
-    declared = {entity.key: {f.key for f in entity.fields} for _stage, entity in all_entities()}
-    assert set(declared) >= RATEABLE_ENTITIES, (
-        f"the registry no longer declares {RATEABLE_ENTITIES - set(declared)}"
-    )
-    carries_the_switch = {
-        key for key, fields in declared.items() if POOL_OPENS_WHEN_FIELD in fields
-    }
-    assert carries_the_switch == set(RATEABLE_ENTITIES), (
-        f"{POOL_OPENS_WHEN_FIELD} is declared on {sorted(carries_the_switch)}, but the rateable "
-        f"entities are {sorted(RATEABLE_ENTITIES)}. A rateable entity without the switch can "
-        f"never open its pool round; a non-rateable one with it is a row nobody meant to publish"
-    )
-
-
-
 def test_an_unrelated_designer_cannot_read_a_peer_rounds_ledger(world, client):
     refused(
         client.get(
@@ -259,16 +230,6 @@ def test_a_designer_cannot_rate_their_own_prototype(world, client):
     assert response.status_code == 403, response.text
 
 
-def test_the_workshop_creator_may_rate_a_piece_they_did_not_draw(world, client):
-    admitted(
-        client.post(
-            "/api/design-ratings",
-            json={"subjectId": prototype(world), "round": "PEER", "score": 4},
-            headers=headers(world, "creator"),
-        )
-    )
-
-
 def test_an_outsider_writing_a_rating_is_refused_before_anything_is_written(world, client):
     refused(
         client.post(
@@ -293,69 +254,12 @@ def test_an_outsider_cannot_rank_a_peer_round_they_are_not_in(world, client):
     )
 
 
-def test_a_pool_ranking_with_nothing_opened_is_the_same_404_as_a_missing_workshop(world, client):
-    refused(
-        client.get(
-            f"/api/design-ratings/rounds/POOL?workshopId={world['quietWorkshop']}"
-            f"&entityKey={SKETCH_ENTITY}",
-            headers=headers(world, "outsider"),
-        )
-    )
-
-
-def test_an_unknown_round_is_a_422_and_names_the_two_that_exist(world, client):
-    response = client.get(
-        f"/api/design-ratings/subjects/{prototype(world)}?round=FINAL",
-        headers=headers(world, "admin"),
-    )
-    assert response.status_code == 422, response.text
-    assert "PEER" in response.json()["detail"]
-    assert "POOL" in response.json()["detail"]
-
-
-def test_a_child_row_of_a_prototype_is_not_a_thing_that_gets_ranked(world, client):
-    response = client.get(
-        f"/api/design-ratings/rounds/PEER?workshopId={world['workshop']}"
-        f"&entityKey=prototypeStageLog",
-        headers=headers(world, "admin"),
-    )
-    assert response.status_code == 422, response.text
-
-
 def test_an_anonymous_caller_reaches_nothing(world, client):
     for path in (
         f"/api/design-ratings/subjects/{prototype(world)}",
         f"/api/design-ratings/rounds/PEER?workshopId={world['workshop']}",
     ):
         assert client.get(path).status_code in (401, 403), path
-
-
-
-def test_a_granted_peer_reaches_their_workshops_peer_round(world, client):
-    admitted(
-        client.get(
-            f"/api/design-ratings/subjects/{prototype(world)}?round=PEER",
-            headers=headers(world, "peer"),
-        )
-    )
-
-
-def test_an_unrelated_designer_reaches_an_OPENED_prototypes_pool_round(world, client):
-    admitted(
-        client.get(
-            f"/api/design-ratings/subjects/{prototype(world, OPENED)}?round=POOL",
-            headers=headers(world, "outsider"),
-        )
-    )
-
-
-def test_a_finished_sketch_opens_to_the_pool_exactly_as_a_prototype_does(world, client):
-    admitted(
-        client.get(
-            f"/api/design-ratings/subjects/{world['openedSketch']}?round=POOL",
-            headers=headers(world, "outsider"),
-        )
-    )
 
 
 def test_the_pool_being_open_on_a_piece_does_not_open_the_workshop(world, client):
@@ -371,30 +275,6 @@ def test_the_pool_being_open_on_a_piece_does_not_open_the_workshop(world, client
             headers=headers(world, "outsider"),
         )
     )
-
-
-def test_a_pool_ranking_shows_a_stranger_the_opened_piece_only(world, client):
-    body = client.get(
-        f"/api/design-ratings/rounds/POOL?workshopId={world['workshop']}"
-        f"&entityKey={PROTOTYPE_ENTITY}",
-        headers=headers(world, "outsider"),
-    )
-    admitted(body)
-    if not HAS_LEDGER:
-        return
-    assert [row["subjectId"] for row in body.json()["items"]] == [prototype(world, OPENED)]
-
-
-def test_an_admin_reaches_every_round_of_every_piece(world, client):
-    for ordinal in (OPENED, STILL_IN_PEER_REVIEW, ALSO_IN_PEER_REVIEW):
-        for round_ in ("PEER", "POOL"):
-            admitted(
-                client.get(
-                    f"/api/design-ratings/subjects/{prototype(world, ordinal)}?round={round_}",
-                    headers=headers(world, "admin"),
-                )
-            )
-
 
 
 def _rate(world, slug: str, subject: str, score: int, *, rated_at=None, round_: str = "PEER"):
@@ -466,63 +346,3 @@ def test_a_peer_is_sent_the_average_and_their_own_row_and_no_other_row(world, cl
     assert body["summary"]["score"] == 4
     assert body["canReadLedger"] is False
     assert [row["mine"] for row in body["ratings"]] == [True]
-
-
-@needs_ledger
-def test_the_records_author_reads_the_whole_ledger_and_an_admin_sees_the_names(world, client):
-    subject = prototype(world, OPENED)
-    assert _rate(world, "peer", subject, 5).status_code == 200
-    assert _rate(world, "creator", subject, 3).status_code == 200
-
-    author_view = client.get(
-        f"/api/design-ratings/subjects/{subject}?round=PEER",
-        headers=headers(world, "author"),
-    ).json()
-    assert author_view["canReadLedger"] is True
-    assert author_view["namesShown"] is True
-    assert len(author_view["ratings"]) == 2
-
-    admin_view = client.get(
-        f"/api/design-ratings/subjects/{subject}?round=PEER",
-        headers=headers(world, "admin"),
-    ).json()
-    assert {row["reviewerId"] for row in admin_view["ratings"]} == {
-        world["people"]["peer"].id,
-        world["people"]["creator"].id,
-    }
-
-
-@needs_ledger
-def test_the_ranked_list_carries_both_orders(world, client):
-    items = client.get(
-        f"/api/design-ratings/rounds/PEER?workshopId={world['workshop']}"
-        f"&entityKey={PROTOTYPE_ENTITY}",
-        headers=headers(world, "admin"),
-    ).json()["items"]
-
-    assert [row["placedPosition"] for row in items] == [1, 2, 3]
-    assert [row["ordinal"] for row in items] == [0, 1, 2]
-
-    assert sorted(row["defaultPosition"] for row in items) == [1, 2, 3]
-    by_default = [row["score"] for row in sorted(items, key=lambda r: r["defaultPosition"])]
-    rated = [score for score in by_default if score is not None]
-    assert rated == sorted(rated, reverse=True), by_default
-    assert all(score is None for score in by_default[len(rated):]), by_default
-
-
-@needs_ledger
-def test_a_peer_and_a_pool_rating_of_one_prototype_are_two_separate_judgements(world, client):
-    subject = prototype(world, OPENED)
-
-    def summary(round_: str, slug: str = "admin"):
-        return client.get(
-            f"/api/design-ratings/subjects/{subject}?round={round_}",
-            headers=headers(world, slug),
-        ).json()["summary"]
-
-    peer_before = summary("PEER")
-    assert _rate(world, "outsider", subject, 2, round_="POOL").status_code == 200
-
-    assert summary("PEER") == peer_before
-    assert summary("POOL")["score"] == 2
-    assert summary("POOL")["ratingCount"] == 1

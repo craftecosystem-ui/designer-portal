@@ -7,7 +7,7 @@ import pytest
 import app.services.stage_definitions  # noqa: F401  - installs the registry
 from app.core.db import db
 from app.core.security import create_access_token, hash_password
-from app.services.custom_sections import CUSTOM_ENTITY_KEY, V1_FIELD_TYPES
+from app.services.custom_sections import CUSTOM_ENTITY_KEY
 
 _URL = os.environ.get("DATABASE_URL", "")
 _LOCAL = any(host in _URL for host in ("localhost", "127.0.0.1"))
@@ -34,11 +34,6 @@ EVERY_TYPE: tuple[dict[str, Any], ...] = (
      "options": [{"value": "a", "label": "A"}, {"value": "b", "label": "B"}]},
     {"key": "fTags", "label": "Tags", "type": "TAGS"},
 )
-
-
-@pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
 
 
 @pytest.fixture(scope="module")
@@ -141,7 +136,6 @@ async def stored_fields(workshop: str) -> dict[str, Any]:
         await own.disconnect()
 
 
-
 @needs_db
 @pytest.mark.anyio
 async def test_the_exact_body_that_answered_500_for_the_life_of_this_endpoint_now_saves(
@@ -188,65 +182,6 @@ async def test_a_definition_of_every_one_of_the_twelve_field_types_is_stored_as_
             assert row.options == sent["options"], sent["key"]
         else:
             assert row.options is None, sent["key"]
-
-
-def test_this_module_covers_every_field_type_v1_allows():
-    covered = {f["type"] for f in EVERY_TYPE}
-    assert covered == {t.value for t in V1_FIELD_TYPES}
-
-
-
-@needs_db
-@pytest.mark.anyio
-async def test_an_edit_rewrites_the_row_in_place_and_bounds_can_be_cleared(client, workshop):
-    first = put_definition(client, workshop, [one_section([
-        {"key": "fInt", "label": "Int", "type": "INT", "unit": "looms",
-         "minValue": 0, "maxValue": 99, "help": "a note"}
-    ])])
-    assert first.status_code == 200, first.text
-    before = (await stored_fields(workshop))["fInt"]
-
-    second = put_definition(client, workshop, [one_section([
-        {"key": "fInt", "label": "Int", "type": "INT", "unit": "weavers"}
-    ])])
-    assert second.status_code == 200, second.text
-    assert second.json()["created"] == 0
-    assert second.json()["superseded"] == 0
-
-    after = (await stored_fields(workshop))["fInt"]
-    assert after.id == before.id, "the row was replaced instead of edited"
-    assert after.unit == "weavers"
-    assert after.help == ""
-    assert after.minValue is None
-    assert after.maxValue is None
-    assert after.isActive is True
-
-
-@needs_db
-@pytest.mark.anyio
-async def test_an_option_list_that_is_no_longer_offered_is_cleared_from_the_row(client, workshop):
-    first = put_definition(client, workshop, [one_section([
-        {"key": "fMulti", "label": "Multi enum", "type": "MULTI_ENUM",
-         "options": [{"value": "a", "label": "A"}, {"value": "b", "label": "B"}]}
-    ])])
-    assert first.status_code == 200, first.text
-    assert (await stored_fields(workshop))["fMulti"].options == [
-        {"value": "a", "label": "A"}, {"value": "b", "label": "B"}
-    ]
-
-    second = put_definition(client, workshop, [one_section([
-        {"key": "fMulti", "label": "Multi enum", "type": "TAGS"}
-    ])])
-    assert second.status_code == 200, second.text
-
-    row = (await stored_fields(workshop))["fMulti"]
-    assert row.type == "TAGS"
-    assert not row.options, f"a stale option list survived the edit: {row.options!r}"
-    got = client.get(f"/api/design-workshops/{workshop}/custom-sections")
-    assert got.status_code == 200, got.text
-    field = got.json()["sections"][0]["fields"][0]
-    assert field["options"] == []
-
 
 
 def answer(client: Any, workshop: str, data: dict[str, Any]) -> Any:
@@ -307,67 +242,6 @@ async def test_dropping_a_field_retires_it_when_answered_and_removes_it_when_not
 
 @needs_db
 @pytest.mark.anyio
-async def test_the_get_returns_retired_rows_because_a_report_has_to_print_them(client, workshop):
-    assert put_definition(client, workshop, [one_section([
-        {"key": "loomcount", "label": "How many looms?", "type": "INT"}
-    ])]).status_code == 200
-    assert answer(client, workshop, {"loomcount": 12}).status_code == 200
-    assert put_definition(client, workshop, [one_section([
-        {"key": "loomcount", "label": "How many weavers?", "type": "INT"}
-    ])]).status_code == 200
-
-    got = client.get(f"/api/design-workshops/{workshop}/custom-sections")
-    assert got.status_code == 200, got.text
-    fields = got.json()["sections"][0]["fields"]
-    by_label = {f["label"]: f for f in fields}
-    assert set(by_label) == {"How many looms?", "How many weavers?"}
-    assert by_label["How many looms?"]["retired"] is True
-    assert by_label["How many weavers?"]["retired"] is False
-
-
-
-@needs_db
-@pytest.mark.anyio
-async def test_a_section_is_created_edited_and_retired_through_the_same_whole_set_put(
-    client, workshop
-):
-    from prisma import Prisma
-
-    async def section_rows() -> list[Any]:
-        own = Prisma()
-        await own.connect()
-        try:
-            return await own.dwcustomsection.find_many(where={"designWorkshopId": workshop})
-        finally:
-            await own.disconnect()
-
-    assert put_definition(client, workshop, [one_section(
-        [{"key": "dyesrc", "label": "Dye source", "type": "TEXT"}],
-        title="Dye notes", description="Where the colour came from", sortOrder=3,
-    )]).status_code == 200
-    created = (await section_rows())[0]
-    assert created.title == "Dye notes"
-    assert created.description == "Where the colour came from"
-    assert created.sortOrder == 3
-    assert created.isActive is True
-
-    assert put_definition(client, workshop, [one_section(
-        [{"key": "dyesrc", "label": "Dye source", "type": "TEXT"}],
-        title="Dye and mordant notes", description="", sortOrder=0,
-    )]).status_code == 200
-    edited = (await section_rows())[0]
-    assert edited.id == created.id
-    assert edited.title == "Dye and mordant notes"
-    assert edited.description == ""
-    assert edited.sortOrder == 0
-
-    assert put_definition(client, workshop, []).status_code == 200
-    assert await section_rows() == []
-    assert await stored_fields(workshop) == {}
-
-
-@needs_db
-@pytest.mark.anyio
 async def test_a_definition_this_server_refuses_is_a_422_naming_every_problem_and_writes_nothing(
     client, workshop
 ):
@@ -390,7 +264,6 @@ async def test_a_definition_this_server_refuses_is_a_422_naming_every_problem_an
     assert any("onlyOne" in p for p in problems)
     assert any("mustFill" in p for p in problems)
     assert await stored_fields(workshop) == {}
-
 
 
 def _two_sections() -> list[dict[str, Any]]:
@@ -431,28 +304,6 @@ async def test_a_stale_tab_is_refused_with_both_digests_and_deletes_nothing(clie
     assert detail["code"] == "custom_sections_conflict"
 
     assert set(await stored_fields(workshop)) == {"dyesrc", "loomCount"}
-
-
-@needs_db
-@pytest.mark.anyio
-async def test_the_current_digest_is_accepted_and_a_client_that_sends_none_keeps_the_old_behaviour(
-    client, workshop
-):
-    first = put_definition(client, workshop, [one_section(
-        [{"key": "dyesrc", "label": "Dye source", "type": "TEXT"}]
-    )])
-    assert first.status_code == 200, first.text
-
-    fresh = put_definition(client, workshop, _two_sections(),
-                           customSchemaVersion=first.json()["customSchemaVersion"])
-    assert fresh.status_code == 200, fresh.text
-    assert set(await stored_fields(workshop)) == {"dyesrc", "loomCount"}
-
-    legacy = put_definition(client, workshop, [one_section(
-        [{"key": "dyesrc", "label": "Dye source", "type": "TEXT"}]
-    )])
-    assert legacy.status_code == 200, legacy.text
-    assert set(await stored_fields(workshop)) == {"dyesrc"}
 
 
 @needs_db

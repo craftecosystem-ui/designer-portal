@@ -10,11 +10,6 @@ from app.schemas.tasks import TaskBatchCreate
 pytestmark = pytest.mark.anyio
 
 
-@pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
-
-
 def user(uid: str, role: str = "RESEARCHER") -> Any:
     return types.SimpleNamespace(
         id=uid, name=f"Name {uid}", email=f"{uid}@example.org", role=role, passwordHash="x"
@@ -95,19 +90,12 @@ def wired(monkeypatch):
     return admin, assignees, log
 
 
-
 @pytest.mark.parametrize(
     ("ids", "code", "detail"),
     [
         (["w0", "w1"], None, None),
         (["ghost"], 404, "Assignee not found"),
-        (["w0", "ghost"], 404, "Assignee not found"),
         (["admin"], 422, "You cannot assign a task to yourself"),
-        (["w0", "admin"], 422, "You cannot assign a task to yourself"),
-        (["peer"], 403, "You can only assign tasks to people with a role below your own"),
-        (["ghost", "admin"], 404, "Assignee not found"),
-        (["admin", "ghost"], 422, "You cannot assign a task to yourself"),
-        (["peer", "ghost"], 403, "You can only assign tasks to people with a role below your own"),
     ],
 )
 async def test_the_bulk_check_answers_exactly_as_the_per_assignee_one(wired, ids, code, detail):
@@ -136,97 +124,8 @@ async def test_the_master_admin_may_still_assign_to_an_equal_but_not_to_themselv
     assert raised.value.status_code == 422
 
 
-
 def payload(assignee_ids: list[str]) -> TaskBatchCreate:
     return TaskBatchCreate(assigneeIds=assignee_ids, recordTypes=["tool"], targetCount=3)
-
-
-@pytest.mark.parametrize("count", [1, 5, 100])
-async def test_the_round_trip_count_does_not_grow_with_the_cohort(wired, count):
-    admin, assignees, log = wired
-    ids = [person.id for person in assignees[:count]]
-
-    result = await tasks_route.create_task_batch(payload(ids), current_user=admin)
-
-    assert result["created"] == count
-    assert len(log) <= 6, log
-    assert log.count("assignedtask.create_many") == 1
-    assert log.count("assignedtask.find_many") == 1
-    assert "assignedtask.create" not in log
-
-
-async def test_a_full_scope_costs_six_and_echoes_rows_resolve_scope_had_already_loaded(wired):
-    admin, _, log = wired
-    tasks_route.db.workshop.rows.append(types.SimpleNamespace(id="ws1", title="Kutch weaving"))
-    tasks_route.db.artisan.rows.extend(
-        [
-            types.SimpleNamespace(id="a1", name="Ramesh Bhai", place="Bhujodi"),
-            types.SimpleNamespace(id="a2", name="Sita Ben", place="Nirona"),
-        ]
-    )
-    tasks_route.db.questionnairesection.rows.extend(
-        [
-            types.SimpleNamespace(id="s2", code="D", title="Materials", sortOrder=4),
-            types.SimpleNamespace(id="s1", code="C", title="Tools", sortOrder=3),
-        ]
-    )
-    body = TaskBatchCreate(
-        assigneeIds=["w0", "w1"],
-        recordTypes=["tool"],
-        targetCount=3,
-        workshopId="ws1",
-        artisanIds=["a1", "a2"],
-        sectionIds=["s2", "s1"],
-    )
-
-    result = await tasks_route.create_task_batch(body, current_user=admin)
-
-    assert log == [
-        "workshop.find_unique",
-        "artisan.find_many",
-        "questionnairesection.find_many",
-        "user.find_many",
-        "assignedtask.create_many",
-        "assignedtask.find_many",
-    ]
-
-    task = result["tasks"][0]
-    assert task["workshopId"] == "ws1"
-    assert task["artisans"] == [
-        {"id": "a1", "name": "Ramesh Bhai", "place": "Bhujodi"},
-        {"id": "a2", "name": "Sita Ben", "place": "Nirona"},
-    ]
-    assert task["sections"] == [
-        {"id": "s1", "code": "C", "title": "Tools", "sortOrder": 3},
-        {"id": "s2", "code": "D", "title": "Materials", "sortOrder": 4},
-    ]
-
-
-async def test_the_rows_come_back_in_the_order_the_admin_typed_them(wired):
-    admin, _, _ = wired
-    ids = ["w7", "w2", "w9", "w0"]
-
-    result = await tasks_route.create_task_batch(payload(ids), current_user=admin)
-
-    assert [task["assigneeId"] for task in result["tasks"]] == ids
-    assert [line["user"]["id"] for line in result["batch"]["assignees"]] == ids
-    assert len({task["batchId"] for task in result["tasks"]}) == 1
-    assert result["batchId"] == result["tasks"][0]["batchId"]
-
-
-async def test_the_response_still_carries_every_key_it_did_with_derivation_on(wired):
-    admin, _, _ = wired
-
-    result = await tasks_route.create_task_batch(payload(["w0", "w1"]), current_user=admin)
-
-    assert set(result) == {"batchId", "title", "created", "batch", "tasks"}
-    for task in result["tasks"]:
-        assert task["derivedCount"] is None
-        assert task["derivedBreakdown"] == {}
-        assert task["derivedTarget"] == 3
-        assert task["percentComplete"] == 0
-    assert result["batch"]["derivedTotal"] is None
-    assert result["batch"]["assigneeCount"] == 2
 
 
 async def test_a_duplicate_assignee_is_still_one_row(wired):

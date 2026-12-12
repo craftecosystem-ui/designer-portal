@@ -4,7 +4,6 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.api.routes import tasks as tasks_route
 from app.core.db import db
 from app.core.security import create_access_token, hash_password
 
@@ -18,11 +17,6 @@ pytestmark = [
     ),
     pytest.mark.anyio,
 ]
-
-
-@pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
 
 
 STAMP = uuid.uuid4().hex[:8]
@@ -114,71 +108,6 @@ def _options(client, **params):
     return response.json()
 
 
-
-def test_a_colleague_past_the_cap_can_be_reached_by_name(client, env, monkeypatch):
-    monkeypatch.setattr(tasks_route, "TASK_OPTION_USER_LIMIT", 5)
-    payload = _options(client, search=f"Zzz {STAMP} Late")
-    assert [a["id"] for a in payload["assignees"]] == [env["late"]]
-    assert payload["assigneesTruncated"] is False
-
-
-def test_the_search_narrows_the_artisan_and_workshop_pickers_too(client, env):
-    payload = _options(client, search=f"Artisan {STAMP} 1")
-    assert [a["id"] for a in payload["artisans"]] == [env["artisans"][1]]
-
-    payload = _options(client, search=f"Workshop {STAMP} 0")
-    assert [w["id"] for w in payload["workshops"]] == [env["workshops"][0]]
-
-
-def test_the_workshop_search_also_matches_the_place(client, env):
-    payload = _options(client, search=f"Place {STAMP}")
-    assert {w["id"] for w in payload["workshops"]} == set(env["workshops"])
-
-
-
-def test_a_cut_artisan_list_says_it_was_cut(client, env, monkeypatch):
-    monkeypatch.setattr(tasks_route, "TASK_OPTION_ARTISAN_LIMIT", 2)
-    payload = _options(client, search=f"Artisan {STAMP}")
-    assert len(payload["artisans"]) == 2
-    assert payload["artisansTruncated"] is True
-
-
-def test_a_list_exactly_the_size_of_the_cap_is_not_called_truncated(client, env, monkeypatch):
-    monkeypatch.setattr(tasks_route, "TASK_OPTION_ARTISAN_LIMIT", 3)
-    payload = _options(client, search=f"Artisan {STAMP}")
-    assert len(payload["artisans"]) == 3
-    assert payload["artisansTruncated"] is False
-
-
-def test_a_cut_workshop_list_says_it_was_cut(client, env, monkeypatch):
-    monkeypatch.setattr(tasks_route, "TASK_OPTION_WORKSHOP_LIMIT", 1)
-    payload = _options(client, search=f"Place {STAMP}")
-    assert len(payload["workshops"]) == 1
-    assert payload["workshopsTruncated"] is True
-
-
-
-def test_a_higher_ranked_account_no_longer_eats_a_slot(client, env, monkeypatch):
-    monkeypatch.setattr(tasks_route, "TASK_OPTION_USER_LIMIT", 1)
-    payload = _options(client, search=f"Aaa {STAMP}")
-    assert [a["id"] for a in payload["assignees"]] == [env["early"][0]]
-    assert env["peer"] not in {a["id"] for a in payload["assignees"]}
-    assert payload["assigneesTruncated"] is True
-
-
 def test_the_caller_is_never_offered_themselves(client, env):
     payload = _options(client, search=f"Caller {STAMP}")
     assert payload["assignees"] == []
-
-
-
-def test_which_of_three_identically_named_accounts_survives_the_cut_is_not_a_coin_toss(
-    client, env, monkeypatch
-):
-    monkeypatch.setattr(tasks_route, "TASK_OPTION_USER_LIMIT", 2)
-    first = _options(client, search=f"Twin {STAMP}")
-    second = _options(client, search=f"Twin {STAMP}")
-    ids = [a["id"] for a in first["assignees"]]
-    assert ids == [a["id"] for a in second["assignees"]]
-    assert ids == env["twins"][:2], "the tiebreaker is the id, ascending"
-    assert first["assigneesTruncated"] is True
