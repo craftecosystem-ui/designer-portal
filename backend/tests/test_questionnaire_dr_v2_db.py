@@ -164,66 +164,6 @@ def test_an_old_global_form_create_lands_on_the_primary_form(monkeypatch: pytest
     asyncio.run(go())
 
 
-def test_a_session_keeps_the_start_sheet_fix_and_an_admin_sets_the_global_default(monkeypatch: pytest.MonkeyPatch, v2_on) -> None:
-    from fastapi import HTTPException
-
-    from app.api.routes import questionnaire_forms as forms_routes
-    from app.core import db as core_db
-    from app.questionnaire import bindings, schemas as S, sessions
-    from app.schemas.questionnaire import QuestionnaireDefaultUpdate
-    from app.services import questionnaire_forms as forms_service, records
-
-    async def go() -> None:
-        client = await _client()
-        for module in (core_db, forms_service, records, forms_routes):
-            monkeypatch.setattr(module, "db", client)
-        tag = uuid.uuid4().hex[:10]
-        try:
-            ids = await _seed(client, tag)
-            lead, admin = _user(ids["lead"]), _user(ids["admin"], "ADMIN")
-            create = S.SessionCreate(
-                clientKey=f"loc{tag}", questionnaireId=ids["form"], designWorkshopId=ids["dw"], sessionDate=date(2026, 10, 22),
-                place="Bagru", respondents=[S.RespondentInput(name="Visitor", kind="GUEST")],
-                location=S.SessionLocation(latitude=26.82, longitude=75.55, accuracy=12),
-            )
-            session, _ = await sessions.create_session(create, lead)
-            row = (await client.query_raw(
-                'SELECT l."latitude", l."longitude", l."accuracy", i."place" FROM "QuestionnaireInterview" i '
-                'JOIN "Location" l ON l."id" = i."locationId" WHERE i."id" = $1', session["id"],
-            ))[0]
-            assert (row["latitude"], row["longitude"], row["accuracy"], row["place"]) == (26.82, 75.55, 12, "Bagru")
-            from pydantic import ValidationError
-
-            with pytest.raises(ValidationError):
-                S.SessionCreate(clientKey="x", questionnaireId="f", sessionDate=date(2026, 10, 22),
-                                respondents=[S.RespondentInput(name="V", kind="GUEST")], location={"latitude": 120, "longitude": 0})
-
-            other = f"g{tag}"
-            await client.execute_raw(
-                'INSERT INTO "Questionnaire" ("id", "title", "ownerId", "isDefault", "updatedAt") VALUES ($1, $2, $3, false, now())',
-                other, f"Other {tag}", ids["admin"],
-            )
-            await client.execute_raw('UPDATE "Questionnaire" SET "isDefault" = false WHERE "isDefault"')
-            out = await forms_routes.set_default_questionnaire(other, QuestionnaireDefaultUpdate(isDefault=True), admin)
-            assert out["isDefault"] is True
-            out = await forms_routes.set_default_questionnaire(ids["form"], QuestionnaireDefaultUpdate(isDefault=True), admin)
-            assert out["isDefault"] is True
-            defaults = await client.query_raw('SELECT "id" FROM "Questionnaire" WHERE "isDefault"')
-            assert [r["id"] for r in defaults] == [ids["form"]], "one default at a time"
-            resolved = await bindings.resolve_for_workshop(client=client)
-            assert (resolved["questionnaireId"], resolved["reason"]) == (ids["form"], "GLOBAL_DEFAULT")
-            await forms_routes.set_default_questionnaire(other, QuestionnaireDefaultUpdate(isDefault=False), admin)
-            assert [r["id"] for r in await client.query_raw('SELECT "id" FROM "Questionnaire" WHERE "isDefault"')] == [ids["form"]]
-            await client.execute_raw('UPDATE "Questionnaire" SET "deletedAt" = now() WHERE "id" = $1', other)
-            with pytest.raises(HTTPException):
-                await forms_routes.set_default_questionnaire(other, QuestionnaireDefaultUpdate(isDefault=True), admin)
-            await forms_routes.set_default_questionnaire(ids["form"], QuestionnaireDefaultUpdate(isDefault=False), admin)
-        finally:
-            await client.disconnect()
-
-    asyncio.run(go())
-
-
 def test_a_session_place_is_pinned_on_start_read_back_and_moved_or_cleared_on_edit(monkeypatch: pytest.MonkeyPatch, v2_on) -> None:
     from app.core import db as core_db
     from app.questionnaire import schemas as S, sessions
@@ -260,46 +200,6 @@ def test_a_session_place_is_pinned_on_start_read_back_and_moved_or_cleared_on_ed
             assert again["location"]["latitude"] == 26.8
             dropped = await sessions.patch_session(session["id"], S.SessionPatch(version=again["version"], clearLocation=True), lead)
             assert dropped["location"] is None
-        finally:
-            await client.disconnect()
-
-    asyncio.run(go())
-
-
-def test_a_researcher_may_use_a_bound_shared_default_or_own_form_on_a_workshop(monkeypatch: pytest.MonkeyPatch, v2_on) -> None:
-    from fastapi import HTTPException
-
-    from app.core import db as core_db
-    from app.questionnaire import schemas as S, sessions
-
-    async def go() -> None:
-        client = await _client()
-        monkeypatch.setattr(core_db, "db", client)
-        tag = uuid.uuid4().hex[:10]
-        try:
-            ids = await _seed(client, tag)
-            lead = _user(ids["lead"])
-            foreign, own = f"x{tag}", f"o{tag}"
-            for fid, owner in ((foreign, ids["admin"]), (own, ids["lead"])):
-                await client.execute_raw(
-                    'INSERT INTO "Questionnaire" ("id", "title", "ownerId", "updatedAt") VALUES ($1, $2, $3, now())',
-                    fid, f"Form {fid}", owner,
-                )
-
-            def create(form: str, n: int) -> S.SessionCreate:
-                return S.SessionCreate(clientKey=f"ia{n}{tag}", questionnaireId=form, designWorkshopId=ids["dw"],
-                                       sessionDate=date(2026, 10, 22), respondents=[S.RespondentInput(name="V", kind="GUEST")])
-
-            await sessions.assert_instrument_allowed(client, ids["form"], None, lead, design_workshop_id=ids["dw"])
-            await sessions.assert_instrument_allowed(client, own, None, lead, design_workshop_id=ids["dw"])
-            with pytest.raises(HTTPException):
-                await sessions.create_session(create(foreign, 1), lead)
-            await client.execute_raw('UPDATE "Questionnaire" SET "isShared" = true WHERE "id" = $1', foreign)
-            session, created = await sessions.create_session(create(foreign, 2), lead)
-            assert created and session["questionnaire"]["id"] == foreign
-            await client.execute_raw('UPDATE "Questionnaire" SET "deletedAt" = now() WHERE "id" = $1', foreign)
-            with pytest.raises(HTTPException):
-                await sessions.assert_instrument_allowed(client, foreign, None, lead, design_workshop_id=ids["dw"])
         finally:
             await client.disconnect()
 

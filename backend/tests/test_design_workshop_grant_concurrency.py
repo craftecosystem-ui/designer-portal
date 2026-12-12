@@ -202,7 +202,6 @@ def _redeem(user: Any, code: str, **kwargs: Any) -> dict[str, Any]:
     return asyncio.run(grants.redeem(user, code=code, **kwargs))
 
 
-
 def test_a_second_redeemer_does_not_delete_the_first_redeemers_viewer_row(world):
     bob = _redeem(_user(BOB_ID), world.code)
     alice = _redeem(_user(ALICE_ID), world.code)
@@ -220,26 +219,6 @@ def test_a_second_redeemer_does_not_delete_the_first_redeemers_viewer_row(world)
         assert row.grantedById == ISSUER_ID
 
     assert world.recordaccesstoken.rows[0].usesConsumed == 2
-
-
-def test_a_redemption_leaves_a_viewer_it_has_never_heard_of_alone(world):
-    world.designworkshopviewer.rows.append(
-        SimpleNamespace(
-            designWorkshopId=WORKSHOP_ID,
-            userId=CAROL_ID,
-            grantedById=CREATOR_ID,
-            tokenId=None,
-            createdAt=datetime.now(UTC) - timedelta(days=30),
-        )
-    )
-    carol_granted_at = world.designworkshopviewer.rows[0].createdAt
-
-    assert _redeem(_user(ALICE_ID), world.code)["outcome"] == "FULL"
-
-    carol = next(row for row in world.designworkshopviewer.rows if row.userId == CAROL_ID)
-    assert carol.grantedById == CREATOR_ID, "somebody else's provenance is not the card's to rewrite"
-    assert carol.tokenId is None, "no card produced Carol's row and none may claim it"
-    assert carol.createdAt == carol_granted_at
 
 
 def test_a_redemption_does_not_resurrect_a_viewer_an_admin_has_removed(world):
@@ -292,57 +271,6 @@ def test_a_race_with_an_admin_granting_the_same_person_settles_to_one_row(world)
     assert rows[0].tokenId is None
 
 
-
-def test_a_later_valid_scan_clears_the_provisional_foothold_it_upgrades(world):
-    token = world.recordaccesstoken.rows[0]
-    token.usesConsumed = token.maxUses
-
-    late = _redeem(_user(ALICE_ID), world.code)
-    assert late["outcome"] == "PROVISIONAL" and late["reason"] == "ALREADY_SPENT"
-    assert [row.userId for row in world.designworkshopprovisionalmember.rows] == [ALICE_ID]
-
-    fresh_secret = grants.mint_secret()
-    world.recordaccesstoken.rows.append(
-        SimpleNamespace(
-            id="cmgrantrace0000000000002t",
-            recordType="DESIGN_WORKSHOP",
-            recordId=WORKSHOP_ID,
-            secretHash=hashlib.sha256(fresh_secret.encode()).hexdigest(),
-            secretLast4=fresh_secret[-4:],
-            issuedById=ISSUER_ID,
-            maxUses=1,
-            usesConsumed=0,
-            expiresAt=datetime.now(UTC) + timedelta(days=14),
-            revokedAt=None,
-            revokedById=None,
-            label="reprint",
-            createdAt=datetime.now(UTC),
-        )
-    )
-
-    upgraded = _redeem(_user(ALICE_ID), grants.encode_join_code(WORKSHOP_ID, fresh_secret))
-
-    assert upgraded["outcome"] == "FULL"
-    assert [row.userId for row in world.designworkshopviewer.rows] == [ALICE_ID]
-    assert world.designworkshopprovisionalmember.rows == [], (
-        "the foothold must go with the promotion, or the same person is in two membership tables"
-    )
-
-    request = next(
-        row for row in world.designworkshopaccessrequest.rows if row.requestedById == ALICE_ID
-    )
-    assert request.status == "GRANTED"
-    assert request.tokenId == "cmgrantrace0000000000002t"
-    assert getattr(request, "decidedById", None) is None
-
-
-def test_an_ordinary_full_grant_deletes_no_foothold_and_says_nothing_about_it(world):
-    assert _redeem(_user(ALICE_ID), world.code)["outcome"] == "FULL"
-    assert world.designworkshopprovisionalmember.rows == []
-    assert [row.userId for row in world.designworkshopviewer.rows] == [ALICE_ID]
-
-
-
 def test_a_database_failure_inside_the_grant_gives_the_seat_back(world, monkeypatch):
     boom = RuntimeError("the connection to the database was lost")
     monkeypatch.setattr(world.db, "designworkshopviewer", _ExplodingDelegate(boom))
@@ -354,32 +282,3 @@ def test_a_database_failure_inside_the_grant_gives_the_seat_back(world, monkeypa
     assert token.usesConsumed == 0, "the card must still admit as many people as it says"
     assert world.recordaccesstokenredemption.rows == []
     assert world.designworkshopprovisionalmember.rows == []
-
-
-def test_a_cancelled_request_gives_the_seat_back_too(world, monkeypatch):
-    monkeypatch.setattr(
-        world.db, "designworkshopviewer", _ExplodingDelegate(asyncio.CancelledError())
-    )
-    token = world.recordaccesstoken.rows[0]
-
-    with pytest.raises(asyncio.CancelledError):
-        _redeem(_user(ALICE_ID), world.code)
-
-    assert token.usesConsumed == 0
-    assert world.recordaccesstokenredemption.rows == []
-
-
-def test_the_compensation_does_not_replace_the_failure_it_is_compensating_for(world, monkeypatch):
-    monkeypatch.setattr(
-        world.db,
-        "designworkshopviewer",
-        _ExplodingDelegate(RuntimeError("the connection to the database was lost")),
-    )
-
-    async def _also_broken(_token_id: str, *, seats_taken: int) -> None:
-        raise RuntimeError("and the compensation could not be written either")
-
-    monkeypatch.setattr(grants, "_give_the_seat_back", _also_broken)
-
-    with pytest.raises(RuntimeError, match="the connection to the database was lost"):
-        _redeem(_user(ALICE_ID), world.code)

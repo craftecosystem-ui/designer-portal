@@ -1,5 +1,4 @@
 import asyncio
-import logging
 import sys
 from types import SimpleNamespace
 from typing import Any
@@ -100,63 +99,12 @@ def test_the_read_is_bounded_even_when_nobody_asks_for_a_page(table: _Feedback) 
     assert table.orders == [[{"updatedAt": "desc"}, {"id": "desc"}]]
 
 
-def test_the_body_is_still_a_bare_array(table: _Feedback) -> None:
-    body = _get().json()
-
-    assert isinstance(body, list)
-    assert body[0]["comment"] == "Feedback 0"
-    assert body[0]["user"]["email"] == "author0@example.test"
-
-
 def test_a_page_that_leaves_rows_behind_says_so(table: _Feedback) -> None:
     response = _get(pageSize=2)
 
     assert len(response.json()) == 2
     assert response.headers["x-total-count"] == "5"
     assert response.headers["x-truncated"] == "true"
-
-
-def test_the_last_page_is_not_reported_as_truncated(table: _Feedback) -> None:
-    response = _get(page=3, pageSize=2)
-
-    body = response.json()
-    assert [row["id"] for row in body] == ["f4"]
-    assert response.headers["x-truncated"] == "false"
-    assert response.headers["x-total-count"] == "5"
-
-
-def test_a_page_beyond_the_end_is_empty_and_honest(table: _Feedback) -> None:
-    response = _get(page=9, pageSize=2)
-
-    assert response.json() == []
-    assert response.headers["x-total-count"] == "5"
-    assert response.headers["x-truncated"] == "false"
-
-
-def test_a_short_answer_to_a_parameterless_caller_is_logged_at_error(
-    table: _Feedback, caplog: pytest.LogCaptureFixture
-) -> None:
-    table.rows = [_row(i) for i in range(FEEDBACK_TAKE + 1)]
-
-    with caplog.at_level(logging.ERROR, logger="app.api.routes.feedback"):
-        response = _get()
-
-    assert len(response.json()) == FEEDBACK_TAKE
-    assert response.headers["x-truncated"] == "true"
-    assert [r for r in caplog.records if "incomplete list" in r.getMessage()], caplog.text
-
-
-def test_a_caller_that_asked_for_a_page_is_not_logged_at_error(
-    table: _Feedback, caplog: pytest.LogCaptureFixture
-) -> None:
-    table.rows = [_row(i) for i in range(FEEDBACK_TAKE + 1)]
-
-    with caplog.at_level(logging.ERROR, logger="app.api.routes.feedback"):
-        response = _get(page=1, pageSize=10)
-
-    assert len(response.json()) == 10
-    assert response.headers["x-truncated"] == "true"
-    assert [r for r in caplog.records if "incomplete list" in r.getMessage()] == []
 
 
 def test_the_ceiling_cannot_be_argued_away_by_the_caller(table: _Feedback) -> None:

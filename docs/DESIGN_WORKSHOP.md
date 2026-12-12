@@ -1140,13 +1140,11 @@ naming the wrong gap sends the next person to write a harness twice.*
   perfectly, raises nothing, and is wrong — a contents page whose every number was ten pages short,
   and a table header underlined in the download and not on the phone. Neither is visible from any
   assertion about the model.
-- **Server-versus-Kotlin: `backend/tests/test_report_parity.py`**, which reads the Kotlin SOURCE as
-  text and asserts that the values that must match the Python do. It skips rather than fails when
-  the Android tree is absent, because the backend deploys without it.
+- **Server-versus-Kotlin: none since 2026-12-12.** The backend test that read the Kotlin source as
+  text and compared its constants with the Python was removed in the test prune.
 
 **The residual gap, stated exactly, because the old sentence overstated it and an overstated gap is
-ignored:** `test_report_parity.py` is a blunt instrument on purpose. It catches somebody editing
-`45.0` to `40.0` in one of the two files; it does not run the Kotlin, so **a LOGIC divergence
+ignored:** no test compares the two renderers' constants, and none runs the Kotlin, so **a LOGIC divergence
 between `report_docx.py` and `DocxWriter.kt` — the same constants, different behaviour — is still
 invisible to every test in this repository.** Closing it would need a JVM in CI. That, and not "no
 automated test", is the largest known gap in this area; see [QA_AUDIT.md](QA_AUDIT.md).

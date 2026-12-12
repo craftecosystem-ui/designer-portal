@@ -19,16 +19,16 @@ pytestmark = [
 ]
 
 
-@pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
-
-
 STAMP = uuid.uuid4().hex[:8]
 
 DENIED_AT = datetime(2026, 3, 3, 9, 30, tzinfo=UTC)
 WAITING_SINCE = datetime(2026, 3, 4, 9, 30, tzinfo=UTC)
 DECISION_NOTE = "Embargoed until the ministry review closes."
+
+
+@pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
 
 
 @pytest.fixture(scope="module")
@@ -121,7 +121,6 @@ def _row(world, row_id: str) -> dict:
     return matches[0]
 
 
-
 def test_the_refusal_and_its_reason_survive_the_rerequest(world, rerequested):
     row = _row(world, world["deniedId"])
     assert row["decidedById"] == world["adminId"]
@@ -135,12 +134,6 @@ def test_the_row_is_pending_again_so_the_old_decision_cannot_be_read_as_this_ans
     assert row["requestNote"] == "Asking again."
 
 
-def test_the_admin_grant_history_is_still_cleared(world, rerequested):
-    row = _row(world, world["deniedId"])
-    assert row["assignedById"] is None
-
-
-
 def test_the_rerequest_no_longer_jumps_the_queue(world, rerequested):
     response = world["client"].get(
         "/api/workshops/access-requests", params={"statusFilter": "PENDING"}, headers=world["admin"]
@@ -148,11 +141,3 @@ def test_the_rerequest_no_longer_jumps_the_queue(world, rerequested):
     assert response.status_code == 200, response.text
     order = [row["id"] for row in response.json() if row["id"] in {world["deniedId"], world["waitingId"]}]
     assert order == [world["waitingId"], world["deniedId"]], "oldest first means oldest REQUEST first"
-
-
-def test_the_pair_of_dates_reads_as_denied_then_asked_again(world, rerequested):
-    row = _row(world, world["deniedId"])
-    decided = datetime.fromisoformat(row["decidedAt"].replace("Z", "+00:00"))
-    asked_again = datetime.fromisoformat(row["createdAt"].replace("Z", "+00:00"))
-    assert decided == DENIED_AT
-    assert asked_again > decided

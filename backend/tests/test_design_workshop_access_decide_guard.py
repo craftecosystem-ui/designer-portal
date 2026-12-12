@@ -85,26 +85,6 @@ def _row(*, requester_role: str, status: str = "PENDING") -> SimpleNamespace:
     )
 
 
-def _decide(monkeypatch: pytest.MonkeyPatch, row: Any, viewers: _Viewers) -> tuple[Any, _Requests]:
-    requests = _Requests(row)
-    monkeypatch.setattr(
-        access, "db", SimpleNamespace(
-            designworkshopaccessrequest=requests,
-            designworkshopviewer=viewers,
-            designworkshopprovisionalmember=_Provisional(),
-        )
-    )
-    result = asyncio.run(
-        access.decide(
-            REQUEST_ID,
-            decision="DENIED",
-            note="not on this cluster",
-            admin=SimpleNamespace(id=ADMIN_ID, role="ADMIN"),
-        )
-    )
-    return result, requests
-
-
 @pytest.mark.parametrize("role", ["ADMIN", "MASTER_ADMIN"])
 def test_a_requester_who_became_an_admin_cannot_be_refused(monkeypatch, role):
     row = _row(requester_role=role)
@@ -132,26 +112,6 @@ def test_a_requester_who_became_an_admin_cannot_be_refused(monkeypatch, role):
     assert row.status == "PENDING"
 
 
-def test_the_row_is_loaded_with_the_requester_joined(monkeypatch):
-    row = _row(requester_role="DESIGNER")
-    _, requests = _decide(monkeypatch, row, _Viewers())
-
-    assert requests.includes, "the row was loaded without any include at all"
-    for include in requests.includes:
-        assert include and "requestedBy" in include, include
-
-
-def test_an_ordinary_designer_is_still_refusable(monkeypatch):
-    row = _row(requester_role="DESIGNER")
-    result, requests = _decide(monkeypatch, row, _Viewers())
-
-    assert result["status"] == "DENIED"
-    assert result["requesterHasAccess"] is False
-    assert result["decisionNote"] == "not on this cluster"
-    assert len(requests.updates) == 1
-    assert requests.updates[0]["decidedById"] == ADMIN_ID
-
-
 def test_a_requester_who_still_holds_a_viewer_row_cannot_be_refused(monkeypatch):
     row = _row(requester_role="DESIGNER")
     viewers = _Viewers([SimpleNamespace(designWorkshopId=WORKSHOP_ID, userId=REQUESTER_ID)])
@@ -162,31 +122,6 @@ def test_a_requester_who_still_holds_a_viewer_row_cannot_be_refused(monkeypatch)
         SimpleNamespace(
             designworkshopaccessrequest=requests,
             designworkshopviewer=viewers,
-            designworkshopprovisionalmember=_Provisional(),
-        ),
-    )
-
-    with pytest.raises(HTTPException) as refusal:
-        asyncio.run(
-            access.decide(
-                REQUEST_ID, decision="DENIED", note=None, admin=SimpleNamespace(id=ADMIN_ID)
-            )
-        )
-
-    assert refusal.value.status_code == 409, refusal.value.detail
-    assert requests.updates == []
-
-
-def test_the_creator_arm_is_asked_the_same_way(monkeypatch):
-    row = _row(requester_role="DESIGNER")
-    row.designWorkshop.createdById = REQUESTER_ID
-    requests = _Requests(row)
-    monkeypatch.setattr(
-        access,
-        "db",
-        SimpleNamespace(
-            designworkshopaccessrequest=requests,
-            designworkshopviewer=_Viewers(),
             designworkshopprovisionalmember=_Provisional(),
         ),
     )

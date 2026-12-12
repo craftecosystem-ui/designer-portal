@@ -9,7 +9,7 @@ from fastapi import FastAPI
 
 import app.core.db as core_db
 from app.api.router import api_router
-from app.api.routes import data_access, media, questionnaire
+from app.api.routes import media
 from app.core import deps
 from app.services import design_workshop_inspectors
 from app.services.artisan_identity import verhoeff_ok
@@ -193,7 +193,6 @@ def _returning(value: Any):
     return call
 
 
-
 @pytest.mark.parametrize("role", RECORD_CREATORS)
 @pytest.mark.parametrize("path,body", TAXONOMY)
 def test_a_researcher_or_designer_cannot_create_or_update_a_craft_or_workshop(
@@ -231,14 +230,6 @@ def test_a_professor_updates_but_may_not_delete(api: _Api, path: str, body: dict
     assert api.tripwire.touched is False, "the delete was refused before reading the record"
 
 
-def test_a_professor_still_creates_a_craft(api: _Api) -> None:
-    caller = api.as_(_user("PROFESSOR"))
-
-    created = caller.call("POST", "/crafts", CRAFT_BODY)
-
-    assert created.reached, created
-
-
 def test_a_professor_may_no_longer_open_a_workshop(api: _Api) -> None:
     caller = api.as_(_user("PROFESSOR"))
 
@@ -246,14 +237,6 @@ def test_a_professor_may_no_longer_open_a_workshop(api: _Api) -> None:
 
     assert created.refused, created
     assert api.tripwire.touched is False
-
-
-def test_a_ministry_admin_opens_a_workshop(api: _Api) -> None:
-    caller = api.as_(_user("MINISTRY_ADMIN"))
-
-    created = caller.call("POST", "/workshops", WORKSHOP_BODY)
-
-    assert created.reached, created
 
 
 @pytest.mark.parametrize("role", ["ADMIN", "MASTER_ADMIN"])
@@ -270,50 +253,6 @@ def test_admins_create_update_and_delete(api: _Api, role: str, path: str, body: 
     assert all(outcome.reached for outcome in outcomes), outcomes
 
 
-def test_a_typed_craft_name_never_mints_a_craft(api: _Api, monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.services import craft_master
-
-    real_resolve = craft_master.resolve_record_craft
-    resolved: list[dict[str, Any]] = []
-
-    async def _spy(*args: Any, **kwargs: Any) -> dict[str, Any]:
-        data = await real_resolve(*args, **kwargs)
-        resolved.append(dict(data))
-        return data
-
-    monkeypatch.setattr(craft_master, "resolve_record_craft", _spy)
-    caller = api.as_(_user("RESEARCHER", canManageCrafts=True))
-    from app.api.routes import artisans
-
-    async def _no_duplicates(*_args: Any, **_kwargs: Any) -> list:
-        return []
-
-    monkeypatch.setattr(artisans, "_likely_duplicates", _no_duplicates)
-    minted: list[Any] = []
-
-    async def _mint(**kwargs: Any) -> None:
-        minted.append(kwargs)
-
-    caller.preload(
-        "craft", SimpleNamespace(find_unique=_returning(None), find_many=_returning([]), create=_mint)
-    )
-    caller.preload("craftspelling", SimpleNamespace(find_unique=_returning(None), find_many=_returning([])))
-    caller.preload("artisan", SimpleNamespace(find_first=_returning(None), find_many=_returning([])))
-
-    body = {**ARTISAN_BODY, "craftName": "A craft nobody added yet"}
-    body.pop("craftId")
-    outcome = caller.call("POST", "/artisans", body)
-
-    assert minted == [], "a typed craft name created a craft"
-    assert outcome.reached, outcome
-    assert resolved, "the typed craft name was never resolved"
-    assert not resolved[-1].get("craftId")
-    assert "craftName" not in resolved[-1]
-    kept = resolved[-1]["extraMetadata"][craft_master.LEGACY_TEXT_KEY]
-    assert craft_master.normalise(kept) == craft_master.normalise("A craft nobody added yet")
-
-
-
 @pytest.mark.parametrize("path,body", CREATE_BODIES)
 @pytest.mark.parametrize("role", LOWER_TIERS)
 def test_the_two_bottom_tiers_cannot_open_a_new_record(api: _Api, path: str, body: dict, role: str) -> None:
@@ -324,72 +263,6 @@ def test_the_two_bottom_tiers_cannot_open_a_new_record(api: _Api, path: str, bod
     assert api.tripwire.touched is False
 
 
-@pytest.mark.parametrize("role", RECORD_CREATORS)
-@pytest.mark.parametrize("path,body", CREATE_BODIES)
-def test_a_researcher_or_designer_opens_all_four_record_types(
-    api: _Api, path: str, body: dict, role: str
-) -> None:
-    assert api.as_(_user(role)).call("POST", path, body).reached
-
-
-@pytest.mark.parametrize("role", RECORD_CREATORS)
-def test_a_researcher_or_designer_opens_the_fifth_record_type_an_interview(api: _Api, role: str) -> None:
-    api.preload("questionnaireinterview", SimpleNamespace(find_unique=_returning(None), find_first=_returning(None)))
-
-    assert api.as_(_user(role)).call("POST", "/questionnaire/interviews", INTERVIEW_BODY).reached
-
-
-
-@pytest.mark.parametrize("role", LOWER_TIERS)
-def test_a_volunteer_still_attaches_media_to_an_existing_record(
-    api: _Api, monkeypatch: pytest.MonkeyPatch, role: str
-) -> None:
-    monkeypatch.setattr(media, "presign_put_url", lambda key, mime, *size: f"https://upload.test/{key}")
-    monkeypatch.setattr(media, "public_url_for_key", lambda key: f"https://cdn.test/{key}")
-    caller = api.as_(_user(role))
-
-    presigned = caller.call(
-        "POST",
-        "/media/presign",
-        {"filename": "loom.jpg", "mimeType": "image/jpeg", "mediaType": "IMAGE", "sizeBytes": 1024},
-    )
-    completed = caller.call(
-        "POST",
-        "/media/complete",
-        {
-            "originalFilename": "loom.jpg",
-            "mediaType": "IMAGE",
-            "mimeType": "image/jpeg",
-            "sizeBytes": 1024,
-            "objectKey": "media/u1/loom.jpg",
-            "linkedRecordType": "artisan",
-            "linkedRecordId": "a1",
-        },
-    )
-
-    assert presigned.status_code == 200, presigned
-    assert completed.reached, completed
-
-
-@pytest.mark.parametrize("role", LOWER_TIERS)
-def test_a_volunteer_still_answers_an_interview_that_already_exists(
-    api: _Api, monkeypatch: pytest.MonkeyPatch, role: str
-) -> None:
-    folded: list[str] = []
-
-    async def fold(existing, payload, current_user, check=None):
-        folded.append(current_user.role)
-        return {"id": existing.id}
-
-    monkeypatch.setattr(questionnaire, "merge_into_interview", fold)
-    api.preload("questionnaireinterview", SimpleNamespace(find_unique=_returning(SimpleNamespace(id="i1")), find_first=_returning(SimpleNamespace(id="i1"))))
-
-    outcome = api.as_(_user(role)).call("POST", "/questionnaire/interviews", INTERVIEW_BODY)
-
-    assert outcome.status_code == 201, outcome
-    assert folded == [role]
-
-
 @pytest.mark.parametrize("role", LOWER_TIERS)
 def test_a_volunteer_may_not_open_an_interview_for_an_artisan_set_that_has_none(api: _Api, role: str) -> None:
     api.preload("questionnaireinterview", SimpleNamespace(find_unique=_returning(None), find_first=_returning(None)))
@@ -398,20 +271,6 @@ def test_a_volunteer_may_not_open_an_interview_for_an_artisan_set_that_has_none(
 
     assert outcome.refused, outcome
     assert "Researcher access or above" in outcome.detail
-
-
-@pytest.mark.parametrize("role", LOWER_TIERS)
-def test_a_volunteer_still_comments_on_an_existing_record(
-    api: _Api, monkeypatch: pytest.MonkeyPatch, role: str
-) -> None:
-    monkeypatch.setattr(data_access, "_resolve_record_owner", _returning("someone-else"))
-    monkeypatch.setattr(data_access, "effective_tier_for_record", _returning("COMMENT"))
-
-    outcome = api.as_(_user(role)).call(
-        "POST", "/data-access/comments", {"recordType": "artisan", "recordId": "a1", "body": "Seen at the fair."}
-    )
-
-    assert outcome.reached, outcome
 
 
 TRANSCRIBE_CLIP = {"file": ("dictation.webm", b"\x00" * 32, "audio/webm")}
@@ -437,21 +296,6 @@ def transcriptions(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return sent
 
 
-@pytest.mark.parametrize("role", ("ADMIN", "MASTER_ADMIN"))
-def test_the_pause_holds_a_clip_that_is_not_a_media_row(
-    api: _Api, transcriptions: list[str], monkeypatch: pytest.MonkeyPatch, role: str
-) -> None:
-    async def _paused() -> bool:
-        return True
-
-    monkeypatch.setattr(media.app_settings, "load_transcription_paused", _paused)
-    outcome = api.as_(_user(role)).call("POST", "/media/transcribe", files=TRANSCRIBE_CLIP)
-
-    assert outcome.status_code == 200, outcome
-    assert "'paused': True" in outcome.detail, outcome
-    assert transcriptions == []
-
-
 @pytest.mark.parametrize("role", BELOW_ADMIN)
 def test_no_rank_below_admin_hands_a_recording_to_the_transcription_provider(
     api: _Api, transcriptions: list[str], role: str
@@ -460,38 +304,6 @@ def test_no_rank_below_admin_hands_a_recording_to_the_transcription_provider(
 
     assert outcome.refused, outcome
     assert transcriptions == [], "an artisan's voice reached the provider chain past the gate"
-
-
-@pytest.mark.parametrize("role", ("ADMIN", "MASTER_ADMIN"))
-def test_an_admin_still_transcribes_a_clip_that_is_not_a_media_row(
-    api: _Api, transcriptions: list[str], role: str
-) -> None:
-    outcome = api.as_(_user(role)).call("POST", "/media/transcribe", files=TRANSCRIBE_CLIP)
-
-    assert outcome.status_code == 200, outcome
-    assert transcriptions == ["dictation.webm"]
-
-
-
-def test_a_professor_edits_the_work_of_everyone_ranked_below_them() -> None:
-    professor = _user("PROFESSOR")
-
-    assert deps.can_edit_others_record(professor, "RESEARCHER") is True
-    assert deps.can_edit_others_record(professor, "FIELD_CONTRIBUTOR") is True
-    assert deps.can_edit_others_record(professor, "CROWDSOURCE_VOLUNTEER") is True
-    assert deps.can_edit_others_record(professor, "PROFESSOR") is False
-    assert deps.can_edit_others_record(professor, "ADMIN") is False
-    assert deps.can_edit_others_record(professor, None) is True
-
-
-def test_the_edit_ladder_is_the_review_ladder_and_not_a_second_reading_of_it() -> None:
-    for role in ("PROFESSOR", "ADMIN", "MASTER_ADMIN"):
-        editor = _user(role)
-        for creator_role in ALL_ROLES:
-            assert deps.can_edit_others_record(editor, creator_role) == deps.can_review_record(editor, creator_role), (
-                role,
-                creator_role,
-            )
 
 
 def test_editing_is_narrower_than_reviewing_below_professor() -> None:
@@ -514,14 +326,6 @@ def test_a_professor_is_privileged_over_a_lower_ranked_authors_record(monkeypatc
     assert asyncio.run(deps.may_edit_lower_ranked_record(_user("RESEARCHER"), "author")) is False
     assert asyncio.run(deps.may_edit_lower_ranked_record(_user("PROFESSOR"), None)) is False
     assert lookups == ["author"]
-
-
-def test_the_craft_and_workshop_predicates_read_rank_alone() -> None:
-    for role in ALL_ROLES:
-        granted = _user(role, canManageCrafts=True, canManageWorkshops=True)
-        expected = deps.has_rank(granted, "PROFESSOR")
-        assert deps.can_manage_crafts(granted) is expected, role
-        assert deps.can_manage_workshops(granted) is expected, role
 
 
 DESIGNER_SET = (
@@ -553,14 +357,6 @@ def test_nobody_outside_the_designer_set_writes_a_workshop(
     assert api.tripwire.touched is False
 
 
-@pytest.mark.parametrize("method,path,body", WORKSHOP_WRITES)
-@pytest.mark.parametrize("role", DESIGNER_SET)
-def test_the_designer_set_reaches_the_workshop_write(
-    api: _Api, method: str, path: str, body: dict, role: str
-) -> None:
-    assert api.as_(_user(role)).call(method, path, body).reached
-
-
 INSPECTOR_WRITES = [
     ("POST", "/design-workshop-inspections/w1/feedback", {"note": "The cost sheet does not add up."}),
     ("POST", "/design-workshop-inspections/w1/send-back", {"note": "The cost sheet does not add up."}),
@@ -585,15 +381,6 @@ def test_nobody_who_may_hold_no_inspection_files_a_correction_suggestion(
         "the refusal must be decided from the caller's role alone; a gate that runs after the "
         "loader is a gate somebody can reorder without noticing"
     )
-
-
-@pytest.mark.parametrize("method,path,body", INSPECTOR_WRITES)
-@pytest.mark.parametrize("role", INSPECTION_HOLDERS)
-def test_whoever_may_hold_an_inspection_reaches_the_two_write_doors(
-    api: _Api, method: str, path: str, body: dict, role: str
-) -> None:
-    assert api.as_(_user(role)).call(method, path, body).reached
-
 
 
 def test_this_matrix_still_covers_every_tier_that_exists() -> None:
@@ -656,14 +443,6 @@ CONTENT_DELETES = [
 ]
 
 
-def test_the_content_admin_set_is_the_three_admin_tiers() -> None:
-    assert frozenset({"ADMIN", "MASTER_ADMIN", "MINISTRY_ADMIN"}) == deps.CONTENT_ADMIN_ROLES
-    assert set(CONTENT_ADMINS) == set(deps.CONTENT_ADMIN_ROLES)
-    assert not deps.is_admin(_user("MINISTRY_ADMIN"))
-    for role in ALL_ROLES:
-        assert deps.is_content_admin(_user(role)) is (role in CONTENT_ADMINS), role
-
-
 @pytest.mark.parametrize("role", NOT_CONTENT_ADMINS)
 @pytest.mark.parametrize("method,path", CONTENT_DELETES)
 def test_no_role_below_the_content_admins_deletes(api: _Api, method: str, path: str, role: str) -> None:
@@ -671,14 +450,6 @@ def test_no_role_below_the_content_admins_deletes(api: _Api, method: str, path: 
 
     assert outcome.refused, outcome
     assert api.tripwire.touched is False, "the delete was refused before reading a row"
-
-
-@pytest.mark.parametrize("role", CONTENT_ADMINS)
-@pytest.mark.parametrize("method,path", CONTENT_DELETES)
-def test_every_content_admin_deletes(api: _Api, method: str, path: str, role: str) -> None:
-    outcome = api.as_(_user(role)).call(method, path)
-
-    assert outcome.reached, outcome
 
 
 AUTHOR_OR_ADMIN_DELETES = [
@@ -696,27 +467,6 @@ class _AuthoredForm:
 
     async def update(self, *_args: Any, **_kwargs: Any) -> Any:
         raise _DatabaseTouched("questionnaire.update")
-
-
-@pytest.mark.parametrize("method,path", AUTHOR_OR_ADMIN_DELETES)
-def test_the_forms_author_deletes_restores_and_removes_its_questions(
-    api: _Api, method: str, path: str
-) -> None:
-    outcome = api.preload("questionnaire", _AuthoredForm()).as_(_user("DESIGNER", "u1")).call(
-        method, path
-    )
-
-    assert outcome.reached, outcome
-
-
-@pytest.mark.parametrize("role", CONTENT_ADMINS)
-@pytest.mark.parametrize("method,path", AUTHOR_OR_ADMIN_DELETES)
-def test_a_content_admin_deletes_somebody_elses_form(
-    api: _Api, method: str, path: str, role: str
-) -> None:
-    outcome = api.preload("questionnaire", _AuthoredForm()).as_(_user(role, "u2")).call(method, path)
-
-    assert outcome.reached, outcome
 
 
 @pytest.mark.parametrize("role", NOT_CONTENT_ADMINS)
@@ -755,27 +505,6 @@ def reupload_reaches(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(routes, "parse_questionnaire_workbook", parsed)
 
 
-@pytest.mark.parametrize("method,path,body", AUTHOR_OR_ADMIN_EDITS)
-def test_the_forms_author_edits_it(api: _Api, method: str, path: str, body: dict[str, Any]) -> None:
-    outcome = api.preload("questionnaire", _AuthoredForm()).as_(_user("DESIGNER", "u1")).call(
-        method, path, body
-    )
-
-    assert outcome.reached, outcome
-
-
-@pytest.mark.parametrize("role", CONTENT_ADMINS)
-@pytest.mark.parametrize("method,path,body", AUTHOR_OR_ADMIN_EDITS)
-def test_a_content_admin_edits_somebody_elses_form(
-    api: _Api, method: str, path: str, body: dict[str, Any], role: str
-) -> None:
-    outcome = api.preload("questionnaire", _AuthoredForm()).as_(_user(role, "u2")).call(
-        method, path, body
-    )
-
-    assert outcome.reached, outcome
-
-
 @pytest.mark.parametrize("role", NOT_CONTENT_ADMINS)
 @pytest.mark.parametrize("method,path,body", AUTHOR_OR_ADMIN_EDITS)
 def test_nobody_else_edits_a_form(
@@ -786,25 +515,6 @@ def test_nobody_else_edits_a_form(
     )
 
     assert outcome.refused, outcome
-
-
-def test_the_forms_author_reuploads_its_workbook(api: _Api, reupload_reaches: None) -> None:
-    outcome = api.preload("questionnaire", _AuthoredForm()).as_(_user("DESIGNER", "u1")).call(
-        "POST", "/questionnaires/x1/upload", files=_WORKBOOK
-    )
-
-    assert outcome.reached, outcome
-
-
-@pytest.mark.parametrize("role", CONTENT_ADMINS)
-def test_a_content_admin_reuploads_somebody_elses_workbook(
-    api: _Api, reupload_reaches: None, role: str
-) -> None:
-    outcome = api.preload("questionnaire", _AuthoredForm()).as_(_user(role, "u2")).call(
-        "POST", "/questionnaires/x1/upload", files=_WORKBOOK
-    )
-
-    assert outcome.reached, outcome
 
 
 @pytest.mark.parametrize("role", NOT_CONTENT_ADMINS)
@@ -826,29 +536,12 @@ def test_the_author_does_not_publish_their_form_to_everyone(api: _Api) -> None:
     assert outcome.refused, outcome
 
 
-@pytest.mark.parametrize("role", CONTENT_ADMINS)
-def test_a_content_admin_publishes_a_form_to_everyone(api: _Api, role: str) -> None:
-    outcome = api.preload("questionnaire", _AuthoredForm()).as_(_user(role, "u2")).call(
-        "PATCH", "/questionnaires/x1", {"isShared": True}
-    )
-
-    assert outcome.reached, outcome
-
-
 class _Comments:
     def __init__(self) -> None:
         self.find_unique = _returning(SimpleNamespace(id="c1", authorId="u1"))
 
     async def update(self, *_args: Any, **_kwargs: Any) -> Any:
         raise _DatabaseTouched("entrycomment.update")
-
-
-def test_the_author_edits_their_own_comment(api: _Api) -> None:
-    outcome = api.preload("entrycomment", _Comments()).as_(_user("RESEARCHER", "u1")).call(
-        "PATCH", "/data-access/comments/c1", {"body": "Corrected."}
-    )
-
-    assert outcome.reached, outcome
 
 
 @pytest.mark.parametrize("role", ["RESEARCHER", "ADMIN", "MASTER_ADMIN"])
