@@ -329,6 +329,8 @@ class _Line:
 
 
 class PdfRenderer:
+    _page_started: bool
+
     def __init__(self, document: ReportDocument, load_image: ImageLoader) -> None:
         self.doc = document
         self.theme = document.theme
@@ -774,7 +776,7 @@ class PdfRenderer:
             if subtitle_lines:
                 self._draw_lines(subtitle_lines, x, self.text_w, Align.CENTER, t.accent_soft)
             self.y -= 8 * MM
-            if hero_h > 18 * MM:
+            if block.hero_image is not None and hero_h > 18 * MM:
                 self._draw_image(block.hero_image, x, self.text_w * 0.8, hero_h, Align.CENTER)
                 self.y -= 8 * MM
             if block.info_rows:

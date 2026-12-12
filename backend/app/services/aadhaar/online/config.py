@@ -92,16 +92,16 @@ def _signing_key(settings: Any, kms: Any = None) -> tuple[Any, x509.Certificate]
         return signer, certificate
     pfx = _read(settings.aadhaar_aua_signing_pfx_path or "", "AADHAAR_AUA_SIGNING_PFX_PATH")
     try:
-        key, certificate, _chain = pkcs12.load_key_and_certificates(
+        key, pfx_certificate, _chain = pkcs12.load_key_and_certificates(
             pfx, (settings.aadhaar_aua_signing_pfx_password or "").encode("utf-8")
         )
     except ValueError as exc:
         raise OnlineConfigError(
             "AADHAAR_AUA_SIGNING_PFX_PATH does not open with AADHAAR_AUA_SIGNING_PFX_PASSWORD"
         ) from exc
-    if not isinstance(key, rsa.RSAPrivateKey) or certificate is None:
+    if not isinstance(key, rsa.RSAPrivateKey) or pfx_certificate is None:
         raise OnlineConfigError("the AUA signing PFX must hold an RSA private key and its certificate")
-    return key, certificate
+    return key, pfx_certificate
 
 
 def build_online_config() -> OnlineConfig:

@@ -177,16 +177,16 @@ def _source_payload(
 async def verified_copies(
     copied_from: dict[str, str], spec: StageSpec, data: dict[str, Any], workshop_id: str, user: Any
 ) -> dict[str, dict[str, Any]]:
+    entity = _singleton(spec)
     allowed = {field.key for field in copyable_fields(spec)}
     wanted = {
         key: source
         for key, source in copied_from.items()
         if key in allowed and source != workshop_id
     }
-    if not wanted:
+    if entity is None or not wanted:
         return {}
     user_id = str(getattr(user, "id", "") or "")
-    entity = _singleton(spec)
     rows = await db.dwstageentry.find_many(
         where={
             "stageKey": spec.key,

@@ -773,7 +773,9 @@ async def sanctions_for_rows(rows: list[Any]) -> dict[str, dict[str, Any]]:
     return out
 
 
-async def live_entries_for_year(plan_year: int, workshop_kind: str, *, take: int) -> list[Any]:
+async def live_entries_for_year(
+    plan_year: int, workshop_kind: str | None, *, take: int
+) -> list[Any]:
     return list(
         await db.annualplanentry.find_many(
             where={"planYear": plan_year, "workshopKind": workshop_kind, "withdrawnAt": None},
