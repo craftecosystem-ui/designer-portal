@@ -18,7 +18,7 @@ concurrency:
 jobs:
   recover:
     if: ${{ github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     environment: backend-production
     env:
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
