@@ -200,14 +200,15 @@ Splitting these is refactoring work for its own lane.
   - `services/sanction_orders.py:1125` reads every sanction order.
   - `services/weekly_digest.py:133` reads every inspector.
 
-**M6. Open: a recording held for consent is never released.**
+**M6. Fixed on `fix/backend-findings`: a recording held for consent was never released.**
 
 - **The hold:** `services/questionnaire_transcription.enqueue` (:66) sets `transcriptStatus` to `AWAITING_CONSENT` or `REFUSED_CONSENT` when the consent gate does not allow sending.
 - **The missing release:** nothing in this portal calls `requeue_held` (:104), which re-queues those recordings. The artisan consent route `POST /api/artisans/{artisan_id}/consent` (`routes/artisans.py:698`) records the consent and stops. No worker sweeps the held statuses either.
 - **Documentation-portal by contrast:** its artisan form records consent through `questionnaire_v2.artisan_consent_post`, which calls `requeue_held` (:551). The two routes in its `recording_consent.py` (:58, :89) call it too, although no client uses them.
 - **Effect:** a recording held before consent was given stays held after it is given, until someone transcribes it by hand.
 - **Per-recording consent has no writer either:** `questionnaire_consent.verdict_details` (:89) and `dictation_consent` (:518) read recording-level consent, but nothing writes it for transcription. The one writer, `questionnaire_consent.record_recording_consent`, had no caller and was deleted in ddfb0f29. A fix that adds per-recording consent can restore it from that commit's parent.
-- **Why it is open:** calling `requeue_held` from the route is a behaviour change, so it is report-only here.
+- **Fix:** when `POST /api/artisans/{artisan_id}/consent` records a grant, it now calls `questionnaire_transcription.requeue_held` for that artisan, as documentation-portal's consent route does. `enqueue` checks the consent gate again, so a recording that some other refusal still holds stays held. `tests/test_artisan_consent_requeues_held.py` fails without the call.
+- **Still open:** a recording held because its design workshop has not consented is not released when the workshop consents. `requeue_held` selects by artisan or by recording, not by workshop.
 
 ### Low
 
@@ -441,6 +442,6 @@ Before this branch, no test opened a cross-portal duplicate pair (H1).
   - `data_browser.py` and the data explorer, owned by the performance lane
   - the trace engine
   - workflows
-- **Behaviour changes and security-document edits:** M1, M2, M6, L3 and L15.
+- **Behaviour changes and security-document edits:** M1, M2, L3 and L15. M6 was fixed afterwards on `fix/backend-findings`.
 - **Refactors too large for a quality pass:** M4 and M5.
 - **REPO_FACTS.md:** it is stale after this branch adds `docs/quality/backend.md`, `app/core/env_file.py` and two test files. The coordinator regenerates it.
