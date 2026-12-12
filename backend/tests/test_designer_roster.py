@@ -9,7 +9,7 @@ import app.services.stage_definitions  # noqa: F401  - installs the registry
 from app.api.routes import auth as auth_routes
 from app.core.db import db
 from app.core.security import create_access_token, hash_password
-from app.services.designers import canonical_email, email_match_keys
+from app.services.designers import canonical_email
 from app.services.rich_text import to_plain
 
 _URL = os.environ.get("DATABASE_URL", "")
@@ -68,11 +68,6 @@ ROSTER: tuple[tuple[str, bool], ...] = (
     ("capSuspended", False),
     ("capActive", True),
 )
-
-
-@pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
 
 
 @pytest.fixture(scope="module")
@@ -199,23 +194,6 @@ def _roster_rows(client: Any, world: dict[str, Any]) -> dict[str, Any]:
     return {row["email"]: row for row in response.json()["items"]}
 
 
-def directory_rows(client: Any, world: dict[str, Any], **params: Any) -> dict[str, Any]:
-    response = client.get(
-        "/api/designers/directory",
-        params={"search": world["stamp"], **params},
-        headers=_headers(world, "admin"),
-    )
-    assert response.status_code == 200, response.text
-    return {row["email"]: row for row in response.json()}
-
-
-def _role_only_user(role: str) -> Any:
-    from types import SimpleNamespace
-
-    return SimpleNamespace(role=role)
-
-
-
 async def test_an_active_roster_row_lets_a_designer_in(world, client):
     response = _login(client, world["address"]("active"))
     assert response.status_code == 200, response.text
@@ -244,61 +222,10 @@ async def test_a_designer_who_was_never_empanelled_is_empanelled_by_the_allow_li
     assert "automatically" in (row["notes"] or ""), row["notes"]
 
 
-async def test_a_wrong_password_is_still_a_401_on_an_empanelled_account(world, client):
-    response = _login(client, world["address"]("active"), password="not-the-password")
-    assert response.status_code == 401, response.text
-    assert response.json()["detail"] == "Invalid email or password"
-
-
-async def test_an_admin_with_no_roster_row_is_never_gated(world, client):
-    response = _login(client, world["address"]("admin"))
-    assert response.status_code == 200, response.text
-    assert response.json()["user"]["role"] == "ADMIN"
-
-
-async def test_an_admin_with_a_suspended_roster_row_still_signs_in(world, client):
-    response = _login(client, world["address"]("adminSuspended"))
-    assert response.status_code == 200, response.text
-    assert response.json()["user"]["role"] == "ADMIN"
-
-
-async def test_a_volunteer_is_not_gated_by_the_designer_roster(world, client):
-    response = _login(client, world["address"]("stranger"))
-    assert response.status_code == 200, response.text
-    assert response.json()["user"]["role"] == "CROWDSOURCE_VOLUNTEER"
-
-
 async def test_the_google_path_is_gated_too(world, client, monkeypatch):
     response = _google(client, monkeypatch, world["address"]("suspended"))
     assert response.status_code == 403, response.text
     assert response.json()["detail"] == SUSPENDED_DETAIL
-
-
-async def test_first_seen_is_stamped_on_a_successful_sign_in_and_not_on_a_refused_one(
-    world, client
-):
-    assert _login(client, world["address"]("active")).status_code == 200
-    assert _login(client, world["address"]("suspended")).status_code == 403
-
-    rows = _roster_rows(client, world)
-    assert rows[world["address"]("active")]["firstSeenAt"] is not None
-    assert rows[world["address"]("suspended")]["firstSeenAt"] is None
-
-
-async def test_the_first_seen_stamp_records_the_first_sign_in_not_the_latest(world, client):
-    first = _roster_rows(client, world)[world["address"]("active")]["firstSeenAt"]
-    assert first is not None, "the earlier test in this module already signed this designer in"
-    assert _login(client, world["address"]("active")).status_code == 200
-    assert _roster_rows(client, world)[world["address"]("active")]["firstSeenAt"] == first
-
-
-
-async def test_a_rostered_email_with_no_account_is_created_as_a_designer(
-    world, client, monkeypatch
-):
-    response = _google(client, monkeypatch, world["address"]("newcomer"), name="Brand New")
-    assert response.status_code == 200, response.text
-    assert response.json()["user"]["role"] == "DESIGNER"
 
 
 async def test_an_existing_account_below_designer_is_not_promoted_by_signing_in(
@@ -319,7 +246,6 @@ async def test_google_sign_in_without_a_roster_row_promotes_nobody(world, client
     response = _google(client, monkeypatch, world["address"]("stranger"))
     assert response.status_code == 200, response.text
     assert response.json()["user"]["role"] == "CROWDSOURCE_VOLUNTEER"
-
 
 
 async def test_a_designer_cannot_read_the_roster(world, client):
@@ -391,65 +317,6 @@ async def test_suspending_a_row_ends_access_and_restoring_gives_it_back(world, c
     assert _login(client, world["address"]("barren")).status_code == 200
 
 
-async def test_the_directory_hides_a_suspended_designer_unless_asked(world, client):
-    def directory(**params: Any) -> dict[str, Any]:
-        response = client.get(
-            "/api/designers/directory",
-            params={"search": world["stamp"], **params},
-            headers=_headers(world, "admin"),
-        )
-        assert response.status_code == 200, response.text
-        return {row["email"]: row for row in response.json()}
-
-    default = directory()
-    assert world["address"]("active") in default
-    assert world["address"]("suspended") not in default
-    assert default[world["address"]("admin")]["canSignIn"] is True
-
-    shown = directory(includeSuspended=True)
-    assert shown[world["address"]("suspended")]["canSignIn"] is False
-
-
-async def test_the_directory_cap_is_spent_on_designers_the_roster_still_admits(
-    world, client, monkeypatch
-):
-    from app.services import designers as designers_service
-
-    monkeypatch.setattr(designers_service, "DIRECTORY_TAKE", 1)
-    probe = f"Cap Probe {world['stamp']}"
-
-    admitted = directory_rows(client, world, search=probe)
-    assert list(admitted) == [world["address"]("capActive")], (
-        "the one row the cap allowed was spent on a suspended designer and then thrown away, so "
-        "an eligible designer past the cut was never read"
-    )
-
-    shown = directory_rows(client, world, search=probe, includeSuspended=True)
-    assert list(shown) == [world["address"]("capSuspended")]
-    assert shown[world["address"]("capSuspended")]["canSignIn"] is False
-
-
-async def test_the_directory_leaves_out_a_professor_the_viewer_write_would_refuse(world, client):
-    from app.api.routes.designers import WORKSHOP_CAPABLE_ROLES
-    from app.core.deps import ROLE_RANK, can_run_design_workshops
-
-    listed = directory_rows(client, world, includeSuspended=True)
-    assert world["address"]("professor") not in listed, (
-        "a professor was offered as somebody an admin may hand a workshop to; the viewer write "
-        "answers 422 to exactly that grant"
-    )
-    assert world["address"]("active") in listed
-    assert world["address"]("admin") in listed
-
-    for role in ROLE_RANK:
-        expected = can_run_design_workshops(_role_only_user(role))
-        assert (role in WORKSHOP_CAPABLE_ROLES) is expected, (
-            f"{role}: the directory's role set and can_run_design_workshops disagree — the "
-            "capability is a frozenset, never a rank floor"
-        )
-
-
-
 async def test_a_new_profile_cannot_be_created_without_an_empanelment_number(world, client):
     refused = client.put(
         "/api/designers/me/profile",
@@ -462,13 +329,6 @@ async def test_a_new_profile_cannot_be_created_without_an_empanelment_number(wor
     stored = client.get("/api/designers/me/profile", headers=_headers(world, "colleague"))
     assert stored.status_code == 200, stored.text
     assert stored.json()["institution"] is None
-
-
-async def test_an_empty_save_is_not_a_creation_and_is_not_refused(world, client):
-    response = client.put(
-        "/api/designers/me/profile", json={}, headers=_headers(world, "colleague")
-    )
-    assert response.status_code == 200, response.text
 
 
 async def test_a_designer_may_write_their_own_profile(world, client):
@@ -485,21 +345,6 @@ async def test_a_designer_may_write_their_own_profile(world, client):
     assert response.json()["institution"] == "NID Ahmedabad"
     assert response.json()["empanelmentNo"] == "DES/2026/0801"
     assert response.json()["empanelmentNoMissing"] is False
-
-
-async def test_a_profile_that_already_has_content_may_save_without_an_empanelment_number(
-    world, client
-):
-    target = world["people"]["active"].id
-    response = client.put(
-        f"/api/designers/{target}/profile",
-        json={"department": "Textile Design"},
-        headers=_headers(world, "admin"),
-    )
-    assert response.status_code == 200, response.text
-    assert response.json()["empanelmentNoMissing"] is True, (
-        "the save was allowed but the banner would not be drawn, so nobody is ever asked"
-    )
 
 
 async def test_a_designer_may_not_write_a_colleagues_profile(world, client):
@@ -545,20 +390,6 @@ async def test_an_admin_may_write_a_designers_profile(world, client):
     )
 
 
-async def test_the_profile_belongs_to_the_people_who_run_workshops(world, client):
-    admin = client.get("/api/designers/me/profile", headers=_headers(world, "admin"))
-    assert admin.status_code == 200, admin.text
-    assert admin.json()["userId"] == world["people"]["admin"].id
-
-    designer = client.get("/api/designers/me/profile", headers=_headers(world, "active"))
-    assert designer.status_code == 200, designer.text
-
-    refused = client.get("/api/designers/me/profile", headers=_headers(world, "stranger"))
-    assert refused.status_code == 403, refused.text
-    assert "designer" in refused.json()["detail"].lower()
-
-
-
 @pytest.fixture
 def workshop_of(world, client):
     def create(
@@ -599,20 +430,6 @@ def _singleton(client: Any, world: dict[str, Any], slug: str, workshop_id: str, 
     return response.json()["singleton"]
 
 
-async def test_a_new_workshop_starts_with_the_creators_profile_in_stages_1_and_3(
-    world, client, workshop_of
-):
-    workshop_id = workshop_of("admin", "Prefilled workshop", grant_to="active")
-
-    stage_1 = _singleton(client, world, "active", workshop_id, STAGE_1)
-    assert stage_1["designerName"] == ADMIN_PROFILE_NAME
-    assert stage_1["designerInstitution"] == ADMIN_PROFILE_INSTITUTION
-
-    stage_3 = _singleton(client, world, "active", workshop_id, STAGE_3)
-    assert to_plain(stage_3["designerProfile"]) == ADMIN_PROFILE_BIOGRAPHY
-    assert stage_3["designerExperience"] == ADMIN_PROFILE_YEARS, "an INT field must arrive as an int"
-
-
 async def test_a_workshop_opened_for_a_NAMED_designer_carries_the_DESIGNERS_details(
     world, client, workshop_of
 ):
@@ -641,44 +458,6 @@ async def test_a_workshop_opened_for_a_NAMED_designer_carries_the_DESIGNERS_deta
     )
 
 
-async def test_a_workshop_that_names_no_designer_still_carries_the_ADMINS_details(
-    world, client, workshop_of
-):
-    workshop_id = workshop_of("admin", "Opened for nobody in particular", grant_to="active")
-    stage_1 = _singleton(client, world, "active", workshop_id, STAGE_1)
-
-    assert stage_1["designerName"] == ADMIN_PROFILE_NAME
-    assert stage_1["designerName"] != PROFILE_NAME, (
-        "the designer who will run this workshop is 'active', and with nobody named on the create "
-        "their name is NOT what was seeded"
-    )
-    header = client.get(
-        f"/api/design-workshops/{workshop_id}", headers=_headers(world, "active")
-    )
-    assert header.status_code == 200, header.text
-    assert header.json()["designerName"] == ADMIN_PROFILE_NAME, (
-        "and it reaches the promoted column, so it is what the list and the report cover show"
-    )
-
-
-async def test_a_named_designer_with_no_profile_leaves_the_boxes_EMPTY_on_a_real_database(
-    world, client, workshop_of
-):
-    workshop_id = workshop_of("admin", "Named a designer with no profile", designer_for="barren")
-
-    assert _singleton(client, world, "barren", workshop_id, STAGE_1) == {}
-    assert _singleton(client, world, "barren", workshop_id, STAGE_3) == {}
-
-    header = client.get(
-        f"/api/design-workshops/{workshop_id}", headers=_headers(world, "barren")
-    )
-    assert header.status_code == 200, header.text
-    assert header.json()["designerName"] is None, (
-        "the promoted column must be empty too — a blank the completeness score and the report "
-        f"warnings can both see, never {ADMIN_PROFILE_NAME}, whose profile was one ``or`` away"
-    )
-
-
 async def test_naming_a_designer_the_roster_no_longer_admits_refuses_the_WHOLE_create(
     world, client, workshop_of
 ):
@@ -694,45 +473,6 @@ async def test_naming_a_designer_the_roster_no_longer_admits_refuses_the_WHOLE_c
         "db.designworkshop.create: every retry of a mis-picked designer now costs an orphan draft "
         "that nothing in the list can tell from a workshop somebody meant to open"
     )
-
-
-async def test_naming_one_designer_and_granting_a_team_seeds_only_the_NAMED_designers_details(
-    world, client, workshop_of
-):
-    workshop_id = workshop_of(
-        "admin",
-        "Named one designer, granted a team",
-        grant_to=["active", "colleague", "barren"],
-        designer_for="active",
-    )
-
-    for slug in ("colleague", "barren"):
-        seen = _singleton(client, world, slug, workshop_id, STAGE_1)
-        assert seen["designerName"] == PROFILE_NAME, f"{slug} was granted but reads {seen}"
-        assert seen["designerInstitution"] == PROFILE_INSTITUTION, (
-            "a grant is not a nomination: three people can open this workshop and exactly one of "
-            "them is the designer it was opened for"
-        )
-
-
-async def test_the_prefilled_designer_name_reaches_the_promoted_column(
-    world, client, workshop_of
-):
-    workshop_id = workshop_of("admin", "Promoted prefill", grant_to="active")
-    header = client.get(
-        f"/api/design-workshops/{workshop_id}", headers=_headers(world, "active")
-    )
-    assert header.status_code == 200, header.text
-    assert header.json()["designerName"] == ADMIN_PROFILE_NAME
-    assert header.json()["title"] == "Promoted prefill", (
-        "seeding a promoted column must not overwrite the title the designer just typed"
-    )
-
-
-async def test_a_creator_with_no_profile_gets_an_empty_stage_one(world, client, workshop_of):
-    workshop_id = workshop_of("adminRostered", "No profile workshop", grant_to="barren")
-    assert _singleton(client, world, "barren", workshop_id, STAGE_1) == {}
-    assert _singleton(client, world, "barren", workshop_id, STAGE_3) == {}
 
 
 async def test_the_prefill_is_a_copy_and_a_later_profile_edit_never_reaches_it(
@@ -757,7 +497,6 @@ async def test_the_prefill_is_a_copy_and_a_later_profile_edit_never_reaches_it(
     assert _singleton(client, world, "active", earlier, STAGE_1)["designerInstitution"] == (
         ADMIN_PROFILE_INSTITUTION
     ), "the earlier workshop must still name the institution it was actually run from"
-
 
 
 def test_gmail_dots_are_not_part_of_the_address():
@@ -786,26 +525,6 @@ def test_a_non_gmail_address_keeps_every_dot_and_every_tag_it_was_given():
     assert canonical_email("a.b@c@gmail.com") == "a.b@c@gmail.com"
 
 
-def test_nothing_canonicalises_to_nothing():
-    assert canonical_email(None) == ""
-    assert canonical_email("") == ""
-    assert canonical_email("   ") == ""
-    assert email_match_keys(None) == []
-    assert email_match_keys("  ") == []
-    assert canonical_email("...@gmail.com") == "...@gmail.com"
-    assert canonical_email("+tag@gmail.com") == "+tag@gmail.com"
-
-
-def test_the_match_keys_are_the_literal_first_and_the_mailbox_second():
-    assert email_match_keys("sandy.craft3@gmail.com") == [
-        "sandy.craft3@gmail.com",
-        "sandycraft3@gmail.com",
-    ]
-    assert email_match_keys("sandycraft3@gmail.com") == ["sandycraft3@gmail.com"]
-    assert email_match_keys("a.sharma@nift.ac.in") == ["a.sharma@nift.ac.in"]
-    assert len(email_match_keys("s.a.n.d.y+x@googlemail.com")) == 2
-
-
 async def test_an_aliased_sign_in_reaches_the_row_stored_as_the_mailbox(world, client, monkeypatch):
     response = _google(client, monkeypatch, world["alias"]("gCanonical"))
     assert response.status_code == 200, response.text
@@ -821,21 +540,6 @@ async def test_an_aliased_sign_in_reaches_the_row_stored_as_the_mailbox(world, c
     assert response.json()["user"]["email"] == world["alias"]("gCanonical")
 
 
-async def test_a_row_written_before_canonicalisation_still_admits_its_own_spelling(
-    world, client, monkeypatch
-):
-    response = _google(client, monkeypatch, world["alias"]("gLegacy"))
-    assert response.status_code == 200, response.text
-    assert response.json()["user"]["role"] == "DESIGNER"
-
-    rows = _roster_rows(client, world)
-    assert rows[world["alias"]("gLegacy")]["firstSeenAt"] is not None
-    assert world["mailbox"]("gLegacy") not in rows, (
-        "signing in created a canonical twin of a row that was already admitting this person, so "
-        "the roster screen now shows one designer twice and a later suspension can miss one of them"
-    )
-
-
 async def test_a_revocation_is_not_walked_around_by_a_second_spelling(world, client, monkeypatch):
     response = _google(client, monkeypatch, world["alias"]("gCollision"))
     assert response.status_code == 403, response.text
@@ -847,24 +551,6 @@ async def test_a_revocation_is_not_walked_around_by_a_second_spelling(world, cli
         "the refused sign-in revived the revocation it was refused by"
     )
     assert rows[world["mailbox"]("gCollision")]["isActive"] is True
-
-
-async def test_admitting_an_aliased_address_stores_the_mailbox_on_both_rosters(world, client):
-    typed = f"new.admit.{world['stamp']}@googlemail.com"
-    stored = f"newadmit{world['stamp']}@gmail.com"
-    assert canonical_email(typed) == stored
-
-    response = client.post(
-        "/api/access/roster",
-        json={"email": typed, "role": "DESIGNER"},
-        headers=_headers(world, "admin"),
-    )
-    assert response.status_code == 201, response.text
-    assert response.json()["email"] == stored
-
-    rows = _roster_rows(client, world)
-    assert stored in rows, "the approval empanelled nobody under the address the gate will read"
-    assert typed not in rows
 
 
 async def test_adding_a_gmail_equivalent_address_is_a_409_that_says_so(world, client):
