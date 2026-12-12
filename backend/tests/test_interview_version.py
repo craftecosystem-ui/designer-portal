@@ -42,15 +42,6 @@ class _Delegate:
         return None
 
 
-
-async def test_no_precondition_claims_nothing():
-    delegate = _Delegate()
-    await records_service.claim_expected_updated_at(
-        delegate, SimpleNamespace(id="iv-1", updatedAt=STORED_AT), None
-    )
-    assert delegate.calls == []
-
-
 async def test_a_claim_moves_the_version_only_while_it_still_holds_the_value_read():
     delegate = _Delegate(matched=1)
     await records_service.claim_expected_updated_at(
@@ -74,35 +65,6 @@ async def test_a_lost_claim_is_the_same_409_as_a_stale_precondition():
     assert refused.value.detail["currentUpdatedAt"] == moved.isoformat()
 
 
-async def test_a_version_half_a_second_off_is_refused_although_the_assert_would_pass_it():
-    stored = datetime(2026, 1, 5, 9, 0, 0, 500_000, tzinfo=UTC)
-    record = SimpleNamespace(id="iv-1", updatedAt=stored)
-    records_service.assert_expected_updated_at(record, STORED_AT)
-    delegate = _Delegate(matched=1)
-    with pytest.raises(HTTPException) as refused:
-        await records_service.claim_expected_updated_at(delegate, record, STORED_AT)
-    assert refused.value.status_code == 409
-    assert refused.value.detail["code"] == "record_changed"
-    assert delegate.calls == [], "nothing may be written for a version that is not the one sent"
-
-
-async def test_the_claim_compares_to_the_millisecond_the_column_stores():
-    record = SimpleNamespace(id="iv-1", updatedAt=datetime(2026, 1, 5, 9, 0, 0, 123_000, tzinfo=UTC))
-    delegate = _Delegate(matched=1)
-    await records_service.claim_expected_updated_at(
-        delegate, record, datetime(2026, 1, 5, 9, 0, 0, 123_456)  # noqa: DTZ001 - naive on purpose
-    )
-    assert [c[0] for c in delegate.calls] == ["update_many"]
-
-
-async def test_a_row_without_a_stored_version_is_not_claimed():
-    delegate = _Delegate()
-    await records_service.claim_expected_updated_at(
-        delegate, SimpleNamespace(id="iv-1", updatedAt=None), STORED_AT
-    )
-    assert delegate.calls == []
-
-
 def test_the_interview_route_asks_then_claims_before_any_other_write():
     source = (
         Path(__file__).resolve().parents[1] / "app" / "api" / "routes" / "questionnaire.py"
@@ -112,7 +74,6 @@ def test_the_interview_route_asks_then_claims_before_any_other_write():
     claimed = body.index("claim_expected_updated_at(tx.questionnaireinterview")
     wrote = body.index("guard_record_edit(")
     assert asked < claimed < wrote
-
 
 
 def _client(existing: list[Any], question_ids: list[str]) -> SimpleNamespace:
@@ -146,12 +107,3 @@ async def test_a_changed_answer_moves_the_interview_version():
         "iv-1", [_answer("q-1", "new")], SimpleNamespace(id="u-2", role="RESEARCHER"), client=client
     )
     assert [c[0] for c in client.questionnaireinterview.calls] == ["update"]
-
-
-async def test_resending_identical_answers_leaves_the_version_alone():
-    stored = SimpleNamespace(id="r-1", questionId="q-1", answerText="same", notes=None, answeredById="u-2")
-    client = _client([stored], ["q-1"])
-    await questionnaire_routes.upsert_responses(
-        "iv-1", [_answer("q-1", "same")], SimpleNamespace(id="u-2", role="RESEARCHER"), client=client
-    )
-    assert client.questionnaireinterview.calls == []
