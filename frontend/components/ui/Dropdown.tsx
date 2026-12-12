@@ -24,6 +24,7 @@ export function Dropdown({
   className,
   ariaLabel,
   describedBy,
+  invalid,
   searchable,
   capHint,
   advanceOnSelect = true,
@@ -40,6 +41,7 @@ export function Dropdown({
   className?: string;
   ariaLabel?: string;
   describedBy?: string;
+  invalid?: boolean;
   searchable?: boolean;
   capHint?: string;
   advanceOnSelect?: boolean;
@@ -58,6 +60,7 @@ export function Dropdown({
       className={className}
       ariaLabel={ariaLabel}
       describedBy={describedBy}
+      invalid={invalid}
       searchable={searchable}
       capHint={capHint}
       advanceOnSelect={advanceOnSelect}

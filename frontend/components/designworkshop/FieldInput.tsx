@@ -458,7 +458,6 @@ export function FieldInput({
             value={value}
             workshopKind={inputValue(row.workshopKind)}
             onChange={onChange}
-            labelId={labelId}
             describedBy={describedBy}
             invalid={invalid}
             disabled={disabled}
