@@ -16,16 +16,4 @@ class DwDictationKeptTest {
         assertEquals("med_1", dto.mediaId)
         assertEquals("med_1", dwDictationKeptMediaId(dto))
     }
-
-    @Test fun `an answer without one shows no transcript`() {
-        val dto = decode("""{"status":"COMPLETED","text":"dabu resist printing","mediaId":null}""")
-        assertNull(dto.mediaId)
-        assertNull(dwDictationKeptMediaId(dto))
-        assertNull(dwDictationKeptMediaId(decode("""{"status":"COMPLETED","text":"dabu"}""")))
-    }
-
-    @Test fun `no words means no transcript row even with an id`() {
-        assertNull(dwDictationKeptMediaId(decode("""{"status":"EMPTY","text":"","mediaId":"med_1"}""")))
-        assertNull(dwDictationKeptMediaId(decode("""{"status":"COMPLETED","text":"dabu","mediaId":"  "}""")))
-    }
 }

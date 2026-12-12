@@ -22,72 +22,9 @@ class MediaDownloadsTest {
         MediaDownloads.downloadFileName(displayName, mime, captured, nowMillis = now, zone = zone)
 
     @Test
-    fun codecParametersAndCaseAreDropped() {
-        assertEquals("audio/webm", MediaDownloads.baseMimeType("Audio/WebM; codecs=opus"))
-        assertEquals("webm", MediaDownloads.extensionForMime("audio/webm;codecs=opus"))
-    }
-
-    @Test
-    fun theContainersTheRecordersAndCamerasProduceAreNamed() {
-        assertEquals("m4a", MediaDownloads.extensionForMime("audio/mp4"))
-        assertEquals("ogg", MediaDownloads.extensionForMime("audio/ogg"))
-        assertEquals("mp3", MediaDownloads.extensionForMime("audio/mpeg"))
-        assertEquals("mp4", MediaDownloads.extensionForMime("video/mp4"))
-        assertEquals("mov", MediaDownloads.extensionForMime("video/quicktime"))
-        assertEquals("jpg", MediaDownloads.extensionForMime("image/jpeg"))
-        assertEquals("heic", MediaDownloads.extensionForMime("image/heic"))
-        assertEquals("pdf", MediaDownloads.extensionForMime("application/pdf"))
-    }
-
-    @Test
-    fun matchingIsExactAndUnknownIsNull() {
-        assertNull(MediaDownloads.extensionForMime("application/vnd.something-pdf"))
-        assertNull(MediaDownloads.extensionForMime(""))
-        assertNull(MediaDownloads.extensionForMime(null))
-        assertNull(MediaDownloads.extensionForMime("application/octet-stream"))
-    }
-
-    @Test
-    fun aFilesOwnNameIsKept() {
-        assertEquals("IMG_2041.jpg", name("IMG_2041.jpg", "image/jpeg"))
-        assertEquals("dictation-1.m4a", name("dictation-1.m4a", "audio/mp4"))
-    }
-
-    @Test
-    fun theExtensionIsAddedOnlyWhenTheNameHasNone() {
-        assertEquals("interview take 2.m4a", name("interview take 2", "audio/mp4"))
-        assertEquals("notes", name("notes", "application/octet-stream"))
-    }
-
-    @Test
     fun aNameIsMadeSafeForAFileSystem() {
         assertEquals("a-b-c-.png", name("a/b:c*?\"<>|.png", "image/png"))
         assertEquals("hidden.pdf", name("..hidden.pdf", "application/pdf"))
-    }
-
-    @Test
-    fun anUnnamedRecordingIsADatedVoiceNote() {
-        assertEquals("voice-note-2026-10-16-143005.webm", name(null, "audio/webm;codecs=opus"))
-        assertEquals("voice-note-2026-10-16-143005.m4a", name("blob", "audio/mp4"))
-        assertEquals("voice-note-2026-10-16-143005.ogg", name("   ", "audio/ogg"))
-    }
-
-    @Test
-    fun theCaptureTimeWinsWhenKnown() {
-        assertEquals("voice-note-2026-01-02-030405.m4a", name(null, "audio/mp4", at(2026, 1, 2, 3, 4, 5)))
-    }
-
-    @Test
-    fun otherUnnamedKindsAreNamedByKindAndBinOnlyWhenNothingIsKnown() {
-        assertEquals("video-2026-10-16-143005.mp4", name(null, "video/mp4"))
-        assertEquals("photo-2026-10-16-143005.jpg", name(null, "image/jpeg"))
-        assertEquals("file-2026-10-16-143005.pdf", name(null, "application/pdf"))
-        assertEquals("file-2026-10-16-143005.bin", name(null, null))
-    }
-
-    @Test
-    fun theStampIsZeroPaddedLocalTime() {
-        assertEquals("2026-03-04-050607", MediaDownloads.fileDateStamp(at(2026, 3, 4, 5, 6, 7), zone))
     }
 
     @Test

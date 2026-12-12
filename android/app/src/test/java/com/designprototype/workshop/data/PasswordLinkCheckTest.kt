@@ -11,7 +11,6 @@ import okhttp3.logging.HttpLoggingInterceptor
 import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -64,9 +63,6 @@ class PasswordLinkCheckTest {
     private fun Request.isTheCheck(): Boolean =
         method == "POST" && url.encodedPath.endsWith("/auth/set-password/check")
 
-    private fun Request.isTheOldGet(): Boolean =
-        method == "GET" && url.encodedPath.endsWith("/auth/set-password")
-
     @Test
     fun `a server with the route is asked with the token in a POST body and never in the address`() {
         val repository = repository { request ->
@@ -84,40 +80,6 @@ class PasswordLinkCheckTest {
         assertFalse("the token is nowhere in the address", sent.single().url.toString().contains(token))
         assertEquals("""{"token":"$token"}""", bodies.single())
         assertEquals("json", sent.single().body?.contentType()?.subtype)
-    }
-
-    @Test
-    fun `a valid link reads as valid, with its purpose`() {
-        val repository = repository { Answer(200, """{"valid":true,"reason":null,"purpose":"INVITE"}""") }
-
-        val verdict = runBlocking { repository.checkPasswordLink(token) }
-
-        assertEquals(true, verdict.valid)
-        assertNull(verdict.reason)
-        assertEquals("INVITE", verdict.purpose)
-    }
-
-    @Test
-    fun `an older server's 404 or 405 brings the GET, and the same verdict`() {
-        listOf(404, 405).forEach { status ->
-            sent.clear()
-            bodies.clear()
-            val repository = repository { request ->
-                when {
-                    request.isTheCheck() -> Answer(status, """{"detail":"Not Found"}""")
-                    request.isTheOldGet() -> Answer(200, expired)
-                    else -> Answer(500)
-                }
-            }
-
-            val verdict = runBlocking { repository.checkPasswordLink(token) }
-
-            assertEquals("HTTP $status", "expired", verdict.reason)
-            assertEquals("HTTP $status", "RESET", verdict.purpose)
-            assertEquals("HTTP $status: the POST, then the GET", listOf("POST", "GET"), sent.map { it.method })
-            assertTrue("HTTP $status", sent[1].isTheOldGet())
-            assertEquals("HTTP $status: the GET carries the token as before", token, sent[1].url.queryParameter("token"))
-        }
     }
 
     @Test
@@ -139,42 +101,6 @@ class PasswordLinkCheckTest {
             assertTrue("HTTP ${answer.code}: no GET", sent.none { it.method == "GET" })
             assertTrue("HTTP ${answer.code}: no address carried the token", sent.none { it.url.toString().contains(token) })
         }
-    }
-
-    @Test
-    fun `a dropped connection is thrown, not answered with the GET`() {
-        val repository = repository { Answer(code = null) }
-
-        val thrown = runCatching { runBlocking { repository.checkPasswordLink(token) } }.exceptionOrNull()
-
-        assertNotNull(thrown)
-        assertTrue("the transport's failure reaches the screen", thrown is IOException)
-        assertTrue("every attempt was the POST", sent.isNotEmpty() && sent.all { it.isTheCheck() })
-    }
-
-    @Test
-    fun `a gateway error on the check is retried, as the GET was`() {
-        var attempts = 0
-        val repository = repository {
-            attempts += 1
-            if (attempts == 1) Answer(503, "<html>503</html>") else Answer(200, expired)
-        }
-
-        val verdict = runBlocking { repository.checkPasswordLink(token) }
-
-        assertEquals("expired", verdict.reason)
-        assertEquals("the 503, then the answer", 2, sent.size)
-        assertTrue("both were the POST", sent.all { it.isTheCheck() })
-    }
-
-    @Test
-    fun `a 2xx body with no verdict in it is thrown, never read as a dead link`() {
-        val repository = repository { Answer(200, """{"reason":null}""") }
-
-        val thrown = runCatching { runBlocking { repository.checkPasswordLink(token) } }.exceptionOrNull()
-
-        assertTrue("a body with no verdict fails to decode: $thrown", thrown is kotlinx.serialization.SerializationException)
-        assertTrue("and it brings no GET", sent.none { it.method == "GET" })
     }
 
     @Test

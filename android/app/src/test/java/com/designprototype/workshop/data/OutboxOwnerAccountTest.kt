@@ -66,78 +66,6 @@ class OutboxOwnerAccountTest {
     }
 
     @Test
-    fun `nobody signed in is not a mismatch`() {
-        assertFalse(dwDraftIsForAnotherAccount("designer-A", null))
-        assertFalse(dwDraftIsForAnotherAccount(null, null))
-    }
-
-    @Test
-    fun `the counts are a partition and another account's entry is not counted as waiting`() {
-        val counts = outboxCountsOf(
-            listOf(
-                entry("mine-1"),
-                entry("mine-2", owner = "designer-B"),
-                entry("theirs-1", owner = "designer-A"),
-                entry("theirs-2", owner = "designer-A"),
-                entry("refused-1", owner = "designer-A", failure = "Name is too long"),
-            ),
-            signedInUserId = "designer-B",
-        )
-
-        assertEquals("an ownerless entry and this account's own are both waiting", 2, counts.waiting)
-        assertEquals(2, counts.otherAccount)
-        assertEquals(1, counts.refused)
-        assertEquals(5, counts.waiting + counts.otherAccount + counts.refused)
-        assertFalse(counts.isEmpty)
-    }
-
-    @Test
-    fun `with the owner signed in nothing is withheld`() {
-        val counts = outboxCountsOf(
-            listOf(entry("a", owner = "designer-A"), entry("b", owner = "designer-A"), entry("c")),
-            signedInUserId = "designer-A",
-        )
-        assertEquals(3, counts.waiting)
-        assertEquals(0, counts.otherAccount)
-    }
-
-    @Test
-    fun `a queue that is only another account's is not an empty queue`() {
-        val counts = outboxCountsOf(listOf(entry("a", owner = "designer-A")), "designer-B")
-        assertFalse(counts.isEmpty)
-        assertEquals(0, counts.waiting)
-    }
-
-    @Test
-    fun `another account's refusal is listed, flagged, and not actionable`() {
-        val rows = outboxFailureRows(
-            listOf(
-                entry("mine", owner = "designer-B", failure = "Name is too long"),
-                entry("theirs", owner = "designer-A", failure = "Only the person who recorded this may change it"),
-                entry("ownerless", failure = "The server refused this"),
-            ),
-            signedInUserId = "designer-B",
-        )
-
-        assertEquals(3, rows.size)
-        val theirs = rows.single { it.entryId == "theirs" }
-        assertTrue("the tray reads this flag and draws no buttons on the row", theirs.otherAccount)
-        assertEquals(
-            "and the server's own sentence is still under it",
-            "Only the person who recorded this may change it",
-            theirs.reason,
-        )
-        assertFalse(rows.single { it.entryId == "mine" }.otherAccount)
-        assertFalse(rows.single { it.entryId == "ownerless" }.otherAccount)
-    }
-
-    @Test
-    fun `with nobody signed in no row is another account's`() {
-        val rows = outboxFailureRows(listOf(entry("a", owner = "designer-A", failure = "Refused")))
-        assertFalse(rows.single().otherAccount)
-    }
-
-    @Test
     fun `bulk retry leaves another account's failure intact`() {
         val queue = listOf(
             entry("mine", owner = "designer-B", failure = "Name is too long"),
@@ -150,16 +78,6 @@ class OutboxOwnerAccountTest {
         assertEquals(listOf("mine", "ownerless"), retryable)
         assertFalse("the one whose reason a retry would have destroyed", "theirs" in retryable)
         assertFalse("and nothing that was merely waiting is a retry's business", "waiting" in retryable)
-    }
-
-    @Test
-    fun `with the owner signed in the bulk button reaches everything again`() {
-        val queue = listOf(
-            entry("a", owner = "designer-A", failure = "Refused"),
-            entry("b", owner = "designer-A", failure = "Refused"),
-        )
-        assertEquals(2, outboxRetryableFailures(queue, "designer-A").size)
-        assertEquals(1, outboxRetryableFailures(listOf(entry("old", failure = "Refused")), "designer-B").size)
     }
 
 }

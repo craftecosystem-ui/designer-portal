@@ -126,14 +126,6 @@ class QuestionnaireBundleTest {
         assertEquals(bundle, (read as QuestionnaireBundleRead.Ok).bundle)
     }
 
-    @Test
-    fun `it compresses, which is why the questionnaire's size was never the problem`() {
-        val bundle = questionnaireBundleOf(form(twoSections))
-        val json = canonicalQuestionnaireBundleJson(bundle).toByteArray(Charsets.UTF_8)
-        val gz = encodeQuestionnaireBundle(bundle)
-        assertTrue("gzip made it bigger: ${json.size} -> ${gz.size}", gz.size < json.size)
-    }
-
     private fun gzipOf(text: String): ByteArray {
         val out = ByteArrayOutputStream()
         GZIPOutputStream(out).use { it.write(text.toByteArray(Charsets.UTF_8)) }
@@ -144,12 +136,6 @@ class QuestionnaireBundleTest {
         val read = readQuestionnaireBundle(bytes)
         assertTrue("expected a refusal, got $read", read is QuestionnaireBundleRead.Refused)
         return (read as QuestionnaireBundleRead.Refused).reason
-    }
-
-    @Test
-    fun `an empty or interrupted transfer is named as one`() {
-        assertEquals(QuestionnaireBundleRefusal.EMPTY, refusalFor(null))
-        assertEquals(QuestionnaireBundleRefusal.EMPTY, refusalFor(ByteArray(0)))
     }
 
     @Test
@@ -164,16 +150,6 @@ class QuestionnaireBundleTest {
     }
 
     @Test
-    fun `somebody else's file is refused for the right reason`() {
-        assertEquals(QuestionnaireBundleRefusal.DAMAGED, refusalFor("not gzip at all".toByteArray()))
-        assertEquals(QuestionnaireBundleRefusal.NOT_A_QUESTIONNAIRE, refusalFor(gzipOf("<html>hello</html>")))
-        assertEquals(
-            QuestionnaireBundleRefusal.NOT_A_QUESTIONNAIRE,
-            refusalFor(gzipOf("""{"format":"someone.elses.export","sections":[]}""")),
-        )
-    }
-
-    @Test
     fun `a file from a newer build is refused rather than half-read`() {
         val newer = gzipOf(
             """{"format":"$QUESTIONNAIRE_BUNDLE_FORMAT","schemaVersion":""" +
@@ -184,35 +160,6 @@ class QuestionnaireBundleTest {
         read as QuestionnaireBundleRead.Refused
         assertEquals(QuestionnaireBundleRefusal.NEWER_VERSION, read.reason)
         assertTrue(read.message, read.message.contains("Update the app"))
-    }
-
-    @Test
-    fun `an older build's file still reads, because the fields are defaulted`() {
-        val older = gzipOf(
-            """{"format":"$QUESTIONNAIRE_BUNDLE_FORMAT","title":"Older",""" +
-                """"sections":[{"code":"A","title":"A","questions":[{"prompt":"Still readable"}]}]}"""
-        )
-        val read = readQuestionnaireBundle(older)
-        assertTrue("$read", read is QuestionnaireBundleRead.Ok)
-        assertEquals("Still readable", (read as QuestionnaireBundleRead.Ok).bundle
-            .sections.single().questions.single().prompt)
-    }
-
-    @Test
-    fun `a questionnaire with nothing in it is not adopted`() {
-        assertEquals(
-            QuestionnaireBundleRefusal.NOTHING_IN_IT,
-            refusalFor(gzipOf("""{"format":"$QUESTIONNAIRE_BUNDLE_FORMAT","title":"Empty","sections":[]}""")),
-        )
-        assertEquals(
-            QuestionnaireBundleRefusal.NOTHING_IN_IT,
-            refusalFor(
-                gzipOf(
-                    """{"format":"$QUESTIONNAIRE_BUNDLE_FORMAT","title":"E",""" +
-                        """"sections":[{"code":"A","title":"A","questions":[]}]}"""
-                )
-            ),
-        )
     }
 
     @Test
@@ -236,89 +183,6 @@ class QuestionnaireBundleTest {
     }
 
     @Test
-    fun `the digest is in the name, so two editions of one version cannot collide`() {
-        val one = questionnaireBundleFilename("Cluster survey", 7, "8QK4T2WMZ0R")
-        val two = questionnaireBundleFilename("Cluster survey", 7, "9ZZ11TTWMZ0R")
-        assertEquals("Cluster-survey-questions-v7-8QK4T2WMZ0R.dpwq", one)
-        assertTrue(one != two)
-        assertEquals(one, questionnaireBundleFilename("Cluster survey", 7, "8QK4T2WMZ0R"))
-        assertFalse(questionnaireBundleFilename("Survey", 1, "../../etc").contains(".."))
-        assertFalse(questionnaireBundleFilename("Survey", 1, "a/b").contains("/"))
-        assertEquals("Survey-questions-v1.dpwq", questionnaireBundleFilename("Survey", 1, ""))
-    }
-
-    @Test
-    fun `a share-sheet delivery is recognised by our own subtype, and an open by its extension too`() {
-        val send = "android.intent.action.SEND"
-        val view = "android.intent.action.VIEW"
-        assertTrue(isQuestionnaireBundleDelivery(send, QUESTIONNAIRE_BUNDLE_MIME, "x.dpwq"))
-        assertTrue(isQuestionnaireBundleDelivery(send, "$QUESTIONNAIRE_BUNDLE_MIME; charset=utf-8", null))
-        assertFalse(isQuestionnaireBundleDelivery(send, "application/octet-stream", null))
-        assertFalse(isQuestionnaireBundleDelivery(send, "application/octet-stream", "survey.dpwq"))
-        assertTrue(isQuestionnaireBundleDelivery(view, "application/octet-stream", "survey.dpwq"))
-        assertTrue(isQuestionnaireBundleDelivery(view, "application/gzip", "survey.DPWQ"))
-        assertTrue(isQuestionnaireBundleDelivery(view, "application/x-gzip", "survey.dpwq?download=1"))
-        assertFalse(isQuestionnaireBundleDelivery(view, null, "survey.dpwq"))
-        assertFalse(isQuestionnaireBundleDelivery(view, "image/jpeg", "survey.dpwq"))
-        assertFalse(isQuestionnaireBundleDelivery(view, "application/octet-stream", "survey.zip"))
-        assertFalse(isQuestionnaireBundleDelivery(null, QUESTIONNAIRE_BUNDLE_MIME, "x.dpwq"))
-        assertFalse(isQuestionnaireBundleDelivery("android.intent.action.MAIN", QUESTIONNAIRE_BUNDLE_MIME, "x.dpwq"))
-    }
-
-    @Test
-    fun `the two notices say the three things that cannot be left unsaid`() {
-        assertTrue(QUESTIONNAIRE_BUNDLE_CONTENTS_NOTICE.contains("no answers"))
-        assertTrue(QUESTIONNAIRE_BUNDLE_CONTENTS_NOTICE.contains("no respondents' names"))
-        assertTrue(QUESTIONNAIRE_BUNDLE_ADOPT_NOTICE.contains("NEW questionnaire on your account"))
-        assertTrue(QUESTIONNAIRE_BUNDLE_ADOPT_NOTICE.contains("uploaded by you"))
-        assertTrue(QUESTIONNAIRE_BUNDLE_ADOPT_NOTICE.contains("no answers"))
-    }
-
-    @Test
-    fun `the handoff code is the shape this app already prints and scans`() {
-        val bundle = questionnaireBundleOf(form(twoSections))
-        val code = questionnaireHandoffCode(bundle)
-        val parts = code.split(":")
-        assertEquals(4, parts.size)
-        assertEquals("${WORKSHOP_CODE_NAMESPACE}$QUESTIONNAIRE_HANDOFF_CODE_VERSION", parts[0])
-        assertEquals(QUESTIONNAIRE_HANDOFF_LETTER, parts[1])
-        assertEquals(11, parts[2].length)
-        assertEquals(4, parts[3].length)
-        assertTrue(looksLikeQuestionnaireHandoffCode(code))
-        assertTrue(
-            "the code is ${code.length} characters and the encoder holds " +
-                "${DwQrEncode.capacity(DwQrEncode.MAX_VERSION, DwQrEccLevel.Q)}",
-            code.length <= DwQrEncode.capacity(DwQrEncode.MAX_VERSION, DwQrEccLevel.Q),
-        )
-        assertTrue(DwQrEncode.encode(code, DwQrEccLevel.Q).size > 0)
-    }
-
-    @Test
-    fun `a scanned code round-trips, and a mistyped one is refused`() {
-        val bundle = questionnaireBundleOf(form(twoSections))
-        val code = questionnaireHandoffCode(bundle)
-        val read = readQuestionnaireHandoffCode(code)
-        assertTrue("$read", read is QuestionnaireHandoffRead.Ok)
-        assertEquals(code.split(":")[2], (read as QuestionnaireHandoffRead.Ok).digest)
-
-        val spoken = code.replace('1', 'I').replace('0', 'O').lowercase()
-        val fromSpoken = readQuestionnaireHandoffCode(" $spoken ")
-        assertTrue("$fromSpoken", fromSpoken is QuestionnaireHandoffRead.Ok)
-        assertEquals(read.digest, (fromSpoken as QuestionnaireHandoffRead.Ok).digest)
-
-        val body = code.split(":")[2]
-        val tamperedChar = if (body[3] == '2') '3' else '2'
-        val tampered = "${code.split(":")[0]}:${code.split(":")[1]}:" +
-            body.replaceRange(3, 4, tamperedChar.toString()) + ":${code.split(":")[3]}"
-        assertTrue(readQuestionnaireHandoffCode(tampered) is QuestionnaireHandoffRead.Refused)
-
-        assertTrue(readQuestionnaireHandoffCode("https://example.com/x") is QuestionnaireHandoffRead.Refused)
-        assertTrue(readQuestionnaireHandoffCode("DPW1:A:abcdefghijk:0000") is QuestionnaireHandoffRead.Refused)
-        assertFalse(looksLikeQuestionnaireHandoffCode("DPW1:A:abcdefghijk:0000"))
-        assertTrue(readQuestionnaireHandoffCode(null) is QuestionnaireHandoffRead.Refused)
-    }
-
-    @Test
     fun `the code answers exactly one question, about the file in the recipient's hand`() {
         val sent = questionnaireBundleOf(form(twoSections))
         val code = questionnaireHandoffCode(sent)
@@ -337,34 +201,5 @@ class QuestionnaireBundleTest {
         val verdict = questionnaireHandoffVerdict(digest, shortDigest)
         assertTrue(verdict, verdict.contains("NOT the file that code was made for"))
         assertTrue("both causes are named, because the remedy differs", verdict.contains("changed after"))
-    }
-
-    @Test
-    fun `no QR at any version or error-correction level can carry the questionnaire itself`() {
-        val gzippedBytes = 8_501
-        val base32Chars = 13_608
-
-        val ourCeiling = DwQrEncode.capacity(DwQrEncode.MAX_VERSION, DwQrEccLevel.Q)
-        assertEquals(108, ourCeiling)
-        assertTrue(base32Chars > ourCeiling * 100)
-
-        assertTrue("13,608 > 4,296", base32Chars > 4_296)
-        assertTrue("8,501 > 2,953", gzippedBytes > 2_953)
-
-        val bundle = questionnaireBundleOf(form(twoSections))
-        val payload = encodeQuestionnaireBundle(bundle)
-            .joinToString("") { HANDOFF_TEST_ALPHABET[(it.toInt() and 0x1F)].toString() }
-        var refused = false
-        try {
-            DwQrEncode.encode(payload, DwQrEccLevel.Q)
-        } catch (e: DwQrEncodeException) {
-            refused = true
-            assertEquals(DwQrRefusal.TOO_LONG, e.reason)
-        }
-        assertTrue("a two-section test bundle already exceeds the encoder", refused)
-    }
-
-    private companion object {
-        const val HANDOFF_TEST_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
     }
 }

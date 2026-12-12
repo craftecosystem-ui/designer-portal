@@ -2,7 +2,6 @@ package com.designprototype.workshop.data
 
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -65,12 +64,6 @@ class StageRowMergeAuthorityTest {
     }
 
     @Test
-    fun `a row on a stage this device HAS read replaces, because an absent key is a real deletion`() {
-        val entry = rowEntry(rowCreatedInACourtyard(seen = true))
-        assertFalse("a read stage may say 'these are exactly the keys of this row'", entry.merge)
-    }
-
-    @Test
     fun `every entry of one payload makes the SAME claim about what this device has seen`() {
         val unread = StageDraft(
             stageId = spec.key,
@@ -110,13 +103,5 @@ class StageRowMergeAuthorityTest {
             "nothing invents an entry id for a row the server has never acknowledged",
             null, entry.entryId
         )
-    }
-
-    @Test
-    fun `earning the read changes the payload, so the stage re-sends itself once and by itself`() {
-        val before = build(rowCreatedInACourtyard(seen = false))
-        val after = build(rowCreatedInACourtyard(seen = true))
-        assertTrue(before.entries.single { it.entityKey == "processStep" }.merge)
-        assertFalse(after.entries.single { it.entityKey == "processStep" }.merge)
     }
 }

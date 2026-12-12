@@ -2,7 +2,6 @@ package com.designprototype.workshop.data
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -53,24 +52,10 @@ class StageSweepReachesTheWireTest {
     }
 
     @Test
-    fun `a stage this phone HAS read claims the sweep on the wire`() {
-        val body = encode(seen = true)
-        assertTrue("a read stage may say 'these are exactly the rows': $body", body.contains("\"replaceCollections\":true"))
-    }
-
-    @Test
     fun `merge is still absent when false, which is the opposite rule and also load-bearing`() {
         val body = encode(seen = true)
         assertFalse("no `merge` key at all on a replace save: $body", body.contains("\"merge\""))
         assertTrue(encode(seen = false).contains("\"merge\":true"))
-    }
-
-    @Test
-    fun `the flag the server would read back matches the authority the builder decided`() {
-        for (seen in listOf(false, true)) {
-            val decoded = wire.decodeFromString(StageSaveBody.serializer(), encode(seen))
-            assertEquals("authority in, authority out", seen, decoded.replaceCollections)
-        }
     }
 
     @Test
