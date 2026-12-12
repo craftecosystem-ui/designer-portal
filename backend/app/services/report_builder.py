@@ -360,8 +360,11 @@ def _geocode(
 def _geo_point(value: Any) -> tuple[float, float] | None:
     if not isinstance(value, dict):
         return None
+    lat_raw, lon_raw = value.get("lat"), value.get("lon")
+    if lat_raw is None or lon_raw is None:
+        return None
     try:
-        lat, lon = float(value.get("lat")), float(value.get("lon"))  # type: ignore[arg-type]
+        lat, lon = float(lat_raw), float(lon_raw)
     except (TypeError, ValueError):
         return None
     if abs(lat) < 0.0001 and abs(lon) < 0.0001:
@@ -1139,9 +1142,10 @@ class ReportBuilder:
             else:
                 if not text:
                     continue
-                located = _geocode(text, state, self.data.district_points)
-                if located is None:
+                geocoded = _geocode(text, state, self.data.district_points)
+                if geocoded is None:
                     continue
+                located = geocoded
             found.append((located.label, located))
             facts.placed += 1
             if located.state:

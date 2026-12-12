@@ -4,6 +4,7 @@ from typing import Any
 
 import bcrypt
 import jwt
+from jwt.types import Options
 
 from app.core.config import get_settings
 
@@ -138,7 +139,7 @@ def create_access_token(
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 
-_DECODE_OPTIONS: dict[str, Any] = {
+_DECODE_OPTIONS: Options = {
     "verify_signature": True,
     "verify_exp": True,
     "verify_iat": False,

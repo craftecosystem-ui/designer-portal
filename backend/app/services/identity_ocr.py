@@ -5,7 +5,7 @@ import base64
 import json
 import logging
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any
@@ -259,7 +259,7 @@ def aadhaar_candidates(text: str) -> tuple[list[str], int]:
 
 
 def pehchan_candidates(values: Any) -> list[str]:
-    raw: list[Any] = values if isinstance(values, (list, tuple)) else [values]
+    raw: Sequence[Any] = values if isinstance(values, (list, tuple)) else [values]
     out: list[str] = []
     for item in raw:
         if not isinstance(item, (str, int)):

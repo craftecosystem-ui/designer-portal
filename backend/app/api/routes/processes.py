@@ -107,7 +107,7 @@ def _plan_steps(process_id: str, existing: list[Any], steps: list[ProcessStepInp
         order = step.sortOrder or index + 1
         notes = (step.notes or "").strip() or None
         current = by_id.get(step.id) if step.id else None
-        if current is not None:
+        if step.id and current is not None:
             keep.add(step.id)
             unchanged = (
                 current.name == step.name

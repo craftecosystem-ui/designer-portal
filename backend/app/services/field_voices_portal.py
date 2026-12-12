@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import Any
+from typing import Any, TypedDict
 
 from app.services import custom_sections, rich_text
 from app.services.field_voices.sources import Sources, plain_json
@@ -261,12 +261,27 @@ def _artisans(entity: EntitySpec, data: dict[str, Any], participants: dict[str, 
     return tuple(dict.fromkeys(found))
 
 
+class _RowPlacement(TypedDict):
+    design_workshop_id: str
+    stage_key: str
+    stage_title: str
+    stage_number: int
+    entity_key: str
+    entity_title: str
+    row_id: str
+    row_label: str | None
+    artisan_ids: tuple[str, ...]
+    product_ids: tuple[str, ...]
+    tool_ids: tuple[str, ...]
+    prototype_id: str | None
+
+
 def _row_placements(
     stream: str, row: dict[str, Any], stage: StageSpec, entity: EntitySpec, participants: dict[str, list[str]]
 ) -> list[StagePlacement]:
     data = row["data"]
     out: list[StagePlacement] = []
-    common = {
+    common: _RowPlacement = {
         "design_workshop_id": str(row["designWorkshopId"]),
         "stage_key": stage.key,
         "stage_title": stage.title,

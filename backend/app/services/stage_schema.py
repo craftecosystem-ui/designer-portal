@@ -887,13 +887,13 @@ def validate_registry() -> list[str]:
     columns_seen: dict[str, str] = {}
     for path, column in PROMOTED_COLUMNS.items():
         entity_key, _, field_key = path.partition(".")
-        entity = next((e for _s, e in all_entities() if e.key == entity_key), None)
-        if entity is None:
+        named = next((e for _s, e in all_entities() if e.key == entity_key), None)
+        if named is None:
             problems.append(
                 f"promoted path {path!r} names entity {entity_key!r}, which does not exist"
             )
             continue
-        if entity.field(field_key) is None:
+        if named.field(field_key) is None:
             problems.append(f"promoted path {path!r} names no field of {entity_key!r}")
         if column in columns_seen:
             problems.append(
@@ -905,13 +905,13 @@ def validate_registry() -> list[str]:
     entities_by_model = {e.name: e for _s, e in all_entities()}
     for path, mapping in REFERENCE_HYDRATION.items():
         entity_key, _, ref_field_key = path.partition(".")
-        entity = next((e for _s, e in all_entities() if e.key == entity_key), None)
-        if entity is None:
+        named = next((e for _s, e in all_entities() if e.key == entity_key), None)
+        if named is None:
             problems.append(
                 f"hydration path {path!r} names entity {entity_key!r}, which does not exist"
             )
             continue
-        ref_field = entity.field(ref_field_key)
+        ref_field = named.field(ref_field_key)
         if ref_field is None:
             problems.append(f"hydration path {path!r} names no field of {entity_key!r}")
         elif ref_field.type is not FieldType.REF:
@@ -921,7 +921,7 @@ def validate_registry() -> list[str]:
             )
         source_entity = entities_by_model.get(ref_field.ref_model) if ref_field else None
         for source_key, target_key in mapping.items():
-            if entity.field(target_key) is None:
+            if named.field(target_key) is None:
                 problems.append(
                     f"hydration {path}[{source_key!r}] writes {target_key!r}, which is not a "
                     f"field of {entity_key!r}"
@@ -979,15 +979,15 @@ def _behaviour_problems() -> list[str]:
     entities_by_model = {e.name: e for _s, e in all_entities()}
     for path, mapping in REFERENCE_SUGGESTIONS.items():
         entity_key, _, field_key = path.partition(".")
-        entity = entities_by_key.get(entity_key)
-        ref = entity.field(field_key) if entity else None
+        named = entities_by_key.get(entity_key)
+        ref = named.field(field_key) if named else None
         source = entities_by_model.get(ref.ref_model) if ref is not None else None
-        if entity is None or ref is None or ref.type is not FieldType.REF or source is None:
+        if named is None or ref is None or ref.type is not FieldType.REF or source is None:
             problems.append(f"suggestion path {path!r} names no in-workshop REF field")
             continue
         for part in ("fill", "hint"):
             for source_key, target_key in mapping.get(part, {}).items():
-                if source.field(source_key) is None or entity.field(target_key) is None:
+                if source.field(source_key) is None or named.field(target_key) is None:
                     problems.append(f"suggestion {path}[{source_key!r}] names an unknown field")
     return problems
 
@@ -1085,10 +1085,10 @@ def coerce_value(spec: FieldSpec, raw: Any) -> tuple[Any, str | None]:
             return _range_checked(spec, value)
 
         if t in (FieldType.DECIMAL, FieldType.MONEY, FieldType.PERCENT):
-            value = float(str(raw).strip().replace(",", "").replace("₹", ""))
-            if not math.isfinite(value):
+            number = float(str(raw).strip().replace(",", "").replace("₹", ""))
+            if not math.isfinite(number):
                 return None, f"{spec.label} is not a valid number"
-            checked, error = _range_checked(spec, value)
+            checked, error = _range_checked(spec, number)
             if error:
                 return None, error
             if t is FieldType.MONEY:
@@ -1112,8 +1112,12 @@ def coerce_value(spec: FieldSpec, raw: Any) -> tuple[Any, str | None]:
         if t is FieldType.GEO:
             if not isinstance(raw, dict):
                 return None, f"{spec.label} must be a coordinate"
-            lat = float(raw.get("lat"))
-            lon = float(raw.get("lon"))
+            lat_raw = raw.get("lat")
+            lon_raw = raw.get("lon")
+            if lat_raw is None or lon_raw is None:
+                raise ValueError(spec.key)
+            lat = float(lat_raw)
+            lon = float(lon_raw)
             if not (-90 <= lat <= 90 and -180 <= lon <= 180):
                 return None, f"{spec.label} is not a valid coordinate"
             out: dict[str, Any] = {"lat": lat, "lon": lon}
@@ -1185,7 +1189,7 @@ def _check_conditional(entity: EntitySpec, cleaned: dict[str, Any], errors: dict
     spec = entity.field(dependent)
     if spec is None:  # pragma: no cover - the registry audit keeps this reachable
         return
-    labels = [entity.field(k).label for k in triggers if entity.field(k) is not None]
+    labels = [trigger.label for k in triggers if (trigger := entity.field(k)) is not None]
     errors[dependent] = f"{spec.label} is required once {' or '.join(labels)} is filled in."
 
 

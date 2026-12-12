@@ -513,8 +513,10 @@ def apply_report_settings(
         sections = [
             replace(
                 s,
-                **({} if photos is None else {"include_photos": bool(s.include_photos and photos)}),
-                **({} if columns is None else {"photo_columns": columns}),
+                include_photos=(
+                    s.include_photos if photos is None else bool(s.include_photos and photos)
+                ),
+                photo_columns=s.photo_columns if columns is None else columns,
             )
             for s in sections
         ]
