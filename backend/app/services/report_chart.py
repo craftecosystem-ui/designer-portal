@@ -14,19 +14,7 @@ from app.services.report_raster import (
     text_height,
     text_width,
 )
-
-
-def _group_indian(digits: str) -> str:
-    if len(digits) <= 3:
-        return digits
-    head, tail = digits[:-3], digits[-3:]
-    parts: list[str] = []
-    while len(head) > 2:
-        parts.insert(0, head[-2:])
-        head = head[:-2]
-    if head:
-        parts.insert(0, head)
-    return ",".join([*parts, tail])
+from app.services.text_format import group_indian_digits
 
 
 def format_number(value: float) -> str:
@@ -36,7 +24,7 @@ def format_number(value: float) -> str:
     magnitude = abs(value)
     if magnitude >= 1000 or magnitude == int(magnitude):
         whole = f"{magnitude:.0f}"
-        return sign + _group_indian(whole)
+        return sign + group_indian_digits(whole)
     text = f"{magnitude:.2f}".rstrip("0").rstrip(".")
     return sign + text
 
