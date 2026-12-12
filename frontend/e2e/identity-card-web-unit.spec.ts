@@ -33,28 +33,6 @@ test("the other numbers printed on a card are refused before any checksum runs",
   }
 });
 
-test("the number itself is read however the card groups it, and offered once", () => {
-  expect(read(`Aadhaar No. ${VALID}`).aadhaar).toEqual([VALID]);
-  expect(read("2345 6789 0124").aadhaar).toEqual([VALID]);
-  expect(read("2345-6789-0124").aadhaar).toEqual([VALID]);
-  expect(read(`${VALID} / 2345-6789-0124`).aadhaar).toEqual([VALID]);
-});
-
-test("a misread digit is refused and COUNTED, because that is a different next action", () => {
-  const broken = `${VALID.slice(0, -1)}3`;
-  expect(aadhaarValidationError(broken)).not.toBeNull();
-  const outcome = read(`AADHAAR ${broken}`);
-  expect(outcome.aadhaar).toEqual([]);
-  expect(outcome.rejectedCount).toBe(1);
-  expect(read("134567890124").rejectedCount).toBe(1);
-  expect(read("034567890124").rejectedCount).toBe(1);
-});
-
-test("Devanagari digits are not digits", () => {
-  expect(read("२३४५६७८९०१२३").aadhaar).toEqual([]);
-  expect(read("२३४५६७८९०१२३").rejectedCount).toBe(0);
-});
-
 const SERVER_FIXTURES: Record<string, { text: string; aadhaar: string[]; rejected: number }> = {
   plain: { text: "Aadhaar No. 234567890124", aadhaar: ["234567890124"], rejected: 0 },
   grouped: { text: "2345 6789 0124", aadhaar: ["234567890124"], rejected: 0 },
