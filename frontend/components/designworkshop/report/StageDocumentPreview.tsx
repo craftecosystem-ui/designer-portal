@@ -36,7 +36,6 @@ import { getSources, putSources } from "@/lib/offlineReport/reportCache";
 import { paletteFromAccent } from "@/lib/reportTheme";
 import { readableError } from "@/components/review/reviewErrors";
 import { isUnreachable } from "@/lib/failureTriage";
-import type { MediaFile } from "@/lib/types";
 
 export { sliceStageBlocks };
 export { StagePreviewLayout, useStagePreviewOpen } from "@/components/designworkshop/report/StagePreviewLayout";
