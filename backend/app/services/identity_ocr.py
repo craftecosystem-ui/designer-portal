@@ -4,17 +4,16 @@ import asyncio
 import base64
 import json
 import logging
-import os
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from functools import lru_cache
-from pathlib import Path
 from typing import Any
 
 import requests
 
 from app.core.config import get_settings
+from app.core.env_file import merged_environment
 from app.services import managed_secrets
 from app.services.ai import redact_secrets
 from app.services.ai_providers import openai_sampling, post_gemini
@@ -133,43 +132,9 @@ def build_settings(env: Mapping[str, str]) -> IdentityOcrSettings:
     )
 
 
-def _env_file_candidates() -> tuple[Path, ...]:
-    package_root = Path(__file__).resolve().parents[2]
-    return (Path(".env"), package_root / ".env")
-
-
-def _read_env_file() -> dict[str, str]:
-    wanted = set(ENV_VARS)
-    found: dict[str, str] = {}
-    for candidate in _env_file_candidates():
-        try:
-            if not candidate.is_file():
-                continue
-            text = candidate.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        for line in text.splitlines():
-            stripped = line.strip()
-            if not stripped or stripped.startswith("#") or "=" not in stripped:
-                continue
-            key, _, value = stripped.partition("=")
-            key = key.strip()
-            if key not in wanted or key in found:
-                continue
-            found[key] = value.strip().strip("\"'")
-        if found:
-            break
-    return found
-
-
 @lru_cache
 def _merged_environment() -> dict[str, str]:
-    merged = dict(_read_env_file())
-    for name in ENV_VARS:
-        value = os.environ.get(name)
-        if value is not None:
-            merged[name] = value
-    return merged
+    return merged_environment(ENV_VARS)
 
 
 @lru_cache
