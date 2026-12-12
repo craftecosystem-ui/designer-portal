@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.ActionRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -132,7 +133,7 @@ fun DesignReviewScreen(
     var listLoading by remember { mutableStateOf(false) }
     LaunchedEffect(listAttempt) {
         listLoading = true
-        runCatching { repository.visibleDesignWorkshops() }
+        attempt { repository.visibleDesignWorkshops() }
             .onSuccess { listing ->
                 workshops = listing.items
                 workshopTotal = listing.total
@@ -379,11 +380,11 @@ private fun DesignReviewRound(
         loading = true
         problem = null
         offline = false
-        val schema = runCatching { repository.designWorkshopSchema(context) }.getOrNull()
+        val schema = attempt { repository.designWorkshopSchema(context) }.getOrNull()
         val stageKey = schema?.let { dwStageKeyForEntity(it, entity.wire) }
         stageSpec = stageKey?.let { key -> schema.stages.firstOrNull { it.key == key } }
         val stage = stageKey?.let {
-            runCatching { WorkshopDraftStore.load(context, workshopId) }.getOrNull()?.stages?.get(it)
+            attempt { WorkshopDraftStore.load(context, workshopId) }.getOrNull()?.stages?.get(it)
         }
         held = stage?.rowsFor(entity.wire).orEmpty()
         stageSeen = stage?.stageSeen == true
@@ -391,7 +392,7 @@ private fun DesignReviewRound(
 
         var rankingCachedAt: String? = null
         var rankingFromCache = false
-        runCatching {
+        attempt {
             com.designprototype.workshop.data.ReadCache.read(
                 context.applicationContext,
                 "rating-round:${round.wire}:$workshopId:${entity.wire}",
@@ -429,7 +430,7 @@ private fun DesignReviewRound(
         if (pushTick == 0) return@LaunchedEffect
         delay(PUSH_QUIET_MS)
         val spec = stageSpec ?: return@LaunchedEffect
-        runCatching {
+        attempt {
             WorkshopSyncEngine.pushStage(
                 context = context,
                 repository = repository,
@@ -472,7 +473,7 @@ private fun DesignReviewRound(
                 orderProblem = null
                 orderNote = "Arranged. Saving it on this phone…"
                 scope.launch {
-                    runCatching {
+                    attempt {
                         val draft = WorkshopDraftStore.load(context, workshopId)
                         val stage = draft?.stages?.get(spec.key)
                             ?: error("no local copy of ${spec.key}")
@@ -952,7 +953,7 @@ private fun DwReviewCard(
                     problem = null
                     saved = null
                     scope.launch {
-                        runCatching {
+                        attempt {
                             repository.submitDesignRating(
                                 context = context,
                                 body = DesignRatingBody(
@@ -1038,7 +1039,7 @@ private fun DwReviewCard(
                 if (ledger != null || ledgerLoading) return@LaunchedEffect
                 ledgerLoading = true
                 ledgerProblem = null
-                runCatching {
+                attempt {
                     com.designprototype.workshop.data.ReadCache.read(
                         context.applicationContext,
                         "rating-ledger:${item.subjectId}:${round.wire}",

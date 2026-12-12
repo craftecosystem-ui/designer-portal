@@ -62,6 +62,7 @@ import com.designprototype.workshop.ui.Text
 import com.designprototype.workshop.ui.field
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import com.designprototype.workshop.data.attempt
 
 @Composable
 internal fun InspectionFeedbackPanel(
@@ -97,7 +98,7 @@ internal fun InspectionFeedbackPanel(
     )
 
     LaunchedEffect(record.id, refreshKey, reread) {
-        queued = runCatching { repository.queuedInspectionNotes(appContext, record.id) }.getOrDefault(emptyList())
+        queued = attempt { repository.queuedInspectionNotes(appContext, record.id) }.getOrDefault(emptyList())
     }
 
     val stageTitles = remember(stages) { stages.associate { it.key to it.title } }
@@ -194,7 +195,7 @@ internal fun InspectionFeedbackPanel(
                                 scope.launch {
                                     note = item.note
                                     stageKey = item.stageKey.orEmpty()
-                                    val _ = runCatching { repository.discardInspectionNote(appContext, item.id) }
+                                    val _ = attempt { repository.discardInspectionNote(appContext, item.id) }
                                     outcome = "Your note is back in the box."
                                     reread++
                                 }
@@ -342,7 +343,7 @@ internal fun InspectionFeedbackPanel(
                 Button(onClick = {
                     confirmDiscard = null
                     scope.launch {
-                        val _ = runCatching { repository.discardInspectionNote(appContext, doomed.id) }
+                        val _ = attempt { repository.discardInspectionNote(appContext, doomed.id) }
                         outcome = "Discarded."
                         reread++
                     }

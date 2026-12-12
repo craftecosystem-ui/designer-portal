@@ -2,11 +2,12 @@ package com.designprototype.workshop.report
 
 import android.content.Context
 import com.designprototype.workshop.R
+import com.designprototype.workshop.data.attempt
 
 fun reportBoundaryAssets(context: Context): BoundaryAssetSource {
     val app = context.applicationContext
     return BoundaryAssetSource { name ->
-        runCatching {
+        attempt {
             when (name) {
                 "india_outline.bin" -> app.resources.openRawResource(R.raw.india_outline).use { it.readBytes() }
                 "district_borders.bin" ->

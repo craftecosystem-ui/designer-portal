@@ -17,6 +17,7 @@ import com.designprototype.workshop.data.DwAsrRuntimeStatus
 import com.designprototype.workshop.data.DwAsrVerification
 import com.designprototype.workshop.data.DwConnection
 import com.designprototype.workshop.data.DwDeviceMeasurement
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.dwAsrArtifactFor
 import com.designprototype.workshop.data.dwAsrMayInstall
 import com.designprototype.workshop.data.dwAsrOffer
@@ -47,7 +48,7 @@ private const val DW_ASR_BUFFER = 64 * 1024
 internal fun dwAsrSha256OfFile(
     file: File,
     onBytesHashed: ((Long) -> Unit)? = null,
-): String? = runCatching {
+): String? = attempt {
     val digest = MessageDigest.getInstance("SHA-256")
     var hashed = 0L
     file.inputStream().use { stream ->
@@ -113,7 +114,7 @@ internal class DwAsrRuntimeController(
 
     private fun sweepIncoming() {
         val incoming = File(File(context.filesDir, DW_ASR_DIR), DW_ASR_INCOMING)
-        val _ = runCatching { incoming.listFiles()?.forEach { it.delete() } }
+        val _ = attempt { incoming.listFiles()?.forEach { it.delete() } }
     }
 
     private fun readInstalled(artifact: DwAsrArtifact): DwAsrRuntimeStatus {
@@ -123,7 +124,7 @@ internal class DwAsrRuntimeController(
             val file = File(dir, library.fileName)
             if (!file.isFile) return DwAsrRuntimeStatus(DwAsrRuntimeState.NOT_INSTALLED, artifact)
             if (file.length() != library.bytes) {
-                val _ = runCatching { file.delete() }
+                val _ = attempt { file.delete() }
                 return DwAsrRuntimeStatus(
                     DwAsrRuntimeState.NOT_INSTALLED,
                     artifact,
@@ -133,7 +134,7 @@ internal class DwAsrRuntimeController(
             val digest = dwAsrSha256OfFile(file)
                 ?: return DwAsrRuntimeStatus(DwAsrRuntimeState.NOT_INSTALLED, artifact)
             if (dwAsrVerify(library.sha256, digest) != DwAsrVerification.VERIFIED) {
-                val _ = runCatching { file.delete() }
+                val _ = attempt { file.delete() }
                 return DwAsrRuntimeStatus(
                     DwAsrRuntimeState.FAILED,
                     artifact,
@@ -167,8 +168,8 @@ internal class DwAsrRuntimeController(
             withContext(Dispatchers.IO) {
                 incoming.mkdirs()
                 target.mkdirs()
-                val _ = runCatching { container.delete() }
-                val _ = runCatching { target.listFiles()?.forEach { it.delete() } }
+                val _ = attempt { container.delete() }
+                val _ = attempt { target.listFiles()?.forEach { it.delete() } }
                 download(artifact, container) { percent ->
                     withContext(Dispatchers.Main) {
                         if (status.state == DwAsrRuntimeState.DOWNLOADING) {
@@ -198,7 +199,7 @@ internal class DwAsrRuntimeController(
                         }
                     }
                 }
-                val _ = runCatching { container.delete() }
+                val _ = attempt { container.delete() }
                 val installed = readInstalled(artifact)
                 if (installed.state == DwAsrRuntimeState.INSTALLED) {
                     installed
@@ -211,10 +212,10 @@ internal class DwAsrRuntimeController(
                 }
             }
         } catch (cancellation: kotlinx.coroutines.CancellationException) {
-            val _ = runCatching { cleanUp(container, target) }
+            val _ = attempt { cleanUp(container, target) }
             throw cancellation
         } catch (error: Exception) {
-            val _ = runCatching { cleanUp(container, target) }
+            val _ = attempt { cleanUp(container, target) }
             failed(
                 artifact,
                 "Couldn't download: ${(error as? IllegalStateException)?.message ?: "the connection dropped"}. Try again.",
@@ -267,8 +268,8 @@ internal class DwAsrRuntimeController(
     }
 
     private fun cleanUp(container: File, target: File) {
-        val _ = runCatching { container.delete() }
-        val _ = runCatching { target.listFiles()?.forEach { it.delete() } }
+        val _ = attempt { container.delete() }
+        val _ = attempt { target.listFiles()?.forEach { it.delete() } }
     }
 
     private fun failed(artifact: DwAsrArtifact, sentence: String): DwAsrRuntimeStatus =
@@ -291,8 +292,8 @@ internal class DwAsrRuntimeController(
         job = scope.launch {
             val next = withContext(Dispatchers.IO) {
                 val dir = dwAsrAbiDir(context, artifact.abi)
-                val _ = runCatching { dir.listFiles()?.forEach { it.delete() } }
-                val _ = runCatching { dir.delete() }
+                val _ = attempt { dir.listFiles()?.forEach { it.delete() } }
+                val _ = attempt { dir.delete() }
                 readInstalled(artifact)
             }
             status = next

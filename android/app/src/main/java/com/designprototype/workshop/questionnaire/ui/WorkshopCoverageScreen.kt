@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.testTag
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.questionnaire.data.CoverageRecordings
 import com.designprototype.workshop.transcript.ui.TranscriptDialog
 import kotlinx.coroutines.launch
@@ -96,7 +97,7 @@ fun WorkshopCoverageScreen(
         if (cell.recordings.isNotEmpty()) return open(listed)
         scope.launch {
             val filters = CoverageRecordings.filters(formId, sectionId, subjectId, workshopId, QuestionnairePortal.FILES_UNDER_DESIGN_WORKSHOP)
-            val rows = runCatching { v2.everyRecording(filters) }.getOrElse { onError(it.userSentence()); return@launch }
+            val rows = attempt { v2.everyRecording(filters) }.getOrElse { onError(it.userSentence()); return@launch }
             open(CoverageRecordings.fromList(rows, sectionId, subjectId))
         }
     }

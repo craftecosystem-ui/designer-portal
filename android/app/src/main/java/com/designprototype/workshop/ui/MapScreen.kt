@@ -92,6 +92,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.data.ReadCache
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.readCacheNotice
 import com.designprototype.workshop.data.WorkshopRepository
 import com.designprototype.workshop.data.MapCountsDto
@@ -270,7 +271,7 @@ private fun rememberCoverageAllowed(repository: WorkshopRepository): Boolean {
     var allowed by remember(repository, session) { mutableStateOf(CoverageEntitlement.cached(session) ?: false) }
     LaunchedEffect(repository, session) {
         if (session == null || CoverageEntitlement.cached(session) != null) return@LaunchedEffect
-        val answer = runCatching { repository.entitlements().coverageMap }
+        val answer = attempt { repository.entitlements().coverageMap }
             .onFailure { if (it is CancellationException) throw it }
             .getOrNull() ?: return@LaunchedEffect
         CoverageEntitlement.remember(session, answer)
@@ -309,7 +310,7 @@ private fun PlacesMapSection(
     var geometry by remember { mutableStateOf<IndiaGeometry?>(null) }
     var geometryFailed by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        runCatching { withContext(Dispatchers.IO) { loadIndiaGeometry(context) } }
+        attempt { withContext(Dispatchers.IO) { loadIndiaGeometry(context) } }
             .onSuccess { geometry = it }
             .onFailure { failure ->
                 if (failure is CancellationException) throw failure
@@ -319,7 +320,7 @@ private fun PlacesMapSection(
 
     var stateBorders by remember { mutableStateOf<IndiaGeometry?>(null) }
     LaunchedEffect(Unit) {
-        runCatching { withContext(Dispatchers.IO) { loadStateBorders(context) } }
+        attempt { withContext(Dispatchers.IO) { loadStateBorders(context) } }
             .onSuccess { stateBorders = it }
             .onFailure { failure -> if (failure is CancellationException) throw failure }
     }
@@ -334,7 +335,7 @@ private fun PlacesMapSection(
     var districtShapes by remember { mutableStateOf<List<DistrictShape>?>(null) }
     LaunchedEffect(stateFilter) {
         if (stateFilter.isEmpty() || districtShapes != null) return@LaunchedEffect
-        runCatching { withContext(Dispatchers.IO) { loadDistrictShapes(context.resources) } }
+        attempt { withContext(Dispatchers.IO) { loadDistrictShapes(context.resources) } }
             .onSuccess { districtShapes = it }
             .onFailure { failure -> if (failure is CancellationException) throw failure }
     }
@@ -389,7 +390,7 @@ private fun PlacesMapSection(
         if (!workshopScope.settled) return@LaunchedEffect
         loading = true
         error = null
-        runCatching {
+        attempt {
             ReadCache.read(
                 context.applicationContext,
                 "map:$level:${workshopScope.requestKey}:${activeFocusType.orEmpty()}:${activeFocusId.orEmpty()}",
@@ -441,7 +442,7 @@ private fun PlacesMapSection(
 
     LaunchedEffect(drawnLevel) {
         if (drawnLevel != "DISTRICT" || districtBorders != null) return@LaunchedEffect
-        runCatching { withContext(Dispatchers.IO) { loadDistrictBorders(context) } }
+        attempt { withContext(Dispatchers.IO) { loadDistrictBorders(context) } }
             .onSuccess { districtBorders = it }
             .onFailure { failure -> if (failure is CancellationException) throw failure }
     }
@@ -1781,7 +1782,7 @@ private fun MapPointPanel(
     LaunchedEffect(point.key, level, workshopKey) {
         items = null
         panelError = null
-        runCatching {
+        attempt {
             repository.mapPointRecords(
                 key = point.key,
                 workshopIds = workshopScope,
