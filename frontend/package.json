@@ -12,7 +12,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
-    "test:unit": "playwright test \"^(?!.*(?:access-refusal-unit|login-credential-floor-unit)).*-unit\\.spec\\.ts\""
+    "test:unit": "playwright test \"^(?!.*access-refusal-unit).*-unit\\.spec\\.ts\""
   },
   "dependencies": {
     "@radix-ui/react-scroll-area": "^1.4.3",

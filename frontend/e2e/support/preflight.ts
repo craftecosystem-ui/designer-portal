@@ -29,7 +29,7 @@ function fail(what: string, detail: string, remedy: string): never {
   );
 }
 
-const SERVER_BACKED_UNIT_SPECS = ["access-refusal-unit", "login-credential-floor-unit"];
+const SERVER_BACKED_UNIT_SPECS = ["access-refusal-unit"];
 
 function namesAServerBackedUnitSpec(filter: string): boolean {
   if (filter.includes("(?!")) return false;
