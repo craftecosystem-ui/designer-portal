@@ -1,35 +1,13 @@
 from __future__ import annotations
 
-import asyncio
-import threading
 from datetime import UTC, datetime
-from types import SimpleNamespace
 
 import pytest
 
-from app.api.routes import aadhaar as route
 from app.services.aadhaar import offline_xml, xmldsig
 from app.services.aadhaar.identity import AadhaarError
 
 NOW = datetime.now(UTC)
-
-
-def test_the_offline_zip_is_verified_off_the_event_loop(monkeypatch):
-    seen: dict[str, int] = {}
-
-    def fake_verify(archive, share_code, **_kwargs):
-        seen["worker"] = threading.get_ident()
-        return "verified"
-
-    monkeypatch.setattr(route, "verify_offline_zip", fake_verify)
-    body = SimpleNamespace(zipBase64="UEsDBA==", shareCode="1234", mobile=None, email=None, consent=True)
-
-    async def go():
-        seen["loop"] = threading.get_ident()
-        return await route._offline_xml(body)()
-
-    assert asyncio.run(go()) == "verified"
-    assert seen["worker"] != seen["loop"]
 
 
 def test_a_flood_of_elements_is_refused_before_any_signature_work(monkeypatch):

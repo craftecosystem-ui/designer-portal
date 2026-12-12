@@ -4,9 +4,8 @@
 
         pwsh backend/tools/kotlin_figure_harness/run.ps1 <repo-root> <oracle-dump-dir>
 
-    NOT A GRADLE TASK, and not run in CI. It needs a JVM, and `backend/tests/test_report_parity.py`
-    exists precisely so the everyday guard does not — the backend is deployed without the Android
-    tree and the container has no JDK. This is the tool you run when you have TOUCHED one of the
+    NOT A GRADLE TASK, and not run in CI. It needs a JVM, and the backend is deployed without the
+    Android tree and the container has no JDK. This is the tool you run when you have TOUCHED one of the
     rasterisers, and the one that told the port it was right in the first place.
 
     The compiler is taken out of the Gradle cache rather than from a `kotlinc` on PATH, because there

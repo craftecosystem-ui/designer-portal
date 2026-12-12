@@ -107,12 +107,12 @@ fun sameMoment(a: String, b: String): Boolean {
     return x == y
 }
 
-private fun parseDate(value: String): LocalDate? = runCatching { LocalDate.parse(value) }.getOrNull()
+private fun parseDate(value: String): LocalDate? = attempt { LocalDate.parse(value) }.getOrNull()
 
 private fun parseInstant(value: String): Instant? =
-    runCatching { OffsetDateTime.parse(value).toInstant() }.getOrNull()
-        ?: runCatching { Instant.parse(value) }.getOrNull()
+    attempt { OffsetDateTime.parse(value).toInstant() }.getOrNull()
+        ?: attempt { Instant.parse(value) }.getOrNull()
 
 private fun instantDate(value: String): LocalDate? =
-    runCatching { OffsetDateTime.parse(value).toLocalDate() }.getOrNull()
-        ?: runCatching { Instant.parse(value).atOffset(ZoneOffset.UTC).toLocalDate() }.getOrNull()
+    attempt { OffsetDateTime.parse(value).toLocalDate() }.getOrNull()
+        ?: attempt { Instant.parse(value).atOffset(ZoneOffset.UTC).toLocalDate() }.getOrNull()

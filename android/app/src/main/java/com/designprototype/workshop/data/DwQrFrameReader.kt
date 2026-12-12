@@ -35,7 +35,7 @@ const val DW_QR_MLKIT_FAILURE_RUN: Int = 10
 
 class MlKitQrFrameReader : DwQrFrameReader {
 
-    private val scanner: BarcodeScanner? = runCatching {
+    private val scanner: BarcodeScanner? = attempt {
         BarcodeScanning.getClient(
             BarcodeScannerOptions.Builder()
                 .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
@@ -53,14 +53,14 @@ class MlKitQrFrameReader : DwQrFrameReader {
     @ExperimentalGetImage
     override fun read(image: ImageProxy, reticle: DwQrFraction?): DwQrFrameRead {
         val client = scanner ?: return DwQrFrameRead.None
-        val media = runCatching { image.image }.getOrNull()
+        val media = attempt { image.image }.getOrNull()
         if (media == null) {
             down = true
             return DwQrFrameRead.None
         }
 
         val rotation = image.imageInfo.rotationDegrees
-        val input = runCatching { InputImage.fromMediaImage(media, rotation) }.getOrNull()
+        val input = attempt { InputImage.fromMediaImage(media, rotation) }.getOrNull()
         if (input == null) {
             down = true
             return DwQrFrameRead.None
@@ -69,7 +69,7 @@ class MlKitQrFrameReader : DwQrFrameReader {
         val found = AtomicReference<List<Barcode>?>(null)
         val settled = CountDownLatch(1)
         val direct = Executor { it.run() }
-        val started = runCatching {
+        val started = attempt {
             client.process(input)
                 .addOnSuccessListener(direct) { barcodes -> found.set(barcodes) }
                 .addOnCompleteListener(direct) { settled.countDown() }
@@ -119,7 +119,7 @@ class MlKitQrFrameReader : DwQrFrameReader {
     }
 
     override fun close() {
-        val _ = runCatching { scanner?.close() }
+        val _ = attempt { scanner?.close() }
     }
 }
 

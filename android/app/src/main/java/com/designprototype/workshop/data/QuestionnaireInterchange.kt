@@ -164,7 +164,7 @@ fun filenameFromContentDisposition(header: String?): String? {
         .find(header)?.groupValues?.get(1)?.trim()
     val fromExtended = extended?.substringAfter("''", missingDelimiterValue = "")
         ?.takeIf { it.isNotBlank() }
-        ?.let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrNull() }
+        ?.let { attempt { java.net.URLDecoder.decode(it, "UTF-8") }.getOrNull() }
     val plain = Regex("""filename\s*=\s*"([^"]*)"""", RegexOption.IGNORE_CASE)
         .find(header)?.groupValues?.get(1)
         ?: Regex("""filename\s*=\s*([^;"]+)""", RegexOption.IGNORE_CASE)

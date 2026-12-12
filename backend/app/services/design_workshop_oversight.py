@@ -442,7 +442,13 @@ async def set_named_designers(
     removed_rows = [row for row in held_rows if row["userId"] not in seen]
 
     designer_named = bool(str(getattr(workshop, "designerName", "") or "").strip())
-    if current_lead_id is not None and current_lead_id not in seen and not lead and wanted:
+    if (
+        current_lead is not None
+        and current_lead_id is not None
+        and current_lead_id not in seen
+        and not lead
+        and wanted
+    ):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=(

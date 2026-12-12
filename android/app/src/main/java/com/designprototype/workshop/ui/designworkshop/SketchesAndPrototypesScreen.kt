@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.FieldCircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -74,7 +75,7 @@ fun SketchesAndPrototypesScreen(
         listFailure = null
         listCachedNote = null
         picker.reset()
-        runCatching {
+        attempt {
             com.designprototype.workshop.data.ReadCache.read(
                 chooserContext,
                 "sketch-chooser",
@@ -101,7 +102,7 @@ fun SketchesAndPrototypesScreen(
 
         val rows = workshops.orEmpty()
         if (rows.isNotEmpty()) {
-            val answer = runCatching { repository.designWorkshopDefaultForMe() }
+            val answer = attempt { repository.designWorkshopDefaultForMe() }
                 .onFailure { error -> if (error is CancellationException) throw error }
                 .getOrNull()
             val fromServer = answer?.workshopId?.trim().orEmpty()

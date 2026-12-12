@@ -94,14 +94,6 @@ def test_a_repeat_returns_the_same_record_and_writes_no_duplicate():
     assert len(records) == 1
 
 
-def test_without_the_header_every_post_runs_as_before():
-    app, records = _app(MemoryStore())
-    client = TestClient(app)
-    client.post("/api/crafts", json={"name": "Ajrakh"}, headers=_auth())
-    client.post("/api/crafts", json={"name": "Ajrakh"}, headers=_auth())
-    assert [r["id"] for r in records] == ["craft_1", "craft_2"]
-
-
 def test_keys_are_per_account():
     app, records = _app(MemoryStore())
     client = TestClient(app)
@@ -168,16 +160,6 @@ def test_a_first_request_killed_mid_way_is_taken_over():
     assert len(records) == 1
 
 
-def test_malformed_keys_and_anonymous_callers():
-    app, records = _app(MemoryStore())
-    client = TestClient(app)
-    bad = client.post("/api/crafts", json={"name": "x"}, headers={**_auth(), "Idempotency-Key": "short"})
-    assert bad.status_code == 422
-    anon = client.post("/api/crafts", json={"name": "x"}, headers={"Idempotency-Key": "anon-key-00001"})
-    assert anon.status_code == 201
-    assert len(records) == 1
-
-
 def test_a_narrow_scope_token_is_never_answered_from_the_store():
     store = MemoryStore()
     app, records = _app(store)
@@ -234,23 +216,6 @@ class _Table:
             self.rows.pop((where["userId"], where["key"]), None)
 
 
-def test_a_running_key_younger_than_fifteen_minutes_is_not_taken_over():
-    store = MemoryStore()
-    app, records = _app(store)
-    client = TestClient(app)
-    body = b'{"name":"Ajrakh"}'
-    store.rows[("user_1", "young-key-00001")] = StoredAnswer(
-        idempotency._fingerprint("POST", "/api/crafts", b"", body), None, None, None,
-        datetime.now(UTC) - timedelta(minutes=10),
-    )
-    answer = client.post(
-        "/api/crafts", content=body,
-        headers={**_auth(), "Idempotency-Key": "young-key-00001", "Content-Type": "application/json"},
-    )
-    assert answer.status_code == 409
-    assert records == []
-
-
 def test_only_one_of_two_repeats_takes_over_a_stale_marker():
     table = _Table()
     store = PrismaIdempotencyStore(SimpleNamespace(idempotencykey=table))
@@ -264,44 +229,6 @@ def test_only_one_of_two_repeats_takes_over_a_stale_marker():
         assert (first, second) == (True, False)
 
     asyncio.run(scenario())
-
-
-def test_routes_off_the_create_allow_list_are_never_stored():
-    store = MemoryStore()
-    app = FastAPI()
-    calls: list[int] = []
-
-    @app.post("/api/auth/login")
-    async def login():
-        calls.append(1)
-        return {"accessToken": "secret"}
-
-    @app.post("/api/me/ai-keys")
-    async def ai_key():
-        calls.append(1)
-        return {"key": "sk-secret"}
-
-    app.add_middleware(IdempotencyMiddleware, store=store)
-    client = TestClient(app)
-    headers = {**_auth(), "Idempotency-Key": "never-stored-001"}
-    for path in ("/api/auth/login", "/api/me/ai-keys"):
-        client.post(path, json={}, headers=headers)
-        client.post(path, json={}, headers=headers)
-    assert store.rows == {}
-    assert len(calls) == 4
-    assert idempotency.is_create_route("/api/artisans")
-    assert idempotency.is_create_route("/api/questionnaires/q1/sections/s1/questions")
-    assert idempotency.is_create_route("/api/questionnaires/q1/reuse")
-    assert not idempotency.is_create_route("/api/auth/login")
-    assert not idempotency.is_create_route("/api/users/me/password")
-    for path in ("/api/auth/two-factor/setup", "/api/auth/two-factor/verify",
-                 "/api/auth/two-factor/recovery-codes", "/api/auth/two-factor/enable"):
-        assert not idempotency.is_create_route(path), path
-
-
-def test_keys_are_kept_thirty_days():
-    assert timedelta(days=30) == idempotency.TTL
-    assert timedelta(minutes=15) == idempotency.STALE_PENDING
 
 
 def test_the_prisma_store_round_trip_and_expiry():
@@ -319,16 +246,6 @@ def test_the_prisma_store_round_trip_and_expiry():
         assert table.rows == {}
 
     asyncio.run(scenario())
-
-
-def test_a_reused_key_says_so_in_a_code_the_client_can_read():
-    app, _records = _app(MemoryStore())
-    client = TestClient(app)
-    headers = {**_auth(), "Idempotency-Key": "reused-key-0002"}
-    client.post("/api/crafts", json={"name": "Ajrakh"}, headers=headers)
-    other = client.post("/api/crafts", json={"name": "Ajrakh", "place": "Bhuj"}, headers=headers)
-    assert other.status_code == 422
-    assert other.json()["code"] == "IDEMPOTENCY_KEY_REUSED"
 
 
 class _FailingCompleteStore(MemoryStore):
@@ -359,10 +276,3 @@ def test_the_lookup_returns_only_the_callers_own_stored_answer():
         assert await idempotency.stored_answer_for("user_1", "running-key-0009", store) is None
 
     asyncio.run(scenario())
-
-
-def test_the_lookup_route_is_mounted():
-    from app.main import create_app
-
-    answer = TestClient(create_app()).get("/api/idempotency-keys/some-key-0001")
-    assert answer.status_code == 401

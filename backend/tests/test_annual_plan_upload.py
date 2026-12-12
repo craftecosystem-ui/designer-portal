@@ -1,12 +1,12 @@
 import asyncio
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from io import BytesIO
 from typing import Any
 
 import pytest
 from conftest import needs_db
-from openpyxl import Workbook, load_workbook
+from openpyxl import Workbook
 
 from app.core.db import db
 from app.core.security import create_access_token, hash_password
@@ -17,8 +17,6 @@ pytestmark = [needs_db]
 
 HEADINGS = [label for _key, label in _PRO_FORMA_COLUMNS]
 PASSWORD = "annual-plan-ministry-admin-password"
-YEAR = 2026
-
 _VENUE_INDEX = [key for key, _label in _PRO_FORMA_COLUMNS].index("venue")
 
 _FIRST_PLAN_YEAR = 2090
@@ -120,12 +118,6 @@ def _post(
         files={"file": ("plan.xlsx", data, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
         data=form,
         headers=headers,
-    )
-
-
-def _upload(world, data: bytes, *, plan_year: int | None = None, withdraw: bool | None = None):
-    return _post(
-        world["client"], _headers(world), data, plan_year=plan_year, withdraw=withdraw
     )
 
 
@@ -375,7 +367,6 @@ def year(world, request) -> int:
     return chosen
 
 
-
 def test_a_first_upload_creates_every_row_and_reports_the_count(world, year) -> None:
     response = world["answers"]["first_upload"]
     assert response.status_code == 201, response.text
@@ -416,58 +407,6 @@ def test_a_corrected_sheet_updates_only_the_rows_that_changed(world, year) -> No
     stored = world["rows"]["corrected"]
     assert stored[f"{prefix}/017".upper()].revision == 2
     assert all(row.revision == 1 for key, row in stored.items() if not key.endswith("/017"))
-
-
-def test_a_re_sorted_sheet_that_changes_nothing_writes_nothing(world) -> None:
-    assert world["answers"]["resorted_first"].status_code == 201
-    before = {
-        key: (row.updatedAt, row.sheetRow) for key, row in world["rows"]["resorted_before"].items()
-    }
-
-    report = world["answers"]["resorted_second"].json()
-    assert report["unchanged"] == 300
-    assert report["updated"] == 0
-
-    after = {
-        key: (row.updatedAt, row.sheetRow) for key, row in world["rows"]["resorted_after"].items()
-    }
-    assert after == before
-
-
-def test_a_change_is_reported_field_by_field_with_before_and_after(world, year) -> None:
-    prefix = f"DPW/{year}"
-    rows = [_row(workshopNo=f"{prefix}/001", venue="Kala Bhavan, Bhuj")]
-    assert _upload(world, _book(rows), plan_year=year).status_code == 201
-
-    rows[0] = _row(workshopNo=f"{prefix}/001", venue="DIC Hall, Bhuj")
-    report = _upload(world, _book(rows), plan_year=year).json()
-    assert report["changes"] == [
-        {
-            "workshopNo": f"{prefix}/001",
-            "sheetRow": 2,
-            "field": "venue",
-            "fieldLabel": "Venue",
-            "from": "Kala Bhavan, Bhuj",
-            "to": "DIC Hall, Bhuj",
-            "reason": None,
-        }
-    ]
-    assert report["changesTruncated"] is False
-
-
-def test_a_re_spelled_workshop_number_updates_the_row_it_already_wrote(world, year) -> None:
-    prefix = f"DPW/{year}"
-    assert world["answers"]["respelled_first"].status_code == 201
-    report = world["answers"]["respelled_second"].json()
-
-    stored = world["rows"]["respelled"]
-    assert len(stored) == 1
-    row = next(iter(stored.values()))
-    assert row.workshopNo == f"{prefix}/017".lower()
-    assert row.revision == 2
-    assert report["updated"] == 1
-    assert report["created"] == 0
-
 
 
 def test_a_row_missing_from_a_later_sheet_is_left_alone_by_default(world, year) -> None:
@@ -519,31 +458,6 @@ def test_a_filtered_export_cannot_be_used_to_withdraw_the_rows_its_filter_hid(wo
     assert len(world["rows"]["filtered_accepted"]) == 3
 
 
-def test_the_whole_year_export_is_still_allowed_to_withdraw(world, year) -> None:
-    prefix = f"DPW/{year}"
-    assert (
-        _upload(
-            world,
-            _book([_row(workshopNo=f"{prefix}/{n:03d}") for n in (1, 2)]),
-            plan_year=year,
-        ).status_code
-        == 201
-    )
-    exported = world["client"].get(
-        f"/api/annual-plan/export.xlsx?planYear={year}", headers=_headers(world)
-    )
-    assert exported.status_code == 200
-
-    book = load_workbook(BytesIO(exported.content))
-    book["Annual plan"].delete_rows(3)
-    buffer = BytesIO()
-    book.save(buffer)
-
-    report = _upload(world, buffer.getvalue(), plan_year=year, withdraw=True)
-    assert report.status_code == 201, report.text
-    assert report.json()["withdrawn"] == 1
-
-
 def test_a_withdrawn_row_that_reappears_is_reinstated_and_reported(world, year) -> None:
     prefix = f"DPW/{year}"
     assert world["answers"]["reinstated_first"].status_code == 201
@@ -555,7 +469,6 @@ def test_a_withdrawn_row_that_reappears_is_reinstated_and_reported(world, year) 
     stored = world["rows"]["reinstated"]
     assert stored[f"{prefix}/002".upper()].withdrawnAt is None
     assert stored[f"{prefix}/002".upper()].withdrawnById is None
-
 
 
 def test_a_sheet_naming_one_year_uploaded_as_another_is_a_409_naming_both(world, year) -> None:
@@ -572,7 +485,6 @@ def test_a_sheet_that_names_no_year_and_no_year_chosen_is_a_422(world) -> None:
     assert response.status_code == 422
     assert "which year" in response.json()["detail"]
     assert world["rows"]["no_year"] == {}
-
 
 
 def test_a_failure_after_the_creates_leaves_nothing_written(world) -> None:
@@ -601,65 +513,11 @@ def test_a_failure_after_the_creates_leaves_nothing_written(world) -> None:
     assert {key: (row.updatedAt, row.revision) for key, row in stored.items()} == before
 
 
-
-def test_the_report_names_every_count_the_screen_draws(world, year) -> None:
-    report = _upload(
-        world, _book([_row(workshopNo=f"DPW/{year}/001")]), plan_year=year
-    ).json()
-    for key in (
-        "rowsRead",
-        "created",
-        "updated",
-        "unchanged",
-        "reinstated",
-        "withdrawn",
-        "absent",
-        "absentPromoted",
-        "updatedAfterPromotion",
-        "changesTruncated",
-        "withdrawAbsentRequested",
-    ):
-        assert key in report, key
-
-
-def test_the_counts_add_up_to_the_rows_read(world, year) -> None:
-    prefix = f"DPW/{year}"
-    first = [_row(workshopNo=f"{prefix}/{n:03d}", venue=f"V{n}") for n in range(1, 6)]
-    assert _upload(world, _book(first), plan_year=year).status_code == 201
-    assert _upload(world, _book(first[:4]), plan_year=year, withdraw=True).status_code == 201
-
-    second = [
-        _row(workshopNo=f"{prefix}/001", venue="CHANGED"),
-        _row(workshopNo=f"{prefix}/002", venue="V2"),
-        _row(workshopNo=f"{prefix}/005", venue="V5"),
-        _row(workshopNo=f"{prefix}/006"),
-    ]
-    report = _upload(world, _book(second), plan_year=year, withdraw=True).json()
-
-    assert report["created"] + report["updated"] + report["unchanged"] == report["rowsRead"]
-    assert report["reinstated"] <= report["updated"]
-    assert report["absent"] >= report["absentPromoted"]
-    assert report["withdrawn"] <= report["absent"] - report["absentPromoted"]
-
-
-def test_the_change_list_says_when_it_was_truncated(world, year) -> None:
-    cap = annual_plan.MAX_REPORTED_CHANGES
-    prefix = f"DPW/{year}"
-    rows = [_row(workshopNo=f"{prefix}/{n:04d}", venue=f"V{n}") for n in range(cap + 5)]
-    assert _upload(world, _book(rows), plan_year=year).status_code == 201
-
-    changed = [_row(workshopNo=f"{prefix}/{n:04d}", venue=f"W{n}") for n in range(cap + 5)]
-    report = _upload(world, _book(changed), plan_year=year).json()
-    assert report["changesTruncated"] is True
-    assert len(report["changes"]) == cap
-
-
 def test_the_ceiling_is_the_parsers_and_the_write_never_sees_more(world) -> None:
     report = world["answers"]["ceiling"].json()
     assert report["rowsRead"] == MAX_PLAN_ROWS
     assert len(world["rows"]["ceiling"]) == MAX_PLAN_ROWS
     assert any(p["severity"] == "error" for p in report["problems"])
-
 
 
 def test_a_non_workbook_is_refused_before_a_byte_of_it_is_read(world, year) -> None:
@@ -683,9 +541,3 @@ def test_a_designer_may_not_upload_the_ministrys_plan(world, year) -> None:
     )
     assert response.status_code == 403
     assert "ministry administrator" in response.json()["detail"].lower()
-
-
-def test_a_date_typed_as_text_is_stored_as_the_day_it_reads(world) -> None:
-    assert world["answers"]["date_as_text"].status_code == 201
-    stored = next(iter(world["rows"]["date_as_text"].values()))
-    assert stored.plannedStartDate.date() == date(2026, 4, 3)

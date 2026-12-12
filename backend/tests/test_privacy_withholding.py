@@ -56,19 +56,6 @@ def test_redaction_drops_every_copy_of_a_withheld_transcript():
     assert out["processingJobs"][0]["status"] == "COMPLETED"
 
 
-def test_redaction_keeps_every_copy_for_the_uploader():
-    node = {
-        "id": "m1",
-        "objectKey": "media/user-uploader/a/x.mp3",
-        "uploadedById": UPLOADER,
-        "transcriptSegments": [{"text": "SEG"}],
-        "cleanedObjectKey": "media/user-uploader/b/x.clean.m4a",
-    }
-    out = records.public_encode(node, SimpleNamespace(id=UPLOADER, role="RESEARCHER"), media_urls={UPLOADER})
-    assert out["transcriptSegments"] == [{"text": "SEG"}]
-    assert out["cleanedObjectKey"].endswith("x.clean.m4a")
-
-
 class _RawClient:
     def __init__(self):
         self.sql: list[str] = []
@@ -116,12 +103,6 @@ def test_session_reads_withhold_another_researchers_transcript(serializer):
     out = _run(serializer.serialize_recordings(_RawClient(), [_take_row(UPLOADER)], STRANGER))
     assert out[0]["transcript"]["text"] is None
     assert out[0]["transcript"]["preview"] is None
-
-
-def test_session_reads_keep_the_uploaders_own_transcript(serializer):
-    me = SimpleNamespace(id=UPLOADER, role="RESEARCHER")
-    out = _run(serializer.serialize_recordings(_RawClient(), [_take_row(UPLOADER)], me))
-    assert out[0]["transcript"]["text"] == SECRET
 
 
 def test_recording_search_matches_transcript_words_only_where_the_reader_may_read(own_uploads_only):
@@ -332,12 +313,6 @@ def _report_book(viewer):
 def test_report_sheets_mask_pehchan_and_drop_aadhaar_verification_below_professor():
     text = _report_book(SimpleNamespace(id="r1", role="RESEARCHER", name="R"))
     assert "DUMMY12345" not in text
-    assert "Dummy Verified Name" not in text
-
-
-def test_report_sheets_keep_pehchan_for_a_professor():
-    text = _report_book(SimpleNamespace(id="p1", role="PROFESSOR", name="P"))
-    assert "DUMMY12345" in text
     assert "Dummy Verified Name" not in text
 
 

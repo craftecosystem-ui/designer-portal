@@ -339,14 +339,15 @@ def analyse_cost_ratios(workshops: list[WorkshopRows]) -> tuple[list[CostRatioGr
                 unattributed += 1
                 continue
             margin = compute_margin(f"sheet {index + 1}", sheet)
-            if margin.verdict == "NOT_COMPUTABLE" or not margin.total_cost:
+            expected_price, total_cost = margin.expected_price, margin.total_cost
+            if margin.verdict == "NOT_COMPUTABLE" or not total_cost or expected_price is None:
                 uncostable[cluster] += 1
                 uncostable_workshops.setdefault(cluster, set()).add(workshop.workshop_id)
                 continue
             if margin.verdict == "BELOW_COST":
                 below[cluster] += 1
             by_cluster.setdefault(cluster, []).append(
-                (workshop.workshop_id, margin.expected_price / margin.total_cost)  # type: ignore[operator]
+                (workshop.workshop_id, expected_price / total_cost)
             )
 
     groups: list[CostRatioGroup] = []

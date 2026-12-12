@@ -43,8 +43,8 @@ object MlKitIdentityCardRecognizer : IdentityCardRecognizer {
                 )
             }
         } finally {
-            val _ = runCatching { client.close() }
-            val _ = runCatching { bitmap.recycle() }
+            val _ = attempt { client.close() }
+            val _ = attempt { bitmap.recycle() }
         }
     }
 
@@ -77,7 +77,7 @@ object MlKitIdentityCardRecognizer : IdentityCardRecognizer {
         }
     }
 
-    private fun rotationDegrees(context: Context, source: Uri): Int = runCatching {
+    private fun rotationDegrees(context: Context, source: Uri): Int = attempt {
         context.contentResolver.openInputStream(source)?.use { stream ->
             when (
                 ExifInterface(stream).getAttributeInt(

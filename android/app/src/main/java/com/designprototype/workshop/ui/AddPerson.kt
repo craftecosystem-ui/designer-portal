@@ -9,12 +9,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -38,11 +35,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.data.AccountAlreadyExists
 import com.designprototype.workshop.data.PasswordMode
 import com.designprototype.workshop.data.WorkshopRepository
 import com.designprototype.workshop.data.apiErrorMessage
+import com.designprototype.workshop.data.attempt
 import kotlinx.coroutines.launch
 
 @Composable
@@ -104,7 +101,7 @@ fun AddPersonCard(
                 ActionRow {
                     Button(
                         onClick = {
-                            copied = runCatching {
+                            copied = attempt {
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                 clipboard.setPrimaryClip(ClipData.newPlainText("Temporary password", secret))
                             }.isSuccess
@@ -195,7 +192,7 @@ fun AddPersonCard(
                             busy = true
                             error = null
                             existingId = null
-                            runCatching { repository.createAccount(body) }
+                            attempt { repository.createAccount(body) }
                                 .onSuccess { created ->
                                     done = addPersonDoneLine(
                                         created.name.ifBlank { body.name },

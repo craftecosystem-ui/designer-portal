@@ -225,13 +225,6 @@ export function SearchFilterBar({
     onChange({ ...value, types: id === "all" ? [] : [id as SearchRecordType] });
   }
 
-  function toggleType(type: SearchRecordType) {
-    const next = value.types.includes(type)
-      ? value.types.filter((current) => current !== type)
-      : [...value.types, type];
-    onChange({ ...value, types: offeredTypes.filter((current) => next.includes(current)) });
-  }
-
   return (
     <div className={className}>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter results by record type">

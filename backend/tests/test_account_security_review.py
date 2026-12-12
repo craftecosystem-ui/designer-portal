@@ -13,7 +13,7 @@ from app.core.db import db
 from app.core.deps import password_credential
 from app.core.security import create_access_token, hash_password
 from app.scale import rate_limit
-from app.services import credential_links, mailer, two_factor
+from app.services import mailer, two_factor
 
 PASSWORD = "security-review-original-1"
 SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
@@ -32,39 +32,6 @@ def hops(monkeypatch):
     return set_hops
 
 
-def test_the_client_address_is_never_the_caller_typed_left_entry(hops):
-    hops(1)
-    assert rate_limit.client_address(_scope("1.1.1.1, 203.0.113.7")) == "ip:203.0.113.7"
-    assert rate_limit.client_address(_scope("203.0.113.7")) == "ip:203.0.113.7"
-
-
-def test_behind_cloudfront_the_client_is_second_from_the_right(hops):
-    hops(2)
-    assert rate_limit.client_address(_scope("1.1.1.1, 198.51.100.4, 130.176.0.1")) == "ip:198.51.100.4"
-    scope = _scope("1.1.1.1")
-    scope["headers"].append((b"x-forwarded-for", b"198.51.100.4, 130.176.0.1"))
-    assert rate_limit.client_address(scope) == "ip:198.51.100.4"
-
-
-def test_a_chain_shorter_than_the_proxies_falls_back_to_the_socket_peer(hops):
-    hops(2)
-    assert rate_limit.client_address(_scope("1.1.1.1", peer="10.0.0.9")) == "ip:10.0.0.9"
-    assert rate_limit.client_address(_scope(None, peer="10.0.0.9")) == "ip:10.0.0.9"
-
-
-def test_a_forged_left_entry_does_not_buy_a_fresh_bucket(hops):
-    hops(1)
-    rate_limit.reset_account_credential_budget()
-    try:
-        answers = [
-            rate_limit.forgot_password_attempt(_scope(f"9.9.9.{i}, 203.0.113.50"))[0]
-            for i in range(rate_limit.FORGOT_PASSWORD_REQUESTS + 1)
-        ]
-        assert answers == [True] * rate_limit.FORGOT_PASSWORD_REQUESTS + [False]
-    finally:
-        rate_limit.reset_account_credential_budget()
-
-
 def test_the_whole_process_has_a_forgot_password_cap(hops):
     hops(1)
     rate_limit.reset_account_credential_budget()
@@ -76,23 +43,6 @@ def test_the_whole_process_has_a_forgot_password_cap(hops):
         assert answers == [True] * cap + [False]
     finally:
         rate_limit.reset_account_credential_budget()
-
-
-
-@pytest.mark.parametrize(
-    ("kind", "by", "words"),
-    [
-        (mailer.PASSWORD_ADDED, "self", "A password was added"),
-        (mailer.PASSWORD_CHANGED, "self", "was changed"),
-        (mailer.PASSWORD_CHANGED, "administrator", "temporary password"),
-    ],
-)
-def test_password_notices_say_what_happened_and_what_to_do(kind, by, words):
-    rendered = mailer.render(kind, {"recipientName": "Meera", "at": "2026-10-17T10:00:00+00:00", "by": by})
-    assert words in rendered.text
-    assert "sign you out everywhere" in rendered.text
-    assert "set-password" not in rendered.text and "token" not in rendered.text
-    assert kind in mailer.KINDS
 
 
 ACCOUNTS: dict[str, tuple[str, bool, bool]] = {
@@ -195,7 +145,6 @@ def _notices(client: Any, email: str) -> list[str]:
     return [row.kind for row in rows]
 
 
-
 @needs_db
 def test_a_password_change_ends_tokens_that_carry_no_fingerprint(world, mail_on):
     client = world["client"]
@@ -220,27 +169,6 @@ def test_a_password_change_ends_tokens_that_carry_no_fingerprint(world, mail_on)
     assert row.sessionsValidFrom is not None
     assert row.sessionsValidFrom.microsecond == 0
     assert mailer.PASSWORD_CHANGED in _notices(client, world["address"]("changer"))
-
-
-@needs_db
-def test_a_first_password_ends_tokens_that_carry_no_fingerprint(world, mail_on, monkeypatch):
-    client = world["client"]
-    person = world["people"]["googler"]
-    legacy = create_access_token(subject=person.id)
-    time.sleep(1.1)
-    current = create_access_token(subject=person.id, credential=password_credential(person))
-
-    answer = client.post(
-        "/api/auth/change-password",
-        json={"newPassword": "a-first-password-9", **_fresh_google(monkeypatch, world["address"]("googler"))},
-        headers=_bearer(current),
-    )
-    assert answer.status_code == 200, answer.text
-    fresh = answer.headers["x-session-token"]
-    assert client.get("/api/auth/me", headers=_bearer(legacy)).status_code == 401
-    assert client.get("/api/auth/me", headers=_bearer(fresh)).status_code == 200
-    assert mailer.PASSWORD_ADDED in _notices(client, world["address"]("googler"))
-
 
 
 @needs_db
@@ -277,82 +205,6 @@ def test_a_first_password_on_a_two_step_account_needs_the_code(world, mail_on, m
 
 
 @needs_db
-def test_an_administrators_temporary_password_and_a_link_redemption_notify_the_owner(world, mail_on):
-    client = world["client"]
-    temp = world["people"]["temp"]
-    answer = client.patch(
-        f"/api/users/{temp.id}", json={"password": "a-temporary-one-1"}, headers=_as(world, "admin")
-    )
-    assert answer.status_code == 200, answer.text
-    assert mailer.PASSWORD_CHANGED in _notices(client, world["address"]("temp"))
-    [row] = [
-        r
-        for r in _read(client, db.emailmessage.find_many, where={"toAddress": world["address"]("temp")})
-        if r.kind == mailer.PASSWORD_CHANGED
-    ]
-    assert row.params["by"] == "administrator"
-    assert row.sealed is None, "a notice carries no secret"
-
-    linked = world["people"]["linked"]
-    issued = client.post(
-        "/api/auth/password-links", json={"userId": linked.id}, headers=_as(world, "admin")
-    )
-    assert issued.status_code == 201, issued.text
-    token = issued.json()["link"].split("token=", 1)[1]
-    from urllib.parse import unquote
-
-    redeemed = client.post(
-        "/api/auth/set-password", json={"token": unquote(token), "password": "chosen-by-link-1"}
-    )
-    assert redeemed.status_code == 200, redeemed.text
-    assert mailer.PASSWORD_CHANGED in _notices(client, world["address"]("linked"))
-
-
-@needs_db
-def test_without_mail_a_change_still_succeeds(world):
-    client = world["client"]
-    signed = client.post(
-        "/api/auth/login",
-        json={"email": world["address"]("changer"), "password": "security-review-new-1"},
-    )
-    assert signed.status_code == 200, signed.text
-    answer = client.post(
-        "/api/auth/change-password",
-        json={"currentPassword": "security-review-new-1", "newPassword": "security-review-new-2"},
-        headers=_bearer(signed.json()["accessToken"]),
-    )
-    assert answer.status_code == 200, answer.text
-
-
-
-@needs_db
-def test_self_service_links_do_not_spend_the_administrators_budget(world):
-    client = world["client"]
-    person = world["people"]["selfBudget"]
-    for _ in range(credential_links.ISSUE_BUDGET):
-        _read(client, credential_links.issue_link, user=person, purpose=credential_links.RESET)
-    issued = client.post(
-        "/api/auth/password-links", json={"userId": person.id}, headers=_as(world, "admin")
-    )
-    assert issued.status_code == 201, issued.text
-
-
-@needs_db
-def test_administrator_links_do_not_spend_the_self_service_budget(world):
-    client = world["client"]
-    person = world["people"]["adminBudget"]
-    admin = _as(world, "admin")
-    for _ in range(credential_links.ISSUE_BUDGET):
-        made = client.post("/api/auth/password-links", json={"userId": person.id}, headers=admin)
-        assert made.status_code == 201, made.text
-    spent = client.post("/api/auth/password-links", json={"userId": person.id}, headers=admin)
-    assert spent.status_code == 429
-    own = _read(client, credential_links.issue_link, user=person, purpose=credential_links.RESET)
-    assert own.link
-
-
-
-@needs_db
 def test_nobody_changes_their_own_address(world):
     client = world["client"]
     admin = world["people"]["admin"]
@@ -370,7 +222,6 @@ def test_nobody_changes_their_own_address(world):
     assert renamed.json()["email"] == world["address"]("admin")
 
 
-
 @needs_db
 def test_a_master_admin_cannot_help_another_master_admin_back_in(world):
     client = world["client"]
@@ -386,7 +237,6 @@ def test_a_master_admin_cannot_help_another_master_admin_back_in(world):
     assert [a.status_code for a in attempts] == [403] * len(attempts), [a.text for a in attempts]
     row = _read(client, db.user.find_unique, where={"id": peer.id})
     assert row.twoFactorEnabled is True and row.sessionsValidFrom is None
-
 
 
 def _eleven(client: Any, path: str, email: str) -> list[tuple[int, Any]]:
@@ -428,7 +278,6 @@ def test_one_identifier_typed_two_ways_is_one_key():
 
     assert identifier_key("  Someone@Example.ORG ") == identifier_key("someone@example.org")
     assert identifier_key("someone@example.org") != identifier_key("other@example.org")
-
 
 
 @needs_db

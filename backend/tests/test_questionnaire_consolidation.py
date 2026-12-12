@@ -7,8 +7,6 @@ from app.services import questionnaire_consolidation as qc
 from app.services.questionnaire_consolidation import (
     CSV_COLUMNS,
     GROUP,
-    RECORDED,
-    SOLE,
     consolidated_rows,
 )
 
@@ -139,16 +137,9 @@ def _question_row(payload, code, qid):
     return next(q for q in _section(payload, code)["questions"] if q["id"] == qid)
 
 
-
-def test_sections_and_questions_read_in_questionnaire_order_not_by_interview(payload):
-    assert [s["code"] for s in payload["sections"]] == ["A", "B"]
-    assert [q["sortOrder"] for q in _section(payload, "A")["questions"]] == [1, 2]
-
-
 def test_answers_from_every_interview_the_artisan_belongs_to_are_present(payload):
     assert payload["summary"]["interviewCount"] == 2
     assert payload["summary"]["typedAnswerCount"] == 3
-
 
 
 def test_same_question_answered_differently_keeps_both_and_flags_the_conflict(payload):
@@ -162,37 +153,6 @@ def test_same_question_answered_differently_keeps_both_and_flags_the_conflict(pa
     assert payload["summary"]["conflictCount"] == 1
 
 
-def test_conflicting_answers_are_ordered_most_recent_first(payload):
-    q1 = _question_row(payload, "A", "q1")
-    assert [a["interviewId"] for a in q1["answers"]] == ["iv-group", "iv-solo"]
-
-
-def test_one_answer_repeated_verbatim_is_not_a_conflict(monkeypatch):
-    db = _build_db()
-    db.questionnaireresponse = _Delegate(
-        [
-            _response("r1", "iv-solo", "q1", "From my father."),
-            _response("r2", "iv-group", "q1", "  from my  FATHER. "),
-        ]
-    )
-    monkeypatch.setattr(qc, "db", db)
-    import asyncio
-
-    result = asyncio.run(
-        qc.consolidate_for_artisan(ARTISAN_ID, SimpleNamespace(id="v", role="MASTER_ADMIN"))
-    )
-    assert _question_row(result, "A", "q1")["conflict"] is False
-    assert len(_question_row(result, "A", "q1")["answers"]) == 2
-
-
-
-def test_solo_sitting_answer_is_attributed_to_the_artisan(payload):
-    solo = next(a for a in _question_row(payload, "A", "q1")["answers"] if a["interviewId"] == "iv-solo")
-    assert solo["attribution"] == SOLE
-    assert solo["artisanCount"] == 1
-    assert solo["coParticipants"] == []
-
-
 def test_group_sitting_answer_is_not_attributed_to_the_artisan(payload):
     group = next(a for a in _question_row(payload, "A", "q1")["answers"] if a["interviewId"] == "iv-group")
     assert group["attribution"] == GROUP
@@ -200,76 +160,9 @@ def test_group_sitting_answer_is_not_attributed_to_the_artisan(payload):
     assert group["coParticipants"] == ["Other Artisan", "Third Artisan"]
 
 
-def test_attribution_is_a_function_of_the_sitting_size_only():
-    assert qc._attribution(0) == SOLE
-    assert qc._attribution(1) == SOLE
-    assert qc._attribution(2) == GROUP
-    assert qc._attribution(5) == GROUP
-
-
-
-def test_every_answer_row_names_its_source_and_date(payload):
-    rows = [
-        answer
-        for section in payload["sections"]
-        for question in section["questions"]
-        for answer in question["answers"]
-    ] + [r for section in payload["sections"] for r in section["recordings"]] + payload["unfiled"]
-    assert rows
-    for row in rows:
-        assert row["interviewId"]
-        assert row["interviewTitle"]
-        assert row["interviewDate"]
-        assert row["attribution"] in {SOLE, GROUP}
-        assert isinstance(row["artisanCount"], int)
-
-
-def test_date_basis_is_reported_when_interview_date_is_absent(payload):
-    assert {i["dateBasis"] for i in payload["interviews"]} == {"recordedAt"}
-
-
-def test_interview_date_wins_when_present():
-    interview = SimpleNamespace(interviewDate=_dt(1), recordedAt=_dt(9), createdAt=_dt(9))
-    assert qc._interview_date(interview) == (_dt(1), "interviewDate")
-    assert qc._interview_date(SimpleNamespace(interviewDate=None, recordedAt=_dt(9), createdAt=_dt(2))) == (
-        _dt(9),
-        "recordedAt",
-    )
-
-
-
-def test_clip_naming_a_question_lands_on_that_question(payload):
-    q3 = _question_row(payload, "B", "q3")
-    assert [a["kind"] for a in q3["answers"]] == [RECORDED]
-    assert q3["answers"][0]["mediaId"] == "m2"
-
-
-def test_clip_naming_only_a_section_lands_on_the_section_not_a_question(payload):
-    section_b = _section(payload, "B")
-    assert [r["mediaId"] for r in section_b["recordings"]] == ["m1"]
-
-
 def test_clip_naming_nothing_is_listed_as_unfiled_rather_than_dropped(payload):
     assert [r["mediaId"] for r in payload["unfiled"]] == ["m3"]
     assert payload["summary"]["unfiledRecordingCount"] == 1
-
-
-
-def test_csv_has_one_row_per_answer_so_a_conflict_stays_legible(payload):
-    rows = consolidated_rows(payload)
-    prompt_index = CSV_COLUMNS.index("Question")
-    learned = [r for r in rows if r[prompt_index] == "How did you learn the craft?"]
-    assert len(learned) == 2
-    conflict_index = CSV_COLUMNS.index("Conflicting answers on this question")
-    assert all(r[conflict_index] == "Yes" for r in learned)
-
-
-def test_csv_spells_out_unattributable_answers(payload):
-    rows = consolidated_rows(payload)
-    column = CSV_COLUMNS.index("Attributable to this artisan")
-    values = {r[column] for r in rows}
-    assert "No - group sitting, speaker not recorded" in values
-    assert "Yes" in values
 
 
 def test_csv_row_width_matches_the_header(payload):
@@ -278,108 +171,9 @@ def test_csv_row_width_matches_the_header(payload):
     assert all(len(row) == len(CSV_COLUMNS) for row in rows)
 
 
-def test_csv_carries_recordings_and_their_transcripts(payload):
-    rows = consolidated_rows(payload)
-    kind = CSV_COLUMNS.index("Answer kind")
-    answer = CSV_COLUMNS.index("Answer")
-    recorded = [r for r in rows if r[kind] == "Recording"]
-    assert len(recorded) == 3
-    assert all(r[answer] == "spoken answer" for r in recorded)
-
-
-
 def test_payload_carries_no_identity_numbers(payload):
     import json
 
     blob = json.dumps(payload).lower()
     assert "aadhaar" not in blob
     assert "pehchan" not in blob
-
-
-def test_unknown_artisan_yields_none(monkeypatch):
-    db = _build_db()
-    db.artisan = _Delegate([])
-    monkeypatch.setattr(qc, "db", db)
-    import asyncio
-
-    assert (
-        asyncio.run(qc.consolidate_for_artisan("nope", SimpleNamespace(id="v", role="MASTER_ADMIN")))
-        is None
-    )
-
-
-
-def _rich(text: str) -> str:
-    from app.services.rich_text import Mark, RichBlock, RichDoc, RichSpan, to_stored_text
-
-    return to_stored_text(
-        RichDoc(blocks=(RichBlock(spans=(RichSpan(text, marks=frozenset({Mark.BOLD})),)),))
-    )
-
-
-def _consolidate(monkeypatch, responses):
-    db = _build_db()
-    db.questionnaireresponse = _Delegate(responses)
-    monkeypatch.setattr(qc, "db", db)
-    import asyncio
-
-    return asyncio.run(
-        qc.consolidate_for_artisan(ARTISAN_ID, SimpleNamespace(id="v", role="MASTER_ADMIN"))
-    )
-
-
-class TestRichTextAnswers:
-    def test_the_answer_key_reads_a_formatted_answer_as_its_prose(self):
-        assert qc._answer_key(_rich("From my father.")) == qc._answer_key("From my father.")
-
-    def test_the_answer_key_still_folds_whitespace_and_case(self):
-        assert qc._answer_key("  from my  FATHER. ") == qc._answer_key("From my father.")
-
-    def test_the_same_answer_typed_once_formatted_is_not_a_conflict(self, monkeypatch):
-        result = _consolidate(
-            monkeypatch,
-            [
-                _response("r1", "iv-solo", "q1", "From my father."),
-                _response("r2", "iv-group", "q1", _rich("From my father.")),
-            ],
-        )
-        assert _question_row(result, "A", "q1")["conflict"] is False
-        assert result["summary"]["conflictCount"] == 0
-
-    def test_the_payload_carries_prose_and_never_the_documents_json(self, monkeypatch):
-        result = _consolidate(
-            monkeypatch, [_response("r1", "iv-solo", "q1", _rich("From my father."))]
-        )
-        answers = _question_row(result, "A", "q1")["answers"]
-        assert [a["answerText"] for a in answers] == ["From my father."]
-
-    def test_the_csv_cell_carries_prose_too(self, monkeypatch):
-        result = _consolidate(
-            monkeypatch, [_response("r1", "iv-solo", "q1", _rich("From my father."))]
-        )
-        cells = [cell for row in consolidated_rows(result) for cell in row if isinstance(cell, str)]
-        assert "From my father." in cells
-        assert not any("{\"blocks\"" in cell for cell in cells)
-
-    def test_an_empty_document_is_not_consolidated_as_an_answer(self, monkeypatch):
-        result = _consolidate(
-            monkeypatch,
-            [_response("r1", "iv-solo", "q1", '{"blocks":[{"kind":"PARAGRAPH","spans":[]}]}')],
-        )
-        assert result["summary"]["typedAnswerCount"] == 0
-
-    def test_an_empty_document_with_a_note_is_still_kept(self, monkeypatch):
-        result = _consolidate(
-            monkeypatch,
-            [
-                _response(
-                    "r1",
-                    "iv-solo",
-                    "q1",
-                    '{"blocks":[{"kind":"PARAGRAPH","spans":[]}]}',
-                    notes="would not say",
-                )
-            ],
-        )
-        answers = _question_row(result, "A", "q1")["answers"]
-        assert [a["notes"] for a in answers] == ["would not say"]

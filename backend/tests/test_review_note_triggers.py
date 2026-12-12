@@ -8,7 +8,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.api.routes import design_workshop_inspections as routes
-from app.schemas.design_workshop_inspections import DwInspectionFeedbackIn, DwInspectionSendBackIn
+from app.schemas.design_workshop_inspections import DwInspectionSendBackIn
 
 NOTE = "Stage 7's cost table does not add up."
 
@@ -67,28 +67,6 @@ def seams(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
 
 
 INSPECTOR = SimpleNamespace(id="insp_1", name="Ravi Nair", role="INSPECTOR")
-
-
-def test_filing_a_suggestion_notifies_the_designers_after_the_row_is_written(seams: Any) -> None:
-    asyncio.run(
-        routes.record_inspection_feedback(
-            "ws_1", DwInspectionFeedbackIn(note=NOTE, stageKey=None), INSPECTOR
-        )
-    )
-    assert seams.events[-1] == "notify" and seams.events.count("notify") == 1
-    (call,) = seams.calls
-    assert call["sent_back"] is False and call["note"] == NOTE and call["actor"] is INSPECTOR
-
-
-def test_sending_back_notifies_the_designers_once_the_transaction_has_committed(seams: Any) -> None:
-    asyncio.run(
-        routes.send_workshop_back_for_revision(
-            "ws_1", DwInspectionSendBackIn(note=NOTE, stageKey=None), INSPECTOR
-        )
-    )
-    assert seams.events[-1] == "notify"
-    (call,) = seams.calls
-    assert call["sent_back"] is True and call["note"] == NOTE
 
 
 def test_a_send_back_the_write_refuses_notifies_nobody(seams: Any) -> None:

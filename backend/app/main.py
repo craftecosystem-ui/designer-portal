@@ -14,6 +14,7 @@ from fastapi.routing import APIRoute
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.api.cost_cap_http import install_cap_unavailable_handler
 from app.api.router import api_router
 from app.api.routes.auth import (
     CONFIRM_PROVIDER_HEADER,
@@ -493,15 +494,16 @@ class AccessLogRedaction(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         with suppress(Exception):
             args = record.args
-            if isinstance(args, tuple) and len(args) == 5 and isinstance(args[2], str):
+            if isinstance(args, tuple) and len(args) == 5:
                 client, method, path, http_version, status_code = args
-                record.args = (
-                    client,
-                    method,
-                    redact_query_credentials(path),
-                    http_version,
-                    status_code,
-                )
+                if isinstance(path, str):
+                    record.args = (
+                        client,
+                        method,
+                        redact_query_credentials(path),
+                        http_version,
+                        status_code,
+                    )
         return True
 
 
@@ -530,6 +532,7 @@ def create_app() -> FastAPI:
         openapi_url="/openapi.json" if expose_docs else None,
     )
     install_validation_handler(app)
+    install_cap_unavailable_handler(app)
     cors_origins = settings.cors_origins
     allow_credentials = settings.cors_allow_credentials
     if not allow_credentials:
@@ -559,6 +562,7 @@ def create_app() -> FastAPI:
             TWO_FACTOR_REQUIRED_HEADER,
             EXISTING_ACCOUNT_HEADER,
             "X-Report-Export-Id",
+            "X-Total-Count",
             "X-Report-Reused-From",
             "ETag",
         ],

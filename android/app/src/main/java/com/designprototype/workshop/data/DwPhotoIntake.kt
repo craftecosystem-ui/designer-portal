@@ -75,7 +75,7 @@ object DwPhotoIntake {
         return sign * (groups[3].toInt() * 60 + groups[4].toInt())
     }
 
-    private fun zoneOffsetMinutesAt(timeZone: String, utcMs: Long): Int? = runCatching {
+    private fun zoneOffsetMinutesAt(timeZone: String, utcMs: Long): Int? = attempt {
         ZoneId.of(timeZone).rules.getOffset(Instant.ofEpochMilli(utcMs)).totalSeconds / 60
     }.getOrNull()
 

@@ -28,9 +28,6 @@ def pytest_configure(config: pytest.Config) -> None:
             "the command line."
         )
 
-DATABASE_URL_WAS_EXPORTED = bool(os.environ.get("DATABASE_URL"))
-
-
 
 def resolve_database_url() -> str:
     try:

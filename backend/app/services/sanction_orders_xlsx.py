@@ -286,6 +286,14 @@ def split_list_cell(
     return entries
 
 
+def _finite_decimal(text: str) -> Decimal | None:
+    try:
+        amount = Decimal(text)
+    except (InvalidOperation, ValueError):
+        return None
+    return amount if amount.is_finite() else None
+
+
 def read_amount(
     raw: Any, *, sheet: str, row: int, problems: list[ParseProblem]
 ) -> Decimal | None:
@@ -309,9 +317,8 @@ def read_amount(
     text = _MONEY_NOISE.sub("", text)
     if not text:
         return None
-    try:
-        amount = Decimal(text)
-    except (InvalidOperation, ValueError):
+    amount = _finite_decimal(text)
+    if amount is None:
         problems.append(
             ParseProblem(
                 sheet,
@@ -341,7 +348,8 @@ def read_amount(
             )
         )
         return None
-    if amount.as_tuple().exponent < -2:
+    exponent = amount.as_tuple().exponent
+    if isinstance(exponent, int) and exponent < -2:
         rounded = amount.quantize(Decimal("0.01"))
         problems.append(
             ParseProblem(

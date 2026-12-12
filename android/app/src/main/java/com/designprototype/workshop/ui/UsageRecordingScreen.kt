@@ -52,6 +52,7 @@ import com.designprototype.workshop.data.UsageWithdrawBody
 import com.designprototype.workshop.data.UsageWithdrawalOutcomeDto
 import com.designprototype.workshop.data.WorkshopRepository
 import com.designprototype.workshop.data.apiErrorMessage
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.usageCount
 import com.designprototype.workshop.data.usageDurationText
 import com.designprototype.workshop.data.usageMoment
@@ -88,7 +89,7 @@ fun UsageRecordingScreen(
     suspend fun loadConsent() {
         consentRead = UsageReadState.Loading
         online = repository.isOnline(context)
-        val answer = runCatching { UsageClient.of(context).myConsent() }.getOrNull()
+        val answer = attempt { UsageClient.of(context).myConsent() }.getOrNull()
         consent = answer
         consentRead = if (answer == null) UsageReadState.Failed else UsageReadState.Answered(1)
     }
@@ -99,8 +100,8 @@ fun UsageRecordingScreen(
         val from = usageWindowStart(RECORD_WINDOW_DAYS)
         val to = usageNowStamp()
         val api = UsageClient.of(context)
-        val aggregate = runCatching { api.myUsage(from = from, to = to) }.getOrNull()
-        val log = runCatching {
+        val aggregate = attempt { api.myUsage(from = from, to = to) }.getOrNull()
+        val log = attempt {
             api.myTrail(from = from, to = to, limit = TRAIL_PAGE, offset = 0)
         }.getOrNull()
         mine = aggregate
@@ -119,7 +120,7 @@ fun UsageRecordingScreen(
         val (from, to) = trailWindow ?: return
         trailLoading = true
         trailFailed = false
-        val next = runCatching {
+        val next = attempt {
             UsageClient.of(context).myTrail(from = from, to = to, limit = TRAIL_PAGE, offset = held.events.size)
         }.getOrNull()
         if (next == null) {
@@ -241,7 +242,7 @@ fun UsageRecordingScreen(
                                     scope.launch {
                                         busy = true
                                         actionError = null
-                                        runCatching {
+                                        attempt {
                                             UsageClient.of(context).recordConsent(
                                                 UsageConsentBody(
                                                     decision = USAGE_CONSENT_GRANTED,
@@ -404,7 +405,7 @@ fun UsageRecordingScreen(
                             actionError = null
                             val version = consent?.notice?.version
                                 ?: consent?.gate?.noticeVersion.orEmpty()
-                            runCatching {
+                            attempt {
                                 UsageClient.of(context).withdrawConsent(
                                     UsageWithdrawBody(
                                         noticeVersion = version,

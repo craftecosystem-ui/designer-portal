@@ -10,14 +10,14 @@ import { FeedbackReportForm } from "@/components/feedback/FeedbackReportForm";
 import { FeedbackReportsInbox } from "@/components/feedback/FeedbackReportsInbox";
 import { MyFeedbackReports } from "@/components/feedback/MyFeedbackReports";
 import { PageHeader } from "@/components/PageHeader";
+import { ActionGroup } from "@/components/ui/ActionGroup";
 import { SavedFeedbackDetail } from "@/components/feedback/SavedFeedbackDetail";
 import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog";
 import { useLeaveGuard } from "@/components/UnsavedChangesGuard";
 import { useAuth } from "@/components/AuthProvider";
-import { apiFetch } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { isAdmin, isMasterAdmin } from "@/lib/permissions";
-import { fetchFeedbackVocabulary, type AppFeedback, type FeedbackVocabulary } from "@/lib/feedback";
+import { feedbackHasMore, fetchFeedbackPage, fetchFeedbackVocabulary, type AppFeedback, type FeedbackVocabulary } from "@/lib/feedback";
 
 export default function FeedbackPage() {
   const { user } = useAuth();
@@ -121,12 +121,18 @@ export default function FeedbackPage() {
 function AllRatings() {
   const [items, setItems] = useState<AppFeedback[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [total, setTotal] = useState<number | null>(null);
+  const [nextPage, setNextPage] = useState<number | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   useEffect(() => {
     let live = true;
-    apiFetch<AppFeedback[]>("/feedback")
-      .then((rows) => {
-        if (live) setItems(rows);
+    fetchFeedbackPage<AppFeedback>(1)
+      .then((answer) => {
+        if (!live) return;
+        setItems(answer.items);
+        setTotal(answer.total);
+        setNextPage(feedbackHasMore(answer.items.length, answer.items.length, answer.total) ? 2 : null);
       })
       .catch((err) => {
         if (!live) return;
@@ -137,6 +143,24 @@ function AllRatings() {
       live = false;
     };
   }, []);
+
+  async function showMore() {
+    if (nextPage === null || loadingMore) return;
+    setLoadingMore(true);
+    setError(null);
+    try {
+      const answer = await fetchFeedbackPage<AppFeedback>(nextPage);
+      const seen = new Set((items ?? []).map((item) => item.id));
+      const merged = [...(items ?? []), ...answer.items.filter((item) => !seen.has(item.id))];
+      setItems(merged);
+      setTotal(answer.total);
+      setNextPage(answer.items.length && feedbackHasMore(merged.length, answer.items.length, answer.total) ? nextPage + 1 : null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load more feedback");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   return (
     <section className="mt-8">
@@ -166,6 +190,18 @@ function AllRatings() {
           ))}
         </div>
       )}
+      {items && items.length && nextPage !== null ? (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <p className="text-xs leading-5 text-ink-500">
+            {total !== null ? `Showing ${items.length} of ${total}.` : `Showing ${items.length}.`}
+          </p>
+          <ActionGroup>
+            <button type="button" className="field-button-secondary min-h-10" data-testid="feedback-more" disabled={loadingMore} onClick={() => void showMore()}>
+              {loadingMore ? "Loading…" : "Show more"}
+            </button>
+          </ActionGroup>
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -4,13 +4,11 @@ import com.designprototype.workshop.data.plural
 import com.designprototype.workshop.ui.ActionRow
 import com.designprototype.workshop.data.userMessage
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
 import com.designprototype.workshop.ui.RecordOpen
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,7 +29,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import com.designprototype.workshop.ui.FieldCircularProgressIndicator
-import com.designprototype.workshop.ui.FieldProgressDefaults
 import com.designprototype.workshop.ui.CompletenessRing
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
@@ -53,8 +50,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -95,7 +90,6 @@ import com.designprototype.workshop.data.dwHeldDraftAsks
 import com.designprototype.workshop.data.dwHeldDraftDiscardBody
 import com.designprototype.workshop.data.dwHeldDraftDiscardTitle
 import com.designprototype.workshop.ui.destructiveAction
-import com.designprototype.workshop.data.dwNamedDesignerId
 import com.designprototype.workshop.data.dwNamedDesignerTeam
 import com.designprototype.workshop.data.dwOrderedDesignerPicks
 import com.designprototype.workshop.data.dwPersonLabel
@@ -125,6 +119,7 @@ import java.time.Instant
 import java.util.UUID
 import com.designprototype.workshop.ui.ListReachText
 import com.designprototype.workshop.ui.ListReachButton
+import com.designprototype.workshop.data.attempt
 
 private const val SEARCH_DEBOUNCE_MS = 350L
 
@@ -202,7 +197,7 @@ fun WorkshopListScreen(
     LaunchedEffect(reload, search, kindFilter) {
         if (search.isNotBlank()) delay(SEARCH_DEBOUNCE_MS)
         loading = true
-        runCatching {
+        attempt {
             val registry = repository.designWorkshopSchema(appContext)
             schema = registry
 
@@ -212,7 +207,7 @@ fun WorkshopListScreen(
             val remoteToLocal = drafts.mapNotNull { (id, draft) -> draft.remoteId?.let { it to id } }.toMap()
             val signedInUserId = repository.cachedUser()?.id
 
-            val remote = runCatching {
+            val remote = attempt {
                 repository.visibleDesignWorkshops(
                     search = search.takeIf { it.isNotBlank() },
                     workshopKind = kindFilter.takeIf { it.isNotBlank() },
@@ -399,7 +394,7 @@ fun WorkshopListScreen(
                                     localTitle = ""
                                     scope.launch {
                                         val id = DW_LOCAL_ID_PREFIX + UUID.randomUUID()
-                                        val written = runCatching {
+                                        val written = attempt {
                                             WorkshopDraftStore.update(appContext, id) { draft ->
                                                 draft.copy(
                                                     title = typed,
@@ -499,7 +494,7 @@ fun WorkshopListScreen(
             onSyncNow = {
                 busy = true
                 scope.launch {
-                    val result = runCatching { repository.syncDesignWorkshops(appContext) }.getOrNull()
+                    val result = attempt { repository.syncDesignWorkshops(appContext) }.getOrNull()
                     when {
                         result == null -> onError("Couldn't start the sync.")
                         result.skipped -> onMessage(
@@ -597,7 +592,7 @@ fun WorkshopListScreen(
                     onSend = {
                         busy = true
                         scope.launch {
-                            val result = runCatching {
+                            val result = attempt {
                                 repository.retryDesignWorkshopSync(appContext, row.localId)
                             }.getOrNull()
                             when {
@@ -632,7 +627,7 @@ fun WorkshopListScreen(
                     onFreeSpace = {
                         busy = true
                         scope.launch {
-                            val (count, bytes) = runCatching {
+                            val (count, bytes) = attempt {
                                 WorkshopDraftStore.releaseUploadedMedia(appContext, row.localId)
                             }.getOrDefault(0 to 0L)
                             if (count == 0) {
@@ -665,7 +660,7 @@ fun WorkshopListScreen(
                 adopting = null
                 busy = true
                 scope.launch {
-                    val moved = runCatching {
+                    val moved = attempt {
                         WorkshopDraftStore.adoptIntoWorkshop(
                             context = appContext,
                             workshopId = row.localId,
@@ -699,7 +694,7 @@ fun WorkshopListScreen(
                         discarding = null
                         busy = true
                         scope.launch {
-                            val removed = runCatching {
+                            val removed = attempt {
                                 DwHeldDrafts.discard(appContext, repository.cachedUser()?.id, row.localId)
                             }.getOrDefault(false)
                             if (removed) onMessage("Draft discarded.") else onError("Couldn't discard that draft.")
@@ -882,8 +877,8 @@ private fun CreateWorkshopDialog(
     var designerStandDown by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        templates = runCatching { repository.designWorkshopTemplates(appContext) }.getOrDefault(emptyList())
-        kinds = runCatching { workshopKindOptions(repository.designWorkshopSchema(appContext)) }
+        templates = attempt { repository.designWorkshopTemplates(appContext) }.getOrDefault(emptyList())
+        kinds = attempt { workshopKindOptions(repository.designWorkshopSchema(appContext)) }
             .getOrDefault(emptyList())
     }
 
@@ -922,7 +917,7 @@ private fun CreateWorkshopDialog(
         if (loaded != null && term == loaded.search) return@LaunchedEffect
         if (term != null) delay(SEARCH_DEBOUNCE_MS)
         designerSearching = true
-        val answered = runCatching { repository.eligibleDesignWorkshopViewers(term) }
+        val answered = attempt { repository.eligibleDesignWorkshopViewers(term) }
         designerSearching = false
         answered
             .onSuccess { served ->
@@ -1182,7 +1177,7 @@ private fun CreateWorkshopDialog(
                             clusterName = cluster.trim().takeIf { it.isNotEmpty() },
                         )
                         val couldHaveReachedServer = ConnectivityObserver.isOnline(appContext)
-                        val remote = runCatching { repository.createDesignWorkshop(body) }
+                        val remote = attempt { repository.createDesignWorkshop(body) }
                         val outcome = classifyCreate(remote.exceptionOrNull()) { repository.isTransient(it) }
                         if (outcome is CreateOutcome.Refused) {
                             onError(outcome.message)
@@ -1190,7 +1185,7 @@ private fun CreateWorkshopDialog(
                             return@launch
                         }
                         val id = remote.getOrNull()?.id ?: (DW_LOCAL_ID_PREFIX + UUID.randomUUID())
-                        runCatching {
+                        attempt {
                             WorkshopDraftStore.update(appContext, id) { draft ->
                                 draft.copy(
                                     title = body.title,
@@ -1383,7 +1378,7 @@ private fun DwMostRecentlyAllocated(
     var answer by remember { mutableStateOf<DesignWorkshopDefaultDto?>(null) }
 
     LaunchedEffect(Unit) {
-        runCatching { repository.designWorkshopDefaultForMe() }
+        attempt { repository.designWorkshopDefaultForMe() }
             .onSuccess { answer = it }
             .onFailure { error ->
                 if (error is CancellationException) throw error
