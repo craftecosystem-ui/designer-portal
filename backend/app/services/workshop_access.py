@@ -92,13 +92,6 @@ async def resolve_workshop_access(user: Any, workshop_id: str, *, client: Any = 
     return WorkshopAccess(level, restricted, row_status, row_level)
 
 
-async def workshop_assignee_ids(workshop_id: str) -> set[str]:
-    rows = await db.workshopassignment.find_many(
-        where={"workshopId": workshop_id, "status": "GRANTED"}
-    )
-    return {r.userId for r in rows}
-
-
 async def unreachable_workshop_ids(user: Any, minimum: str = DEFAULT_GRANT_LEVEL) -> list[str]:
     if is_admin(user):
         return []

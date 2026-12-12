@@ -31,13 +31,6 @@ def _value(record: Any, key: str) -> Any:
     return getattr(record, key, None)
 
 
-async def wants_review_notes(user_id: str) -> bool:
-    row = await db.userpreference.find_unique(where={"userId": user_id})
-    if row is None:
-        return True
-    return bool(getattr(row, "emailReviewNotes", True))
-
-
 PREFERENCE_FOR_KIND: dict[str, str] = {
     **dict.fromkeys(mailer.WORKSHOP_UPDATES, "emailWorkshopUpdates"),
     **dict.fromkeys(mailer.ACCESS_NOTICES, "emailAccessNotices"),

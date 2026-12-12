@@ -171,14 +171,6 @@ def _count(count: int, noun: str) -> str:
     return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
 
 
-def _were(count: int) -> str:
-    return "was" if count == 1 else "were"
-
-
-def _observations(count: int) -> str:
-    return f"{_count(count, 'price observation')} {'exists' if count == 1 else 'exist'}"
-
-
 def _band_message(
     verdict: str,
     category: str,
