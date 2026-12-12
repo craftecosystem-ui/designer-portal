@@ -561,6 +561,7 @@ def create_app() -> FastAPI:
             TWO_FACTOR_REQUIRED_HEADER,
             EXISTING_ACCOUNT_HEADER,
             "X-Report-Export-Id",
+            "X-Total-Count",
             "X-Report-Reused-From",
             "ETag",
         ],
