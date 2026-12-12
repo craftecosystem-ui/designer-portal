@@ -66,6 +66,7 @@ from app.services import (
     dictation_consent,
     email_outbox,
     naming,
+    questionnaire_transcription,
 )
 from app.api.consent_http import require_send
 from app.services.ai import transcribe_audio_bytes
@@ -168,7 +169,7 @@ from app.services.stage_schema import (
     stages,
 )
 from app.services.uploads import read_upload_bounded
-from app.services.workshop_transcripts import load_transcript_items
+from app.services.workshop_transcripts import load_transcript_items, requeue_consent_refused
 from app.transcription.schedule import PAUSED_MESSAGE
 from app.transcription import languages as spoken_languages, workdir
 from prisma import Json
@@ -847,11 +848,14 @@ async def record_dictation_consent(
         ) from exc
 
     updated = await dictation_consent.apply_decision(plans)
-    if (
-        dictation_consent.DictationConsent(payload.decision)
-        is dictation_consent.DictationConsent.REFUSED
-    ):
+    decision = dictation_consent.DictationConsent(payload.decision)
+    if decision is dictation_consent.DictationConsent.REFUSED:
         await dictation_consent.cancel_pending_transcriptions(workshop_id)
+    elif decision is dictation_consent.DictationConsent.GRANTED:
+        await questionnaire_transcription.requeue_held(
+            design_workshop_id=workshop_id, requested_by_id=current_user.id
+        )
+        await requeue_consent_refused(workshop_id, current_user.id)
     summary = workshop_summary(updated)
     summary["dictationConsentByName"] = await dictation_consent.actor_name(
         getattr(updated, "dictationConsentById", None)
