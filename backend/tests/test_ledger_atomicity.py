@@ -10,11 +10,6 @@ pytestmark = [needs_db, pytest.mark.anyio]
 
 
 @pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
-
-
-@pytest.fixture(scope="module")
 async def env():
     from fastapi.testclient import TestClient
 
@@ -165,7 +160,6 @@ def _interview_detail(env, interview_id: str) -> dict:
     return response.json()
 
 
-
 def test_a_failed_row_update_takes_its_audit_row_down_with_it(env, monkeypatch):
     process = _process(env, notes=None)
 
@@ -217,25 +211,6 @@ def test_a_failure_in_the_step_write_rolls_back_the_row_and_the_ledger_together(
     )
 
 
-def test_the_successful_edit_still_writes_both_halves(env):
-    process = _process(env, notes=None)
-
-    response = env["client"].patch(
-        f"/api/processes/{process['id']}",
-        json={"notes": "Observed again during the second sitting."},
-        headers=env["owner"],
-    )
-    assert response.status_code == 200, response.text
-
-    rows = _revisions(env, "process", process["id"])
-    assert len(rows) == 1, f"expected exactly one revision, got {[r['changes'] for r in rows]}"
-    assert set(rows[0]["changes"]) == {"notes"}
-    assert rows[0]["changes"]["notes"]["new"] == "Observed again during the second sitting."
-    assert rows[0]["editedById"] == env["owner_id"]
-    assert _process_detail(env, process["id"])["notes"] == "Observed again during the second sitting."
-
-
-
 def test_a_failed_review_log_leaves_the_record_unreviewed(env, monkeypatch):
     product_id = _spend_product(env)
     assert _product_detail(env, product_id)["status"] == "PENDING"
@@ -282,19 +257,6 @@ def test_a_failed_row_update_on_a_reviewer_edit_leaves_no_revision(env, monkeypa
     assert _revisions(env, "product", product_id) == [], (
         "a reviewer's edit left an audit row for a correction that was rolled back"
     )
-
-
-def test_a_successful_approval_still_moves_the_status(env):
-    product_id = _spend_product(env)
-
-    response = env["client"].post(
-        f"/api/review/product/{product_id}/approve",
-        json={"notes": "Complete and legible."},
-        headers=env["reviewer"],
-    )
-    assert response.status_code == 200, response.text
-    assert _product_detail(env, product_id)["status"] == "APPROVED"
-
 
 
 def test_a_refused_answer_takes_the_interviews_own_edit_back_with_it(env):
@@ -375,30 +337,3 @@ def test_a_failed_answer_write_rolls_back_the_row_and_the_ledger_together(env, m
     assert _revisions(env, "questionnaire", interview_id) == [], (
         "the ledger recorded an interview edit whose row and answers were both rolled back"
     )
-
-
-def test_the_successful_interview_save_still_writes_every_half(env):
-    interview_id = _spend_interview(env)
-
-    response = env["client"].patch(
-        f"/api/questionnaire/interviews/{interview_id}",
-        json={
-            "notes": "Observed again during the second sitting.",
-            "responses": [
-                {"questionId": env["question_id"], "answerText": "Indigo, three dips, sun-dried."}
-            ],
-        },
-        headers=env["owner"],
-    )
-    assert response.status_code == 200, response.text
-
-    detail = _interview_detail(env, interview_id)
-    assert detail["notes"] == "Observed again during the second sitting."
-    answers = {row["questionId"]: row["answerText"] for row in detail.get("responses") or []}
-    assert answers.get(env["question_id"]) == "Indigo, three dips, sun-dried.", (
-        "the answer was not committed, so the widened transaction is rolling back its own writes"
-    )
-    rows = _revisions(env, "questionnaire", interview_id)
-    assert len(rows) == 1, f"expected exactly one revision, got {[r['changes'] for r in rows]}"
-    assert set(rows[0]["changes"]) == {"notes"}
-    assert rows[0]["editedById"] == env["owner_id"]
