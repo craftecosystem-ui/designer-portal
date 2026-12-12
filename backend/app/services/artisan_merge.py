@@ -780,7 +780,7 @@ async def _repoint_stage_entries(tx: Any, merged: str, survivor: str) -> list[di
 async def _recompute_set_keys(tx: Any, interview_ids: list[str]) -> list[dict[str, Any]]:
     from app.api.routes.questionnaire import artisan_set_key
 
-    changed = []
+    changed: list[dict[str, Any]] = []
     if not interview_ids:
         return changed
     interviews = await tx.questionnaireinterview.find_many(
