@@ -251,12 +251,13 @@ class Profile:
 
 
 def profile_from_dict(raw: dict[str, Any]) -> Profile:
+    born = _as_date(raw.get("dateOfBirth"))
     return Profile(
         id=raw.get("id"),
         name=raw.get("name") or "",
         localName=raw.get("localName"),
         gender=raw.get("gender"),
-        dateOfBirth=_as_date(raw.get("dateOfBirth")),
+        dateOfBirth=born,
         phone=phone10(raw.get("phone")),
         state=raw.get("state"),
         district=raw.get("district"),
@@ -276,7 +277,7 @@ def profile_from_dict(raw: dict[str, Any]) -> Profile:
             "district": raw.get("district"),
             "craft": raw.get("craftName"),
             "workshop": raw.get("workshopTitle"),
-            "birthYear": (_as_date(raw.get("dateOfBirth")).year if _as_date(raw.get("dateOfBirth")) else None),
+            "birthYear": born.year if born else None,
             "photoUrl": None,
             "createdAt": raw.get("createdAt"),
         },
@@ -772,7 +773,7 @@ async def run_peer_scan(settings: Any, client: Any = None) -> int:
             if not isinstance(match, dict):
                 continue
             ref, remote = match.get("ref"), match.get("artisanId")
-            if ref not in refs or not isinstance(remote, str) or not remote:
+            if not isinstance(ref, str) or ref not in refs or not isinstance(remote, str) or not remote:
                 continue
             await upsert_cross(ref, remote, str(match.get("matchedBy") or ""), client=client)
             by_remote[remote].append(ref)

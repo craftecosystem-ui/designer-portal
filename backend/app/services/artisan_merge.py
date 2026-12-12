@@ -551,7 +551,7 @@ def default_survivor(a: dict[str, Any], b: dict[str, Any], ca: dict[str, int], c
 
 async def _display_maps(client: Any, rows: list[dict[str, Any]]) -> dict[str, dict[str, str]]:
     def ids(col: str) -> list[str]:
-        return sorted({r.get(col) for r in rows if r.get(col)})
+        return sorted({value for r in rows if (value := r.get(col))})
 
     crafts = await client.craft.find_many(where={"id": {"in": ids("craftId")}}) if ids("craftId") else []
     locations = await client.location.find_many(where={"id": {"in": ids("locationId")}}) if ids("locationId") else []
@@ -1058,7 +1058,13 @@ async def undo(merge_id: str, *, user: Any, settings: Any) -> dict[str, Any]:
     if record.undoneAt is not None:
         raise _http(409, {"code": "merge_undo_expired", "message": "This merge was already undone."})
     now = datetime.now(UTC)
-    if record.snapshot is None or record.snapshotPurgedAt is not None or _parse_ts(record.undoUntil) < now:
+    undo_until = _parse_ts(record.undoUntil)
+    if (
+        record.snapshot is None
+        or record.snapshotPurgedAt is not None
+        or undo_until is None
+        or undo_until < now
+    ):
         raise _http(409, {"code": "merge_undo_expired", "message": "Merges can be undone for 30 days."})
     later = await db.artisanmerge.find_first(where={"mergedId": record.survivorId, "undoneAt": None})
     if later is not None:
@@ -1272,8 +1278,8 @@ def can_undo(record: Any, *, now: datetime | None = None) -> bool:
         record.undoneAt is None
         and record.snapshot is not None
         and record.snapshotPurgedAt is None
-        and _parse_ts(record.undoUntil) is not None
-        and _parse_ts(record.undoUntil) > now
+        and (undo_until := _parse_ts(record.undoUntil)) is not None
+        and undo_until > now
     )
 
 
