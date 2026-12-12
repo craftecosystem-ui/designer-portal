@@ -139,7 +139,6 @@ Known gaps. New code follows the rule; it does not copy the gap.
 | One atomic-write helper | here it lives in the shared tree (`questionnaire/data/AtomicFiles.kt`); `data/Offline.kt` has its own move |
 | Lint gates | `:app:lintDebug` is advisory |
 | Release build tested | the instrumented suite runs the debug build only; no CI job launches the shrunk release on a device |
-| Never written in the clear | `TokenStore.setToken` stores the token unsealed when the Keystore cannot seal it |
 
 ## How this file is kept true
 
