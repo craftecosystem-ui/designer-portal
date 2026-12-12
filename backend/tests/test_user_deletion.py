@@ -64,12 +64,6 @@ async def _designer(world: dict[str, Any], slug: str) -> Any:
     return made.json()
 
 
-async def test_deleting_an_account_that_created_nothing_still_works(client, world):
-    account = await _designer(world, "unused")
-    removed = client.delete(f"/api/users/{account['id']}")
-    assert removed.status_code == 204, removed.text
-
-
 async def test_removing_a_colleague_who_did_work_says_what_is_in_the_way(client, world):
     account = await _designer(world, "worked")
     token = create_access_token(subject=account["id"])

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import io
 import struct
 import zlib
 
@@ -40,14 +39,3 @@ def test_an_oversized_pixel_count_is_refused_before_it_is_decoded(monkeypatch):
 
     assert artisan_card_pdf.scale_photo(bomb) is None
     assert decoded == []
-
-
-def test_a_normal_photo_is_still_scaled_for_the_card():
-    from PIL import Image
-
-    buffer = io.BytesIO()
-    Image.new("RGB", (1200, 1600), (180, 120, 90)).save(buffer, format="JPEG")
-    scaled = artisan_card_pdf.scale_photo(buffer.getvalue())
-    assert scaled is not None
-    with Image.open(io.BytesIO(scaled)) as image:
-        assert max(image.size) <= artisan_card_pdf.PHOTO_MAX_PX

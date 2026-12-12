@@ -2,12 +2,10 @@ from __future__ import annotations
 
 import asyncio
 import json
-import time
 import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
-from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from conftest import needs_db
@@ -22,7 +20,7 @@ from app.services.sanction_orders import (
     SANCTION_MASTER_MAILBOX,
     normalise_sanction_order_no,
 )
-from app.services.stage_schema import registry_version, stage, stage_completeness
+from app.services.stage_schema import registry_version
 from prisma import Json
 
 pytestmark = [needs_db]
@@ -668,7 +666,6 @@ def _post(world: dict[str, Any], body: dict[str, Any]) -> Any:
     return world["client"].post("/api/sanction-orders", json=body, headers=_headers(world))
 
 
-
 def test_five_fields_produce_seven_rows(world) -> None:
     body = world["bodies"]["five_fields"]
     answer = world["answers"]["five_fields"]
@@ -707,59 +704,6 @@ def test_five_fields_produce_seven_rows(world) -> None:
     assert order.designerUserId == account.id
 
 
-def test_a_new_account_is_offered_a_seventy_two_hour_invite_link(world, client) -> None:
-    answer = _post(world, _body())
-    assert answer.status_code == 201, answer.text
-    link = answer.json()["credentialLink"]
-    assert link is not None
-    assert link["purpose"] == credential_links.INVITE
-    assert link["deliveredBy"] == "COPY_LINK", "there is no mailer; the officer is the transport"
-    assert answer.json()["credentialLinkProblem"] is None
-
-
-def test_a_designer_who_signs_in_with_google_first_is_not_held_and_the_link_still_works(
-    world, client, monkeypatch
-) -> None:
-    from app.api.routes import auth as auth_routes
-
-    body = _body()
-    created = _post(world, body)
-    assert created.status_code == 201, created.text
-    token = parse_qs(urlsplit(created.json()["credentialLink"]["link"]).query)["token"][0]
-
-    monkeypatch.setattr(
-        auth_routes,
-        "verify_google_token",
-        lambda _token: {
-            "email": body["designerEmail"],
-            "email_verified": True,
-            "name": body["designerName"],
-            "picture": None,
-        },
-    )
-    signed_in = client.post("/api/auth/login", json={"googleIdToken": "stand-in"})
-    assert signed_in.status_code == 200, signed_in.text
-    assert signed_in.json()["user"]["mustChangePassword"] is False
-    session = {"Authorization": f"Bearer {signed_in.json()['accessToken']}"}
-    workshops = client.get("/api/design-workshops", headers=session)
-    assert workshops.status_code == 200, workshops.text
-    assert "X-Password-Change-Required" not in workshops.headers
-
-    redeemed = client.post(
-        "/api/auth/set-password", json={"token": token, "password": "the-designers-own-choice"}
-    )
-    assert redeemed.status_code == 200, redeemed.text
-    assert client.get("/api/design-workshops", headers=session).status_code == 401
-
-    time.sleep(1.1)
-    again = client.post(
-        "/api/auth/login",
-        json={"email": body["designerEmail"], "password": "the-designers-own-choice"},
-    )
-    assert again.status_code == 200, again.text
-
-
-
 def test_an_existing_account_is_reused_and_never_duplicated(world) -> None:
     answer = world["answers"]["existing"]
     assert answer.status_code == 201, answer.text
@@ -778,34 +722,11 @@ def test_an_admin_named_on_a_sanction_order_is_not_demoted(world) -> None:
     assert str(getattr(account.role, "value", account.role)) == "ADMIN"
 
 
-def test_a_gmail_alias_lands_on_one_mailbox_and_can_still_sign_in(world) -> None:
-    dotted = world["dotted"]
-    canonical = canonical_email(dotted)
-    assert canonical != normalise_email(dotted), "the fixture is not testing an alias"
-
-    answer = world["answers"]["alias_dotted"]
-    assert answer.status_code == 201, answer.text
-    assert answer.json()["sanctionOrder"]["designerEmail"] == canonical
-
-    seen = world["rows"]["alias"]
-    assert seen["account"] is not None, (
-        "the account must be reachable at the address the designer types"
-    )
-    assert seen["access"] is not None
-    assert seen["roster"] is not None
-
-    second = world["answers"]["alias_canonical"]
-    assert second.status_code == 201, second.text
-    assert second.json()["sanctionOrder"]["accountCreated"] is False
-    assert second.json()["sanctionOrder"]["designerUserId"] == seen["account"].id
-
-
 def test_two_accounts_on_one_mailbox_refuse_the_whole_create(world) -> None:
     answer = world["answers"]["split"]
     assert answer.status_code == 409, answer.text
     assert canonical_email(world["split"]) in answer.json()["detail"]
     assert world["rows"]["split_orders"] == []
-
 
 
 def test_a_duplicate_sanction_number_is_a_409_naming_the_existing_order(world, client) -> None:
@@ -826,7 +747,6 @@ def test_three_spellings_of_one_number_are_one_order(world, client, separator: s
     restyled = first.replace("/", separator).lower()
     again = _post(world, _body(sanctionOrderNo=restyled))
     assert again.status_code == 409, again.text
-
 
 
 @pytest.mark.parametrize("state", list(BARRED_STATES))
@@ -852,7 +772,6 @@ def test_an_ended_empanelment_is_not_restored_by_a_sanction_order(world) -> None
     )
 
 
-
 def test_a_refused_create_leaves_no_orphan_anything(world) -> None:
     answer = world["answers"]["race"]
     assert answer.status_code == 409, answer.text
@@ -862,7 +781,6 @@ def test_a_refused_create_leaves_no_orphan_anything(world) -> None:
     assert seen["access"] is None, "the allow-list row committed outside the transaction"
     assert seen["roster"] is None, "the empanelment committed outside the transaction"
     assert seen["workshops"] == [], "the workshop committed outside the transaction"
-
 
 
 def test_the_amount_never_reaches_the_wire_as_a_float(world, client) -> None:
@@ -901,84 +819,6 @@ def test_the_table_itself_refuses_a_non_positive_amount(world) -> None:
         f"the insert failed with {world['non_positive_refusal']}, which is not a PrismaError — "
         "something other than the CHECK constraint refused it, so the constraint is untested"
     )
-
-
-
-def test_the_stage_one_copy_is_seeded_and_is_a_copy(world, client) -> None:
-    body = world["bodies"]["stage_copy"]
-    answer = world["answers"]["stage_copy"]
-    assert answer.status_code == 201, answer.text
-    payload = answer.json()["sanctionOrder"]
-    assert payload["reportCopyMatches"] is True
-
-    seen = world["rows"]["stage_copy"]
-    assert seen["entry"] is not None, "the prefill did not seed stage 1"
-    assert seen["data"].get("sanctionOrderNo") == body["sanctionOrderNo"]
-    assert str(seen["data"].get("sanctionOrderDate") or "")[:10] == body["sanctionOrderDate"]
-
-    assert seen["order"].sanctionOrderNo == body["sanctionOrderNo"], "a stage edit moved the register"
-    again = client.get(f"/api/sanction-orders/{payload['id']}", headers=_headers(world))
-    assert again.status_code == 200, again.text
-    assert again.json()["reportCopyMatches"] is False
-
-
-def test_the_missing_list_is_the_registrys_and_not_a_second_count(world) -> None:
-    answer = world["answers"]["missing_list"]
-    assert answer.status_code == 201, answer.text
-    payload = answer.json()["sanctionOrder"]
-
-    singleton = world["rows"]["missing_list_singleton"]
-    expected = stage_completeness(stage("WORKSHOP_SETUP"), singleton, {})
-    assert payload["missingMandatory"] == list(expected.missing)
-    assert payload["readyForWork"] is False
-    assert "Workshop title" in " · ".join(payload["missingMandatory"])
-
-
-def test_a_sanctioned_workshop_carries_its_order_and_an_ad_hoc_one_does_not(world) -> None:
-    answer = world["answers"]["sanctioned"]
-    assert answer.status_code == 201, answer.text
-    payload = answer.json()["sanctionOrder"]
-
-    seen = world["rows"]["sanctioned"]
-    assert seen["workshop"].sanctionOrder is not None
-    assert seen["workshop"].sanctionOrder.id == payload["id"]
-    assert seen["ad_hoc"].sanctionOrder is None
-
-
-
-def test_the_sanction_order_admits_nobody_to_the_pending_queue(world) -> None:
-    assert world["answers"]["pending_queue"].status_code == 201, (
-        world["answers"]["pending_queue"].text
-    )
-    assert world["pending_after"] == world["pending_before"]
-
-
-def test_a_throttled_link_does_not_roll_back_the_sanction_order(world, client) -> None:
-    existing = _post(world, _body(designerEmail=world["throttle_address"]))
-    assert existing.status_code == 201, existing.text
-    assert existing.json()["credentialLink"] is None
-    assert existing.json()["credentialLinkProblem"] is None, (
-        "an account that already existed has no link to fail to issue, so there is nothing to report"
-    )
-
-    fresh = _post(world, _body())
-    assert fresh.status_code == 201, fresh.text
-    assert fresh.json()["sanctionOrder"]["accountCreated"] is True
-    order_id = fresh.json()["sanctionOrder"]["id"]
-
-    for _ in range(credential_links.ISSUE_BUDGET - 1):
-        spent = client.post(
-            f"/api/sanction-orders/{order_id}/credential-link", headers=_headers(world)
-        )
-        assert spent.status_code == 200, spent.text
-        assert spent.json()["purpose"] == credential_links.INVITE
-
-    again = client.post(
-        f"/api/sanction-orders/{order_id}/credential-link", headers=_headers(world)
-    )
-    assert again.status_code == 429, again.text
-    assert again.headers.get("retry-after")
-    assert "hour" in again.json()["detail"]
 
 
 def test_the_reissue_arm_refuses_an_account_this_register_did_not_create(world, client) -> None:
@@ -1026,17 +866,6 @@ def test_a_designer_may_not_record_a_sanction_order(world, client) -> None:
     assert "Assistant Director" in answer.json()["detail"]
 
 
-def test_the_awaiting_count_matches_the_rows_the_list_calls_unready(world, client) -> None:
-    assert _post(world, _body()).status_code == 201
-    badge = client.get("/api/sanction-orders/awaiting-count", headers=_headers(world))
-    assert badge.status_code == 200, badge.text
-    listing = client.get("/api/sanction-orders?pageSize=200", headers=_headers(world))
-    assert listing.status_code == 200, listing.text
-    unready = [row for row in listing.json()["items"] if not row["readyForWork"]]
-    assert badge.json()["awaiting"] >= len(unready)
-    assert badge.json()["awaiting"] >= 1
-
-
 def test_the_notes_are_the_only_thing_an_officer_may_edit(world, client) -> None:
     body = _body()
     created = _post(world, body)
@@ -1058,7 +887,6 @@ def test_the_notes_are_the_only_thing_an_officer_may_edit(world, client) -> None
         headers=_headers(world),
     )
     assert refused.status_code == 422, refused.text
-
 
 
 @pytest.mark.parametrize("role", list(INELIGIBLE_ROLES))

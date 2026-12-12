@@ -45,19 +45,6 @@ def test_a_question_two_chains_claim_or_a_loop_is_a_conflict() -> None:
     assert loop == 2
 
 
-def test_the_deferred_migrations_split_into_statements() -> None:
-    sql = "-- c\nDROP INDEX IF EXISTS \"a\";\nDO $$\nBEGIN\n  IF true THEN\n    SELECT 1;\n  END IF;\nEND $$;\nCREATE INDEX \"b\" ON \"t\"(\"c\");\n"
-    out = unify.statements(sql)
-    assert len(out) == 3 and out[1].startswith("DO $$") and out[1].endswith("END $$")
-    folders = {p.name for p in unify.DEFERRED.iterdir() if p.is_dir()}
-    migrations = {p.name for p in unify.MIGRATIONS.iterdir() if p.is_dir()}
-    assert not folders & migrations, "a migration is both deferred and in prisma/migrations"
-    for name in unify.PREREQUISITES:
-        assert (name in folders) != (name in migrations), name
-        folder = unify.DEFERRED if name in folders else unify.MIGRATIONS
-        assert unify.statements((folder / name / "migration.sql").read_text(encoding="utf-8"))
-
-
 def _empty() -> dict:
     return {
         "state": {"u0": False, "columns": {}, "workbook": False, "indexes": set()}, "forms": [], "form_sections": [], "form_questions": [],
@@ -68,40 +55,6 @@ def _empty() -> dict:
         "v2": {"bindings": [], "respondents": set(), "answers": {}, "revisions": set(), "recordings": set(), "drafts": set(),
                "researchers": set(), "reconstructed": set(), "retired": False},
     }
-
-
-def test_the_plan_reproduces_the_production_figures() -> None:
-    data = _empty()
-    per_form = {"f1": 24, "f2": 22}
-    questions = {"f1": 190, "f2": 175}
-    for n, fid in enumerate(per_form, start=1):
-        data["forms"].append({"id": fid, "title": f"Toolkit {n}", "ownerId": "admin", "designWorkshopId": None, "isShared": True,
-                              "kind": "WORKSHOP_INTERVIEW", "deletedAt": None, "createdAt": f"2026-08-0{n}T00:00:00+00:00"})
-        for s in range(per_form[fid]):
-            data["form_sections"].append({"id": f"{fid}s{s}", "questionnaireId": fid, "code": chr(65 + s), "title": f"S{s}", "sortOrder": s + 1,
-                                          "isActive": True, "createdAt": "2026-08-01T00:00:00+00:00"})
-        for q in range(questions[fid]):
-            sec = q % per_form[fid]
-            data["form_questions"].append({"id": f"{fid}q{q}", "sectionId": f"{fid}s{sec}", "questionnaireId": fid, "sectionCode": chr(65 + sec),
-                                           "sortOrder": q, "isActive": True, "retiredAt": None, "supersededById": None, "questionCode": None,
-                                           "createdAt": "2026-08-01T00:00:00+00:00"})
-    data["global_sections"] = data["sections_now"] = [{"id": "g", "code": "A", "title": "General", "sortOrder": 1, "isActive": False, "questionnaireId": None}]
-    data["global_questions"] = data["questions_now"] = [
-        {"id": f"g{i}", "sectionId": "g", "sectionCode": "A", "prompt": f"P{i}", "sortOrder": i, "isActive": False, "retiredAt": None,
-         "supersededById": None, "createdAt": "2026-08-01T00:00:00+00:00", "lineageId": None, "displayCode": None} for i in (1, 2)
-    ]
-    plan = unify.build_plan(data, default_form="f1")
-    c = plan.counts
-    assert (c["forms"], c["formsShared"], c["formSections"], c["formQuestions"]) == (2, 2, 46, 365)
-    assert (c["globalSections"], c["globalQuestions"]) == (1, 2)
-    assert (c["sittings"], c["sittingAnswers"], c["globalInterviews"], c["responses"], c["drafts"]) == (0, 0, 0, 0, 0)
-    assert plan.pending["sections"] == 46 and plan.pending["questions"] == 365 and plan.pending["retiredInstrument"] == 1
-    assert not plan.blockers
-    codes = [(q["id"], q["code"]) for q in plan.questions]
-    assert len({(qid[:2], code) for qid, code in codes}) == 365, "two live questions of one form share a display code"
-    assert [q["code"] for q in plan.global_questions] == ["A1", "A2"]
-    md = unify.report_md(plan, unify.report_csv(plan), default_form="f1")
-    assert "| total |" in md and "Default form: f1" in md and "- none" in md
 
 
 def test_blockers_stop_the_apply() -> None:

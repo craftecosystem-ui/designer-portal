@@ -283,6 +283,6 @@ one stated exception. Every row below is executable.
 | Reduced motion is honoured on the JS path | The same file, "reduced motion is honoured on the JS path, which CSS cannot reach" |
 | "My questionnaires" is a grid child at `DashboardCard`'s exact shell, and still not a tile | The same file, §6's four tests — the shell string is compared against the real one, so an unmirrored change to the tile fails |
 | An empty group still renders nothing | The same file, "an empty group still renders nothing at all" |
-| The `tiles` array is untouched and the three parsers still find it | The same file, §5; plus `frontend/e2e/dashboard-tile-parity-unit.spec.ts` and `backend/tests/test_annual_plan_web_surface.py` |
+| The `tiles` array is untouched and the three parsers still find it | The same file, §5; plus `frontend/e2e/dashboard-tile-parity-unit.spec.ts` |
 | Android's groups match the web's, tile for tile | `android/app/src/test/java/com/designprototype/workshop/DashboardTileParityTest.kt` |
 | The ministry surface is still web-only | [DECISION-ministry-surfaces-web-only.md](DECISION-ministry-surfaces-web-only.md) §3, which this ruling does not touch |
