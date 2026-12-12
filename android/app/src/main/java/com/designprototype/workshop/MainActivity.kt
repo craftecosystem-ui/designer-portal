@@ -143,11 +143,13 @@ import com.designprototype.workshop.data.resolvePendingCards
 import com.designprototype.workshop.data.serverDidNotAnswer
 import com.designprototype.workshop.data.sessionExpired
 import com.designprototype.workshop.data.shouldReprobeServer
+import com.designprototype.workshop.data.MemoryOnlySignIn
 import com.designprototype.workshop.data.ServerReachability
 import com.designprototype.workshop.data.connectionNotice
 import com.designprototype.workshop.ui.BANNER_STACK_GAP
 import com.designprototype.workshop.ui.LocalBannerClearance
 import com.designprototype.workshop.ui.LocalIslandClearance
+import com.designprototype.workshop.ui.MemoryOnlySignInNotice
 import com.designprototype.workshop.ui.OfflineNotice
 import com.designprototype.workshop.ui.OutboxDeviceBannerCard
 import com.designprototype.workshop.ui.AttachedUploadsLine
@@ -250,6 +252,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.content.FileProvider
 import com.designprototype.workshop.data.ApiClient
 import com.designprototype.workshop.data.OfflineQueueResult
@@ -1301,6 +1304,7 @@ private fun RepositoryApp(
     var pendingUploads by remember { mutableStateOf(0) }
     var online by remember { mutableStateOf(repository.isOnline(appContext)) }
     val serverUnreachable by ServerReachability.unreachable.collectAsState()
+    val signInInMemory by MemoryOnlySignIn.active.collectAsStateWithLifecycle()
     val islandClearance = remember { mutableStateOf(0.dp) }
     var bannerStackHeight by remember { mutableStateOf(0.dp) }
     val bannerReserve = remember { mutableStateOf(0.dp) }
@@ -1376,8 +1380,9 @@ private fun RepositoryApp(
         null
     }
     val connectionLine = if (!bannersHeld) connectionNotice(online, serverUnreachable) else null
+    val signInLine = !bannersHeld && signInInMemory
     val rootImeOpen by rememberIslandImeVisible()
-    val bannersShown = !rootImeOpen && (banner != null || connectionLine != null)
+    val bannersShown = !rootImeOpen && (banner != null || connectionLine != null || signInLine)
     bannerReserve.value = bannerClearance(bannerStackHeight, bannersShown)
     val rootDensity = LocalDensity.current
 
@@ -1585,6 +1590,7 @@ private fun RepositoryApp(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 connectionLine?.let { OfflineNotice(text = it, modifier = Modifier.fillMaxWidth()) }
+                if (signInLine) MemoryOnlySignInNotice(modifier = Modifier.fillMaxWidth())
                 banner?.let {
                     OutboxDeviceBannerCard(
                         banner = it,
