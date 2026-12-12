@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field as dataclass_field
-from typing import Any
+from typing import Any, TypeGuard
 
 from app.services.report_model import (
     Align,
@@ -137,7 +137,9 @@ def custom_scoring(
     return tuple(fields), values
 
 
-def section_prints(item: CustomSectionItem | None, max_tier_rank: int = ALL_TIERS) -> bool:
+def section_prints(
+    item: CustomSectionItem | None, max_tier_rank: int = ALL_TIERS
+) -> TypeGuard[CustomSectionItem]:
     return item is not None and item.has_content_at(max_tier_rank)
 
 

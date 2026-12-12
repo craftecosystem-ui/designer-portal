@@ -153,9 +153,9 @@ def refresh_counts(
         _set(closing, "participantsCompleted", values["ROSTER_COMPLETED"])
     people = [keyed(p) for p in participants]
     for certificate in (collections.get(CLOSING_STAGE) or {}).get(CERTIFICATE) or []:
-        person = participant_for(certificate.get("participantRef"), people)
-        if person is not None:
-            _set(certificate, "daysAttended", attended_days(person, days))
+        attendee = participant_for(certificate.get("participantRef"), people)
+        if attendee is not None:
+            _set(certificate, "daysAttended", attended_days(attendee, days))
 
     summary = singletons.get(SURVEY_STAGE)
     if sittings is not None and summary is not None:
