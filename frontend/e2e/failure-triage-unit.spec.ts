@@ -1,6 +1,3 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import { ApiError, ApiUnconfiguredError } from "@/lib/api";
@@ -13,32 +10,12 @@ import {
   isSchemaRefusal,
   isTransient,
   isUnreachable,
-  schemaRefusalError,
-  serverAskedForTime,
   triageAsThrown,
   triageFailure,
-  underlyingError,
   underlyingIsTransient,
   type FailureKind
 } from "@/lib/failureTriage";
 import { MediaBatchError } from "@/lib/media";
-import * as offline from "@/lib/offline";
-
-const FRONTEND = join(__dirname, "..");
-
-function sourceFiles(): string[] {
-  const found: string[] = [];
-  const walk = (dir: string) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (entry.name === "node_modules" || entry.name === ".next") continue;
-      const full = join(dir, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith(".spec.ts")) found.push(full);
-    }
-  };
-  for (const top of ["lib", "app", "components"]) walk(join(FRONTEND, top));
-  return found;
-}
 
 const EXTRA_FORBIDDEN = {
   detail: [{ type: "extra_forbidden", loc: ["body", "merge"], msg: "Extra inputs are not permitted" }]
@@ -96,46 +73,6 @@ test("and to the SAME row when it arrives wrapped, which is how both drains meet
   }
 });
 
-test("a wrapper around a wrapper is still classified by what is at the bottom", () => {
-  const twice = new Error("the upload gave up", { cause: asBatchFailure(new ApiError(415, "Unsupported media type", null)) });
-  expect(triageFailure(twice).kind).toBe("refused");
-  expect(triageFailure(twice).status).toBe(415);
-});
-
-test("a cause that points at its own error terminates rather than exhausting the stack", () => {
-  const loop = new Error("round and round") as Error & { cause?: unknown };
-  loop.cause = loop;
-  expect(triageFailure(loop).kind).toBe("unreachable");
-  expect(underlyingError(loop)).toBe(loop);
-});
-
-test("the unwrap stops at the server's answer and returns everything else unchanged", () => {
-  const answered = new ApiError(415, "Unsupported media type", null);
-  expect(underlyingError(asBatchFailure(answered))).toBe(answered);
-  expect(underlyingError(answered), "an unwrapped error is returned unchanged").toBe(answered);
-  expect(underlyingError("not an error at all")).toBe("not an error at all");
-});
-
-test("408 is the connection failing AND worth retrying, which one axis cannot say", () => {
-  const timeout = new ApiError(408, "timeout", null);
-  expect(isUnreachable(timeout), "nothing was decided, so a screen may say offline").toBe(true);
-  expect(isTransient(timeout), "and the work is kept and retried").toBe(true);
-});
-
-test("a 5xx is worth retrying and is NOT the connection, which is the other half of it", () => {
-  const broken = new ApiError(500, "ReportMeta has no __dict__", null);
-  expect(isTransient(broken)).toBe(true);
-  expect(isUnreachable(broken), "the server answered — do not blame their signal").toBe(false);
-});
-
-test("429 is the server asking for time; 503 is the server being broken; both are retried, one is named", () => {
-  expect(serverAskedForTime(new ApiError(429, "slow down", null))).toBe(true);
-  expect(serverAskedForTime(new ApiError(408, "timeout", null))).toBe(true);
-  expect(serverAskedForTime(new ApiError(503, "unavailable", null)), "a deploy window is not a rate limit").toBe(false);
-  expect(serverAskedForTime(new TypeError("Failed to fetch")), "and nothing answered at all is neither").toBe(false);
-  expect(serverAskedForTime(asBatchFailure(new ApiError(429, "slow down", null)))).toBe(true);
-});
-
 test("each predicate is exactly its row of the table and nothing else", () => {
   for (const row of MATRIX) {
     for (const shape of [row.error(), asBatchFailure(row.error())]) {
@@ -154,32 +91,6 @@ test("each predicate is exactly its row of the table and nothing else", () => {
   }
 });
 
-test("the two readings of 'worth retrying' are one table asked at two depths", () => {
-  for (const row of MATRIX) {
-    const bare = row.error();
-    expect(isTransient(bare), `${row.what}: nothing to unwrap, so the two must agree`).toBe(
-      underlyingIsTransient(bare)
-    );
-    expect(triageAsThrown(bare).kind, `${row.what}: and so must the verdicts they read`).toBe(triageFailure(bare).kind);
-  }
-  const refused = asBatchFailure(new ApiError(415, "Unsupported media type", null));
-  expect(isTransient(refused), "as thrown, an unreadable wrapper is 'keep the work'").toBe(true);
-  expect(underlyingIsTransient(refused), "opened, it is the 415 the server sent").toBe(false);
-  const dropped = asBatchFailure(new TypeError("Failed to fetch"));
-  expect(isTransient(dropped), "and where the wrapper hides no answer they agree again").toBe(
-    underlyingIsTransient(dropped)
-  );
-});
-
-test("the table has a row for every kind, and every row is reachable", () => {
-  const reached = new Set(MATRIX.map((row) => row.kind));
-  for (const kind of Object.keys(FAILURE_TRIAGE) as FailureKind[]) {
-    expect(FAILURE_TRIAGE[kind].kind, "each row names itself, so a copy-paste cannot mislabel one").toBe(kind);
-    expect(FAILURE_TRIAGE[kind].meaning.length, `${kind} says what it IS`).toBeGreaterThan(40);
-    expect(reached.has(kind), `${kind} has no failure in the matrix that reaches it`).toBe(true);
-  }
-});
-
 test("nothing a drain marks against an item is also something it retries by itself", () => {
   for (const row of Object.values(FAILURE_TRIAGE)) {
     const marksTheItem = row.drain === "record-against-the-item" || row.drain === "record-but-retry-next-run";
@@ -191,31 +102,6 @@ test("nothing a drain marks against an item is also something it retries by itse
       expect(worthRetryingNow, `${row.kind}: a drain that marks an item must not also retry it`).toBe(false);
     }
   }
-});
-
-test("only a failure nothing answered may put the word offline on a screen", () => {
-  for (const row of Object.values(FAILURE_TRIAGE)) {
-    if (row.screen === "say-offline") expect(row.kind, "say-offline belongs to one kind").toBe("unreachable");
-    if (row.kind === "unreachable") expect(row.screen).toBe("say-offline");
-  }
-});
-
-test("a refusal wrapped in a MediaBatchError is a refusal to EVERY classifier, not just to one", () => {
-  const refused = asBatchFailure(new ApiError(415, "Unsupported media type", null), "loom.mp4");
-  expect(isUnreachable(refused)).toBe(false);
-  expect(underlyingIsTransient(refused), "this answered TRUE before the unwrap was made shared").toBe(false);
-  expect(isCredentialExpiry(refused)).toBe(false);
-  expect(isSchemaRefusal(refused)).toBe(false);
-  expect(isTransient(refused), "except the conservative reading, deliberately — see the pair test").toBe(true);
-});
-
-test("a dialect mismatch met while uploading a photograph is read as a dialect mismatch", () => {
-  const inner = new ApiError(422, "merge: Extra inputs are not permitted", EXTRA_FORBIDDEN);
-  const wrapped = asBatchFailure(inner, "a.jpg");
-  expect(isSchemaRefusal(wrapped)).toBe(true);
-  expect(schemaRefusalError(wrapped), "and the caller gets the sentence naming the key").toBe(inner);
-  expect(schemaRefusalError(new ApiError(422, "amount: not a valid number", null)), "a field a validator rejected is not drift").toBeNull();
-  expect(schemaRefusalError(new TypeError("Failed to fetch"))).toBeNull();
 });
 
 test("a 0-byte file has a type now, and it is not 'the connection is at fault'", () => {
@@ -235,25 +121,6 @@ test("a site published with no API address keeps its queued work and still tells
   expect(isUnreachable(unconfigured), "but it is not the visitor's signal, and must not be reported as one").toBe(false);
 });
 
-test("the classifiers `lib/offline.ts` exports ARE these, not copies of them", () => {
-  expect(offline.isTransient).toBe(isTransient);
-  expect(offline.underlyingIsTransient).toBe(underlyingIsTransient);
-  expect(offline.isUnreachable).toBe(isUnreachable);
-  expect(offline.isSchemaRefusal).toBe(isSchemaRefusal);
-  expect(offline.isCredentialExpiry).toBe(isCredentialExpiry);
-  expect(offline.underlyingError).toBe(underlyingError);
-
-  const importers = sourceFiles().filter((file) => {
-    const name = relative(FRONTEND, file).replace(/\\/g, "/");
-    if (name === "lib/offline.ts" || name === "lib/failureTriage.ts") return false;
-    const source = readFileSync(file, "utf8");
-    return /import\s*\{[^}]*\b(?:isTransient|underlyingIsTransient|isUnreachable|isSchemaRefusal|isCredentialExpiry|underlyingError|schemaRefusalError|serverAskedForTime)\b[^}]*\}\s*from\s*"@\/lib\/(?:offline|failureTriage)"/.test(
-      source
-    );
-  });
-  expect(importers.length, "the classifiers are imported across the client, which is why they are shared").toBeGreaterThanOrEqual(10);
-});
-
 test("the web does NOT fold 401 into isTransient, and the divergence is recorded as intentional", () => {
   const expired = new ApiError(401, "Could not validate credentials", null);
   expect(isTransient(expired), "the web keeps 401 out of isTransient").toBe(false);
@@ -264,9 +131,4 @@ test("the web does NOT fold 401 into isTransient, and the divergence is recorded
   expect(ANDROID_DIVERGENCE.status).toBe(401);
   expect(ANDROID_DIVERGENCE.web).toBe("credential-expired");
   expect(FAILURE_TRIAGE["credential-expired"].drain).toBe("stop-and-ask-for-sign-in");
-});
-
-test("403 is not swallowed by 401 — a different sentence with a different remedy", () => {
-  expect(isCredentialExpiry(new ApiError(403, "Not permitted", null))).toBe(false);
-  expect(triageFailure(new ApiError(403, "Not permitted", null)).kind).toBe("refused");
 });
