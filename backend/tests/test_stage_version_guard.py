@@ -15,6 +15,11 @@ from app.services import design_workshops as service
 pytestmark = pytest.mark.anyio
 
 
+@pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
 def _row(row_id: str, data: dict[str, Any], version: int) -> Any:
     return SimpleNamespace(id=row_id, data=data, version=version)
 

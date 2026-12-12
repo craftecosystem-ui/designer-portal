@@ -13,6 +13,11 @@ from app.services.questionnaire_kinds import (
 _URL = os.environ.get("DATABASE_URL", "")
 _LOCAL = any(host in _URL for host in ("localhost", "127.0.0.1"))
 
+@pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
 def test_coerce_accepts_silence_normalises_case_and_refuses_anything_else() -> None:
     assert coerce_kind(None) is None
     assert coerce_kind("") is None

@@ -11,6 +11,11 @@ from app.services.app_settings import (
 )
 
 
+@pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
 def _host_has_tz_database() -> bool:
     try:
         ZoneInfo(DEFAULT_TIMEZONE)

@@ -10,6 +10,11 @@ from app.schemas.tasks import TaskBatchCreate
 pytestmark = pytest.mark.anyio
 
 
+@pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
 def user(uid: str, role: str = "RESEARCHER") -> Any:
     return types.SimpleNamespace(
         id=uid, name=f"Name {uid}", email=f"{uid}@example.org", role=role, passwordHash="x"

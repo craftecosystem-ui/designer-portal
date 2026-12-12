@@ -6,6 +6,11 @@ import pytest
 from app.services import workshop_access
 
 
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
+
+
 def row(
     workshop_id: str,
     user_id: str,

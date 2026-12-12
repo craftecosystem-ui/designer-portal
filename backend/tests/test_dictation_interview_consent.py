@@ -8,6 +8,11 @@ from app.services import dictation_consent
 pytestmark = pytest.mark.anyio
 
 
+@pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
 @pytest.fixture
 def ledger_db(monkeypatch) -> LedgerDb:
     fake = LedgerDb()

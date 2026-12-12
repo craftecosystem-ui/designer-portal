@@ -58,6 +58,11 @@ ACCESS_BARRED_SLUGS = ("accessSuspended", "accessRejected")
 
 
 @pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
+@pytest.fixture(scope="module")
 async def world():
     from fastapi.testclient import TestClient
 

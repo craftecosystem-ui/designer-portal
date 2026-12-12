@@ -36,6 +36,11 @@ LOCATION = {
 }
 
 
+@pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
 async def test_the_migrations_rule_is_a_fixed_point_of_the_key_the_code_writes():
     def recompute(key: str, workshop_id: str | None, design_workshop_id: str | None) -> str:
         artisans = key.rsplit(_SET_KEY_SCOPE_SEPARATOR, 1)[-1]

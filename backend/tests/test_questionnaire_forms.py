@@ -50,6 +50,11 @@ FORM = [
 ]
 
 
+@pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
 def _flatten(parsed: Any) -> list[tuple[str, str, str]]:
     return [
         (section.title, question.prompt, next(iter(question.answers.values()), ""))

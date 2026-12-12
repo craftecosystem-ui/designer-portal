@@ -19,6 +19,11 @@ ANDROID_ASSET = (
 )
 
 
+@pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
 def _entity(stage_number: int, entity_key: str):
     entity = stage_by_number(stage_number).entity(entity_key)
     assert entity is not None, f"stage {stage_number} has no {entity_key!r} entity"
