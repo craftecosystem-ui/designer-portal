@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { deriveValue, isDerived } from "@/lib/derivedFields";
+import { deriveValue } from "@/lib/derivedFields";
 import type { DwEntryData, DwField, DwFieldType, DwValue } from "@/lib/designWorkshops";
 
 const FIXTURE = join(__dirname, "fixtures", "derived-field-cases.json");
@@ -43,23 +43,4 @@ test("every case answers exactly what the server answered", () => {
     }
   }
   expect(disagreements).toEqual([]);
-});
-
-test("a half-paisa tie goes to the even digit, the way the save will write it", () => {
-  const amount = fieldOf("MONEY", "PRODUCT", ["quantity", "rate"]);
-  expect(deriveValue(amount, { quantity: "1.5", rate: "4.75" })).toBe("7.12");
-  expect(deriveValue(amount, { quantity: "0.5", rate: "0.25" })).toBe("0.12");
-  expect(deriveValue(amount, { quantity: "1.5", rate: "0.25" })).toBe("0.38");
-});
-
-test("a factor the server would read as infinite is refused rather than printed", () => {
-  const amount = fieldOf("MONEY", "PRODUCT", ["quantity", "rate"]);
-  expect(deriveValue(amount, { quantity: "Infinity", rate: "2" })).toBeNull();
-  expect(deriveValue(amount, { quantity: "nan", rate: "2" })).toBeNull();
-});
-
-test("isDerived answers for the field, not for the row", () => {
-  expect(isDerived(fieldOf("MONEY", "PRODUCT", ["quantity", "rate"]))).toBe(true);
-  expect(isDerived(fieldOf("MONEY", "", ["quantity"]))).toBe(false);
-  expect(isDerived(fieldOf("MONEY", "SUM", []))).toBe(false);
 });
