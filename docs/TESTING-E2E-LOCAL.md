@@ -56,7 +56,7 @@ not.** `backend/tests/test_media_presigned_reads.py` needs **neither a database 
 encoder is a pure walk over an already-encoded dict, the flag is a pure read of settings, and
 presigning is local HMAC — so it carries no `needs_db` and runs in the fast lane with everything else
 that needs nothing. And `frontend/e2e/media-url-refresh-unit.spec.ts` is part of the `test:unit` set:
-it ends in `-unit.spec.ts`, it is not one of that script's two excluded files, and it drives pure
+it ends in `-unit.spec.ts`, it is not that script's one excluded file, and it drives pure
 functions plus a source-text pin rather than a browser. Neither needs step 1 or step 3 above.
 
 ### The host port is 55442 here, not the compose default
