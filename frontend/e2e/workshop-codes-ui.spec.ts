@@ -1,6 +1,6 @@
 import { expect, test, type Page, type APIRequestContext } from "@playwright/test";
 
-import { greyPng, photograph, type Quad } from "./support/qrPhotograph";
+import { greyPng, photograph } from "./support/qrPhotograph";
 import { signIn } from "./support/session";
 
 import { type GreyPlane } from "@/lib/imageQuality";
