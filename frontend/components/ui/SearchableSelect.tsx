@@ -333,6 +333,7 @@ export type SearchableSelectProps = {
   className?: string;
   ariaLabel?: string;
   describedBy?: string;
+  invalid?: boolean;
   searchable?: boolean;
   capHint?: string;
   advanceOnSelect?: boolean;
@@ -355,6 +356,7 @@ export function SearchableSelect({
   className,
   ariaLabel,
   describedBy,
+  invalid,
   searchable,
   capHint,
   advanceOnSelect = true,
@@ -630,6 +632,7 @@ export function SearchableSelect({
         aria-label={ariaLabel}
         aria-labelledby={!ariaLabel && fieldLabelId ? `${fieldLabelId} ${triggerId}` : undefined}
         aria-describedby={describedBy}
+        aria-invalid={invalid || undefined}
         aria-controls={open ? listboxId : undefined}
         aria-activedescendant={open && !withSearch ? activeId : undefined}
         onClick={() => (open ? close() : openPanel())}

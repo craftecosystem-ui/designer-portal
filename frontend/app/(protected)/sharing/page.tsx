@@ -13,6 +13,7 @@ import { SearchableMultiSelect, type SelectOption } from "@/components/ui/Search
 import type { ProcessRecord } from "@/components/forms/ProcessForm";
 import { apiFetch } from "@/lib/api";
 import { listAllPages } from "@/lib/listAllPages";
+import { saveBlobToDevice } from "@/lib/saveToDevice";
 import { runPerPerson, type BatchOutcome, type BatchTarget } from "@/lib/sharingBatch";
 import {
   TIER_RANK,
@@ -717,12 +718,7 @@ export default function SharingPage() {
       }
       const blob = await zip.generateAsync({ type: "blob" });
       const { exportFilename } = await import("@/lib/naming");
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = exportFilename("Shared-Data", "Export", "zip", { subject: ownerLabel });
-      a.click();
-      URL.revokeObjectURL(url);
+      saveBlobToDevice(blob, exportFilename("Shared-Data", "Export", "zip", { subject: ownerLabel }));
     }, "Download ready.");
     if (capped) {
       setMessage(
