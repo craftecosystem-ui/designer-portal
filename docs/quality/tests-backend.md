@@ -13,9 +13,11 @@ hole that no other remaining test would catch. The KEEP rules this page cites:
 7. the static guards the owner's rules need.
 
 Everything else went: assertions on source text, copy and wording, layout and colour, framework or
-library behaviour, helpers already exercised through a public path, exhaustive variants (parametrize
-lists now keep at most three representative cases), the same rule tested at several layers, and
-performance or query-count checks.
+library behaviour, helpers already exercised through a public path, exhaustive variants, the same
+rule tested at several layers, and performance or query-count checks. Literal parametrize lists of
+ordinary checks were cut to three representative cases, keeping a contrasting case where the list
+held one; lists that are the only guard of a permission, deny-list, redaction or legal-floor datum
+were left whole, and lists built from constants were not touched.
 
 Counts are test functions (`def test_`), read from the syntax tree; parametrize cases are not counted.
 
@@ -50,7 +52,7 @@ The script self-tests that CI runs by name were trimmed too and are counted sepa
 | File | Tests before | Tests after | Kept, and why |
 |---|---:|---:|---|
 | scripts/tools/test_strip_comments.py | 36 | 11 | KEEP 7: one case per language family, the exclusions, lex errors and the repository sweep for the no-comments guard |
-| scripts/ci/test_failing_first.py | 17 | 3 | KEEP 6: the proof verdicts of the failing-first runner (proven, proves nothing, fails at head) |
+| scripts/ci/test_failing_first.py | 16 | 3 | KEEP 6: the proof verdicts of the failing-first runner (proven, proves nothing, fails at head) |
 | scripts/release_gate/test_gate.py | 5 | 2 | KEEP 1: the release gate only reads and refuses a write before it is sent to production |
 
 Left untouched on purpose: the data explorer endpoint tests (`test_data_explorer_*`, `test_data_overview.py`,
@@ -381,24 +383,7 @@ performance lane, and `test_trace_engine_parity.py` belongs to the trace engine 
 
 ### Parametrize lists cut down
 
-- `test_aadhaar_fingerprint.py::test_an_aadhaar_in_a_logged_query_string_is_redacted`: 4 to 3 cases
-- `test_aadhaar_fingerprint.py::test_every_spelling_of_one_number_is_one_fingerprint`: 4 to 3 cases
-- `test_aadhaar_fingerprint.py::test_only_the_normalised_number_is_ever_fingerprinted`: 6 to 3 cases
-- `test_aadhaar_kms_signing.py::test_the_boot_check_refuses_the_wrong_kind_of_key`: 4 to 3 cases
-- `test_aadhaar_names.py::test_names_that_are_different_people_do_not`: 6 to 3 cases
-- `test_aadhaar_names.py::test_names_that_are_the_same_person_match`: 12 to 3 cases
-- `test_aadhaar_offline.py::test_anything_that_is_not_a_secure_qr_is_refused_as_such`: 5 to 3 cases
-- `test_auth_identity_and_password_links.py::test_a_link_is_redeemable_while_its_issuer_could_still_manage_the_account`: 8 to 3 cases
-- `test_auth_identity_and_password_links.py::test_a_password_link_is_authorised_on_the_target`: 11 to 3 cases
 - `test_auth_identity_and_password_links.py::test_both_doors_give_one_answer_over_http`: 6 to 3 cases
-- `test_auth_identity_and_password_links.py::test_only_a_credentials_value_leaves_the_access_line`: 7 to 3 cases
-- `test_auth_identity_and_password_links.py::test_only_an_admin_carries_an_ended_empanelment_onto_an_active_one`: 4 to 3 cases
-- `test_auth_identity_and_password_links.py::test_the_masters_google_sign_in_promotes_no_account_somebody_else_holds_a_password_to`: 4 to 3 cases
-- `test_auth_identity_and_password_links.py::test_the_provisioning_script_never_repeats_what_was_typed`: 4 to 3 cases
-- `test_oidc_sign_in.py::test_a_yahoo_address_needs_email_verified`: 4 to 3 cases
-- `test_one_step_account_creation.py::test_strictly_below_and_only_master_makes_an_admin`: 7 to 3 cases
-- `test_password_change_enforcement.py::test_a_credential_claim_this_code_could_not_have_written_is_refused`: 5 to 3 cases
-- `test_password_hash_compat.py::test_a_hash_passlib_wrote_answers_as_it_did`: 16 to 3 cases
 
 ### Kept
 
@@ -746,13 +731,6 @@ performance lane, and `test_trace_engine_parity.py` belongs to the trace engine 
 - `test_the_viewer_picker_offers_every_role_the_viewer_write_accepts`: picker contents
 - `test_the_designer_directory_offers_every_role_the_viewer_write_accepts`: picker contents
 
-### Parametrize lists cut down
-
-- `test_admin_serve_as.py::test_a_role_that_may_not_inspect_is_still_a_422`: 4 to 3 cases
-- `test_inspector_tier.py::test_an_inspector_holds_nothing_gated_at_professor_or_admin`: 6 to 3 cases
-- `test_revision_pii_redaction.py::test_a_client_blob_under_an_identity_key_cannot_smuggle_digits`: 6 to 3 cases
-- `test_viewer_grant_role_gate.py::test_a_grant_is_not_honoured_once_the_account_leaves_the_workshop_roles`: 4 to 3 cases
-
 ### Kept
 
 - `test_access_roster.py`: KEEP 5: paging never repeats or skips a row; 1 of 12 tests kept
@@ -1074,11 +1052,8 @@ performance lane, and `test_trace_engine_parity.py` belongs to the trace engine 
 ### Parametrize lists cut down
 
 - `test_app_release_version_code.py::test_the_version_code_is_stored_as_sent`: 4 to 3 cases
-- `test_app_url_guard.py::test_production_refuses_to_boot_on_a_local_or_plain_http_app_url`: 8 to 3 cases
-- `test_provider_secret_hygiene.py::test_redact_secrets_blanks_a_credential_in_a_query_string`: 4 to 3 cases
 - `test_request_validation_errors.py::test_an_underivable_name_is_a_readable_422_and_never_a_500`: 5 to 3 cases
 - `test_s3_object_exists.py::test_object_exists_separates_missing_from_unknown`: 7 to 3 cases
-- `test_web_proxy_viewer_address.py::test_a_forged_or_malformed_address_is_never_believed`: 7 to 3 cases
 - `test_xlsx_table_value_rows.py::test_a_ref_error_over_a_formula_still_reports_the_formula`: 5 to 3 cases
 
 ### Kept
@@ -1719,10 +1694,6 @@ performance lane, and `test_trace_engine_parity.py` belongs to the trace engine 
 ### Parametrize lists cut down
 
 - `test_ai_layers_on_device.py::test_a_body_that_is_not_the_device_contract_is_refused_before_any_gate`: 8 to 3 cases
-- `test_ai_provider_replies.py::test_version_cost_and_badges_follow_one_admin_rule`: 4 to 3 cases
-- `test_ai_verbs.py::test_a_language_field_cannot_carry_an_instruction`: 4 to 3 cases
-- `test_ai_verbs.py::test_every_verb_produces_an_insert_and_never_an_edit`: 5 to 3 cases
-- `test_asr_model_download.py::test_a_file_name_the_artifact_does_not_have_is_a_404_and_never_a_path`: 4 to 3 cases
 
 ### Kept
 
@@ -2201,10 +2172,6 @@ performance lane, and `test_trace_engine_parity.py` belongs to the trace engine 
 ### Parametrize lists cut down
 
 - `test_consent_ledger.py::test_a_row_that_says_nothing_is_refused`: 6 to 3 cases
-- `test_dictation_consent_and_cap.py::test_every_upload_that_reached_a_provider_is_counted`: 4 to 3 cases
-- `test_media_transcribe_choice.py::test_the_queue_gate_lets_video_through_and_never_adds_a_job_nobody_asked_for`: 6 to 3 cases
-- `test_odia_script.py::test_the_exceptions`: 24 to 3 cases
-- `test_odia_store.py::test_other_languages_are_never_touched`: 5 to 3 cases
 
 ### Kept
 
@@ -2489,13 +2456,8 @@ performance lane, and `test_trace_engine_parity.py` belongs to the trace engine 
 
 - `test_identity_photo_retention.py::test_anything_that_is_not_the_word_store_resolves_to_discard`: 18 to 3 cases
 - `test_media_derivation.py::test_a_provenance_that_does_not_say_how_the_copy_was_made_is_refused`: 13 to 3 cases
-- `test_media_entitlement.py::test_a_media_node_without_a_matching_tag_pair_fails_closed`: 5 to 3 cases
 - `test_media_file_missing.py::test_a_head_that_storage_refuses_or_cannot_find_reads_as_a_missing_file`: 5 to 3 cases
-- `test_media_storage_private.py::test_presign_parts_refuses_unbounded_or_invalid_part_lists`: 4 to 3 cases
-- `test_media_storage_private.py::test_v2_presign_refuses_a_browser_executable_content_type`: 4 to 3 cases
-- `test_presign_validation.py::test_a_type_a_browser_executes_is_refused`: 7 to 3 cases
 - `test_presign_validation.py::test_a_type_the_fleet_sends_is_accepted`: 23 to 3 cases
-- `test_presign_validation.py::test_anything_outside_the_families_is_refused`: 4 to 3 cases
 
 ### Kept
 
@@ -2772,12 +2734,6 @@ performance lane, and `test_trace_engine_parity.py` belongs to the trace engine 
 - `test_a_designer_can_use_it_as_is`: seed contents
 - `test_a_designer_can_reuse_it_to_edit`: seed contents
 - `test_the_vendored_corpus_is_the_shape_the_seeder_promises`: seed contents
-
-### Parametrize lists cut down
-
-- `test_questionnaire_audit_units.py::test_every_interview_reader_filters_deleted_rows`: 12 to 3 cases
-- `test_questionnaire_core.py::test_the_author_and_only_the_author_changes_their_form`: 5 to 3 cases
-- `test_questionnaire_dr_wiring.py::test_the_gate_reads_the_subjects_and_the_design_workshop`: 5 to 3 cases
 
 ### Kept
 
@@ -3962,8 +3918,6 @@ performance lane, and `test_trace_engine_parity.py` belongs to the trace engine 
 
 ### Parametrize lists cut down
 
-- `test_annual_plan_regional_scope.py::test_the_national_acts_stay_the_managers`: 5 to 3 cases
-- `test_sanction_import.py::test_a_standing_refusal_refuses_the_row_and_asks_nothing`: 4 to 3 cases
 - `test_sanction_order_gate.py::test_every_house_style_of_one_number_normalises_to_one_key`: 5 to 3 cases
 
 ### Kept
@@ -4343,12 +4297,6 @@ performance lane, and `test_trace_engine_parity.py` belongs to the trace engine 
 ### Parametrize lists cut down
 
 - `test_designer_profile_location.py::test_a_month_outside_the_band_is_a_422_naming_the_field`: 4 to 3 cases
-- `test_dw_inspector_scope.py::test_a_suggestion_on_a_report_nobody_handed_in_is_refused_and_writes_no_row`: 4 to 3 cases
-- `test_dw_inspector_scope_gate.py::test_only_an_assigner_reads_or_writes_the_inspection_roster`: 6 to 3 cases
-- `test_usage_metrics.py::test_every_new_aggregate_states_its_caps_and_is_refused_to_a_designer`: 4 to 3 cases
-- `test_usage_metrics.py::test_the_account_trail_refuses_every_rank_below_master_admin`: 4 to 3 cases
-- `test_workshop_analytics.py::test_everyone_below_admin_is_refused_by_the_ROUTE_and_not_only_by_the_menu`: 7 to 3 cases
-- `test_workshop_oversight_unit.py::test_a_workshop_whose_report_has_been_filed_refuses_a_designer_reassignment`: 5 to 3 cases
 
 ### Kept
 
@@ -4714,12 +4662,9 @@ performance lane, and `test_trace_engine_parity.py` belongs to the trace engine 
 ### Parametrize lists cut down
 
 - `test_design_workshop_access_gate.py::test_a_bad_code_is_refused_before_the_database_is_asked_anything`: 5 to 3 cases
-- `test_design_workshop_access_gate.py::test_only_an_admin_reads_or_decides_the_queue`: 4 to 3 cases
-- `test_design_workshop_approvals_db.py::test_every_role_outside_the_authority_is_refused_every_route`: 6 to 3 cases
 - `test_design_workshop_grant_gate.py::test_a_damaged_card_is_refused_before_the_database_is_asked_anything`: 8 to 3 cases
 - `test_design_workshop_grant_tokens.py::test_a_damaged_or_foreign_card_is_refused_by_the_grammar_alone`: 8 to 3 cases
 - `test_design_workshop_viewers.py::test_an_ineligible_account_is_a_422_that_names_it`: 4 to 3 cases
-- `test_design_workshop_viewers.py::test_only_an_admin_may_administer_viewers`: 4 to 3 cases
 - `test_design_workshops.py::test_a_stored_non_finite_number_is_never_dressed_up_as_an_amount`: 5 to 3 cases
 
 ### Kept
@@ -5221,7 +5166,6 @@ performance lane, and `test_trace_engine_parity.py` belongs to the trace engine 
 - `test_design_ratings.py::test_a_score_outside_the_scale_is_refused`: 5 to 3 cases
 - `test_stage_schema.py::test_a_number_that_is_not_a_number_is_refused`: 8 to 3 cases
 - `test_stage_schema.py::test_money_is_stored_as_a_two_place_string`: 4 to 3 cases
-- `test_task_batch_round_trips.py::test_the_bulk_check_answers_exactly_as_the_per_assignee_one`: 9 to 3 cases
 
 ### Kept
 
@@ -5933,7 +5877,6 @@ performance lane, and `test_trace_engine_parity.py` belongs to the trace engine 
 ### Parametrize lists cut down
 
 - `test_controlled_vocabularies.py::test_an_existing_free_text_answer_survives_the_new_enum_beside_it`: 4 to 3 cases
-- `test_standard_values.py::test_list_vectors`: 4 to 3 cases
 
 ### Kept
 
@@ -6296,9 +6239,6 @@ performance lane, and `test_trace_engine_parity.py` belongs to the trace engine 
 ### Parametrize lists cut down
 
 - `test_cross_portal_search_caller.py::test_an_unknown_sort_is_422_and_nothing_is_asked`: 7 to 3 cases
-- `test_field_voices_units.py::test_a_cursor_the_portal_did_not_issue_is_refused`: 5 to 3 cases
-- `test_field_voices_units.py::test_every_never_sent_key_is_refused_wherever_it_sits`: 31 to 3 cases
-- `test_field_voices_units.py::test_identity_documents_signatures_and_bank_details_are_the_images_withheld`: 16 to 3 cases
 
 ### Kept
 
@@ -6688,3 +6628,57 @@ performance lane, and `test_trace_engine_parity.py` belongs to the trace engine 
 - `test_search_triggers.py`: KEEP 1: deleted records and design workshops leave the index at once; KEEP 2: a drain never loses what it read and failed builds are queued again; KEEP 1: a link change reaches the artisan and its dependents; 5 of 13 tests kept
 - `test_search_unified.py`: KEEP 1: search is off with its flag and every list applies the permission predicate; KEEP 5: the all view pages every group to its last record; KEEP 3: queries are bounded and unknown sorts are a 422; KEEP 5: an exact title hit ranks first; 8 of 22 tests kept
 - `test_shared_map_files.py`: KEEP 3: the shared map files match the other portal; 3 of 6 tests kept
+
+## Script self-tests
+
+### Deleted tests
+
+`scripts/ci/test_failing_first.py`
+
+- `test_a_collection_error_with_the_fix_reverted_is_not_proof`: runner edge case; the three proof verdicts are kept
+- `test_a_run_that_writes_no_report_is_not_proof`: runner edge case; the three proof verdicts are kept
+- `test_tests_that_only_skip_at_head_fail_the_run`: runner edge case; the three proof verdicts are kept
+- `test_a_file_the_fix_added_is_removed_for_the_proof_and_restored`: runner edge case; the three proof verdicts are kept
+- `test_identical_revert_paths_are_refused`: runner edge case; the three proof verdicts are kept
+- `test_an_unknown_commit_is_refused`: runner edge case; the three proof verdicts are kept
+- `test_local_changes_to_a_revert_path_are_left_alone`: runner edge case; the three proof verdicts are kept
+- `test_every_entry_is_checked_and_the_tree_is_restored_after_each`: runner edge case; the three proof verdicts are kept
+- `test_an_empty_manifest_passes`: manifest parsing; failing_first.py refuses a bad manifest when it runs
+- `test_a_well_formed_manifest_loads`: manifest parsing; failing_first.py refuses a bad manifest when it runs
+- `test_malformed_manifests_are_refused`: manifest parsing; failing_first.py refuses a bad manifest when it runs
+- `test_an_assertion_failure_with_the_fix_reverted_is_proof`: slow real-pytest variant of the kept verdicts
+- `test_an_import_error_with_the_fix_reverted_is_not_proof`: slow real-pytest variant of the kept verdicts
+
+`scripts/release_gate/test_gate.py`
+
+- `test_sign_in_then_reads_carry_the_token`: token and result bookkeeping; the read-only and write-refusal tests are kept
+- `test_results_record_counts_rows_and_the_verdict`: token and result bookkeeping; the read-only and write-refusal tests are kept
+- `test_the_summary_fails_when_nothing_ran_or_a_check_failed`: token and result bookkeeping; the read-only and write-refusal tests are kept
+
+`scripts/tools/test_strip_comments.py`
+
+- `test_docstring_only_bodies_get_pass`: per-format variant; one case per language family is kept
+- `test_docstring_followed_by_statement_on_the_same_line`: per-format variant; one case per language family is kept
+- `test_files_reading_doc_keep_docstrings`: per-format variant; one case per language family is kept
+- `test_crlf_preserved`: per-format variant; one case per language family is kept
+- `test_comment_only_file_becomes_empty`: per-format variant; one case per language family is kept
+- `test_regex_after_keyword_and_division_after_value`: per-format variant; one case per language family is kept
+- `test_regex_with_slash_in_class`: per-format variant; one case per language family is kept
+- `test_hashbang_and_js_type_annotations`: per-format variant; one case per language family is kept
+- `test_glued_block_comment_keeps_tokens_apart`: per-format variant; one case per language family is kept
+- `test_kotlin_crlf`: per-format variant; one case per language family is kept
+- `test_java_text_block`: per-format variant; one case per language family is kept
+- `test_gradle_kts`: per-format variant; one case per language family is kept
+- `test_css`: per-format variant; one case per language family is kept
+- `test_sql`: per-format variant; one case per language family is kept
+- `test_xml`: per-format variant; one case per language family is kept
+- `test_toml`: per-format variant; one case per language family is kept
+- `test_properties`: per-format variant; one case per language family is kept
+- `test_dotenv`: per-format variant; one case per language family is kept
+- `test_a_quoted_heredoc_fed_to_a_shell_is_shell_code`: heredoc variant of the kept shell and workflow cases
+- `test_a_workflow_heredoc_fed_to_a_remote_shell_is_stripped`: heredoc variant of the kept shell and workflow cases
+- `test_the_workflow_parse_check_reads_shell_heredocs_only`: heredoc variant of the kept shell and workflow cases
+- `test_dockerfile`: per-format variant; one case per language family is kept
+- `test_plain_yaml_block_scalars_are_data`: per-format variant; one case per language family is kept
+- `test_generated_and_minified_content`: scope variant; the exclusions case is kept
+- `test_check_write_and_out`: CLI write plumbing; lex errors are kept
