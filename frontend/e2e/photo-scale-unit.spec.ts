@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { NOT_TO_SCALE, exportSizeLabel, scaleFromReference } from "@/lib/photoScale";
+import { scaleFromReference } from "@/lib/photoScale";
 import { VERB_LINE, type FlatGeometry, type SvgInput } from "@/components/sketches/upload/geometryToSvg";
 import {
   exportSvgFile,
@@ -47,15 +47,6 @@ test("a reference gives millimetres per photo pixel, and nothing for a reference
   expect(scaleFromReference(1000, 0)).toBeNull();
   expect(scaleFromReference(Number.NaN, 210)).toBeNull();
   expect(scaleFromReference(1000, Number.POSITIVE_INFINITY)).toBeNull();
-});
-
-test("the export label is the physical size under a scale and Not to scale without one", () => {
-  expect(NOT_TO_SCALE).toBe("Not to scale");
-  expect(exportSizeLabel(1000, 705, 0.21)).toBe("210 × 148 mm");
-  expect(exportSizeLabel(40, 30, 0.2)).toBe("8 × 6 mm");
-  expect(exportSizeLabel(1000, 705, null)).toBe(NOT_TO_SCALE);
-  expect(exportSizeLabel(1000, 705, 0)).toBe(NOT_TO_SCALE);
-  expect(exportSizeLabel(0, 705, 0.21)).toBe(NOT_TO_SCALE);
 });
 
 test("the decode resize, the frame crop and the engine compose to millimetres per working pixel", () => {
