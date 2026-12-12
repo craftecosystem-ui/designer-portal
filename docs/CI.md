@@ -806,6 +806,8 @@ job is ever a candidate.
 
 ### 1.7 CI speed: concurrency, path filters, shards and failing-first proofs (0.0.15)
 
+§1.8 now governs which jobs run and when a run is cancelled. Where this section disagrees, §1.8 wins.
+
 The account is a free GitHub user with about twenty concurrent jobs across both portals, so 0.0.15
 cut the runner time a pull request costs without changing what any job tests.
 
