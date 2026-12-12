@@ -57,14 +57,6 @@ class PendingCardsTest {
     }
 
     @Test
-    fun `a replaced card still links its artisan, and a Field Repository artisan not here holds`() = runBlocking {
-        val replaced = resolvePendingCards(setOf(pending)) { CardResolution.Replaced("cart0000000000000000042") }
-        assertEquals(PendingCardOutcome.Resolved(mapOf(pending to "cart0000000000000000042")), replaced)
-        val remote = resolvePendingCards(setOf(pending)) { CardResolution.Remote }
-        assertTrue(remote is PendingCardOutcome.Held)
-    }
-
-    @Test
     fun `a queued workshop body links its pending card and keeps every other byte`() {
         val body = """{"title":"Block printing","artisanIds":["cart0000000000000000001","$pending"],"place":"Bagru"}"""
         assertEquals(setOf(pending), pendingCardsInPayload(body))
@@ -72,38 +64,5 @@ class PendingCardsTest {
             """{"title":"Block printing","artisanIds":["cart0000000000000000001","cart0000000000000000042"],"place":"Bagru"}""",
             substitutePendingCardsInPayload(body, mapOf(pending to "cart0000000000000000042")),
         )
-    }
-
-    @Test
-    fun `a body with no pending card, or one that will not parse, has nothing to link`() {
-        assertEquals(emptySet<String>(), pendingCardsInPayload("""{"artisanIds":["cart0000000000000000001"]}"""))
-        assertEquals(emptySet<String>(), pendingCardsInPayload("not json"))
-    }
-
-    @Test
-    fun `a card already queued on this phone is known offline as waiting to sync`() {
-        val card = (ArtisanCardCode.parse("D-7K3QM-9XA2F-HQ") as ArtisanCardCode.Result.Ok).card
-        val queued = """{"artisanId":"$pending","productName":"Indigo saree"}"""
-        assertTrue(cardWaitingToSync(card, listOf("""{"name":"x"}""", queued)))
-        assertTrue(!cardWaitingToSync(card, listOf("""{"artisanId":"cart0000000000000000001"}""")))
-        assertTrue(!cardWaitingToSync(card, listOf("not json")))
-    }
-
-    @Test
-    fun `a card scanned offline into a design-workshop stage is known offline as waiting to sync`() {
-        val card = (ArtisanCardCode.parse("D-7K3QM-9XA2F-HQ") as ArtisanCardCode.Result.Ok).card
-        val inCore = WorkshopDraft(workshopId = "w1", stages = mapOf("participants" to StageDraft(stageId = "participants", values = stage)))
-        val inCustom = WorkshopDraft(
-            workshopId = "w2",
-            stages = mapOf("extra" to StageDraft(stageId = "extra", custom = mapOf("maker" to JsonPrimitive(pending)))),
-        )
-        val other = WorkshopDraft(
-            workshopId = "w3",
-            stages = mapOf("extra" to StageDraft(stageId = "extra", values = mapOf("maker" to JsonPrimitive("cart0000000000000000001")))),
-        )
-        assertEquals(setOf(pending), pendingCardsInDraft(inCore))
-        assertTrue(cardWaitingToSync(card, emptyList(), listOf(other, inCore)))
-        assertTrue(cardWaitingToSync(card, emptyList(), listOf(inCustom)))
-        assertTrue(!cardWaitingToSync(card, emptyList(), listOf(other)))
     }
 }

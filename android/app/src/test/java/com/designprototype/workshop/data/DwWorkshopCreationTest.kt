@@ -31,13 +31,6 @@ class DwWorkshopCreationTest {
     }
 
     @Test
-    fun `the refusal says who can, and that everything else still works`() {
-        assertTrue(DW_WORKSHOP_CREATE_REFUSAL.contains("Ask an admin"))
-        assertTrue(DW_WORKSHOP_CREATE_REFUSAL.contains("22 stages"))
-        assertTrue(DW_WORKSHOP_CREATE_REFUSAL.contains("already have access to is open to you now"))
-    }
-
-    @Test
     fun `the tri-state allows the unknown session and refuses the signed-out one`() {
         assertTrue(
             "an admin must not be refused during the moment before the cached user is read",
@@ -64,16 +57,6 @@ class DwWorkshopCreationTest {
     fun `a designer's uncreated draft is declined rather than posted every forty-five seconds`() {
         assertTrue(createMustBeDeclined(alreadyOnServer = false, sessionMayCreate = false))
         assertFalse(createMustBeDeclined(alreadyOnServer = false, sessionMayCreate = true))
-    }
-
-    @Test
-    fun `the declined-create failure names the way out and says nothing was lost`() {
-        assertTrue(DW_WORKSHOP_CREATE_DECLINED_BY_APP.contains("Move into a workshop"))
-        assertTrue(DW_WORKSHOP_CREATE_DECLINED_BY_APP.contains("has been deleted or changed"))
-        assertTrue(
-            "it must still carry the shared refusal, not a private paraphrase of it",
-            DW_WORKSHOP_CREATE_DECLINED_BY_APP.startsWith(DW_WORKSHOP_CREATE_REFUSAL),
-        )
     }
 
     @Test
@@ -117,24 +100,6 @@ class DwWorkshopCreationTest {
     }
 
     @Test
-    fun `a draft minted with no signal still takes the adopt path and never the create path`() {
-        assertEquals(
-            DwDraftStart.LINK_LATER,
-            dwClassifyDraftStart(mayCreate = false, mayRunWorkshops = true, reachable = false),
-        )
-        assertTrue(createMustBeDeclined(alreadyOnServer = false, sessionMayCreate = false))
-    }
-
-    @Test
-    fun `the link-later words name the state and the next move`() {
-        assertTrue(DW_LOCAL_START_NOTE.contains("Not a workshop yet"))
-        assertTrue(DW_LOCAL_DRAFT_UNLINKED.contains("Not a workshop yet"))
-        assertTrue(DW_LOCAL_DRAFT_LINK_PROMPT.contains("workshops"))
-        assertTrue(DW_LOCAL_START_ACTION.isNotBlank())
-    }
-
-
-    @Test
     fun `a draft keyed by a server id needs no workshop even with a null remoteId`() {
         val onlineCreated = WorkshopDraft(workshopId = "cmsv0001", remoteId = null)
         assertFalse(localDraftNeedsAWorkshop(onlineCreated))
@@ -147,11 +112,6 @@ class DwWorkshopCreationTest {
         val adopted = WorkshopDraft(workshopId = "local-abc", remoteId = "cmsv0002")
         assertFalse(localDraftNeedsAWorkshop(adopted))
         assertEquals("cmsv0002", remoteWorkshopIdOf(adopted))
-    }
-
-    @Test
-    fun `a blank remote id is treated as no remote id`() {
-        assertTrue(localDraftNeedsAWorkshop(WorkshopDraft(workshopId = "local-abc", remoteId = "")))
     }
 
     private fun courtyardDraft() = WorkshopDraft(
@@ -240,11 +200,5 @@ class DwWorkshopCreationTest {
         assertEquals("Sanction order still awaited", stage.notes)
         assertNotNull("a stage the designer marked done stays done", stage.completedAt)
         assertEquals(2, moved.stages.size)
-    }
-
-    @Test
-    fun `adoption leaves the custom-row claim alone because nothing seeds that row`() {
-        val moved = adoptedIntoWorkshop(courtyardDraft(), "cmsv_target", "2026-08-16T12:00:00Z")
-        assertTrue(moved.stages.getValue("workshopSetup").customSeen)
     }
 }

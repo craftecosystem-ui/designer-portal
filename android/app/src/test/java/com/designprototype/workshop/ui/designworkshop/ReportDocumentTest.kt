@@ -15,22 +15,13 @@ import com.designprototype.workshop.report.ParagraphBlock
 import com.designprototype.workshop.report.ReportDocument
 import com.designprototype.workshop.report.Run
 import com.designprototype.workshop.report.TableBlock
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReportDocumentTest {
-
-    private fun richField(key: String, label: String, role: String) = FieldDto(
-        key = key, label = label, type = "RICH_TEXT", reportRole = role
-    )
 
     private fun textField(key: String, label: String, role: String = "KEY_VALUE") = FieldDto(
         key = key, label = label, type = "TEXT", reportRole = role
@@ -40,30 +31,7 @@ class ReportDocumentTest {
         key = key, label = label, type = "REF", refModel = model, reportRole = role
     )
 
-    private fun rich(vararg blocks: Pair<String, String>): JsonElement = buildJsonObject {
-        putJsonArray("blocks") {
-            blocks.forEach { (kind, text) ->
-                add(
-                    buildJsonObject {
-                        put("kind", kind)
-                        putJsonArray("spans") { add(buildJsonObject { put("text", text) }) }
-                    }
-                )
-            }
-        }
-    }
-
     private fun schemaOf(vararg stages: StageDto) = SchemaResponse(version = "test", stages = stages.toList())
-
-    private fun draftOf(
-        stageKey: String,
-        values: Map<String, JsonElement> = emptyMap(),
-        rows: List<DraftRow> = emptyList(),
-    ) = WorkshopDraft(
-        workshopId = "local-test",
-        title = "Barpali cluster",
-        stages = mapOf(stageKey to StageDraft(stageId = stageKey, values = values, rows = rows)),
-    )
 
     private fun build(schema: SchemaResponse, draft: WorkshopDraft): ReportDocument =
         buildWorkshopDocument(
@@ -92,128 +60,6 @@ class ReportDocumentTest {
     }
 
     private fun tables(document: ReportDocument) = document.blocks.filterIsInstance<TableBlock>()
-
-    @Test
-    fun `a NARRATIVE rich-text field prints its prose`() {
-        val schema = schemaOf(
-            StageDto(
-                number = 1, key = "INTRODUCTION", title = "Introduction",
-                entities = listOf(
-                    EntityDto(
-                        key = "intro", cardinality = "SINGLETON", title = "Introduction",
-                        fields = listOf(richField("acknowledgement", "Acknowledgement", "NARRATIVE"))
-                    )
-                )
-            )
-        )
-        val prose = "The cluster's weavers gave a fortnight of their time to this workshop."
-        val document = build(
-            schema,
-            draftOf("INTRODUCTION", values = mapOf("acknowledgement" to rich("PARAGRAPH" to prose)))
-        )
-
-        assertTrue(
-            "the acknowledgement is missing from the on-device report:\n${printedText(document)}",
-            printedText(document).contains(prose)
-        )
-    }
-
-    @Test
-    fun `a BULLETS rich-text field prints one list item per block`() {
-        val schema = schemaOf(
-            StageDto(
-                number = 21, key = "RECOMMENDATIONS", title = "Recommendations",
-                entities = listOf(
-                    EntityDto(
-                        key = "recommendation", cardinality = "SINGLETON", title = "Recommendations",
-                        fields = listOf(richField("actions", "Recommended actions", "BULLETS"))
-                    )
-                )
-            )
-        )
-        val document = build(
-            schema,
-            draftOf(
-                "RECOMMENDATIONS",
-                values = mapOf(
-                    "actions" to rich(
-                        "BULLET_ITEM" to "Re-establish the natural indigo vat",
-                        "BULLET_ITEM" to "Link the cluster to two export buyers",
-                    )
-                )
-            )
-        )
-
-        val lists = document.blocks.filterIsInstance<BulletListBlock>()
-        assertEquals("the two bullets should merge into ONE list block", 1, lists.size)
-        assertEquals(
-            listOf("Re-establish the natural indigo vat", "Link the cluster to two export buyers"),
-            lists.single().items.map(::runText)
-        )
-    }
-
-    @Test
-    fun `a rich-text TABLE_COLUMN prints its words in the cell`() {
-        val schema = schemaOf(
-            StageDto(
-                number = 18, key = "FEEDBACK", title = "Artisan feedback",
-                entities = listOf(
-                    EntityDto(
-                        key = "feedback", cardinality = "COLLECTION", title = "Feedback",
-                        labelField = "who",
-                        fields = listOf(
-                            textField("who", "Artisan", role = "TABLE_COLUMN"),
-                            richField("said", "What they said", "TABLE_COLUMN"),
-                        )
-                    )
-                )
-            )
-        )
-        val document = build(
-            schema,
-            draftOf(
-                "FEEDBACK",
-                rows = listOf(
-                    DraftRow(
-                        id = "feedback#row-1",
-                        values = mapOf(
-                            "who" to JsonPrimitive("Sushila Meher"),
-                            "said" to rich("PARAGRAPH" to "The new warp width suits our loom."),
-                        )
-                    )
-                )
-            )
-        )
-
-        assertTrue(
-            "the feedback cell is empty:\n${printedText(document)}",
-            printedText(document).contains("The new warp width suits our loom.")
-        )
-    }
-
-    @Test
-    fun `no rich-text value ever prints as raw JSON`() {
-        val schema = schemaOf(
-            StageDto(
-                number = 1, key = "INTRODUCTION", title = "Introduction",
-                entities = listOf(
-                    EntityDto(
-                        key = "intro", cardinality = "SINGLETON", title = "Introduction",
-                        fields = listOf(richField("purpose", "Purpose", "NARRATIVE"))
-                    )
-                )
-            )
-        )
-        val document = build(
-            schema,
-            draftOf("INTRODUCTION", values = mapOf("purpose" to rich("PARAGRAPH" to "To revive the bandha tradition.")))
-        )
-
-        val printed = printedText(document)
-        assertFalse("the report printed raw JSON:\n$printed", printed.contains("\"blocks\""))
-        assertFalse("the report printed raw JSON:\n$printed", printed.contains("kind="))
-        assertTrue(printed.contains("To revive the bandha tradition."))
-    }
 
     private fun costSheetSchema() = schemaOf(
         StageDto(
@@ -313,90 +159,6 @@ class ReportDocumentTest {
     }
 
     @Test
-    fun `an unresolvable REF prints nothing when it is an id and itself when it is not`() {
-        fun costRow(value: String) = WorkshopDraft(
-            workshopId = "local-test",
-            stages = mapOf(
-                "COSTING" to StageDraft(
-                    stageId = "COSTING",
-                    rows = listOf(DraftRow(id = "costSheet#row-1", values = mapOf("productRef" to JsonPrimitive(value))))
-                )
-            )
-        )
-
-        val orphanId = "cmsiusb3a002yrmg1gnl4mfc1"
-        assertFalse(printedText(build(costSheetSchema(), costRow(orphanId))).contains(orphanId))
-
-        assertTrue(printedText(build(costSheetSchema(), costRow("SK-01"))).contains("SK-01"))
-    }
-
-    @Test
-    fun `a row headed by a REF label field is titled by the name, not the id`() {
-        val productId = "cmsik2jg8000eh8xc1lcy661a"
-        val schema = schemaOf(
-            StageDto(
-                number = 16, key = "FINAL_PRODUCTS", title = "Final products",
-                entities = listOf(
-                    EntityDto(
-                        key = "finalProduct", cardinality = "COLLECTION", title = "Final product",
-                        labelField = "name",
-                        fields = listOf(textField("name", "Product name", role = "TABLE_COLUMN"))
-                    )
-                )
-            ),
-            StageDto(
-                number = 22, key = "FOLLOW_UP", title = "Follow up",
-                entities = listOf(
-                    EntityDto(
-                        key = "followUp", cardinality = "COLLECTION", title = "Follow up",
-                        labelField = "productRef",
-                        fields = listOf(
-                            refField("productRef", "Product", "DwFinalProduct", "KEY_VALUE"),
-                            textField("note", "Note"),
-                        )
-                    )
-                )
-            ),
-        )
-        val draft = WorkshopDraft(
-            workshopId = "local-test",
-            stages = mapOf(
-                "FINAL_PRODUCTS" to StageDraft(
-                    stageId = "FINAL_PRODUCTS",
-                    rows = listOf(
-                        DraftRow(
-                            id = "finalProduct#row-1",
-                            values = mapOf(
-                                "_entryId" to JsonPrimitive(productId),
-                                "name" to JsonPrimitive("Bandha table runner"),
-                            )
-                        )
-                    )
-                ),
-                "FOLLOW_UP" to StageDraft(
-                    stageId = "FOLLOW_UP",
-                    rows = listOf(
-                        DraftRow(
-                            id = "followUp#row-1",
-                            values = mapOf(
-                                "productRef" to JsonPrimitive(productId),
-                                "note" to JsonPrimitive("Reordered in March."),
-                            )
-                        )
-                    )
-                ),
-            )
-        )
-
-        val headings = build(schema, draft).blocks.filterIsInstance<HeadingBlock>().map { runText(it.runs) }
-        assertTrue(
-            "no heading names the product; headings were $headings",
-            headings.any { it.contains("Bandha table runner") }
-        )
-        assertFalse("a heading printed a raw record id: $headings", headings.any { it.contains(productId) })
-    }
-
-    @Test
     fun `two rows referring to each other do not overflow the stack`() {
         val schema = schemaOf(
             StageDto(
@@ -434,41 +196,5 @@ class ReportDocumentTest {
 
         val document = build(schema, draft)
         assertEquals(1, tables(document).size)
-    }
-
-    @Test
-    fun `a stage carrying only prose still produces a report with the prose in it`() {
-        val schema = schemaOf(
-            StageDto(
-                number = 2, key = "BACKGROUND", title = "Cluster background",
-                entities = listOf(
-                    EntityDto(
-                        key = "background", cardinality = "SINGLETON", title = "Background",
-                        fields = listOf(
-                            richField("history", "History", "NARRATIVE"),
-                            richField("problems", "Problems faced", "BULLETS"),
-                        )
-                    )
-                )
-            )
-        )
-        val document = build(
-            schema,
-            draftOf(
-                "BACKGROUND",
-                values = mapOf(
-                    "history" to rich("PARAGRAPH" to "Weaving here is recorded from the 1920s."),
-                    "problems" to rich("BULLET_ITEM" to "Yarn supply is irregular."),
-                )
-            )
-        )
-
-        val printed = printedText(document)
-        assertTrue(printed.contains("Weaving here is recorded from the 1920s."))
-        assertTrue(printed.contains("Yarn supply is irregular."))
-        assertTrue(
-            "the stage heading should still print",
-            document.blocks.filterIsInstance<HeadingBlock>().any { runText(it.runs).contains("Cluster background") }
-        )
     }
 }

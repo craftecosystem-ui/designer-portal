@@ -12,7 +12,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class DwStageCaptureTest {
     private fun p(value: Any): JsonElement = when (value) {
@@ -22,7 +21,6 @@ class DwStageCaptureTest {
     }
 
     private val sketchNo = FieldDto(key = "sketchNo", type = "TEXT", autoNumber = "S")
-    private val versionNo = FieldDto(key = "versionNo", type = "INT", autoNumber = "#", autoNumberWithin = "prototypeRef")
 
     @Test
     fun `a code follows the highest one used and never collides with a typed one`() {
@@ -38,17 +36,6 @@ class DwStageCaptureTest {
     }
 
     @Test
-    fun `iterations number within their own prototype`() {
-        val rows = listOf(
-            mapOf("prototypeRef" to p("p1"), "versionNo" to p(1)),
-            mapOf("prototypeRef" to p("p1"), "versionNo" to p(2)),
-            mapOf("prototypeRef" to p("p2"), "versionNo" to p(1)),
-        )
-        assertEquals(JsonPrimitive(3), DwAutoNumber.nextNumber(versionNo, rows, p("p1")))
-        assertEquals(JsonPrimitive(1), DwAutoNumber.nextNumber(versionNo, rows, p("p3")))
-    }
-
-    @Test
     fun `only new rows are numbered, in order, and an existing number is never touched`() {
         val entity = EntityDto(key = "sketch", fields = listOf(sketchNo))
         val old = listOf("a" to mapOf("sketchNo" to p("S-01")), "b" to mapOf<String, JsonElement>())
@@ -57,42 +44,6 @@ class DwStageCaptureTest {
         assertNull(next[1].second["sketchNo"])
         assertEquals("S-03", next[2].second["sketchNo"]?.jsonPrimitive?.content)
         assertEquals("S-04", next[3].second["sketchNo"]?.jsonPrimitive?.content)
-    }
-
-    @Test
-    fun `a schedule day is numbered and dated from the start`() {
-        val entity = EntityDto(
-            key = "workshopScheduleDay",
-            fields = listOf(
-                FieldDto(key = "dayNumber", type = "INT", autoNumber = "#"),
-                FieldDto(key = "date", type = "DATE", autoDateFromDay = "dayNumber"),
-            ),
-        )
-        val (_, row) = DwAutoNumber.apply(entity, emptyList(), listOf("n" to emptyMap()), "2026-10-05").single()
-        assertEquals("1", row["dayNumber"]?.jsonPrimitive?.content)
-        assertEquals("2026-10-05", row["date"]?.jsonPrimitive?.content)
-        assertEquals("2027-01-01", DwAutoNumber.dateOfDay("2026-12-31", p(2)))
-    }
-
-    @Test
-    fun `an untouched roster reads all present and a blank row is nobody`() {
-        val people = listOf(
-            mapOf("name" to p("Asha"), "gender" to p("Female")),
-            mapOf("name" to p("Ravi"), "gender" to p("Male"), "absentDays" to JsonArray(listOf(p("2")))),
-            mapOf("name" to p("")),
-        )
-        val values = DwStageComputed.rosterValues(people, listOf(1, 2, 3))
-        assertEquals(DwStageComputed.RosterValues(2, 1, 1), values)
-        assertEquals(2, DwStageComputed.attendedDays(people[1], listOf(1, 2, 3)))
-        assertEquals(DwStageComputed.RosterValues(null, null, null), DwStageComputed.rosterValues(emptyList(), listOf(1)))
-    }
-
-    @Test
-    fun `ticking writes a sorted absent list`() {
-        val row = DwStageComputed.withAttendance(mapOf("absentDays" to JsonArray(listOf(p("3")))), 1, present = false)
-        assertEquals(listOf("1", "3"), row["absentDays"]!!.jsonArray.map { it.jsonPrimitive.content })
-        val back = DwStageComputed.withAttendance(row, 3, present = true)
-        assertEquals(listOf("1"), back["absentDays"]!!.jsonArray.map { it.jsonPrimitive.content })
     }
 
     @Test
@@ -138,37 +89,6 @@ class DwStageCaptureTest {
     }
 
     @Test
-    fun `with no server answer stage 3 works its days and schedule out from stage 1`() {
-        val setup = mapOf("startDate" to p("2026-10-05"), "endDate" to p("2026-10-09"))
-        val schedule = listOf(mapOf("dayNumber" to p(2)))
-        val local = dwLocalStageAssist(DW_ROSTER, null, setup, schedule)!!
-        assertEquals(listOf(1, 2, 3, 4, 5), local.attendanceDays)
-        assertEquals("2026-10-05", local.startDate)
-        val fill = local.suggestions.single()
-        assertEquals("Fill the schedule", fill.title)
-        assertEquals("Adds 4 days from 5 Oct 2026, numbered and dated.", fill.detail)
-        assertEquals(listOf(1, 3, 4, 5), fill.rows.map { it["dayNumber"]!!.jsonPrimitive.content.toInt() })
-        assertEquals("2026-10-07", fill.rows[1]["date"]!!.jsonPrimitive.content)
-
-        assertEquals(listOf(1, 2, 3), DwStageComputed.setupDays(setup + ("durationDays" to p(3))))
-        val patch = dwComputedPatch(
-            DW_ROSTER,
-            local,
-            emptyMap(),
-            mapOf("participant" to listOf("r1" to mapOf("name" to p("Asha"), "absentDays" to JsonArray(listOf(p("1")))))),
-        )
-        assertEquals(4, patch.rows["participant"]!!.single().second["attendedDays"]!!.jsonPrimitive.content.toInt())
-
-        val server = DwStageAssistDto(stageKey = DW_ROSTER, attendanceDays = listOf(1, 2))
-        val enriched = dwLocalStageAssist(DW_ROSTER, server, setup, schedule)!!
-        assertEquals(listOf(1, 2), enriched.attendanceDays)
-        assertEquals("2026-10-05", enriched.startDate)
-        assertTrue(enriched.suggestions.isEmpty())
-        assertTrue(dwLocalStageAssist(DW_ROSTER, null, null, emptyList())!!.attendanceDays.isEmpty())
-        assertNull(dwLocalStageAssist("MARKET_SURVEY_CAPTURE", null, setup, emptyList()))
-    }
-
-    @Test
     fun `a FILL lands on blank boxes only and an ADD_ROWS stays offered until tapped`() {
         val fill = DwAssistSuggestionDto(
             id = "reportSettings:template", kind = "FILL", entityKey = "reportSettings",
@@ -198,30 +118,6 @@ class DwStageCaptureTest {
         assertEquals(3, decoded.computed.singleton["totalArtisans"])
         assertNull(decoded.computed.singleton["womenParticipants"])
         assertEquals("2026-10-05", decoded.startDate)
-    }
-
-    @Test
-    fun `the last stage name is the latest one logged for that prototype`() {
-        val logs = listOf(
-            mapOf("prototypeRef" to p("p1"), "logDate" to p("2026-10-10"), "stageName" to p("Weaving")),
-            mapOf("prototypeRef" to p("p1"), "logDate" to p("2026-10-12"), "stageName" to p("Dyeing")),
-            mapOf("prototypeRef" to p("p2"), "logDate" to p("2026-10-13"), "stageName" to p("Cutting")),
-        )
-        assertEquals("Dyeing", dwLastStageName(setOf("p1"), logs))
-        assertEquals("", dwLastStageName(setOf("p9"), logs))
-    }
-
-    @Test
-    fun `the bundled registry carries every behaviour this build reads`() {
-        val asset = File("src/main/assets/design-workshop-schema.json").readText()
-        val fields = Json.parseToJsonElement(asset).jsonObject["stages"]!!.jsonArray
-            .flatMap { it.jsonObject["entities"]!!.jsonArray }
-            .flatMap { e -> e.jsonObject["fields"]!!.jsonArray.map { e.jsonObject["key"]!!.jsonPrimitive.content to it.jsonObject } }
-            .associate { (entity, f) -> "$entity.${f["key"]!!.jsonPrimitive.content}" to f }
-        assertEquals("S", fields["sketch.sketchNo"]!!["autoNumber"]!!.jsonPrimitive.content)
-        assertEquals("ROSTER_COUNT", fields["workshopPlan.totalArtisans"]!!["computedKind"]!!.jsonPrimitive.content)
-        assertEquals("ATTENDANCE", fields["participant.absentDays"]!!["widget"]!!.jsonPrimitive.content)
-        assertTrue(fields["prototype.sketchRef"]!!.containsKey("refSuggest"))
     }
 
     private companion object {

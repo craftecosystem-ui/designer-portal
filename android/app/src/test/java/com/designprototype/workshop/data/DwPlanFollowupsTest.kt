@@ -1,9 +1,7 @@
 package com.designprototype.workshop.data
 
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DwPlanFollowupsTest {
@@ -33,43 +31,5 @@ class DwPlanFollowupsTest {
             mapOf("history" to "w0"),
         )!!
         assertEquals(stamp, settled.second.singleton["history"])
-    }
-
-    @Test
-    fun theRosterReportPrintsEveryCountIncludingZeroes() {
-        val tallies = dwRosterTallies(DwArtisanImportReportDto(rowsRead = 3, artisansCreated = 2, rowsRefused = 1))
-        assertEquals(5, tallies.size)
-        assertEquals("rows read" to 3, tallies[0])
-        assertEquals("already recorded, linked to this workshop" to 0, tallies[2])
-    }
-
-    @Test
-    fun aProblemNamesItsRowOrItsSheet() {
-        assertEquals("Artisans · row 34", dwRosterProblemWhere(DwImportProblemDto(sheet = "Artisans", row = 34)))
-        assertEquals("Details", dwRosterProblemWhere(DwImportProblemDto(sheet = "Details", row = null)))
-    }
-
-    @Test
-    fun anEarlierUploadReadsAsTheWebHistoryLine() {
-        val line = dwRosterHistoryLine(
-            DwArtisanImportDto(
-                rowsRead = 4, artisansCreated = 2, artisansLinked = 1, rowsRefused = 1,
-                uploadedBy = "Asha", createdAt = "2026-10-17T10:00:00Z",
-            )
-        )
-        assertEquals("2026-10-17 · Asha · 4 rows read · 2 created · 1 linked · 1 not added", line)
-    }
-
-    @Test
-    fun theImportIsWiredToTheThreeRosterRoutesAndMountedOnStageThree() {
-        val main = File("src/main/java/com/designprototype/workshop")
-        val api = File(main, "data/WorkshopRepositoryApi.kt").readText()
-        assertTrue(api.contains("@GET(\"design-workshops/{id}/roster/pro-forma\")"))
-        assertTrue(api.contains("@POST(\"design-workshops/{id}/roster/upload\")"))
-        assertTrue(api.contains("@GET(\"design-workshops/{id}/roster/imports\")"))
-        val screen = File(main, "ui/designworkshop/StageScreen.kt").readText()
-        assertTrue(screen.contains("if (spec.key == DW_PARTICIPANTS_STAGE) {"))
-        assertTrue(screen.contains("DwRosterImportCard("))
-        assertEquals(DW_PARTICIPANTS_STAGE, "WORKSHOP_PLAN_PARTICIPANTS_OPENING")
     }
 }

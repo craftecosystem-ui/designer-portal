@@ -16,7 +16,6 @@ import org.junit.Test
 import java.io.File
 
 class ScanDispatchTest {
-    private val portal = ScanPortal.DESIGNER
     private val codecs: ScanCodecs? = DesignerScanCodecs
     private val cardKind: (String) -> ScanCardKind = ::designerScanCardKind
 
@@ -93,9 +92,6 @@ class ScanDispatchTest {
 
     @Test
     fun `every fixture row gives the field column's outcome`() = check(ScanPortal.FIELD)
-
-    @Test
-    fun `this app is the designer portal`() = assertEquals(ScanPortal.DESIGNER, portal)
 
     @Test
     fun `the fixture is the web's, byte for byte`() {

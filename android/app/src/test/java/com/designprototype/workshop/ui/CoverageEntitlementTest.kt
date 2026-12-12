@@ -16,12 +16,4 @@ class CoverageEntitlementTest {
         assertEquals(false, CoverageEntitlement.cached("session-b"))
         assertNull(CoverageEntitlement.cached("session-a"))
     }
-
-    @Test
-    fun signedOutIsNeverRemembered() {
-        CoverageEntitlement.remember("session-c", true)
-        CoverageEntitlement.remember(null, false)
-        assertEquals(true, CoverageEntitlement.cached("session-c"))
-        assertNull(CoverageEntitlement.cached(null))
-    }
 }

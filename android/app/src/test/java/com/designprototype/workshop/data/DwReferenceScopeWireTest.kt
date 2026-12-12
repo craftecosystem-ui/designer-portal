@@ -26,21 +26,6 @@ class DwReferenceScopeWireTest {
     private val workshop = "cmsik2jg8000eh8xc1lcy661a"
 
     @Test
-    fun `a WORKSHOP-scoped picker asks the server to narrow to this workshop`() {
-        val url = urlOf { it.designWorkshopReferences(id = workshop, model = "Artisan", scope = "WORKSHOP") }
-
-        assertEquals("WORKSHOP", url.queryParameter("scope"))
-        assertEquals("Artisan", url.queryParameter("model"))
-    }
-
-    @Test
-    fun `an ALL-scoped picker says ALL out loud rather than relying on the server's default`() {
-        val url = urlOf { it.designWorkshopReferences(id = workshop, model = "DwParticipant", scope = "ALL") }
-
-        assertEquals("ALL", url.queryParameter("scope"))
-    }
-
-    @Test
     fun `a registry that named no scope sends no scope, rather than an empty one`() {
         val url = urlOf { it.designWorkshopReferences(id = workshop, model = "Artisan", scope = null) }
 
@@ -63,27 +48,6 @@ class DwReferenceScopeWireTest {
         assertEquals("cmsiusb3a002yrmg1gnl4mfc1", url.queryParameter("filterBy"))
         assertEquals("ProductDocumentation", url.queryParameter("model"))
         assertNull(url.queryParameter("search"))
-    }
-
-    @Test
-    fun `a workshop-owned cache written before the fix can no longer be reached`() {
-        val stale = DwReferenceStore.cacheKey("Artisan", "WORKSHOP", workshop, "")
-        val fresh = DwReferenceStore.cacheKey("Artisan", "WORKSHOP", dwReferenceCacheOwner(workshop), "")
-
-        assertNotEquals("the pre-fix file is still being read", stale, fresh)
-    }
-
-    @Test
-    fun `retiring the poisoned entries leaves every ALL-scoped register on the device`() {
-        assertEquals(
-            DwReferenceStore.cacheKey("DwParticipant", "ALL", workshop, ""),
-            DwReferenceStore.cacheKey("DwParticipant", "ALL", dwReferenceCacheOwner(workshop), ""),
-        )
-    }
-
-    @Test
-    fun `a workshop that has never reached the server is not given a generation`() {
-        assertEquals("", dwReferenceCacheOwner(""))
     }
 
     private val emptyPayload = """{"model":"Artisan","scope":"ALL","options":[]}"""

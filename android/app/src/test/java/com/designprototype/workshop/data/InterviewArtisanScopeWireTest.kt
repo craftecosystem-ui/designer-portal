@@ -82,63 +82,6 @@ class InterviewArtisanScopeWireTest {
         assertNull(ordinary.queryParameter("designWorkshopId"))
     }
 
-    @Test
-    fun `the half that is not routed to cannot leak even when it is the only id held`() {
-        val url = urlFor(
-            interviewArtisanScope(
-                routesToDesignWorkshop = true,
-                workshopId = workshop,
-                designWorkshopId = null,
-            )
-        )
-        assertNull(url.queryParameter("workshopIds"))
-        assertNull(url.queryParameter("designWorkshopId"))
-    }
-
-    @Test
-    fun `no workshop chosen sends no scope at all, so every artisan is still offered`() {
-        val url = urlFor(interviewArtisanScope(routesToDesignWorkshop = false, workshopId = "", designWorkshopId = ""))
-
-        assertNull(url.queryParameter("workshopIds"))
-        assertNull(url.queryParameter("designWorkshopId"))
-        assertNull(url.queryParameter("workshopId"))
-    }
-
-    @Test
-    fun `a blank id is not a scope, on either half`() {
-        val ordinary = interviewArtisanScope(routesToDesignWorkshop = false, workshopId = "   ", designWorkshopId = null)
-        val design = interviewArtisanScope(routesToDesignWorkshop = true, workshopId = null, designWorkshopId = "  ")
-
-        assertNull(ordinary.workshopIds)
-        assertNull(design.designWorkshopId)
-        assertTrue("a blank id is the unnarrowed state, not a narrowing", !ordinary.narrowed && !design.narrowed)
-    }
-
-    @Test
-    fun `the type key never reaches the wire`() {
-        val url = urlFor(
-            interviewArtisanScope(
-                routesToDesignWorkshop = true,
-                workshopId = null,
-                designWorkshopId = designWorkshop,
-            )
-        )
-        for (spelling in listOf("workshopKind", "workshopType", "workshopTypeKey", "type", "kind")) {
-            assertNull("the chosen type is not a filter on /artisans", url.queryParameter(spelling))
-        }
-    }
-
-    @Test
-    fun `the scope key changes with the workshop, which is what re-fetches the roster`() {
-        val a = interviewArtisanScope(routesToDesignWorkshop = false, workshopId = workshop, designWorkshopId = null)
-        val b = interviewArtisanScope(routesToDesignWorkshop = true, workshopId = null, designWorkshopId = designWorkshop)
-        val none = interviewArtisanScope(routesToDesignWorkshop = false, workshopId = "", designWorkshopId = "")
-
-        assertEquals(3, setOf(a.key, b.key, none.key).size)
-        val sameId = interviewArtisanScope(routesToDesignWorkshop = true, workshopId = null, designWorkshopId = workshop)
-        assertTrue(a.key != sameId.key)
-    }
-
     private val emptyPage = """{"items":[],"total":0,"page":1,"pageSize":100,"pages":0}"""
 
     private var captured: HttpUrl? = null

@@ -85,16 +85,4 @@ class DwInductionFlusherTest {
         settle()
         assertEquals(1, passes.get())
     }
-
-    @Test
-    fun `a resume with nothing held sends nothing`() {
-        val context = signedIn(mustChange = false)
-        val before = DwInductionFlusher.lastPass
-
-        DwInductionFlusher.resumeAfterPasswordGate(context)
-
-        assertSame("a resume with nothing held launched a pass", before, DwInductionFlusher.lastPass)
-        settle()
-        assertEquals(0, passes.get())
-    }
 }

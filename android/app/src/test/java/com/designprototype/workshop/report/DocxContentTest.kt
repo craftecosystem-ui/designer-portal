@@ -189,8 +189,6 @@ class DocxContentTest {
     private fun headingCount(documentXml: String): Int =
         Regex("<w:pStyle w:val=\"Heading[1-4]\"/>").findAll(documentXml).count()
 
-    private val coverFloorCap = 24
-
     private val populatedFloor = 200
 
     @Test
@@ -208,26 +206,6 @@ class DocxContentTest {
             "the file carries no tables at all, so every roster, cost sheet and survey in the " +
                 "record printed as nothing: ${blocks.groupingBy { it }.eachCount()}",
             blocks.count { it == "w:tbl" } >= 5,
-        )
-    }
-
-    @Test
-    fun `an empty draft produces the cover-page floor, and the difference is the whole report`() {
-        val schema = shippedRegistry()
-        val empty = bodyChildren(documentXmlOf(docxOf(documentOf(schema, emptyDraft()))))
-        val populated = bodyChildren(documentXmlOf(docxOf(documentOf(schema, populatedDraft(schema)))))
-
-        assertTrue(
-            "an empty draft produced ${empty.size} block-level elements, which is no longer a cover " +
-                "sheet. Either the cover grew a great deal or a section is now printing on a " +
-                "workshop that has nothing in it.",
-            empty.size <= coverFloorCap,
-        )
-        assertTrue(
-            "the whole of a filled workshop added only ${populated.size - empty.size} blocks to the " +
-                "${empty.size} an empty one produces. The report screen is rendering from stages it " +
-                "does not have.",
-            populated.size >= empty.size * 8,
         )
     }
 

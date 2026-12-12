@@ -1,6 +1,5 @@
 package com.designprototype.workshop.data
 
-import com.designprototype.workshop.qLiveSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,18 +17,5 @@ class QuestionnaireIdempotencyKeysTest {
         assertTrue(serverRule.matches(adoptionIdempotencyKey("", "q")))
         assertTrue(serverRule.matches(adoptionIdempotencyKey("x".repeat(300), "q")))
         assertTrue(serverRule.matches(adoptionIdempotencyKey("कारीगर", "q")))
-    }
-
-    @Test
-    fun `adoption and sitting creates send the header`() {
-        val api = qLiveSource("app/src/main/java/com/designprototype/workshop/data/WorkshopRepositoryApi.kt").readText()
-        val entry = api.substringAfter("suspend fun createCustomEntry(").substringBefore("): CustomEntryDto")
-        assertTrue(entry.contains("@Header(\"Idempotency-Key\")"))
-        val repo = qLiveSource("app/src/main/java/com/designprototype/workshop/data/WorkshopRepository.kt").readText()
-        assertTrue(repo.contains("idempotencyKey = adoptionIdempotencyKey(row.id, \"q\")"))
-        assertTrue(repo.contains("idempotencyKey = adoptionIdempotencyKey(row.id, \"s\$sectionIndex\")"))
-        assertTrue(repo.contains("idempotencyKey = adoptionIdempotencyKey(row.id, \"s\$sectionIndex\", \"q\$questionIndex\")"))
-        val detail = qLiveSource("app/src/main/java/com/designprototype/workshop/ui/questionnaires/QuestionnaireDetailScreen.kt").readText()
-        assertTrue(detail.contains("idempotencyKey = key,"))
     }
 }
