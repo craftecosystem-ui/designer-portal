@@ -111,11 +111,6 @@ def has_task_authority(user: Any, tasks: Any) -> bool:
     return all(get_value(task, "createdById") == uid for task in tasks)
 
 
-def assert_task_authority(user: Any, tasks: Any, *, detail: str) -> None:
-    if not has_task_authority(user, tasks):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
-
-
 def dedupe(values: list[str] | None) -> list[str]:
     seen: set[str] = set()
     out: list[str] = []
