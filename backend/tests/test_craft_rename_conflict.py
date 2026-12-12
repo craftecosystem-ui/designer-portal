@@ -26,6 +26,11 @@ SUB_CATEGORY_ID = "cms" + __import__("hashlib").md5(b"s:Embroidery").hexdigest()
 
 
 @pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
+@pytest.fixture(scope="module")
 async def world():
     from fastapi.testclient import TestClient
 

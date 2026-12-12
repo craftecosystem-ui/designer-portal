@@ -12,6 +12,11 @@ from app.services.datareport.sheets import ai_quotes
 pytestmark = pytest.mark.anyio
 
 
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
 class Links:
     def download(self, media_id: str) -> str:
         return f"/d/{media_id}"

@@ -50,6 +50,11 @@ ANSWERED_FORM = [
 ]
 
 
+@pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
 def _every_string_in(payload: bytes) -> str:
     with zipfile.ZipFile(BytesIO(payload)) as archive:
         return "\n".join(

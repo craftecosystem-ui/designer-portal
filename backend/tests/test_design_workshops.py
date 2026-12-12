@@ -23,6 +23,11 @@ from app.services.report_model import (
 from app.services.stage_schema import FieldSpec, FieldType
 
 
+@pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
 def _f(type: FieldType, **kw) -> FieldSpec:
     return FieldSpec(key="x", label="X", type=type, **kw)
 

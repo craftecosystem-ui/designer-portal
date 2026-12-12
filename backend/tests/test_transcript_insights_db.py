@@ -18,6 +18,11 @@ pytestmark = [
 ]
 
 
+@pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
 @pytest.fixture
 async def client(monkeypatch):
     from app.services import transcript_insights as ti

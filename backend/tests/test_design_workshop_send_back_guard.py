@@ -12,6 +12,11 @@ from app.schemas import design_workshop_review_loop as loop
 pytestmark = pytest.mark.anyio
 
 
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
+
+
 class _Recorder:
     def __init__(self, written: int) -> None:
         self._written = written

@@ -42,6 +42,11 @@ PROFILES: dict[str, dict[str, Any]] = {
 }
 
 
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
+
+
 class _StageEntryTable:
     def __init__(self) -> None:
         self.rows: list[dict[str, Any]] = []

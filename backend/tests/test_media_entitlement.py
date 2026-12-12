@@ -45,6 +45,11 @@ PLAIN_PHOTO_URL = "https://cdn.example.test/design-workshop/plain-loom.jpg"
 DEAD_PHOTO_URL = "https://cdn.example.test/design-workshop/dead-loom.jpg"
 
 
+@pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
 async def _media(user_id: str, stamp: str, kind: str, name: str, **extra):
     return await db.mediafile.create(data={
         "originalFilename": name,

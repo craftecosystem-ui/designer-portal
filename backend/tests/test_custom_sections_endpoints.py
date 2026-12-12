@@ -37,6 +37,11 @@ EVERY_TYPE: tuple[dict[str, Any], ...] = (
 
 
 @pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
+@pytest.fixture(scope="module")
 async def world():
     if not _LOCAL:
         pytest.skip("needs a local database")

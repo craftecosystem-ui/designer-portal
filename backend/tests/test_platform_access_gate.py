@@ -79,6 +79,11 @@ REFUSED: tuple[tuple[str, str], ...] = (
 )
 
 
+@pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
 def _grandfather_statements() -> list[str]:
     sql = MIGRATION.read_text(encoding="utf-8")
     body = "\n".join(line for line in sql.splitlines() if not line.strip().startswith("--"))

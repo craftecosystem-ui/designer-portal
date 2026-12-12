@@ -29,6 +29,11 @@ ACCOUNTS: tuple[tuple[str, str, str], ...] = (
 )
 
 
+@pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
 def _stamped_key(stamp: str, suffix: str) -> str:
     return f"TEST_{suffix}_{stamp}".upper()
 

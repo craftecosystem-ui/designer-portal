@@ -11,6 +11,11 @@ from app.services import stage_assist as sa, stage_computed as sc
 SETUP = {"startDate": "2026-10-05", "endDate": "2026-10-09"}
 
 
+@pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
 def test_an_absence_lowers_days_attended_and_the_completion_count():
     people = [{"name": "Asha", "absentDays": ["2"]}, {"name": "Ravi"}, {"name": ""}]
     assert sc.attended_days(people[0], [1, 2, 3]) == 2

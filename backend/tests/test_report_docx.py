@@ -27,7 +27,6 @@ from app.services.report_model import (
     runs_of,
 )
 
-CT = "{http://schemas.openxmlformats.org/package/2006/content-types}"
 REL = "{http://schemas.openxmlformats.org/package/2006/relationships}"
 def _png(width: int, height: int, rgb: tuple[int, int, int] = (120, 90, 60)) -> bytes:
     raw = b"".join(b"\x00" + bytes(rgb) * width for _ in range(height))

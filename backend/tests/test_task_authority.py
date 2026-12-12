@@ -24,6 +24,11 @@ SOLO_CASES: tuple[str, ...] = ("stranger", "creator", "master", "patch", "cancel
 
 
 @pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
+@pytest.fixture(scope="module")
 async def world():
     from fastapi.testclient import TestClient
 
