@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { createWorkshop, discard, stamp } from "./support/records";
-import { API, apiToken, bearer, CREDENTIALS_MISSING } from "./support/session";
+import { API, apiToken, bearer, CREDENTIALS_MISSING, signInWithToken } from "./support/session";
 
 const PASSWORD = process.env.E2E_PASSWORD ?? "";
 const ADMIN = process.env.E2E_EMAIL ?? "admin2@example.org";
@@ -73,6 +73,7 @@ test.afterAll(async ({ request }) => {
 });
 
 async function beAnAdminOnThePage(page: Page) {
+  await signInWithToken(page, adminToken);
   await page.addInitScript((token) => {
     window.localStorage.setItem("field_repo_token", token);
     try {
