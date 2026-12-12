@@ -141,26 +141,6 @@ async def enqueue_stage_transcriptions(
     return queued
 
 
-async def enqueue_stage_transcriptions_for_stage(
-    spec: StageSpec,
-    entries: list[Any],
-    requested_by_id: str,
-    settings: Settings | None = None,
-    *,
-    viewer: Any,
-    design_workshop_id: str | None = None,
-) -> list[str]:
-    scoped = [row for row in entries if getattr(row, "stageKey", "") == spec.key]
-    return await enqueue_stage_transcriptions(
-        scoped,
-        requested_by_id,
-        settings,
-        viewer=viewer,
-        design_workshop_id=design_workshop_id,
-    )
-
-
-
 def _duration_seconds(extra: Any) -> int | None:
     if not isinstance(extra, dict):
         return None

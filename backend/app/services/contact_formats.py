@@ -80,19 +80,3 @@ def phone_error(value: str | None) -> str | None:
     return (
         None if shaped and 4 <= len(digits) <= 14 else "Enter a valid phone number (4–14 digits)."
     )
-
-
-def validate_email(value: str | None) -> str | None:
-    normalized = normalize_email(value)
-    error = email_error(normalized)
-    if error:
-        raise ValueError(error)
-    return normalized
-
-
-def validate_phone(value: str | None) -> str | None:
-    normalized = normalize_phone(value)
-    error = phone_error(normalized)
-    if error:
-        raise ValueError(error)
-    return normalized

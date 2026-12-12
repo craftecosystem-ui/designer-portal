@@ -180,11 +180,6 @@ def get_identity_ocr_settings() -> IdentityOcrSettings:
     return settings
 
 
-def reset_identity_ocr_settings_cache() -> None:
-    _merged_environment.cache_clear()
-    get_identity_ocr_settings.cache_clear()
-
-
 def available_providers() -> list[str]:
     settings = get_identity_ocr_settings()
     wanted = PROVIDERS if settings.provider == "auto" else (settings.provider,)

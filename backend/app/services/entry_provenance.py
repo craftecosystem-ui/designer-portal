@@ -80,15 +80,6 @@ def resolve_entry_provenance(rows: Iterable[Any]) -> dict[str, dict[str, Any]]:
     return {row.id: entry_provenance(row) for row in rows}
 
 
-def provenance_user_ids(maps: Iterable[Mapping[str, Any]]) -> set[str]:
-    ids: set[str] = set()
-    for stamps in maps:
-        for stamp in stamps.values():
-            if isinstance(stamp, dict) and stamp.get("by"):
-                ids.add(str(stamp["by"]))
-    return ids
-
-
 async def resolve_display_names(maps: Iterable[dict[str, Any]]) -> None:
     from app.core.db import db
 
