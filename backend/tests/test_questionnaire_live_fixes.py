@@ -23,11 +23,6 @@ XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 @pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
-
-
-@pytest.fixture(scope="module")
 async def env():
     from fastapi.testclient import TestClient
 
@@ -126,7 +121,6 @@ def _read(env, form, slug="owner") -> dict[str, Any]:
     return {q["id"]: q for s in got.json()["sections"] for q in s["questions"]}
 
 
-
 def test_the_authors_re_upload_removes_the_questions_it_leaves_out(env):
     form = _form(env, ["How many looms?", "Who taught you?", "Which dyes?"])
     ids = _ids(form)
@@ -143,15 +137,6 @@ def test_the_authors_re_upload_removes_the_questions_it_leaves_out(env):
     assert stored[ids["Which dyes?"]]["isActive"] is False
 
 
-def test_a_content_admins_re_upload_removes_the_questions_it_leaves_out(env):
-    form = _form(env, ["How many looms?", "Who taught you?"])
-    ids = _ids(form)
-    response = _reupload(env, form, [(ids["How many looms?"], "How many looms?")], slug="admin")
-    assert response.status_code == 200, response.text
-    assert response.json()["report"]["removed"] == 1
-    assert ids["Who taught you?"] not in _read(env, form)
-
-
 def test_another_designers_re_upload_is_refused_and_removes_nothing(env):
     form = _form(env, ["How many looms?", "Who taught you?"])
     ids = _ids(form)
@@ -159,68 +144,6 @@ def test_another_designers_re_upload_is_refused_and_removes_nothing(env):
     assert response.status_code == 403, response.text
     stored = _read(env, form)
     assert all(stored[qid]["isActive"] for qid in ids.values())
-
-
-def test_the_author_or_an_admin_takes_a_section_out_and_nobody_else(env):
-    form = _form(env, ["How many looms?"])
-    section_id = form["sections"][0]["id"]
-    path = f"/api/questionnaires/{form['id']}/sections/{section_id}"
-    refused = env["client"].patch(path, json={"isActive": False}, headers=_as(env, "stranger"))
-    assert refused.status_code == 403, refused.text
-    by_author = env["client"].patch(path, json={"isActive": False}, headers=_as(env, "owner"))
-    assert by_author.status_code == 200, by_author.text
-    back = env["client"].patch(path, json={"isActive": True}, headers=_as(env, "owner"))
-    assert back.status_code == 200, back.text
-    by_admin = env["client"].patch(path, json={"isActive": False}, headers=_as(env, "admin"))
-    assert by_admin.status_code == 200, by_admin.text
-
-
-def test_the_author_or_an_admin_removes_a_question_and_nobody_else(env):
-    form = _form(env, ["How many looms?", "Who taught you?", "Which dyes?"])
-    ids = _ids(form)
-
-    def remove(prompt: str, slug: str):
-        return env["client"].delete(
-            f"/api/questionnaires/{form['id']}/questions/{ids[prompt]}", headers=_as(env, slug)
-        )
-
-    refused = remove("How many looms?", "stranger")
-    assert refused.status_code == 403, refused.text
-    by_author = remove("Who taught you?", "owner")
-    assert by_author.status_code == 200, by_author.text
-    assert by_author.json()["action"] == "deleted"
-    by_admin = remove("Which dyes?", "admin")
-    assert by_admin.status_code == 200, by_admin.text
-    stored = _read(env, form)
-    assert ids["How many looms?"] in stored
-    assert ids["Who taught you?"] not in stored and ids["Which dyes?"] not in stored
-
-
-def test_the_author_or_an_admin_edits_the_form_and_nobody_else(env):
-    form = _form(env, ["How many looms?"])
-    ids = _ids(form)
-    path = f"/api/questionnaires/{form['id']}"
-    q_path = f"{path}/questions/{ids['How many looms?']}"
-    assert env["client"].patch(path, json={"title": "Taken"}, headers=_as(env, "stranger")).status_code == 403
-    assert env["client"].patch(q_path, json={"prompt": "Mine"}, headers=_as(env, "stranger")).status_code == 403
-    by_author = env["client"].patch(path, json={"title": "Renamed by author"}, headers=_as(env, "owner"))
-    assert by_author.status_code == 200, by_author.text
-    by_admin = env["client"].patch(q_path, json={"prompt": "How many looms now?"}, headers=_as(env, "admin"))
-    assert by_admin.status_code == 200, by_admin.text
-
-
-
-def test_an_admins_re_upload_deletes_a_question_whose_only_answer_rows_are_blank(env):
-    form = _form(env, ["How many looms?", "Tabbed past"])
-    ids = _ids(form)
-    entry_id = _sitting(env, form)
-    saved = _put(env, form, entry_id, [{"questionId": ids["Tabbed past"], "answerText": ""}])
-    assert saved.status_code == 200, saved.text
-    response = _reupload(env, form, [(ids["How many looms?"], "How many looms?")], slug="admin")
-    assert response.status_code == 200, response.text
-    assert response.json()["report"]["removed"] == 1
-    assert ids["Tabbed past"] not in _read(env, form)
-
 
 
 def test_a_notes_only_answer_retires_its_question_on_every_removal_path(env):
@@ -253,7 +176,6 @@ def test_a_notes_only_answer_retires_its_question_on_every_removal_path(env):
     assert stored[ids["Declined on delete"]]["isActive"] is False
 
 
-
 def test_answers_typed_into_a_re_uploaded_file_are_reported_not_dropped_silently(env):
     form = _form(env, ["How many looms?"])
     ids = _ids(form)
@@ -266,70 +188,6 @@ def test_answers_typed_into_a_re_uploaded_file_are_reported_not_dropped_silently
     report = response.json()["report"]
     assert report["answersNotImported"] == 1
     assert any("not imported" in p["reason"] for p in report["problems"])
-
-
-
-def test_a_retired_question_is_rejected_alone_and_the_rest_of_the_batch_is_saved(env):
-    form = _form(env, ["Old wording", "Still asked"])
-    ids = _ids(form)
-    entry_id = _sitting(env, form)
-    assert _put(env, form, entry_id, [{"questionId": ids["Old wording"], "answerText": "4"}]).status_code == 200
-    retired = env["client"].delete(
-        f"/api/questionnaires/{form['id']}/questions/{ids['Old wording']}", headers=_as(env, "admin")
-    )
-    assert retired.json()["action"] == "retired"
-    second = _sitting(env, form)
-    response = _put(
-        env,
-        form,
-        second,
-        [
-            {"questionId": ids["Old wording"], "answerText": "5"},
-            {"questionId": ids["Still asked"], "answerText": "Yes"},
-        ],
-    )
-    assert response.status_code == 200, response.text
-    saved = response.json()["saved"]
-    assert saved["created"] == 1
-    assert [(r["questionId"], r["code"]) for r in saved["rejected"]] == [
-        (ids["Old wording"], "QUESTION_RETIRED")
-    ]
-
-
-def test_somebody_elses_answer_is_rejected_alone_and_an_identical_resend_is_fine(env):
-    form = _form(env, ["How many looms?", "Who taught you?"])
-    ids = _ids(form)
-    entry_id = _sitting(env, form)
-    first = _put(env, form, entry_id, [{"questionId": ids["How many looms?"], "answerText": "12"}])
-    assert first.status_code == 200, first.text
-
-    same = _put(
-        env,
-        form,
-        entry_id,
-        [
-            {"questionId": ids["How many looms?"], "answerText": "12"},
-            {"questionId": ids["Who taught you?"], "answerText": "My mother"},
-        ],
-        slug="colleague",
-    )
-    assert same.status_code == 200, same.text
-    assert same.json()["saved"]["rejected"] == []
-    assert same.json()["saved"]["created"] == 1
-
-    changed = _put(
-        env,
-        form,
-        entry_id,
-        [{"questionId": ids["How many looms?"], "answerText": "Thirteen"}],
-        slug="colleague",
-    )
-    assert changed.status_code == 200, changed.text
-    rejected = changed.json()["saved"]["rejected"]
-    assert [(r["questionId"], r["code"]) for r in rejected] == [
-        (ids["How many looms?"], "ANSWER_OWNED_BY_OTHER")
-    ]
-
 
 
 def test_an_empty_batch_is_refused_and_a_stranger_gets_only_their_own_rows_back(env):

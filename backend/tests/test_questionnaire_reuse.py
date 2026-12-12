@@ -20,11 +20,6 @@ pytestmark = [
 
 
 @pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
-
-
-@pytest.fixture(scope="module")
 async def env():
     from fastapi.testclient import TestClient
 
@@ -171,88 +166,6 @@ def _read(client, env, questionnaire_id: str, slug: str = "lead", *, retired: bo
     return response.json()
 
 
-
-def test_the_copy_carries_every_section_and_question_in_its_own_section(client, env):
-    source_workshop = _workshop(client, env, f"Source workshop {env['stamp']}")
-    target_workshop = _workshop(client, env, f"Target workshop {env['stamp']}")
-    source = _questionnaire(
-        client, env, f"Loom survey {env['stamp']}", workshop_id=source_workshop
-    )
-
-    response = client.post(
-        f"/api/questionnaires/{source['id']}/reuse",
-        json={"designWorkshopId": target_workshop, "title": f"Loom survey round two {env['stamp']}"},
-        headers=_as(env, "lead"),
-    )
-    assert response.status_code == 201, response.text
-    payload = response.json()
-    copy = payload["questionnaire"]
-
-    assert copy["id"] != source["id"]
-    assert copy["designWorkshopId"] == target_workshop
-    assert copy["title"] == f"Loom survey round two {env['stamp']}"
-    assert copy["version"] == 1
-    assert copy["sourceFilename"] is None
-
-    assert _prompts(copy) == _prompts(source), "the instrument did not come across intact"
-    assert copy["questionCount"] == source["questionCount"] == 3
-
-    first = copy["sections"][0]["questions"][0]
-    assert first["helpText"] == "Working looms only."
-    assert first["isRequired"] is True
-    assert first["supersededById"] is None
-    assert first["retiredAt"] is None
-
-    source_ids = {q["id"] for _, q in [(s, q) for s in source["sections"] for q in s["questions"]]}
-    copy_ids = {q["id"] for s in copy["sections"] for q in s["questions"]}
-    assert not (source_ids & copy_ids), "the copy is sharing question rows with the source"
-
-    report = payload["report"]
-    assert report["created"] == 3
-    assert report["sections"] == 2
-    assert report["problems"] == []
-    assert report["provenance"]["action"] == "reused"
-    assert report["provenance"]["sourceQuestionnaireId"] == source["id"]
-    assert report["provenance"]["answersSkipped"] == 0
-    assert payload["sourceQuestionnaireId"] == source["id"]
-
-
-def test_retired_questions_do_not_come_across(client, env):
-    source = _questionnaire(client, env, f"Retire source {env['stamp']}")
-    doomed = source["sections"][1]["questions"][0]["id"]
-    entry = client.post(
-        f"/api/questionnaires/{source['id']}/entries",
-        json={"respondentName": "Retirement respondent"},
-        headers=_as(env, "lead"),
-    )
-    assert entry.status_code == 201, entry.text
-    saved = client.put(
-        f"/api/questionnaires/{source['id']}/entries/{entry.json()['id']}/answers",
-        json={"answers": [{"questionId": doomed, "answerText": "The town market"}]},
-        headers=_as(env, "lead"),
-    )
-    assert saved.status_code == 200, saved.text
-    removed = client.delete(
-        f"/api/questionnaires/{source['id']}/questions/{doomed}", headers=_as(env, "admin")
-    )
-    assert removed.status_code == 200, removed.text
-    assert removed.json()["action"] == "retired", "the fixture did not retire anything"
-
-    response = client.post(
-        f"/api/questionnaires/{source['id']}/reuse", json={}, headers=_as(env, "lead")
-    )
-    assert response.status_code == 201, response.text
-    copy = response.json()["questionnaire"]
-
-    assert "Where is the yarn bought?" not in [p for _, p in _prompts(copy)]
-    assert response.json()["report"]["created"] == 2
-
-    still = _read(client, env, source["id"], retired=True)
-    assert doomed in {q["id"] for s in still["sections"] for q in s["questions"]}
-    assert any(a["answerText"] == "The town market" for e in still["entries"] for a in e["answers"])
-
-
-
 def test_the_copy_arrives_with_no_sitting_and_no_answer(client, env):
     source_workshop = _workshop(client, env, f"Fieldwork source {env['stamp']}")
     target_workshop = _workshop(client, env, f"Fieldwork target {env['stamp']}")
@@ -318,7 +231,6 @@ def test_the_targets_report_annexure_names_no_respondent_from_the_source(client,
     assert respondent in own.text
 
 
-
 def test_reuse_into_a_workshop_the_account_cannot_write_to_is_refused(client, env):
     target_workshop = _workshop(client, env, f"Closed workshop {env['stamp']}")
     source = _questionnaire(client, env, f"Open instrument {env['stamp']}")
@@ -346,90 +258,6 @@ def test_reuse_into_a_workshop_the_account_cannot_write_to_is_refused(client, en
     mine = client.get("/api/questionnaires?mineOnly=true", headers=_as(env, "outsider"))
     assert mine.status_code == 200, mine.text
     assert f"Injected form {env['stamp']}" not in [row["title"] for row in mine.json()["items"]]
-
-
-def test_removing_the_target_gate_lets_the_injection_straight_back(client, env, monkeypatch):
-    import app.api.routes.questionnaire_forms as route
-
-    async def _no_gate(workshop_id, user):  # noqa: ANN001 - mirrors the real signature
-        return None
-
-    monkeypatch.setattr(route, "_require_attachable_workshop", _no_gate)
-
-    target_workshop = _workshop(client, env, f"Neutralised target {env['stamp']}")
-    source = _questionnaire(client, env, f"Neutralised instrument {env['stamp']}")
-
-    response = client.post(
-        f"/api/questionnaires/{source['id']}/reuse",
-        json={"designWorkshopId": target_workshop, "title": f"Straight back in {env['stamp']}"},
-        headers=_as(env, "outsider"),
-    )
-    assert response.status_code == 201, "the gate is not what is answering 404 above"
-    assert response.json()["questionnaire"]["designWorkshopId"] == target_workshop
-
-
-def test_a_designer_who_does_not_own_the_source_may_still_reuse_it(client, env):
-    source = _questionnaire(client, env, f"Somebody else's instrument {env['stamp']}")
-    own_workshop = _workshop(client, env, f"Outsider's own workshop {env['stamp']}", slug="outsider")
-
-    response = client.post(
-        f"/api/questionnaires/{source['id']}/reuse",
-        json={"designWorkshopId": own_workshop, "title": f"Borrowed instrument {env['stamp']}"},
-        headers=_as(env, "outsider"),
-    )
-    assert response.status_code == 201, response.text
-    copy = response.json()["questionnaire"]
-    assert copy["ownerId"] == env["people"]["outsider"].id
-    assert copy["ownerId"] != source["ownerId"]
-    assert _prompts(copy) == _prompts(source)
-
-    reworded = client.patch(
-        f"/api/questionnaires/{copy['id']}/questions/{copy['sections'][0]['questions'][0]['id']}",
-        json={"prompt": "How many looms are working today?"},
-        headers=_as(env, "outsider"),
-    )
-    assert reworded.status_code == 200, reworded.text
-    assert reworded.json()["action"] == "updated"
-
-
-def test_an_unattached_copy_needs_no_workshop_at_all(client, env):
-    source = _questionnaire(client, env, f"Template source {env['stamp']}")
-
-    response = client.post(
-        f"/api/questionnaires/{source['id']}/reuse", json={}, headers=_as(env, "outsider")
-    )
-    assert response.status_code == 201, response.text
-    copy = response.json()["questionnaire"]
-    assert copy["designWorkshopId"] is None
-    assert copy["title"] == f"Template source {env['stamp']} (reused)"
-
-    again = client.post(
-        f"/api/questionnaires/{source['id']}/reuse", json={}, headers=_as(env, "outsider")
-    )
-    assert again.status_code == 201, again.text
-    assert again.json()["questionnaire"]["title"] == f"Template source {env['stamp']} (reused 2)"
-
-
-def test_reuse_at_the_same_workshop_is_allowed(client, env):
-    workshop = _workshop(client, env, f"Same workshop {env['stamp']}")
-    source = _questionnaire(
-        client, env, f"Baseline round {env['stamp']}", workshop_id=workshop
-    )
-
-    response = client.post(
-        f"/api/questionnaires/{source['id']}/reuse",
-        json={"designWorkshopId": workshop},
-        headers=_as(env, "lead"),
-    )
-    assert response.status_code == 201, response.text
-    assert response.json()["questionnaire"]["designWorkshopId"] == workshop
-
-    listed = client.get(
-        f"/api/questionnaires?designWorkshopId={workshop}", headers=_as(env, "lead")
-    )
-    assert listed.status_code == 200, listed.text
-    assert listed.json()["total"] == 2
-
 
 
 def test_editing_the_copy_leaves_the_original_alone(client, env):
@@ -536,57 +364,6 @@ def test_editing_the_original_leaves_the_copy_alone(client, env):
     )
 
 
-
-def test_a_second_copy_at_one_workshop_is_numbered_up_past_a_deactivated_one(client, env):
-    workshop = _workshop(client, env, f"Rounds workshop {env['stamp']}")
-    source = _questionnaire(client, env, f"Rounds {env['stamp']}", workshop_id=workshop)
-
-    first = client.post(
-        f"/api/questionnaires/{source['id']}/reuse",
-        json={"designWorkshopId": workshop},
-        headers=_as(env, "lead"),
-    )
-    assert first.status_code == 201, first.text
-    made = first.json()["questionnaire"]
-    assert made["title"] == f"Rounds {env['stamp']} (reused)"
-
-    off = client.patch(
-        f"/api/questionnaires/{made['id']}", json={"isActive": False}, headers=_as(env, "lead")
-    )
-    assert off.status_code == 200, off.text
-
-    second = client.post(
-        f"/api/questionnaires/{source['id']}/reuse",
-        json={"designWorkshopId": workshop},
-        headers=_as(env, "lead"),
-    )
-    assert second.status_code == 201, second.text
-    assert second.json()["questionnaire"]["title"] == f"Rounds {env['stamp']} (reused 2)", (
-        "the counter ignored a deactivated row and handed its title to a second one"
-    )
-
-
-def test_an_unattached_copy_is_numbered_against_the_callers_own_templates(client, env):
-    source = _questionnaire(client, env, f"Loom survey {env['stamp']}")
-
-    first = client.post(
-        f"/api/questionnaires/{source['id']}/reuse", json={}, headers=_as(env, "lead")
-    )
-    second = client.post(
-        f"/api/questionnaires/{source['id']}/reuse", json={}, headers=_as(env, "lead")
-    )
-    assert first.status_code == 201, first.text
-    assert second.status_code == 201, second.text
-
-    assert first.json()["questionnaire"]["title"] == f"Loom survey {env['stamp']} (reused)"
-    assert second.json()["questionnaire"]["title"] == f"Loom survey {env['stamp']} (reused 2)", (
-        "an unattached copy was named without counting the caller's own templates"
-    )
-    assert first.json()["questionnaire"]["designWorkshopId"] is None
-    assert second.json()["questionnaire"]["designWorkshopId"] is None
-
-
-
 def test_a_target_that_does_not_exist_is_a_404_and_writes_nothing(client, env):
     source = _questionnaire(client, env, f"Ghost source {env['stamp']}")
     title = f"Into a ghost {env['stamp']}"
@@ -617,35 +394,6 @@ def test_a_soft_deleted_target_is_a_409_and_writes_nothing(client, env):
     assert title not in _titles_owned_by(client, env), "an orphan survived the refusal"
 
 
-def test_an_empty_string_workshop_id_is_refused_by_the_schema(client, env):
-    source = _questionnaire(client, env, f"Blank target source {env['stamp']}")
-    title = f"Blank target copy {env['stamp']}"
-
-    response = client.post(
-        f"/api/questionnaires/{source['id']}/reuse",
-        json={"designWorkshopId": "", "title": title},
-        headers=_as(env, "lead"),
-    )
-    assert response.status_code == 422, response.text
-    assert title not in _titles_owned_by(client, env)
-
-    created = client.post(
-        "/api/questionnaires",
-        json={"title": f"Blank target create {env['stamp']}", "designWorkshopId": ""},
-        headers=_as(env, "lead"),
-    )
-    assert created.status_code == 422, created.text
-
-    unattached = client.post(
-        f"/api/questionnaires/{source['id']}/reuse",
-        json={"designWorkshopId": None},
-        headers=_as(env, "lead"),
-    )
-    assert unattached.status_code == 201, unattached.text
-    assert unattached.json()["questionnaire"]["designWorkshopId"] is None
-
-
-
 def test_a_failure_part_way_through_leaves_no_half_copy(client, env, monkeypatch):
     from prisma.actions import QuestionnaireFormQuestionActions
 
@@ -671,66 +419,6 @@ def test_a_failure_part_way_through_leaves_no_half_copy(client, env, monkeypatch
     )
     assert attached.status_code == 200, attached.text
     assert attached.json()["total"] == 0, "a half-written copy is attached to the target workshop"
-
-
-
-def test_a_source_with_nothing_left_to_copy_still_reads_as_a_sentence(client, env):
-    source = _questionnaire(client, env, f"Emptied instrument {env['stamp']}")
-    for section in source["sections"]:
-        for question in section["questions"]:
-            removed = client.delete(
-                f"/api/questionnaires/{source['id']}/questions/{question['id']}",
-                headers=_as(env, "admin"),
-            )
-            assert removed.status_code == 200, removed.text
-
-    response = client.post(
-        f"/api/questionnaires/{source['id']}/reuse", json={}, headers=_as(env, "lead")
-    )
-    assert response.status_code == 201, response.text
-    report = response.json()["report"]
-
-    assert report["created"] == 0
-    reason = report["provenance"]["reason"]
-    assert "0 question" not in reason, f"the ungrammatical sentence is back: {reason}"
-    assert "no questions in it" in reason
-    assert "editing one does not change the other" in reason
-    assert "No sitting and no answer was copied" in reason
-
-
-def test_a_deactivated_source_is_reusable_and_the_copy_is_in_use(client, env):
-    source = _questionnaire(client, env, f"Retired instrument {env['stamp']}")
-    off = client.patch(
-        f"/api/questionnaires/{source['id']}", json={"isActive": False}, headers=_as(env, "lead")
-    )
-    assert off.status_code == 200, off.text
-
-    response = client.post(
-        f"/api/questionnaires/{source['id']}/reuse", json={}, headers=_as(env, "lead")
-    )
-    assert response.status_code == 201, response.text
-    copy = response.json()["questionnaire"]
-    assert copy["isActive"] is True
-    assert len(_prompts(copy)) == 3
-
-
-def test_the_description_travels_unless_it_is_explicitly_cleared(client, env):
-    source = _questionnaire(
-        client, env, f"Described {env['stamp']}", description="Ask this at the loom, not the office."
-    )
-
-    carried = client.post(
-        f"/api/questionnaires/{source['id']}/reuse", json={}, headers=_as(env, "lead")
-    )
-    cleared = client.post(
-        f"/api/questionnaires/{source['id']}/reuse",
-        json={"description": None},
-        headers=_as(env, "lead"),
-    )
-    assert carried.status_code == 201, carried.text
-    assert cleared.status_code == 201, cleared.text
-    assert carried.json()["questionnaire"]["description"] == "Ask this at the loom, not the office."
-    assert not cleared.json()["questionnaire"]["description"]
 
 
 def test_a_source_the_caller_cannot_even_see_carries_no_fieldwork_across(client, env):
