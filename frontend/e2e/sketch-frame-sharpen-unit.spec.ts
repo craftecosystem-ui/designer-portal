@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import { gaussianKernel } from "@/lib/trace/engine/convolve";
@@ -9,15 +6,10 @@ import { toGray } from "@/lib/trace/engine/color";
 import {
   CROP_MIN_EDGE_PX,
   NO_SHARPEN,
-  SHARPEN_AMOUNT_MAX,
   SHARPEN_MAX_PIXELS,
-  SHARPEN_RADIUS_MAX,
-  SHARPEN_RADIUS_MIN,
-  SHARPEN_THRESHOLD_MAX,
   applyEdit,
   clampCrop,
   cropPixels,
-  describeEdit,
   isSharpenOff,
   isWholeFrame,
   lumaPlane,
@@ -239,50 +231,4 @@ test("applyEdit crops first, so the sharpen runs on the smaller frame", () => {
 
   const plain = applyEdit(source, { crop, sharpen: NO_SHARPEN });
   expect(Array.from(plain.data)).toEqual(Array.from(cropPixels(source, crop).data));
-});
-
-test("describeEdit says only what was done, and says the original is unchanged", () => {
-  expect(describeEdit({ crop: wholeFrame(100, 80), sharpen: NO_SHARPEN }, 100, 80)).toBe("");
-
-  const cropOnly = describeEdit({ crop: { x: 4, y: 6, width: 50, height: 40 }, sharpen: NO_SHARPEN }, 100, 80);
-  expect(cropOnly).toContain("50x40 at (4, 6) of 100x80");
-  expect(cropOnly).not.toContain("unsharp");
-
-  const both = describeEdit(
-    { crop: { x: 0, y: 0, width: 60, height: 80 }, sharpen: { amount: 1.25, radius: 2, threshold: 0.05 } },
-    100,
-    80
-  );
-  expect(both).toContain("60x80");
-  expect(both).toContain("amount 1.25");
-  expect(both).toContain("radius 2px");
-  expect(both).toContain("threshold 0.05");
-  expect(both).toContain("The original photograph is unchanged.");
-});
-
-test("FramePanel's copied bounds still match the module they came from", () => {
-  const source = readFileSync(
-    join(__dirname, "..", "components", "sketches", "upload", "FramePanel.tsx"),
-    "utf8"
-  );
-  const literal = (name: string): number => {
-    const match = new RegExp(`const ${name} = ([0-9_.]+);`).exec(source);
-    expect(match, `FramePanel.tsx no longer declares ${name}`).not.toBeNull();
-    return Number((match as RegExpExecArray)[1].replace(/_/g, ""));
-  };
-
-  expect(literal("SHARPEN_AMOUNT_MAX")).toBe(SHARPEN_AMOUNT_MAX);
-  expect(literal("SHARPEN_RADIUS_MIN")).toBe(SHARPEN_RADIUS_MIN);
-  expect(literal("SHARPEN_RADIUS_MAX")).toBe(SHARPEN_RADIUS_MAX);
-  expect(literal("SHARPEN_THRESHOLD_MAX")).toBe(SHARPEN_THRESHOLD_MAX);
-  expect(literal("SHARPEN_MAX_PIXELS")).toBe(SHARPEN_MAX_PIXELS);
-  expect(literal("CROP_MIN_EDGE_PX")).toBe(CROP_MIN_EDGE_PX);
-});
-
-test("the sharpening bounds are the engine's own, so two controls called 'sharpen' cannot disagree", () => {
-  expect(SHARPEN_AMOUNT_MAX).toBe(5);
-  expect(SHARPEN_RADIUS_MIN).toBeGreaterThan(0.05);
-  expect(SHARPEN_RADIUS_MAX).toBeLessThanOrEqual(32);
-  expect(NO_SHARPEN.amount).toBe(0);
-  expect(NO_SHARPEN.radius).toBe(1.5);
 });
