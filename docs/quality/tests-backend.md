@@ -23,7 +23,7 @@ Counts are test functions (`def test_`), read from the syntax tree; parametrize 
 
 | Area | Files before | Files after | Tests before | Tests after |
 |---|---:|---:|---:|---:|
-| Sign-in, passwords, two-step, providers and Aadhaar | 34 | 31 | 494 | 266 |
+| Sign-in, passwords, two-step, providers and Aadhaar | 34 | 31 | 494 | 267 |
 | Permissions, role ladder, access gate, rosters and privacy | 26 | 24 | 415 | 170 |
 | Platform: rate limits, proxies, idempotency, bounds, exports, request contract | 49 | 34 | 368 | 126 |
 | AI features, providers, model downloads and allowances | 25 | 24 | 665 | 140 |
@@ -43,7 +43,7 @@ Counts are test functions (`def test_`), read from the syntax tree; parametrize 
 | Cross-portal identity, search, cards, codes, feeds and field voices | 14 | 14 | 235 | 101 |
 | Search, datasets, mail, notifications, feedback and maps | 33 | 29 | 393 | 127 |
 | Left untouched (owned by other lanes) | 22 | 22 | 188 | 188 |
-| **Total, backend/tests** | **495** | **447** | **7679** | **2728** |
+| **Total, backend/tests** | **495** | **447** | **7679** | **2729** |
 
 The script self-tests that CI runs by name were trimmed too and are counted separately:
 
@@ -70,7 +70,7 @@ performance lane, and `test_trace_engine_parity.py` belongs to the trace engine 
 
 ## Sign-in, passwords, two-step, providers and Aadhaar
 
-34 files and 494 tests before; 31 files and 266 tests after.
+34 files and 494 tests before; 31 files and 267 tests after.
 
 ### Deleted files
 
@@ -146,7 +146,6 @@ performance lane, and `test_trace_engine_parity.py` belongs to the trace engine 
 - `test_a_ministry_admin_corrects_a_name_and_an_address`: allowed-path variants
 - `test_an_admin_may_still_move_a_designer_onto_an_ended_empanelment`: allowed-path variants
 - `test_a_master_admin_mints_a_link_for_an_admin`: allowed-path variants
-- `test_a_designer_provisioned_by_a_ministry_admin_is_admitted_and_empanelled`: empanelment side effect covered by test_users_endpoint_empanels
 - `test_asking_an_account_to_change_its_password_leaves_the_password_alone`: flag and echo edge cases
 - `test_the_flag_cannot_be_raised_on_an_account_with_no_password`: flag and echo edge cases
 - `test_a_ministry_admin_cannot_change_a_capability_but_may_echo_one`: flag and echo edge cases
@@ -411,7 +410,7 @@ performance lane, and `test_trace_engine_parity.py` belongs to the trace engine 
 - `test_aadhaar_offline.py`: KEEP 1: swapped certificates, tampered, unsigned, untrusted, wrapped and entity-laden documents are refused; KEEP 1: a genuine QR and offline zip verify and yield storable fields only; KEEP 1: non-QR input, wrong share codes, stale XML and odd zips are refused; 14 of 22 tests kept
 - `test_aadhaar_offline_xml_bounded.py`: KEEP 1: an element flood is refused before signature work; 1 of 2 tests kept
 - `test_aadhaar_online.py`: KEEP 1: requests are signed, tokens bind the caller, foreign answers are refused; KEEP 1: a right OTP authenticates and a wrong one is refused; KEEP 1: invalid numbers never leave the server; KEEP 1: online auth stays off with any credential missing; 7 of 16 tests kept
-- `test_account_provisioning.py`: KEEP 1: each tier provisions only below itself and cannot grant capabilities or overturn bars; KEEP 2: one account per address in any case, races give 409; KEEP 1: nobody sets their own password here; a password set for another is temporary and ends sessions; KEEP 1: barred addresses, professors and higher tiers are out of reach; KEEP 1: link minting and revoking authority; KEEP 1: two password accounts on one mailbox are refused; KEEP 1: the script never echoes the password and refuses what the route refuses; KEEP 1: promotions withdraw lower links and approvals never change an account; KEEP 1: only the master admin owns every spelling of its mailbox; KEEP 2: no deletes by a manager, no 500 on races, no mailbox takeover; 28 of 63 tests kept
+- `test_account_provisioning.py`: KEEP 1: each tier provisions only below itself and cannot grant capabilities or overturn bars; KEEP 2: one account per address in any case, races give 409; KEEP 1: nobody sets their own password here; a password set for another is temporary and ends sessions; KEEP 1: barred addresses, professors and higher tiers are out of reach; KEEP 1: link minting and revoking authority; KEEP 1: two password accounts on one mailbox are refused; KEEP 1: the script never echoes the password and refuses what the route refuses; KEEP 1: promotions withdraw lower links and approvals never change an account; KEEP 1: only the master admin owns every spelling of its mailbox; KEEP 2: no deletes by a manager, no 500 on races, no mailbox takeover; KEEP 1: a designer a ministry admin provisions is admitted and empanelled; 29 of 63 tests kept
 - `test_account_security_review.py`: KEEP 1: forgot password has a process-wide cap; KEEP 1: a password change ends old tokens and a first password needs the second factor; KEEP 1: nobody changes their own address; a master admin cannot reset another; KEEP 1: unknown addresses answer and cost like real ones; one identifier is one key; KEEP 1: a new address alerts the old one; 9 of 19 tests kept
 - `test_auth_identity_and_password_links.py`: KEEP 2: identifier normalisation matches the migration SQL; KEEP 1: tampered, expired, oversized and nonce-less tokens are refused; the digest is not the token; KEEP 1: a password change retires its tokens; KEEP 1: the account budget closes and spans every spelling; KEEP 1: who may issue and redeem a link; KEEP 1: approvals never write accounts; only admins move capability flags; KEEP 2: one password ceiling and passwords kept exactly as typed; KEEP 1: mailbox and bar rules for Google sign-in and moves; KEEP 1: tokens and credentials never reach the access log; KEEP 1: both token doors answer and rate-limit alike; 31 of 55 tests kept
 - `test_auth_limitations.py`: KEEP 1: sealed values carry their key id, rotate and cannot be relabelled; KEEP 1: the API refuses to boot without the key it needs; KEEP 1: stale, foreign and future provider proofs are refused; KEEP 1: a fresh provider proof sets the first password; KEEP 1: two-step and lock rules hold on the first-password door; 15 of 33 tests kept
