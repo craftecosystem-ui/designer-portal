@@ -10,7 +10,7 @@ Audit of `backend/` and `scripts/` on 2026-12-12. It was measured against the en
 | Check | Tool | Notes |
 |---|---|---|
 | Lint | ruff 0.17.7 with the repository's `backend/pyproject.toml` | CI gates `backend/` with this same config. |
-| Types | mypy 2.4.1 | Neither portal configures a type checker, so this was an ad hoc lenient run: `ignore_missing_imports`, prisma not followed, Windows platform. |
+| Types | mypy 2.4.1 | At the time of this audit neither portal configured a type checker, so this was an ad hoc lenient run: `ignore_missing_imports`, prisma not followed, Windows platform. `backend/pyproject.toml` now carries the configuration (see H2). |
 | Dead code | vulture 2.16, then a whole-word `git grep` of each name | The grep covered `backend`, `scripts`, `frontend`, `android`, `shared`, `infra`, `docker` and `.github`, in both portals' worktrees. |
 | Structure | an AST pass over `backend/app` | Measured file and function sizes, positional parameters, nesting, broad `except` handlers, awaited database calls inside loops, `find_many` without `take`, and the route decorators with their dependencies. |
 | Raw SQL | ruff S608 | |
@@ -92,27 +92,14 @@ Severity:
 - **Effect:** opening any `CROSS_PORTAL` pair failed with `AttributeError` once identity matching was enabled.
 - **How it was found:** mypy found it (`[attr-defined]`). No test opened such a pair until `tests/test_artisan_duplicates_remote_view.py`.
 
-**H2. Open: no type checker runs anywhere.**
+**H2. Fixed: mypy checks `backend/app` with no errors.**
 
-- **Scope:** there is no mypy or pyright configuration, and CI runs only ruff.
-- **Measured:** the lenient mypy run reports 439 errors in 138 files.
-
-| mypy code | Errors |
-|---|---|
-| `arg-type` | 142 |
-| `union-attr` | 98 |
-| `assignment` | 44 |
-| `attr-defined` | 36 |
-| `operator` | 26 |
-| `return-value` | 17 |
-
-- **Why it matters:** most of these come from `Any`-typed Prisma rows and dynamic providers; there are 8,791 `Any` occurrences in `app/`. H1 is the proof that real defects hide among them.
-- **Tool artifacts, not defects:**
-  - `fcntl`: `media_queue.py:84`.
-  - `Settings()` missing named arguments: `config.py:406`. These are pydantic-settings fields read from the environment.
-  - `naming.Person`, `naming.TargetRef` and `naming.TitleInput`: `questionnaire/titles.py`, `recordings.py`. They are reached through the ports module.
-  - A reused variable name: `sessions.py:1103`. `as_date` returns `date`.
-- **Recommendation:** add a mypy configuration with this count as a baseline that may only fall, and a CI step that enforces it.
+- **Configuration:** `[tool.mypy]` in `backend/pyproject.toml`, the same in both portals. mypy 2.4.1 targets Python 3.15 on Linux and checks `app`. It starts from the lenient audit settings (`ignore_missing_imports`, `follow_imports = "silent"`) and adds `warn_unused_ignores`, `warn_redundant_casts` and the pydantic plugin. Prisma is skipped (`follow_imports = "skip"`), so the result does not depend on whether the client has been generated. mypy is in the `dev` extra and in `requirements.lock`.
+- **Measured:** The audit's ad hoc run (Windows, Python 3.14) reported 439 errors in 138 files. The same run for Linux and Python 3.15 reports 434. With the configuration and before any fix: 386 errors in 125 files, and 378 with the pydantic plugin, which removes only the `Settings()` environment fields and two str-to-datetime coercions. After: 0 errors in 504 source files.
+- **Left out, typed after their owners land** (`ignore_errors`): `app.api.routes.data_browser`, `app.api.routes.data_explorer`, `app.services.data_explorer` and its modules, `app.services.craft_master`, `app.services.field_voices.gone` and `app.services.transcript_pipeline`. These are the files the data-tree rewrite and the data explorer work own.
+- **How the errors were fixed:** with annotations, narrowing and precise return types, not with `Any` or casts. `gather_reads` has overloads in the same way as `asyncio.gather`, so each of up to eleven reads keeps its own type. The shared questionnaire, transcription, data report and field voices packages were fixed once and synced, and their manifests were regenerated.
+- **`# type: ignore` left:** FastAPI's injected `request: Request = None` parameters keep `[assignment]`, because FastAPI refuses `Request | None` at route registration. Every other suppressed error was fixed where it arises.
+- **Bugs found by the type check:** a Sanctioned Amount of `Infinity` or `NaN` failed the whole sanction order upload with a 500; it is now refused as an amount that cannot be read. The scale self-check crashed instead of reporting a failed keyset check when a cursor did not round-trip.
 
 ### Medium
 
