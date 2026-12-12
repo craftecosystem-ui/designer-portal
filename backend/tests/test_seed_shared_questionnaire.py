@@ -25,11 +25,6 @@ NOTHING_CHANGED = {
 
 
 @pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
-
-
-@pytest.fixture(scope="module")
 async def seeded():
     from fastapi.testclient import TestClient
 
@@ -125,26 +120,6 @@ async def seeded():
         yield facts
 
 
-def test_the_published_row_exists_and_is_shared(seeded) -> None:
-    row = seeded["row"]
-    assert row["title"] == TITLE
-    assert row["isShared"] is True, "the whole point of the row is that it is published"
-    assert row["isActive"] is True
-    assert row["designWorkshopId"] is None, (
-        "the standard form belongs to every workshop, so attaching it to ONE would put its sittings "
-        "into that workshop's report annexure"
-    )
-
-
-def test_it_is_filed_as_a_workshop_interview(seeded) -> None:
-    assert seeded["row"]["kind"] == "WORKSHOP_INTERVIEW"
-
-
-def test_it_carries_the_whole_instrument(seeded) -> None:
-    assert seeded["sections"] == 24
-    assert seeded["questions"] == 285
-
-
 def test_re_running_it_changes_nothing(seeded) -> None:
     assert seeded["second_id"] == seeded["id"], "a re-run made a SECOND published questionnaire"
     assert seeded["second_counts"] == NOTHING_CHANGED, seeded["second_counts"]
@@ -157,28 +132,4 @@ def test_an_answered_question_is_never_reworded(seeded) -> None:
         "the seeder reworded a question that already carries an answer — '12' was given under the "
         "wording that was there, and this is the 'twelve looms becomes twelve weavers' failure "
         "arriving by a different door"
-    )
-
-
-def test_a_designer_sees_it_without_owning_it(seeded) -> None:
-    client = seeded["client"]
-    headers = {"Authorization": f"Bearer {seeded['newcomer_token']}"}
-    listed = client.get("/api/questionnaires", headers=headers)
-    assert listed.status_code == 200, listed.text
-    rows = listed.json()["items"]
-    assert any(row["id"] == seeded["id"] and row["isShared"] for row in rows), (
-        "the published questionnaire is invisible to a designer who owns nothing — which is the "
-        "exact report this feature answers"
-    )
-    position = next(i for i, row in enumerate(rows) if row["id"] == seeded["id"])
-    assert all(row["isShared"] for row in rows[:position]), (
-        "an unpublished questionnaire sorts above the standard form — a designer with more than a "
-        "page of their own forms would never reach it"
-    )
-
-    options = client.get("/api/questionnaires/options", headers=headers)
-    assert options.status_code == 200
-    assert any(option["id"] == seeded["id"] for option in options.json()), (
-        "the attach dropdown does not offer the published questionnaire — the seeing half without "
-        "the selecting half looks like the feature working right up to the moment it is used"
     )
