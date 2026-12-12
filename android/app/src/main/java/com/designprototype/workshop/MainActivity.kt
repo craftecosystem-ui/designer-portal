@@ -652,6 +652,8 @@ import com.designprototype.workshop.data.AppReleaseDto
 import com.designprototype.workshop.data.DW_UPDATE_DOWNLOAD_RETRY_MESSAGE
 import com.designprototype.workshop.BuildConfig
 import com.designprototype.workshop.data.FeedbackDto
+import com.designprototype.workshop.data.feedbackHasMore
+import com.designprototype.workshop.data.mergeFeedbackPage
 import com.designprototype.workshop.data.FeedbackReportCreateRequest
 import com.designprototype.workshop.data.FeedbackReportDto
 import com.designprototype.workshop.data.FeedbackUpsertRequest
@@ -11016,13 +11018,38 @@ private fun MasterFeedbackCard(repository: WorkshopRepository, onError: (String)
     var feedback by remember { mutableStateOf<List<FeedbackDto>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var selectedUserId by remember { mutableStateOf("") }
+    var total by remember { mutableStateOf<Int?>(null) }
+    var nextPage by remember { mutableStateOf<Int?>(null) }
+    var loadingMore by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         loading = true
-        attempt { repository.allFeedback() }
-            .onSuccess { feedback = it }
+        attempt { repository.feedbackPage(1) }
+            .onSuccess { page ->
+                feedback = page.items
+                total = page.total
+                nextPage = if (feedbackHasMore(page.items.size, page.items.size, page.total)) 2 else null
+            }
             .onFailure { onError(it.userMessage("Unable to load feedback")) }
         loading = false
+    }
+
+    fun showMore() {
+        val page = nextPage ?: return
+        if (loadingMore) return
+        loadingMore = true
+        scope.launch {
+            attempt { repository.feedbackPage(page) }
+                .onSuccess { next ->
+                    val merged = mergeFeedbackPage(feedback, next.items)
+                    feedback = merged
+                    total = next.total
+                    nextPage = if (next.items.isNotEmpty() && feedbackHasMore(merged.size, next.items.size, next.total)) page + 1 else null
+                }
+                .onFailure { onError(it.userMessage("Unable to load more feedback")) }
+            loadingMore = false
+        }
     }
 
     RecordCard(title = "User feedback") {
@@ -11032,8 +11059,10 @@ private fun MasterFeedbackCard(repository: WorkshopRepository, onError: (String)
             feedback.isEmpty() -> Text("No feedback submitted yet.", color = Muted, style = MaterialTheme.typography.bodySmall)
             else -> {
                 val avg = feedback.mapNotNull { it.rating }.takeIf { it.isNotEmpty() }?.average()
+                val everyone = total ?: feedback.size
+                val across = if (feedback.size < everyone) " across the ${feedback.size} shown" else ""
                 Text(
-                    "${plural(feedback.size, "user")} gave feedback" + (avg?.let { " · average rating ${"%.1f".format(it)} / 5" } ?: ""),
+                    "${plural(everyone, "user")} gave feedback" + (avg?.let { " · average rating ${"%.1f".format(it)} / 5$across" } ?: ""),
                     color = Body,
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold
@@ -11051,6 +11080,18 @@ private fun MasterFeedbackCard(repository: WorkshopRepository, onError: (String)
                     placeholder = "Select a user",
                     includeNone = false
                 ) { selectedUserId = it }
+                if (nextPage != null) {
+                    Text(
+                        total?.let { "Showing ${feedback.size} of $it." } ?: "Showing ${feedback.size}.",
+                        color = Muted,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    ActionRow {
+                        OutlinedButton(onClick = { showMore() }, enabled = !loadingMore) {
+                            Text(if (loadingMore) "Loading…" else "Show more")
+                        }
+                    }
+                }
                 feedback.firstOrNull { it.userId == selectedUserId }?.let { fb ->
                     Column(
                         modifier = Modifier

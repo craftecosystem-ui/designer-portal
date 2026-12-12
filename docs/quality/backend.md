@@ -199,6 +199,8 @@ Splitting these is refactoring work for its own lane.
   - `services/sanction_orders.py:1125` reads every sanction order.
   - `services/weekly_digest.py:133` reads every inspector.
 
+- **Checked on `fix/backend-rules` against documentation-portal's two:** this portal has no merge-candidate list. Its feedback list was already paged on the server (200 rows by default, `X-Total-Count` and `X-Truncated`), but the web and Android lists read only the first page; both now say "Showing N of M." and offer Show more until the last row, and `X-Total-Count` is exposed to the browser.
+
 **M6. Fixed on `fix/backend-findings`: a recording held for consent was never released.**
 
 - **The hold:** `services/questionnaire_transcription.enqueue` (:66) sets `transcriptStatus` to `AWAITING_CONSENT` or `REFUSED_CONSENT` when the consent gate does not allow sending.
