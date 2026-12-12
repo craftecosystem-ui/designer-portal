@@ -128,6 +128,9 @@ _RETRACTION = {"old": "(value recorded)", "new": "(cleared)", "redacted": True}
     [
         ({"redacted": True, "note": "123456789012"}, _MASKED_WHOLE),
         ({"old": 987654321098}, _RETRACTION),
+        ({"old": 987654321098, "extra": [123456789012, 5.5]}, _MASKED_WHOLE),
+        (["123456789012"], _MASKED_WHOLE),
+        ({"123456789012": "hidden in the key"}, _MASKED_WHOLE),
         (
             {"redacted": True, "old": "111122223333", "new": "444455556666", "note": "x"},
             _MASKED_WHOLE,

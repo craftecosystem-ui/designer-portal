@@ -198,7 +198,7 @@ def test_the_last_permitted_write_is_what_the_rows_hold(world) -> None:
     assert world["notes-kerala"] == "admin was here"
 
 
-@pytest.mark.parametrize("key", ["withdraw-rd", "promote-rd", "proforma-rd"])
+@pytest.mark.parametrize("key", ["withdraw-rd", "reinstate-rd", "promote-rd", "export-rd", "proforma-rd"])
 def test_the_national_acts_stay_the_managers(world, key: str) -> None:
     assert world["answers"][key].status_code == 403, world["answers"][key].text
 

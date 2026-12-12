@@ -99,7 +99,7 @@ def _code(workshop_id: str) -> str:
         ("POST", "/design-workshop-access/requests/anything/decide", {"status": "GRANTED"}),
     ],
 )
-@pytest.mark.parametrize("role", ["CROWDSOURCE_VOLUNTEER", "DESIGNER", "PROFESSOR"])
+@pytest.mark.parametrize("role", ["CROWDSOURCE_VOLUNTEER", "RESEARCHER", "DESIGNER", "PROFESSOR"])
 def test_only_an_admin_reads_or_decides_the_queue(api, role, method, path, body):
     outcome = api.call(method, path, as_role=role, body=body)
     assert outcome.status_code == 403, outcome

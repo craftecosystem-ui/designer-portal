@@ -181,7 +181,7 @@ async def test_a_token_ends_when_the_password_it_was_opened_with_does(bound_row)
     assert await _authenticate(fresh) is bound_row, "a token opened with the new password is not"
 
 
-@pytest.mark.parametrize("forged", [None, "", "é" * 16])
+@pytest.mark.parametrize("forged", [None, 42, "", "0" * 16, "é" * 16])
 async def test_a_credential_claim_this_code_could_not_have_written_is_refused(bound_row, forged):
     settings = deps.get_settings()
     now = datetime.now(UTC)

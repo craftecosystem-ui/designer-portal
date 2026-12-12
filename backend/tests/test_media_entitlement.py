@@ -502,7 +502,12 @@ def test_the_same_uploaders_untagged_file_is_still_withheld():
     "tag_columns",
     [
         pytest.param({}, id="neither-column"),
+        pytest.param({"linkedRecordType": "designWorkshop"}, id="a-type-and-no-id"),
         pytest.param({"linkedRecordId": UNIT_WORKSHOP}, id="an-id-and-no-type"),
+        pytest.param(
+            {"linkedRecordType": "designWorkshop", "linkedRecordId": None},
+            id="tagged-to-nothing",
+        ),
         pytest.param(
             {"linkedRecordType": "workshop", "linkedRecordId": UNIT_WORKSHOP},
             id="a-different-record-type",

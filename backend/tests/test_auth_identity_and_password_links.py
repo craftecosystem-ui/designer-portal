@@ -145,8 +145,16 @@ def test_nobody_may_reset_their_own_credentials_through_a_provisioning_door():
     ("actor_role", "target_role", "allowed"),
     [
         ("ADMIN", "MASTER_ADMIN", False),
-        ("MINISTRY_ADMIN", "MINISTRY_ADMIN", False),
+        ("ADMIN", "ADMIN", False),
+        ("MASTER_ADMIN", "MASTER_ADMIN", False),
         ("MASTER_ADMIN", "ADMIN", True),
+        ("MINISTRY_ADMIN", "ADMIN", False),
+        ("MINISTRY_ADMIN", "MINISTRY_ADMIN", False),
+        ("MINISTRY_ADMIN", "REGIONAL_DIRECTOR", True),
+        ("MINISTRY_ADMIN", "DESIGNER", True),
+        ("REGIONAL_DIRECTOR", "DESIGNER", False),
+        ("ASSISTANT_DIRECTOR", "DESIGNER", False),
+        ("PROFESSOR", "RESEARCHER", False),
     ],
 )
 def test_a_password_link_is_authorised_on_the_target(actor_role, target_role, allowed):
@@ -167,7 +175,12 @@ def test_a_password_link_is_authorised_on_the_target(actor_role, target_role, al
     ("issuer_role", "target_role", "still"),
     [
         (None, "ADMIN", True),
+        ("MASTER_ADMIN", "MASTER_ADMIN", True),
+        ("MINISTRY_ADMIN", "RESEARCHER", True),
+        ("MINISTRY_ADMIN", "MINISTRY_ADMIN", False),
         ("MINISTRY_ADMIN", "ADMIN", False),
+        ("ADMIN", "MASTER_ADMIN", False),
+        ("ASSISTANT_DIRECTOR", "DESIGNER", True),
         ("ASSISTANT_DIRECTOR", "REGIONAL_DIRECTOR", False),
     ],
 )
@@ -307,6 +320,7 @@ async def test_two_password_accounts_on_one_mailbox_refuse_the_google_sign_in(mo
     ("role", "password_hash", "promoted"),
     [
         ("DESIGNER", "$2b$12$somebody.elses.password.hash", False),
+        ("ADMIN", "$2b$12$somebody.elses.password.hash", False),
         ("MASTER_ADMIN", "$2b$12$the.masters.own.password.hash", True),
         ("RESEARCHER", None, True),
     ],
@@ -506,6 +520,7 @@ async def test_one_account_per_mailbox_is_asked_of_gmail_alone_and_never_of_the_
     ("actor_role", "role", "refused"),
     [
         ("MINISTRY_ADMIN", "PROFESSOR", True),
+        ("MINISTRY_ADMIN", "RESEARCHER", True),
         ("ADMIN", "PROFESSOR", False),
         ("MASTER_ADMIN", "RESEARCHER", False),
     ],
@@ -598,10 +613,19 @@ def test_the_access_line_for_a_link_check_never_carries_the_token():
     [
         ("/api/auth/set-password", b"Token=abc", "/api/auth/set-password?Token=[redacted]"),
         (
+            "/api/x",
+            b"page=2&access_token=a&ID_TOKEN=b&refresh_token=c&code=d&key=e&Password=f&secret=g",
+            "/api/x?page=2&access_token=[redacted]&ID_TOKEN=[redacted]&refresh_token=[redacted]"
+            "&code=[redacted]&key=[redacted]&Password=[redacted]&secret=[redacted]",
+        ),
+        ("/api/auth/set-password", b"%74oken=abc", "/api/auth/set-password?%74oken=[redacted]"),
+        (
             "/api/artisans",
             b"pageKey=7&tokenCount=3&monkey=1",
             "/api/artisans?pageKey=7&tokenCount=3&monkey=1",
         ),
+        ("/api/auth/set-password", b"token=&token", "/api/auth/set-password?token=&token"),
+        ("/api/artisans", b"page=2&pageSize=50", "/api/artisans?page=2&pageSize=50"),
         ("/api/auth/set-password", b"", "/api/auth/set-password"),
     ],
 )
@@ -704,6 +728,7 @@ def _provision_argv(*extra: str, role: str = "RESEARCHER") -> list[str]:
     "argv",
     [
         _provision_argv(f"--a={TYPED}"),
+        _provision_argv(role=TYPED),
         _provision_argv(f"--apply={TYPED}"),
         _provision_argv("--password", TYPED),
     ],

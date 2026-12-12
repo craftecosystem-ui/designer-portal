@@ -88,7 +88,7 @@ def test_qr_signed_by_an_untrusted_key_is_refused(trust):
     assert refused.value.code == "signature_invalid"
 
 
-@pytest.mark.parametrize("text", ["", "12345", "9" * 50])
+@pytest.mark.parametrize("text", ["", "hello", "12345", "0", "9" * 50])
 def test_anything_that_is_not_a_secure_qr_is_refused_as_such(trust, text):
     with pytest.raises(AadhaarError) as refused:
         verify_secure_qr(text or " ", now=NOW)
