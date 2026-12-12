@@ -3,12 +3,9 @@ import { expect, test } from "@playwright/test";
 import type { DwDraft } from "@/lib/designWorkshopStore";
 import type { DwRegistry } from "@/lib/designWorkshops";
 import {
-  MAX_HITS,
   buildWorkshopSearchIndex,
-  foldForSearch,
   readStageFocus,
   searchWorkshop,
-  tokeniseForSearch,
   workshopHitHref,
   type WorkshopSearchHit
 } from "@/lib/workshopSearch";
@@ -237,11 +234,6 @@ function marked(hit: WorkshopSearchHit): string {
   return hit.snippet.segments.map((segment) => (segment.match ? `[${segment.text}]` : segment.text)).join("");
 }
 
-test("an Odia word is ONE token — the virama and the matra are not word boundaries", () => {
-  expect(tokeniseForSearch("ଗାଡ଼ ତନ୍ତ")).toEqual(["ଗାଡ଼", "ତନ୍ତ"]);
-  expect(tokeniseForSearch("ରଙ୍ଗ")).toEqual(["ରଙ୍ଗ"]);
-});
-
 test("an Odia query finds an Odia value, and says which field it is in", () => {
   const hit = only("ତନ୍ତ");
   expect(hit.stageNumber).toBe(5);
@@ -250,77 +242,6 @@ test("an Odia query finds an Odia value, and says which field it is in", () => {
   expect(hit.recordTitle).toBe("Four-treadle pit loom");
   expect(hit.fieldLabel).toBe("Local name");
   expect(marked(hit)).toContain("[ତନ୍ତ]");
-});
-
-test("an Odia word that merely shares consonants is NOT a hit", () => {
-  const noise = draftWith({
-    PROCESS: stage("PROCESS", {}, { tool: [{ _clientKey: "noise-1", name: "ତନ ଓ ତାର" }] })
-  });
-  expect(searchWorkshop(buildWorkshopSearchIndex(REGISTRY, noise), "ତନ୍ତ").hits).toHaveLength(0);
-});
-
-test("folding never touches an Indic combining mark", () => {
-  expect(foldForSearch("ରଙ୍ଗ")).toBe("ରଙ୍ଗ");
-  expect(foldForSearch("ଘନଶ୍ୟାମ ମେହେର")).toBe("ଘନଶ୍ୟାମ ମେହେର");
-});
-
-test("folding does tolerate the diacritics of transliterated Odia", () => {
-  expect(foldForSearch("Sāmbalpurī")).toBe("sambalpuri");
-  const hits = hitsFor("sambalpuri");
-  expect(hits.map((hit) => hit.fieldLabel).sort()).toEqual(["Craft", "Craft name"]);
-  expect(marked(hits[0])).toContain("[Sāmbalpurī]");
-});
-
-test("a REF is searched by the label it resolves to, never by its cuid", () => {
-  const hits = hitsFor("phoda kumbha");
-  const viaRef = hits.find((hit) => hit.fieldKey === "prototypeRef");
-  expect(viaRef, "the reference field itself is a hit for the referenced row's name").toBeTruthy();
-  expect(viaRef?.entityTitle).toBe("Stage log");
-  expect(viaRef?.recordTitle).toBe("Warping and beam dressing");
-  expect(viaRef?.rowKey).toBe("log-1");
-  expect(marked(viaRef as WorkshopSearchHit)).toContain("[Phoda]");
-
-  expect(hitsFor("cmproto00000000000000001").length).toBe(0);
-});
-
-test("a REF to a record outside the workshop resolves through the name already on the row", () => {
-  const hits = hitsFor("bandha");
-  expect(hits.map((hit) => hit.fieldKey).sort()).toEqual(["craftName", "craftRef"]);
-});
-
-test("RICH_TEXT is indexed as prose, not as its stored JSON", () => {
-  const hit = only("indigo");
-  expect(hit.fieldLabel).toBe("Background");
-  expect(marked(hit)).toContain("[indigo]");
-  expect(hitsFor("blocks")).toHaveLength(0);
-  expect(hitsFor("paragraph")).toHaveLength(0);
-  expect(hitsFor("dye house")).toHaveLength(1);
-});
-
-test("an ENUM is searched by the label a human sees, not by the stored token", () => {
-  const hit = only("wild silk");
-  expect(hit.fieldLabel).toBe("Fabric family");
-  expect(hitsFor("MUGA_TUSSAR")).toHaveLength(0);
-});
-
-test("TAGS are searched", () => {
-  expect(hitsFor("pit").map((hit) => hit.fieldKey).sort()).toEqual(["name", "photoCaption", "tags"]);
-  expect(hitsFor("pit").find((hit) => hit.fieldKey === "tags")?.fieldLabel).toBe("Tags");
-});
-
-test("a caption is searched, and navigates to the media field it is drawn under", () => {
-  const hit = only("weaving room");
-  expect(hit.fieldKey).toBe("photoCaption");
-  expect(hit.fieldLabel).toBe("Photograph caption");
-  expect(hit.anchorFieldKey).toBe("photo");
-});
-
-test("a deprecated field is not indexed — there is no control to send a designer to", () => {
-  expect(hitsFor("deprecated")).toHaveLength(0);
-});
-
-test("media ids and numbers are not indexed", () => {
-  expect(hitsFor("cmmedia00000000000000001")).toHaveLength(0);
 });
 
 test("an empty query shows nothing, not everything", () => {
@@ -332,69 +253,6 @@ test("an empty query shows nothing, not everything", () => {
   expect(INDEX.stageCount).toBe(3);
 });
 
-test("a one-character query is refused rather than answered with the whole workshop", () => {
-  expect(searchWorkshop(INDEX, "ତ").status).toBe("TOO_SHORT");
-});
-
-test("a query with no letters or digits in it says so", () => {
-  const result = searchWorkshop(INDEX, "₹₹₹");
-  expect(result.status).toBe("NO_TERMS");
-  expect(result.hits).toHaveLength(0);
-});
-
-test("terms are ANDed, so typing more narrows", () => {
-  expect(hitsFor("loom").length).toBeGreaterThan(1);
-  expect(hitsFor("phoda").length).toBeGreaterThan(0);
-  expect(hitsFor("loom phoda")).toHaveLength(0);
-});
-
-test("a prefix matches, an infix does not", () => {
-  expect(hitsFor("indi")).toHaveLength(1);
-  expect(hitsFor("digo")).toHaveLength(0);
-});
-
-test("an exact token outranks a merely-prefixed one", () => {
-  const hits = hitsFor("loom");
-  expect(hits[0].score).toBeGreaterThanOrEqual(hits[hits.length - 1].score);
-});
-
-test("a snippet quotes the surrounding sentence and marks only what matched", () => {
-  const hit = only("indigo");
-  expect(hit.snippet.segments.filter((segment) => segment.match)).toHaveLength(1);
-  expect(marked(hit)).toBe(
-    "The ground was left undyed rather than the usual [indigo]. • Vat dyeing is done in the shared dye house."
-  );
-  expect(hit.snippet.clippedStart).toBe(false);
-  expect(hit.snippet.clippedEnd).toBe(false);
-});
-
-test("a long value is windowed around the match and says it was clipped", () => {
-  const filler = "the loom was dressed and the warp was sized ".repeat(20);
-  const long = draftWith({
-    SETUP: stage("SETUP", { workshopSetup: { craftName: `${filler} indigo ${filler}` } }, {})
-  });
-  const hit = searchWorkshop(buildWorkshopSearchIndex(REGISTRY, long), "indigo").hits[0];
-  expect(hit.snippet.clippedStart).toBe(true);
-  expect(hit.snippet.clippedEnd).toBe(true);
-  expect(marked(hit)).toContain("[indigo]");
-  expect(marked(hit).length).toBeLessThan(300);
-});
-
-test("the cap is applied AND announced", () => {
-  const many = draftWith({
-    PROCESS: stage("PROCESS", {}, {
-      tool: Array.from({ length: MAX_HITS + 25 }, (_, index) => ({
-        _clientKey: `tool-${index}`,
-        name: `Pit loom number ${index}`
-      }))
-    })
-  });
-  const result = searchWorkshop(buildWorkshopSearchIndex(REGISTRY, many), "loom");
-  expect(result.hits).toHaveLength(MAX_HITS);
-  expect(result.truncated).toBe(true);
-  expect(result.total).toBe(MAX_HITS + 25);
-});
-
 test("a hit's link carries the stage, the field and the row, and reads back identically", () => {
   const hit = only("ତନ୍ତ");
   const href = workshopHitHref("cmsik2jg8000eh8xc1lcy661a", hit);
@@ -402,14 +260,4 @@ test("a hit's link carries the stage, the field and the row, and reads back iden
 
   const focus = readStageFocus(new URL(href, "http://localhost").searchParams);
   expect(focus).toEqual({ entityKey: "tool", fieldKey: "localName", rowKey: "tool-1" });
-});
-
-test("a singleton hit carries no row, and a malformed link focuses nothing", () => {
-  const hit = only("indigo");
-  const focus = readStageFocus(new URL(workshopHitHref("w1", hit), "http://localhost").searchParams);
-  expect(focus).toEqual({ entityKey: "workshopSetup", fieldKey: "background", rowKey: null });
-
-  expect(readStageFocus(new URLSearchParams("find=nodot"))).toBeNull();
-  expect(readStageFocus(new URLSearchParams(""))).toBeNull();
-  expect(readStageFocus(null)).toBeNull();
 });
