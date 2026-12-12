@@ -91,7 +91,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "27"
-          cache: gradle
+          cache: ${{ runner.environment == 'github-hosted' && 'gradle' || '' }}
 
       - name: Make the Gradle wrapper executable
         run: chmod +x gradlew
@@ -225,7 +225,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "27"
-          cache: gradle
+          cache: ${{ runner.environment == 'github-hosted' && 'gradle' || '' }}
 
       - name: Make the Gradle wrapper executable
         run: chmod +x gradlew
