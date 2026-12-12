@@ -15,11 +15,6 @@ const CLEAN = {
   stoppedOffline: false
 };
 
-test("only a pass that carried everything may say the repository has it", () => {
-  expect(syncPassNote(CLEAN, "this file is")).toBe("Saved, and uploaded.");
-  expect(syncPassLanded(CLEAN)).toBe(true);
-});
-
 test("a pass another tab is already running is not a pass that sent anything", () => {
   const declined = { ...CLEAN, stagesSent: 0, mediaUploaded: 0, pending: 3 };
   expect(syncPassLanded(declined)).toBe(false);

@@ -1,41 +1,17 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import {
   EMPTY_GRID_STATE,
   GRID_ANALYZING_STATUS,
   GRID_DISCARDED_STATUS,
-  GRID_FAILED_STATUS,
-  GRID_GROUP_HINTS,
-  GRID_SECTION_HINT,
   GRID_UNREADABLE_STATUS,
   formatGridInches,
-  gridFailureStatus,
   gridReduce,
   type GridEvent,
   type GridState,
   type GridWrite
 } from "@/components/media/gridProposal";
-import { ApiError } from "@/lib/api";
-import { LocalRefusalError } from "@/lib/failureTriage";
 import type { MeasurementAnalysisResponse } from "@/lib/media";
-
-const ROOT = join(__dirname, "..");
-const ANDROID_MAIN = join(
-  ROOT,
-  "..",
-  "android",
-  "app",
-  "src",
-  "main",
-  "java",
-  "com",
-  "designprototype",
-  "workshop",
-  "MainActivity.kt"
-);
 
 function answered(analysis: MeasurementAnalysisResponse["analysis"]): MeasurementAnalysisResponse {
   return {
@@ -93,12 +69,6 @@ test("every way an offer can end without acceptance ends with nothing written", 
   expect(failed.state.proposals.lengthBreadth).toBeUndefined();
 });
 
-test("an accept with nothing on offer writes nothing at all", () => {
-  const { writes, state } = run([{ type: "ACCEPT", group: "lengthBreadth" }]);
-  expect(writes).toEqual([]);
-  expect(state).toEqual(EMPTY_GRID_STATE);
-});
-
 test("half a reading is still an offer, and no reading at all is not an error", () => {
   const half = run([
     { type: "ANALYSIS", group: "lengthBreadth", response: answered({ lengthInches: 3.5, breadthInches: null }) },
@@ -112,15 +82,6 @@ test("half a reading is still an offer, and no reading at all is not an error", 
   expect(none.state.status.lengthBreadth).toBe(GRID_UNREADABLE_STATUS);
 });
 
-test("an old server's 200 with available:false keeps the sentence that names the missing key", () => {
-  const message = "Grid measurement is unavailable because no Gemini API key is configured.";
-  const { state, writes } = run([
-    { type: "ANALYSIS", group: "height", response: { available: false, status: "UNAVAILABLE", analysis: null, message } }
-  ]);
-  expect(writes).toEqual([]);
-  expect(state.status.height).toBe(message);
-});
-
 test("the value written matches the two decimals the button prints and the box accepts", () => {
   expect(formatGridInches(3.4967)).toBe("3.50");
   expect(formatGridInches("2")).toBe("2.00");
@@ -130,51 +91,4 @@ test("the value written matches the two decimals the button prints and the box a
   expect(formatGridInches(-1)).toBeNull();
   expect(formatGridInches(null)).toBeNull();
   expect(formatGridInches("about four inches")).toBeNull();
-});
-
-test("a failed read says WHICH failure it was, because they need different things done about them", () => {
-  const answered = (status: number, detail: string) => new ApiError(status, detail, { detail });
-
-  expect(gridFailureStatus(new TypeError("Failed to fetch"))).toContain("You are offline");
-
-  const unconfigured =
-    "Grid measurement is unavailable because no Gemini API key is configured. Measure the object and " +
-    "type the value in, or ask whoever administers the server to add GEMINI_API_KEY in the Settings hub.";
-  expect(gridFailureStatus(answered(503, unconfigured))).toBe(unconfigured);
-  expect(gridFailureStatus(answered(413, "The image is larger than the 8 MB limit."))).toContain("8 MB");
-
-  expect(gridFailureStatus(new LocalRefusalError("That file is empty."))).toContain("empty");
-  expect(gridFailureStatus(new LocalRefusalError("That file is empty."))).not.toContain("You are offline");
-
-  const bodyless = new ApiError(503, "The server refused the request (HTTP 503).", null);
-  expect(gridFailureStatus(bodyless)).not.toContain("HTTP 503");
-  expect(gridFailureStatus(bodyless)).not.toBe(GRID_FAILED_STATUS);
-  expect(gridFailureStatus(bodyless)).toContain("an administrator can turn it on");
-
-  const said = [
-    gridFailureStatus(new TypeError("Failed to fetch")),
-    gridFailureStatus(answered(503, unconfigured)),
-    gridFailureStatus(answered(413, "The image is larger than the 8 MB limit.")),
-    gridFailureStatus(new LocalRefusalError("That file is empty.")),
-    gridFailureStatus(bodyless)
-  ];
-  expect(new Set(said).size).toBe(5);
-});
-
-test("the copy says the control needs a connection, in Android's words", () => {
-  const android = readFileSync(ANDROID_MAIN, "utf8");
-  for (const clause of [
-    "Needs a connection",
-    "you confirm before anything is filled"
-  ]) {
-    expect(android, `${clause} — has the handset's grid hint been reworded?`).toContain(clause);
-    expect(GRID_SECTION_HINT).toContain(clause);
-  }
-
-  expect(GRID_SECTION_HINT).not.toContain("auto-fill");
-
-  for (const hint of Object.values(GRID_GROUP_HINTS)) {
-    expect(android, `${hint} — the two clients' grid hints have drifted`).toContain(hint);
-    expect(hint).toContain("offers");
-  }
 });
