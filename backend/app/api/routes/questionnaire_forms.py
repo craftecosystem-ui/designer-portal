@@ -784,7 +784,7 @@ async def update_question(
     question = await _question_in(questionnaire_id, question_id)
 
     action = await guard_question_edit(question, new_prompt=payload.prompt, deleting=False)
-    if action == "supersede":
+    if action == "supersede" and payload.prompt is not None:
         replacement = await supersede_question(
             question,
             tables=await _tables(questionnaire_id),

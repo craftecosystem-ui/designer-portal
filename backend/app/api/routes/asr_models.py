@@ -5,7 +5,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from app.core.deps import can_run_design_workshops, get_current_user
 from app.services import asr_artifacts
-from app.services.asr_artifacts import ArtifactVerdict, AsrArtifact, FileVerdict
+from app.services.asr_artifacts import ArtifactVerdict, AsrArtifact, FileVerdict, ModelArtifact
 
 router = APIRouter(prefix="/asr-models", tags=["asr-models"])
 
@@ -23,7 +23,7 @@ def _require_entitlement(user: Any) -> None:
         )
 
 
-def _file_url(request: Request, artifact: AsrArtifact, file_name: str) -> str:
+def _file_url(request: Request, artifact: ModelArtifact, file_name: str) -> str:
     return request.url_for(_FILE_ROUTE, artifact_id=artifact.artifact_id, file_name=file_name).path
 
 
@@ -40,8 +40,7 @@ def _file_payload(request: Request, verdict: FileVerdict) -> dict[str, Any]:
     }
 
 
-def _artifact_payload(request: Request, verdict: ArtifactVerdict) -> dict[str, Any]:
-    artifact = verdict.artifact
+def _artifact_payload(request: Request, artifact: AsrArtifact, verdict: ArtifactVerdict) -> dict[str, Any]:
     blocked = verdict.first_refusal
     return {
         "artifactId": artifact.artifact_id,
@@ -69,12 +68,12 @@ async def list_asr_models(
 ) -> JSONResponse:
     _require_entitlement(current_user)
     verdicts = [
-        await asr_artifacts.verify_artifact(artifact)
+        (artifact, await asr_artifacts.verify_artifact(artifact))
         for artifact in asr_artifacts.ASR_MODEL_ARTIFACTS
     ]
     return _no_store(
         {
-            "artifacts": [_artifact_payload(request, v) for v in verdicts],
+            "artifacts": [_artifact_payload(request, a, v) for a, v in verdicts],
             "digestSource": (
                 "Every sha256 here is computed from the bytes this endpoint serves, on each change "
                 "to the file. It is not a signature, and a client must verify against the digest "
@@ -95,7 +94,7 @@ async def read_asr_model(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"There is no speech model called “{artifact_id}”.",
         )
-    return _no_store(_artifact_payload(request, await asr_artifacts.verify_artifact(artifact)))
+    return _no_store(_artifact_payload(request, artifact, await asr_artifacts.verify_artifact(artifact)))
 
 
 @router.get("/{artifact_id}/files/{file_name}", name=_FILE_ROUTE)

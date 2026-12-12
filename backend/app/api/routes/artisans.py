@@ -172,7 +172,7 @@ def _seal_aadhaar(data: dict[str, Any], previous: Any = None) -> str | None:
 
 
 async def _identity_conflict(
-    field: str, value: str, exclude_id: str | None = None, existing: Any = None
+    field: str, value: str | None, exclude_id: str | None = None, existing: Any = None
 ) -> HTTPException:
     if existing is None and value:
         where = (
@@ -678,7 +678,7 @@ async def _artisan_consent(artisan_id: str) -> dict[str, Any]:
     from app.services import dictation_consent
 
     row = (await dictation_consent.artisan_rows([artisan_id])).get(artisan_id) or {}
-    recorded_at = row.get("recordedAt")
+    recorded_at: object = row.get("recordedAt")
     return {
         "artisanId": artisan_id,
         "purpose": "EXTERNAL_PROCESSING",

@@ -162,7 +162,8 @@ async def _local_craft(craft: Any) -> dict[str, Any] | None:
 
 
 async def _prefill(match: dict[str, Any]) -> dict[str, Any]:
-    fields = match.get("fields") if isinstance(match.get("fields"), dict) else {}
+    shared = match.get("fields")
+    fields = shared if isinstance(shared, dict) else {}
     return {
         "remoteArtisanId": match["artisanId"],
         "matchedBy": match.get("matchedBy"),
@@ -417,7 +418,12 @@ async def link_artisan_record(
     if from_card:
         matched_by = cross_portal.MATCHED_BY_CARD
     else:
-        matched_by = match.get("matchedBy") if match.get("matchedBy") in cross_portal.MATCHED_BY else cross_portal.MATCHED_BY_AADHAAR
+        reported = match.get("matchedBy")
+        matched_by = (
+            reported
+            if isinstance(reported, str) and reported in cross_portal.MATCHED_BY
+            else cross_portal.MATCHED_BY_AADHAAR
+        )
     code, answer = await _tell_peer_about_link(
         settings, artisan_id, remote_id, matched_by, current_user
     )
@@ -535,7 +541,8 @@ async def refresh_artisan(
             matched_by=link.matchedBy,
         )
         logger.info("cross-portal link followed a Field Repository merge (%s -> %s)", previous_remote, current_remote)
-    fields = match.get("fields") if isinstance(match.get("fields"), dict) else {}
+    shared = match.get("fields")
+    fields = shared if isinstance(shared, dict) else {}
     data: dict[str, Any] = {}
     for key in cross_portal.IDENTITY_FIELDS:
         if key not in fields:
