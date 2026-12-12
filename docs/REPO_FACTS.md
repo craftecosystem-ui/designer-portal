@@ -160,7 +160,7 @@ no key is skipped wherever it sits.
 | Surface | Files | Cases | Runner |
 |---|---|---|---|
 | Backend unit (`backend/tests/`) | 492 | 7592 `def test_` | `python -m pytest -rf --durations=15` from `backend/` |
-| Web end-to-end (`frontend/e2e/`) | 386 | 4043 `test(` | Playwright, `frontend/playwright.config.ts` |
+| Web end-to-end (`frontend/e2e/`) | 387 | 4047 `test(` | Playwright, `frontend/playwright.config.ts` |
 | Android unit (`android/app/src/test/`) | 471 | 4691 `@Test` | `./gradlew :app:testDebugUnitTest` from `android/` |
 | Android instrumented (`android/app/src/androidTest/`) | 72 | 361 `@Test` | needs a device; on demand only (`.github/workflows/android-emulator.yml`), never a gate |
 
@@ -190,7 +190,7 @@ and this one asserted an absence it had never looked for.
 | `backend/app` | 501 | 166,099 | 501 | 166,099 |
 | `frontend/app` | 140 | 37,089 | 140 | 37,089 |
 | `frontend/components` | 526 | 116,604 | 526 | 116,604 |
-| `frontend/lib` | 308 | 71,852 | 308 | 71,852 |
+| `frontend/lib` | 308 | 71,874 | 308 | 71,874 |
 | `android/app/src/main/java` | 553 | 186,131 | 553 | 186,131 |
 
 Two columns because the two numbers get quoted interchangeably and disagree by however much work is
