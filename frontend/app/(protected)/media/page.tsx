@@ -51,7 +51,6 @@ import { FieldBlock } from "@/components/tasks/TaskPrimitives";
 import { apiFetch, listResource } from "@/lib/api";
 import { besideOriginals } from "@/lib/cleanPhoto";
 import { listAllPages } from "@/lib/listAllPages";
-import { whenNamingReady } from "@/lib/naming";
 import { bytes, countNoun, formatDateTime } from "@/lib/format";
 import { locationFromForm, textValue } from "@/lib/forms";
 import { inferMediaType, transcribeMediaNow, uploadMediaBatch, type BatchProgress } from "@/lib/media";
@@ -120,7 +119,6 @@ async function loadEntryOptions(type: string): Promise<EntryOptions> {
     }
     case "workshop": {
       const page = await listAllPages<Workshop>("/workshops", { pageSize: WORKSHOP_OPTION_PAGE_SIZE });
-      await whenNamingReady();
       return {
         options: fieldWorkshopOptions(
           { kind: "ok", rows: page.items, total: page.total },
