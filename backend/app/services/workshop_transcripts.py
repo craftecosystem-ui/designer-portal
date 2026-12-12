@@ -5,6 +5,7 @@ from typing import Any
 
 from app.core.config import Settings
 from app.core.db import db
+from app.services import dictation_consent
 from app.services.report_annexures import TranscriptItem
 from app.services.stage_schema import FieldType, StageSpec, stages
 
@@ -138,6 +139,35 @@ async def enqueue_stage_transcriptions(
                 queued.append(row.id)
         except Exception as exc:  # noqa: BLE001 - one bad clip must not lose the others
             logger.warning("Could not queue transcription for media %s: %s", row.id, exc)
+    return queued
+
+
+async def requeue_consent_refused(workshop_id: str, requested_by_id: str) -> int:
+    from app.services import transcribe_choice
+    from app.services.media_queue import enqueue_media_processing_jobs
+
+    media_ids = await dictation_consent.workshop_audio_media_ids(workshop_id)
+    if not media_ids:
+        return 0
+    refusal = dictation_consent.gate_refusal(
+        dictation_consent.DictationConsent.REFUSED, dictation_consent.MEDIA
+    )
+    rows = await db.mediafile.find_many(
+        where={
+            "id": {"in": media_ids},
+            "transcriptStatus": "FAILED",
+            "transcriptError": refusal,
+            "removedAt": None,
+        }
+    )
+    queued = 0
+    for row in rows:
+        if not transcribe_choice.wanted(row) or str(getattr(row, "transcriptText", "") or "").strip():
+            continue
+        if await enqueue_media_processing_jobs(
+            row, [TRANSCRIPTION], requested_by_id, design_workshop_id=workshop_id
+        ):
+            queued += 1
     return queued
 
 
