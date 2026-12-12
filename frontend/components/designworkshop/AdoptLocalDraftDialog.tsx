@@ -9,7 +9,6 @@ import { Dropdown } from "@/components/ui/Dropdown";
 import { RENDER_CAP } from "@/components/ui/selectFilter";
 import { listDesignWorkshops, type DwSummary } from "@/lib/designWorkshops";
 import { adoptDraftIntoWorkshop, type DwDraft } from "@/lib/designWorkshopStore";
-import { whenNamingReady } from "@/lib/naming";
 import { workshopDisplayTitle } from "@/lib/workshopTitle";
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -64,7 +63,6 @@ export function AdoptLocalDraftDialog({ open, onClose, draft, drafts, onAdopted 
       setError(null);
       try {
         const found = await listDesignWorkshops({ page: 1, pageSize: RENDER_CAP, search: term || undefined });
-        await whenNamingReady();
         if (generation.current !== mine) return;
         setCandidates(found.items.map((row) => ({ id: row.id, label: labelFor(row) })));
         setTotal(found.total);

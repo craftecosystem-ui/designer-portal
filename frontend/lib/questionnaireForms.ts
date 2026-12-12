@@ -2,7 +2,7 @@ import { apiFetch, buildQuery } from "@/lib/api";
 import { filtersToQuery, type Filters } from "@/lib/questionnaire/filters";
 import { fetchFile } from "@/lib/fileDownload";
 import type { PageResult } from "@/lib/types";
-import { exportFilename } from "@/lib/naming";
+import { deferredExportFilename } from "@/lib/namingDeferred";
 import { writeBody } from "@/lib/writeBody";
 
 export type QFormQuestion = {
@@ -374,16 +374,16 @@ export type QFormFile = { blob: Blob; fileName: string };
 
 const fetchWorkbook = fetchFile;
 
-export function downloadProForma() {
-  return fetchWorkbook("/questionnaires/pro-forma", exportFilename("Questionnaire", "Pro-Forma", "xlsx", { dated: false }));
+export async function downloadProForma() {
+  return fetchWorkbook("/questionnaires/pro-forma", await deferredExportFilename("Questionnaire", "Pro-Forma", "xlsx", { dated: false }));
 }
 
-export function downloadQuestionnaireWorkbook(id: string) {
-  return fetchWorkbook(`/questionnaires/${id}/xlsx`, exportFilename("Questionnaire", "Export", "xlsx"));
+export async function downloadQuestionnaireWorkbook(id: string) {
+  return fetchWorkbook(`/questionnaires/${id}/xlsx`, await deferredExportFilename("Questionnaire", "Export", "xlsx"));
 }
 
-export function downloadQuestionSet(id: string) {
-  return fetchWorkbook(`/questionnaires/${id}/question-set.xlsx`, exportFilename("Questionnaire", "Questions", "xlsx"));
+export async function downloadQuestionSet(id: string) {
+  return fetchWorkbook(`/questionnaires/${id}/question-set.xlsx`, await deferredExportFilename("Questionnaire", "Questions", "xlsx"));
 }
 
 export function uploadQuestionnaire(
