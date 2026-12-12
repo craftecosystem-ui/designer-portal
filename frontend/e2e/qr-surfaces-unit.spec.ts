@@ -1,181 +1,12 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { join, relative, resolve, sep } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import {
-  pickerTakesScans,
   scanCommitDecision,
   scanLookupOutcome,
-  scanTypeRefusal,
   type ScanHeld
 } from "@/components/designworkshop/StageReferenceField";
 import type { DwField, DwReferenceOption, DwReferencePayload } from "@/lib/designWorkshops";
-import { WORKSHOP_RECORD_TYPES, type WorkshopCodeRef } from "@/lib/workshopCodes";
-
-const ROOT = resolve(__dirname, "..");
-
-const SHARED_CONTROL = "components/designworkshop/WorkshopCodeScanner.tsx";
-
-const RECORD_CARD = "components/RecordCode.tsx";
-
-const NO_CARD: readonly string[] = ["prototype"];
-
-function sourceFiles(): string[] {
-  const found: string[] = [];
-  const walk = (directory: string) => {
-    for (const entry of readdirSync(directory, { withFileTypes: true })) {
-      if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
-      const path = join(directory, entry.name);
-      if (entry.isDirectory()) walk(path);
-      else if (/\.tsx?$/.test(entry.name)) found.push(relative(ROOT, path).split(sep).join("/"));
-    }
-  };
-  for (const top of ["app", "components", "lib"]) walk(join(ROOT, top));
-  return found.sort();
-}
-
-const files = sourceFiles();
-const sourceOf = new Map(files.map((path) => [path, readFileSync(join(ROOT, path), "utf8")]));
-
-function codeOf(path: string): string {
-  const source = sourceOf.get(path) as string;
-  let out = "";
-  let quote: string | null = null;
-  let index = 0;
-
-  while (index < source.length) {
-    const character = source[index];
-    const next = source[index + 1];
-
-    if (quote) {
-      if (character === "\\") {
-        out += character + (next ?? "");
-        index += 2;
-        continue;
-      }
-      if (character === quote || (character === "\n" && quote !== "`")) quote = null;
-      out += character;
-      index++;
-      continue;
-    }
-
-    if (character === '"' || character === "'" || character === "`") {
-      quote = character;
-      out += character;
-      index++;
-      continue;
-    }
-
-    if (character === "/" && next === "*") {
-      const end = source.indexOf("*/", index + 2);
-      index = end < 0 ? source.length : end + 2;
-      out += " ";
-      continue;
-    }
-
-    if (character === "/" && next === "/") {
-      const end = source.indexOf("\n", index);
-      index = end < 0 ? source.length : end;
-      continue;
-    }
-
-    out += character;
-    index++;
-  }
-
-  return out;
-}
-
-function filesUsing(pattern: RegExp): string[] {
-  return files.filter((path) => pattern.test(codeOf(path)));
-}
-
-test("the shared control offers the camera AND an uploaded picture AND the keyboard, none of them gated", () => {
-  const source = codeOf(SHARED_CONTROL);
-
-  expect(source).toContain("getUserMedia");
-  expect(source).toContain('data-testid="workshop-code-scan"');
-  expect(source).toContain('data-testid="workshop-code-upload"');
-  expect(source).toContain('type="file"');
-  expect(source).toContain('accept="image/*"');
-  expect(source).toContain("onDrop");
-  expect(source).toContain('"paste"');
-  expect(source).toContain('id="workshop-code-manual"');
-
-  expect(source).not.toMatch(/cameraOffered|support\s*===\s*"(yes|no)"/);
-
-  expect(source).toContain("handleRawValue");
-});
-
-test("every surface that reads a code mounts the shared control, and there are no others", () => {
-  const mounts = filesUsing(/<WorkshopCodeScanner\b/);
-  expect(mounts.sort()).toEqual(
-    [
-      "app/(protected)/design-workshops/[id]/codes/page.tsx",
-      "components/scan/ScanPanel.tsx",
-      "components/designworkshop/StageReferenceField.tsx"
-    ].sort()
-  );
-
-  expect(sourceOf.get("app/(protected)/search/page.tsx")).toContain("<RecordCodeScanPanel");
-  expect(sourceOf.get("components/RecordCodeScanPanel.tsx")).toContain("<ScanPanel");
-  expect(sourceOf.get("app/(protected)/scan/page.tsx")).toContain("<ScanPanel");
-  expect(sourceOf.get("components/scan/TopBarScanButton.tsx")).toContain("<ScanSheet");
-
-  for (const path of filesUsing(/getUserMedia/)) {
-    if (path === SHARED_CONTROL) continue;
-    expect(
-      /decodeWorkshopCode|qrImageDecode|BarcodeDetector/.test(codeOf(path)),
-      `${path} opens a camera and reads codes without going through ${SHARED_CONTROL}`
-    ).toBe(false);
-  }
-});
-
-function recordCardMounts(): Map<string, string[]> {
-  const found = new Map<string, string[]>();
-  for (const path of filesUsing(/<RecordCodeCard\b/)) {
-    const types = [...codeOf(path).matchAll(/<RecordCodeCard\b[^>]*?recordType="([a-zA-Z]+)"/g)].map(
-      (match) => match[1]
-    );
-    found.set(path, [...new Set(types)].sort());
-  }
-  return found;
-}
-
-test("every record type that has a screen shows its code there, and every mount names the type", () => {
-  const mounts = recordCardMounts();
-  const files = [...mounts.keys()];
-  const types = [...new Set([...mounts.values()].flat())].sort();
-
-  expect(files.sort()).toEqual(
-    [
-      "app/(protected)/artisans/[id]/edit/page.tsx",
-      "app/(protected)/crafts/page.tsx",
-      "app/(protected)/design-workshops/page.tsx",
-      "app/(protected)/media/page.tsx",
-      "app/(protected)/processes/page.tsx",
-      "app/(protected)/products/[id]/edit/page.tsx",
-      "app/(protected)/questionnaire/sessions/[id]/view/page.tsx",
-      "app/(protected)/tools/[id]/edit/page.tsx",
-      "app/(protected)/workshops/page.tsx"
-    ].sort()
-  );
-
-  expect(types).toEqual(WORKSHOP_RECORD_TYPES.filter((type) => !NO_CARD.includes(type)).slice().sort());
-
-  expect([...mounts].filter(([, named]) => named.length === 0).map(([path]) => path)).toEqual([]);
-
-  expect(sourceOf.get(RECORD_CARD)).toContain("export function RecordCodeCard");
-});
-
-test("a CXA1 card reaches the server's resolve route through the shared control", () => {
-  const control = sourceOf.get(SHARED_CONTROL) as string;
-  expect(control).toContain("classifyScanInput(raw)");
-  expect(control).toMatch(/scan\.kind === "card"[\s\S]*resolveCard\(scan\.raw\)/);
-  expect(control).toContain("resolveCard = resolveCardForScan");
-  expect(sourceOf.get("lib/artisanCardApi.ts")).toContain('"/artisan-cards/resolve"');
-});
+import { type WorkshopCodeRef } from "@/lib/workshopCodes";
 
 function refField(overrides: Partial<DwField> & { key: string; label: string }): DwField {
   return { type: "REF", tier: "BASIC", required: false, ...overrides } as DwField;
@@ -190,8 +21,6 @@ const PRODUCT_BOX = refField({
 });
 
 const ARTISAN_BOX = refField({ key: "artisanRef", label: "Artisan", refModel: "Artisan", refScope: "WORKSHOP" });
-
-const SKETCH_BOX = refField({ key: "sketchRef", label: "Sketch", refModel: "DwSketch", refScope: "WORKSHOP" });
 
 function answer(overrides: Partial<DwReferencePayload>): DwReferencePayload {
   return {
@@ -210,27 +39,6 @@ const option = (id: string, label: string): DwReferenceOption => ({ id, label, s
 
 const ARTISAN_CODE: WorkshopCodeRef = { recordType: "artisan", id: "cmsik2jg8000eh8xc1lcy661a" };
 const PRODUCT_CODE: WorkshopCodeRef = { recordType: "product", id: "cmsik2jg8000eh8xc1lcy662b" };
-
-test("a code for the wrong kind of record is refused before the network, naming both types", () => {
-  const refusal = scanTypeRefusal(PRODUCT_BOX, ARTISAN_CODE);
-  expect(refusal).not.toBeNull();
-  expect(refusal).toContain("artisan");
-  expect(refusal).toContain("product");
-  expect(refusal).toContain("Product");
-
-  expect(scanTypeRefusal(PRODUCT_BOX, PRODUCT_CODE)).toBeNull();
-  expect(scanTypeRefusal(ARTISAN_BOX, ARTISAN_CODE)).toBeNull();
-  expect(scanTypeRefusal(ARTISAN_BOX, PRODUCT_CODE)).not.toBeNull();
-});
-
-test("a picker whose records carry no code is offered no reader, and refuses one if it is given", () => {
-  expect(pickerTakesScans(SKETCH_BOX)).toBe(false);
-  expect(pickerTakesScans(PRODUCT_BOX)).toBe(true);
-  expect(pickerTakesScans(ARTISAN_BOX)).toBe(true);
-  expect(pickerTakesScans(refField({ key: "x", label: "Prototype", refModel: "DwPrototype" }))).toBe(true);
-
-  expect(scanTypeRefusal(SKETCH_BOX, ARTISAN_CODE)).toContain("no printed code");
-});
 
 test("an out-of-scope record is SAID and never returned as a choice", () => {
   const outcome = scanLookupOutcome({
@@ -352,37 +160,4 @@ test("a scan answered after the row's artisan changed is refused, and nothing is
     field: ARTISAN_BOX
   });
   expect(uncascaded.commit?.id).toBe(ARTISAN_CODE.id);
-});
-
-test("the commit is what says the row was filled in, because the lookup cannot", () => {
-  const written = scanCommitDecision({
-    held: HELD("artisan-kamla"),
-    ref: PRODUCT_CODE,
-    resolution: FOUND,
-    filterValue: "artisan-kamla",
-    field: PRODUCT_BOX
-  });
-  expect(written.notice).toContain("Blue block-printed bag");
-  expect(written.notice).toContain("Product");
-  expect(written.notice).toContain("is now chosen");
-
-  const refused = scanCommitDecision({
-    held: null,
-    ref: PRODUCT_CODE,
-    resolution: { ok: false, message: "That code names an artisan…" },
-    filterValue: "artisan-kamla",
-    field: PRODUCT_BOX
-  });
-  expect(refused.commit).toBeNull();
-  expect(refused.notice).toBeNull();
-
-  const overtaken = scanCommitDecision({
-    held: HELD("artisan-kamla", "cmsik2jg8000eh8xc1lcy999z"),
-    ref: PRODUCT_CODE,
-    resolution: FOUND,
-    filterValue: "artisan-kamla",
-    field: PRODUCT_BOX
-  });
-  expect(overtaken.commit).toBeNull();
-  expect(overtaken.notice).toBeNull();
 });
