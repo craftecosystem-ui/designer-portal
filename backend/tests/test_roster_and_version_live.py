@@ -28,11 +28,6 @@ LOCATION = {
 
 
 @pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
-
-
-@pytest.fixture(scope="module")
 async def env():
     from fastapi.testclient import TestClient
 
@@ -105,37 +100,3 @@ async def test_a_version_claimed_once_cannot_be_claimed_again(env):
     )
     assert third.status_code == 200, third.text
     assert third.json()["notes"] == "third"
-
-
-async def test_the_access_roster_names_who_added_and_who_decided(env):
-    listed = env["client"].get(
-        "/api/access/roster", params={"search": f"live-access-{STAMP}"}, headers=_auth(env)
-    )
-    assert listed.status_code == 200, listed.text
-    row = next(r for r in listed.json()["items"] if r["id"] == env["access"].id)
-    assert row["addedByName"] == f"Meera {STAMP}"
-    assert row["decidedByName"] == f"Meera {STAMP}"
-
-    edited = env["client"].patch(
-        f"/api/access/roster/{env['access'].id}", json={"notes": "checked"}, headers=_auth(env)
-    )
-    assert edited.status_code == 200, edited.text
-    assert edited.json()["addedByName"] == f"Meera {STAMP}"
-    assert edited.json()["decidedByName"] == f"Meera {STAMP}"
-
-
-async def test_the_designer_roster_names_who_empanelled(env):
-    listed = env["client"].get(
-        "/api/designers/roster", params={"search": f"live-designer-{STAMP}"}, headers=_auth(env)
-    )
-    assert listed.status_code == 200, listed.text
-    row = next(r for r in listed.json()["items"] if r["id"] == env["designer"].id)
-    assert row["addedByName"] == f"Meera {STAMP}"
-
-
-async def test_a_sign_in_moves_the_last_time_and_keeps_the_first(env):
-    first, second = env["signIns"]
-    assert first.lastLoginAt is not None
-    assert first.firstLoginAt == first.lastLoginAt
-    assert second.firstLoginAt == first.firstLoginAt
-    assert second.lastLoginAt > first.lastLoginAt

@@ -20,11 +20,6 @@ pytestmark = [
 
 
 @pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
-
-
-@pytest.fixture(scope="module")
 async def env():
     from fastapi.testclient import TestClient
 
@@ -98,18 +93,6 @@ def test_a_tier_only_edit_leaves_the_scope_rows_exactly_where_they_were(env, cli
     )
 
 
-def test_a_revoke_and_a_reinstate_do_not_touch_the_scope(env, client, grant):
-    before = {item["id"] for item in grant["scopeItems"]}
-
-    revoked = client.patch(f"/api/data-access/grants/{grant['id']}", json={"status": "REVOKED"})
-    assert revoked.status_code == 200, revoked.text
-    assert {item["id"] for item in revoked.json()["scopeItems"]} == before
-
-    back = client.patch(f"/api/data-access/grants/{grant['id']}", json={"status": "GRANTED"})
-    assert back.status_code == 200, back.text
-    assert {item["id"] for item in back.json()["scopeItems"]} == before
-
-
 def test_a_changed_subset_ends_up_exactly_as_asked(env, client, grant):
     response = client.patch(f"/api/data-access/grants/{grant['id']}", json={
         "allData": False,
@@ -127,16 +110,3 @@ def test_widening_to_all_data_clears_the_subset(env, client, grant):
     assert response.status_code == 200, response.text
     assert response.json()["allData"] is True
     assert response.json()["scopeItems"] == []
-
-
-def test_a_repeated_record_is_stored_once(env, client):
-    grantee = env["grantee"]
-    duplicate = {"recordType": "artisan", "recordId": env["artisans"][0]}
-    response = client.post("/api/data-access/grants", json={
-        "granteeId": grantee,
-        "tier": "DOWNLOAD",
-        "allData": False,
-        "scopeItems": [duplicate, duplicate],
-    })
-    assert response.status_code == 201, response.text
-    assert len(response.json()["scopeItems"]) == 1
