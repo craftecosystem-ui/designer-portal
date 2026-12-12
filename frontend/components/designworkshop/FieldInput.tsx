@@ -78,7 +78,6 @@ import { recordCaptureFindings } from "@/components/media/qualityFlagLog";
 import { NumberedListField } from "@/components/forms/NumberedListInput";
 import { PhoneField } from "@/components/forms/PhoneField";
 import { Dropdown, MultiSelectDropdown, type DropdownOption } from "@/components/ui/Dropdown";
-import { apiFetch } from "@/lib/api";
 import { fetchMediaRow } from "@/lib/mediaRows";
 import {
   DW_DEFAULT_MAX_ITEMS,
