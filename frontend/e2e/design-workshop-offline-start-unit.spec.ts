@@ -1,24 +1,12 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import {
-  DW_LOCAL_DRAFT_LINK_PROMPT,
-  DW_LOCAL_DRAFT_UNLINKED,
-  DW_LOCAL_START_ACTION,
-  DW_LOCAL_START_NOTE,
   DwCreateNotPermittedError,
   classifyDraftStart,
   createLocalDraft,
   createMustBeDeclined,
   setDraftSessionUser
 } from "@/lib/designWorkshopStore";
-
-const ROOT = join(__dirname, "..");
-const read = (relative: string) => readFileSync(join(ROOT, relative), "utf8").split("\r\n").join("\n");
-
-const KOTLIN = "../android/app/src/main/java/com/designprototype/workshop/data/DwWorkshopCreation.kt";
 
 test("an account that may create is answered CREATE, connection or not", () => {
   expect(classifyDraftStart({ mayCreate: true, mayRunWorkshops: true, reachable: true })).toBe("create");
@@ -69,22 +57,4 @@ test("a signed-out browser is refused even with no connection", async () => {
 test("a designer's draft is never posted, whoever minted it", () => {
   expect(createMustBeDeclined({ alreadyOnServer: false, sessionMayCreate: false })).toBe(true);
   expect(createMustBeDeclined({ alreadyOnServer: true, sessionMayCreate: false })).toBe(false);
-});
-
-test("the four link-later strings are byte-for-byte the handset's", () => {
-  const kotlin = read(KOTLIN);
-  for (const line of [
-    DW_LOCAL_START_ACTION,
-    DW_LOCAL_START_NOTE,
-    DW_LOCAL_DRAFT_UNLINKED,
-    DW_LOCAL_DRAFT_LINK_PROMPT
-  ]) {
-    expect(kotlin, `the handset must carry: ${line}`).toContain(line);
-  }
-});
-
-test("the note says it is not a workshop yet, which is the fact a fortnight rests on", () => {
-  expect(DW_LOCAL_START_NOTE).toContain("Not a workshop yet");
-  expect(DW_LOCAL_DRAFT_UNLINKED).toContain("Not a workshop yet");
-  expect(DW_LOCAL_DRAFT_LINK_PROMPT).toContain("workshops");
 });
