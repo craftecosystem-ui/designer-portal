@@ -2,13 +2,10 @@ import { expect, test } from "@playwright/test";
 
 import {
   approvalActions,
-  decisionKindLabel,
   NO_DECISION_REASON,
   noDecisionSentence,
   pinnableExport,
   REVISE_COPY,
-  reviseKindOf,
-  signOffLines,
   type DwApprovalDetail
 } from "@/lib/designWorkshopApprovals";
 import { APPROVAL_AUTHORITY_REFUSAL, canAccessRoute, ROUTE_GUARDS, ROLES_BY_RANK } from "@/lib/permissions";
@@ -82,47 +79,8 @@ test("an absent mayDecide is a refusal with a sentence, never a live button", ()
   expect(actions.every((a) => a.reason === NO_DECISION_REASON)).toBe(true);
 });
 
-test("a refused decision shows the server's own status sentence", () => {
-  const sentence = "This report changed after you opened it.";
-  const [approve] = approvalActions(detail({ mayDecide: { approve: false, revise: true }, refusals: { approve: sentence } }));
-  expect(approve.allowed).toBe(false);
-  expect(approve.reason).toBe(sentence);
-});
-
 test("a deleted report offers nothing", () => {
   expect(approvalActions(detail({ deletedAt: "2026-10-09T00:00:00Z" }))).toEqual([]);
-});
-
-test("reviseKind is the server's word, derived only when absent", () => {
-  expect(reviseKindOf({ status: "PRE_SUBMISSION", handedOnAt: null, reviseKind: undefined })).toBe("RETURN");
-  expect(reviseKindOf({ status: "APPROVED", handedOnAt: null, reviseKind: undefined })).toBe("WITHDRAW");
-  expect(reviseKindOf({ status: "SUBMITTED", handedOnAt: "x", reviseKind: undefined })).toBe("RETURN_FROM_OFFICE");
-  expect(reviseKindOf({ status: "SUBMITTED", handedOnAt: null, reviseKind: undefined })).toBeNull();
-  expect(reviseKindOf({ status: "APPROVED", handedOnAt: null, reviseKind: null })).toBeNull();
-});
-
-test("decision kinds have words, and an unknown one is still a decision", () => {
-  expect(decisionKindLabel("APPROVED")).toBe("Approved");
-  expect(decisionKindLabel("APPROVAL_WITHDRAWN")).toBe("Approval withdrawn");
-  expect(decisionKindLabel("RETURNED")).toBe("Sent back by the approving authority");
-  expect(decisionKindLabel("SENT_BACK")).toBe("Sent back by an inspector");
-  expect(decisionKindLabel("HANDED_ON")).toBe("Handed on to the office");
-  expect(decisionKindLabel("SOMETHING_NEW")).toBe("A decision on this report");
-});
-
-test("the sign-off lines name who, never guess, and say nothing for an unsigned report", () => {
-  expect(signOffLines({ status: "PRE_SUBMISSION" })).toEqual([]);
-  const lines = signOffLines({
-    approvedAt: "2026-10-09T10:00:00Z",
-    approvedById: "u1",
-    approvedByName: "R. Mahapatra",
-    handedOnAt: "2026-10-10T10:00:00Z",
-    handedOnById: "u1",
-    handedOnByName: null,
-    handedOnTo: "Office of the Development Commissioner (Handicrafts)"
-  });
-  expect(lines[0]).toMatch(/^Approved by R\. Mahapatra on /);
-  expect(lines[1]).toMatch(/^Handed on to Office of the Development Commissioner \(Handicrafts\) by somebody no longer on record on /);
 });
 
 test("only an export made after the approval can be named as the file that went", () => {

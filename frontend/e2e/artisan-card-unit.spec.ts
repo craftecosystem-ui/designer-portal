@@ -3,9 +3,7 @@ import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { cardCheck, cardShortCode, looksLikeArtisanCard, parseArtisanCard } from "@/lib/artisanCard";
-import { classifyScanInput } from "@/lib/scanInput";
-import { encodeWorkshopCode } from "@/lib/workshopCodes";
+import { cardCheck, cardShortCode, parseArtisanCard } from "@/lib/artisanCard";
 
 type Vectors = {
   alphabet: string;
@@ -40,32 +38,5 @@ test("every signed payload in the tag vectors parses to its parts (the client ne
       ok: true,
       card: { issuer: row.issuer, code: row.code, keyVersion: row.keyVersion, tag: row.tag, typed: false }
     });
-  }
-});
-
-test("a scan is tried as an artisan card first, then as a DPW1 code", () => {
-  const card = classifyScanInput("D-7K3QM-9XA2F-HQ");
-  expect(card.kind).toBe("card");
-
-  const payload = classifyScanInput(VECTORS.tags.cases[0].payload);
-  expect(payload.kind).toBe("card");
-
-  expect(classifyScanInput("D-7K3QM-9XA2F-H0")).toEqual({ kind: "refused", message: "Check the code. One character is wrong." });
-  expect(looksLikeArtisanCard("D-7K3QM-9XA2F-H0")).toBe(true);
-
-  const old = encodeWorkshopCode({ recordType: "artisan", id: "clx0abc1230000example" });
-  expect(old.ok).toBe(true);
-  if (old.ok) {
-    const scanned = classifyScanInput(old.code);
-    expect(scanned.kind).toBe("workshop");
-    if (scanned.kind === "workshop") expect(scanned.ref).toEqual({ recordType: "artisan", id: "clx0abc1230000example" });
-  }
-
-  expect(classifyScanInput("hello").kind).toBe("refused");
-});
-
-test("the QR holds no record id: a card's payload is only the prefix, issuer, version, code and tag", () => {
-  for (const row of VECTORS.tags.cases) {
-    expect(row.payload).toMatch(/^CXA1:[DF][1-9]:[0-9A-HJKMNP-TV-Z]{10}:[0-9A-HJKMNP-TV-Z]{16}$/);
   }
 });

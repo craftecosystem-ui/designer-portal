@@ -267,17 +267,17 @@ one stated exception. Every row below is executable.
 
 | Claim | How to check |
 |---|---|
-| Each of the four ramps is eleven rungs on ONE hue, literal OKLCH, wired into `colors` | `frontend/e2e/dashboard-megacard-unit.spec.ts`, "declares eleven rungs on one hue" and "every ramp the config declares is actually wired into `colors`" |
+| Each of the four ramps is eleven rungs on ONE hue, literal OKLCH, wired into `colors` | `dashboard-megacard-unit` (removed 2026-12-13), "declares eleven rungs on one hue" and "every ramp the config declares is actually wired into `colors`" |
 | No ramp is named after a stock Tailwind scale | The same file, "no ramp is named after a stock Tailwind scale, because those DEEP-MERGE" |
 | `mango-500` is still the named site's dark primary, and `ministry-700` is untouched | The same file, "the mango is the one the owner named, and it did not replace the ministry ramp" |
 | The tone reaches no button, input or focus ring, and no left-edge rule | The same file, "no tone ever reaches a button, an input or a focus ring" and "the left-edge accent rule is not reinstated" |
 | Every pale chip carries its `dark:` pair | The same file, "every pale tone chip carries its `dark:` pair" |
 | The class strings are written out and never interpolated | The same file, "the tone maps are written out in full and never interpolated" — Tailwind scans source text, so `bg-${'{'}tone{'}'}-100` emits no CSS and fails silently |
 | The colour is never the only channel | The same file, "the colour is never the only channel" and "each dashboard group declares a distinct tone and its own icon" |
-| Collapsed on a first visit, on `/dashboard` | `frontend/e2e/feature-entry-points.spec.ts` — `openGroup` asserts `aria-expanded="false"` before it clicks |
-| Remembered afterwards, and a failed write cannot clobber a real choice | `frontend/e2e/dashboard-megacard-unit.spec.ts`, "the hook starts with everything shut and only then reads storage" and "a failed write cannot clobber the reader's real choices" |
-| The one exception is `/questionnaire`'s capture card and nothing else | `frontend/e2e/questionnaire-instrument-picker-unit.spec.ts`, "the capture card opens on a first visit and the other three do not" — it also asserts the dashboard passes no defaults |
-| Two in a row on `lg`, one below; `items-start` and `h-fit` both present | `frontend/e2e/dashboard-megacard-unit.spec.ts`, "the rail is two columns from `lg` and one below it" and "`items-start` is present, or a shut card stretches to its open neighbour" |
+| Collapsed on a first visit, on `/dashboard` | `feature-entry-points` (removed 2026-12-13) — `openGroup` asserts `aria-expanded="false"` before it clicks |
+| Remembered afterwards, and a failed write cannot clobber a real choice | `dashboard-megacard-unit` (removed 2026-12-13), "the hook starts with everything shut and only then reads storage" and "a failed write cannot clobber the reader's real choices" |
+| The one exception is `/questionnaire`'s capture card and nothing else | `questionnaire-instrument-picker-unit` (removed 2026-12-13), "the capture card opens on a first visit and the other three do not" — it also asserts the dashboard passes no defaults |
+| Two in a row on `lg`, one below; `items-start` and `h-fit` both present | `dashboard-megacard-unit` (removed 2026-12-13), "the rail is two columns from `lg` and one below it" and "`items-start` is present, or a shut card stretches to its open neighbour" |
 | The card does not clip its own toggle's focus ring | The same file, "the card does not clip its own focus ring, and the panel clips itself" |
 | Glass does not nest | The same file, "the mega card is a panel and not glass, because glass may not nest" |
 | Reduced motion is honoured on the JS path | The same file, "reduced motion is honoured on the JS path, which CSS cannot reach" |

@@ -103,7 +103,7 @@ filtered ones, file links, the file name, and *Remember these choices* (stored p
 | `frontend/e2e/data-explorer-web-imports-unit.spec.ts` | the shared trees import only what both portals carry, and match the other portal |
 | `frontend/e2e/data-explorer-redesign-unit.spec.ts` | the tray's states and colours, the fetched-and-checked `.xlsx`, Range resume for files only, paging, the navigation merge, report options, saved views, workshop coverage sorting, the palette's search |
 | `frontend/e2e/data-explorer-preview-unit.spec.ts` | find N of M, the line at a playback time, talk time, waveform peaks, transcript status mapping |
-| `frontend/e2e/data-search-panel-unit.spec.ts` (designer portal) | the search card's times, groups, portal counts, filters and legacy fallback |
+| `data-search-panel-unit` (removed 2026-12-13) (designer portal) | the search card's times, groups, portal counts, filters and legacy fallback |
 
 Feature ids for the parity registry are `X1`–`X12` (`shared/data-explorer-contract.json`); the web
 tests carry `@qf:<id>`.

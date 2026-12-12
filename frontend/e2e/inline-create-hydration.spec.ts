@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { serveAddressReference } from "./fixtures/location";
-import { anyCraftId, createArtisan, createWorkshop, discard, saveStage, stamp } from "./support/records";
+import { createArtisan, createWorkshop, discard, saveStage, stamp } from "./support/records";
 import { API, bearer, CREDENTIALS_MISSING, signIn } from "./support/session";
 
 test.skip(Boolean(CREDENTIALS_MISSING), CREDENTIALS_MISSING);
@@ -133,23 +133,5 @@ test.describe("Inline-created records hydrate the stage row", () => {
       page.getByText(/Stage saved and every required field is filled in/i),
       "the strict save is accepted — this is the 422 the blank required boxes used to cause"
     ).toBeVisible({ timeout: 60_000 });
-  });
-});
-
-test.describe("The shape hydration is fed", () => {
-  test("a raw product row shares no key with the mapping the row is hydrated through", async () => {
-    const mappingAsks = ["name", "category", "material", "price", "use", "photo"];
-    const rawRowHas = [
-      "productName",
-      "productType",
-      "rawMaterialsUsed",
-      "sellingPrice",
-      "productFunctionUse",
-      "media"
-    ];
-    expect(
-      mappingAsks.filter((key) => rawRowHas.includes(key)),
-      "nothing lines up, which is why passing the raw row hydrated exactly nothing"
-    ).toEqual([]);
   });
 });

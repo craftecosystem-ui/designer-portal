@@ -265,7 +265,7 @@ six at a time over one HTTP/1.1 origin. `GET /media/batch?ids=…` answers up to
 request through the same `_public` encoder (so the `url` entitlement is computed once for the list,
 row for row what the single read answers), and `frontend/lib/mediaRows.ts` coalesces every lookup
 made in one task into it, falling back to the single read against a server that predates the route.
-Measured before and after by `frontend/e2e/stage-form-speed.spec.ts`; the numbers are in
+Measured before and after by `stage-form-speed` (removed 2026-12-13); the numbers are in
 `docs/UX_AUDIT_2026-10-16.md` under DW-21.
 
 `data_browser.py::_scope_for` was gathered with them, and **it is the one conversion in this

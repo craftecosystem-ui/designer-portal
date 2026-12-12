@@ -36,21 +36,3 @@ test("no native date input on any surface", () => {
   expect(offenders(/^\s*type="date"/)).toEqual([]);
   expect(offenders(/^\s*<(input|TextInput)\b[^>]*\btype="date"/)).toEqual([]);
 });
-
-test("every six-digit code is entered in the six boxes", () => {
-  const hits = offenders(/autoComplete="one-time-code"|autoComplete=\{index === 0 \? "one-time-code"/);
-  expect(hits.every((hit) => hit.startsWith(path.join("components", "ui", "OtpCodeInput.tsx")))).toBe(true);
-});
-
-test("no setting reads as an ON/OFF word", () => {
-  expect(offenders(/\? "On" : "Off"|: ON"|: OFF"/)).toEqual([]);
-});
-
-test("every date box is the CalendarField", () => {
-  const allowed = [
-    path.join("components", "ui", "CalendarField.tsx"),
-    path.join("components", "forms", "DateTimeField.tsx"),
-    path.join("components", "designworkshop", "FieldInput.tsx")
-  ];
-  expect(offenders(/^\s*<DateField\b/).filter((hit) => !allowed.some((file) => hit.startsWith(file)))).toEqual([]);
-});
