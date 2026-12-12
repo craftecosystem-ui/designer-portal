@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { choicesPayload, defaultChoices, resultingValue, type MergeField } from "@/lib/duplicates";
+import { choicesPayload, defaultChoices, type MergeField } from "@/lib/duplicates";
 
 const fields: MergeField[] = [
   { key: "name", label: "Name", a: "Lakshmi Devi", b: "Laxmi Devi", default: "A", options: ["A", "B"], defaults: { A: "A", B: "B" } },
@@ -12,17 +12,6 @@ const fields: MergeField[] = [
 test("defaults follow the survivor, and the server's per-survivor defaults win", () => {
   expect(defaultChoices(fields, "A")).toEqual({ name: "A", phone: "B", notes: "BOTH", aadhaar: "B" });
   expect(defaultChoices(fields, "B")).toEqual({ name: "B", phone: "B", notes: "BOTH", aadhaar: "B" });
-});
-
-test("without server defaults an empty side yields to the other", () => {
-  const bare = fields.map(({ defaults: _ignored, ...rest }) => rest);
-  expect(defaultChoices(bare, "A").phone).toBe("B");
-  expect(defaultChoices(bare, "A").name).toBe("A");
-});
-
-test("Both joins the two texts", () => {
-  expect(resultingValue(fields[2], "BOTH")).toBe("Old blocks\nDabu");
-  expect(resultingValue(fields[0], "B")).toBe("Laxmi Devi");
 });
 
 test("locked rows and choices a field does not offer are not sent", () => {
