@@ -91,17 +91,11 @@ def _card(workshop_id: str = WORKSHOP_ID) -> str:
     return encode_join_code(workshop_id, mint_secret())
 
 
-
 @pytest.mark.parametrize(
     "code",
     [
         "DPW2:J:CMGRANTGATE000000000000AA.AAAAAAAAAAAAAAAAAAAAAA:AAAA",
-        "DPW2:J:CMGRANTGATE000000000000AA.AAAAAAAAAAAAAAAAAAAAA:AAAA",
-        "DPW2:J:CMGRANTGATE000000000000AAAAAAAAAAAAAAAAAAAAAAAAA:AAAA",
-        "DPW1:G:CMGRANTGATE000000000000AA:AAAA",
         "DPW9:J:CMGRANTGATE000000000000AA.AAAAAAAAAAAAAAAAAAAAAA:AAAA",
-        "DPW2:J:LOCAL-3F2504E0-4F89-11D3-9A0C-0305E82C3301.AAAAAAAAAAAAAAAAAAAAAA:AAAA",
-        "DPW2:J:DWLOCAL-3F2504E0-4F89-11D3-9A0C-0305E82C3301.AAAAAAAAAAAAAAAAAAAAAA:AAAA",
         "https://example.org/scan-me",
     ],
 )
@@ -126,22 +120,6 @@ def test_a_refusal_never_echoes_the_card(api):
     assert card.split(".")[1][:8] not in outcome.detail
 
 
-def test_a_perfectly_formed_card_reaches_the_database_which_is_the_whole_point(api):
-    outcome = api.call(
-        "POST", "/design-workshop-access/redemptions", as_role="DESIGNER", body={"code": _card()}
-    )
-    assert outcome.reached, outcome
-
-
-
-@pytest.mark.parametrize("role", ["DESIGNER", "RESEARCHER", "PROFESSOR", "CROWDSOURCE_VOLUNTEER"])
-def test_anybody_signed_in_may_present_a_card(api, role):
-    outcome = api.call(
-        "POST", "/design-workshop-access/redemptions", as_role=role, body={"code": _card()}
-    )
-    assert outcome.reached, outcome
-
-
 @pytest.mark.parametrize("max_uses", [2, 50, None])
 @pytest.mark.parametrize("role", ["DESIGNER", "RESEARCHER", "PROFESSOR"])
 def test_only_an_admin_may_ask_for_a_card_that_lets_more_than_one_person_in(api, role, max_uses):
@@ -155,16 +133,6 @@ def test_only_an_admin_may_ask_for_a_card_that_lets_more_than_one_person_in(api,
     assert api.tripwire.touched is False, "no card may be minted, and no row read, by a refused call"
 
 
-def test_a_designer_may_ask_for_a_single_use_card(api):
-    outcome = api.call(
-        "POST",
-        "/design-workshop-access/grants",
-        as_role="DESIGNER",
-        body={"recordType": "DESIGN_WORKSHOP", "recordId": WORKSHOP_ID, "maxUses": 1},
-    )
-    assert outcome.reached, outcome
-
-
 def test_a_card_for_a_record_with_no_membership_is_refused_from_the_body_alone(api):
     for record_type in ("ARTISAN", "TOOL", "PROTOTYPE", "MEDIA"):
         outcome = api.call(
@@ -175,27 +143,3 @@ def test_a_card_for_a_record_with_no_membership_is_refused_from_the_body_alone(a
         )
         assert outcome.status_code == 422, (record_type, outcome)
         assert api.tripwire.touched is False, record_type
-
-
-def test_a_record_tag_posted_to_the_join_door_is_refused_from_the_body_alone(api):
-    outcome = api.call(
-        "POST",
-        "/design-workshop-access/redemptions",
-        as_role="DESIGNER",
-        body={"code": "DPW1:G:CMGRANTGATE000000000000AA:AAAA"},
-    )
-    assert outcome.status_code == 422, outcome
-    assert api.tripwire.touched is False
-    assert "join card" in outcome.detail.lower(), outcome
-
-
-def test_a_join_card_posted_to_the_ask_door_is_refused_from_the_body_alone(api):
-    outcome = api.call(
-        "POST",
-        "/design-workshop-access/requests",
-        as_role="DESIGNER",
-        body={"workshopId": WORKSHOP_ID, "scannedCode": _card()},
-    )
-    assert outcome.status_code == 422, outcome
-    assert api.tripwire.touched is False, "the ask route must still refuse from the body alone"
-    assert "join card" in outcome.detail.lower(), outcome

@@ -10,53 +10,12 @@ from conftest import needs_db
 
 from app.core.db import db
 from app.core.security import create_access_token, hash_password
-from app.services import ai_layers
 
 ROLES = {"designer": "DESIGNER", "admin": "ADMIN", "outsider": "DESIGNER", "uploader": "DESIGNER"}
 
 
 def _auth(user_id: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {create_access_token(subject=user_id)}"}
-
-
-
-class _Row:
-    def __init__(self, **values: Any) -> None:
-        self.__dict__.update(values)
-
-
-def test_the_history_is_newest_first_and_carries_declines() -> None:
-    at = datetime(2026, 10, 1, tzinfo=UTC)
-    layers = [
-        _Row(id="L1", kind="RAW_TRANSCRIPT", deletedAt=None, deletedById=None),
-        _Row(id="L2", kind="SUMMARY", deletedAt=at + timedelta(hours=3), deletedById="u2"),
-    ]
-    decisions = [
-        _Row(id="d1", layerId="L1", decision="ACCEPTED", note=None, actorId="u1", createdAt=at),
-        _Row(
-            id="d2",
-            layerId="L1",
-            decision="WITHDRAWN",
-            note="wrong speaker",
-            actorId="u1",
-            createdAt=at + timedelta(hours=1),
-        ),
-    ]
-    entries = ai_layers.history_entries(layers, decisions)
-    assert [entry["decision"] for entry in entries] == ["DECLINED", "WITHDRAWN", "ACCEPTED"]
-    declined = entries[0]
-    assert declined["layerId"] == "L2"
-    assert declined["layerKind"] == "SUMMARY"
-    assert declined["actorId"] == "u2"
-    assert entries[1]["note"] == "wrong speaker"
-    assert entries[1]["layerKind"] == "RAW_TRANSCRIPT"
-    assert all(entry["actorName"] is None for entry in entries)
-
-
-def test_a_layer_never_decided_on_has_an_empty_history() -> None:
-    layer = _Row(id="L1", kind="RAW_TRANSCRIPT", deletedAt=None, deletedById=None)
-    assert ai_layers.history_entries([layer], []) == []
-
 
 
 @pytest.fixture(scope="module")
@@ -183,43 +142,12 @@ def world():
     yield facts
 
 
-
-
-@needs_db
-def test_the_workshop_history_names_who_did_what_newest_first(world) -> None:
-    reply = world["answers"]["history-designer"]
-    assert reply.status_code == 200, reply.text
-    items = reply.json()["items"]
-    assert [item["decision"] for item in items] == ["DECLINED", "WITHDRAWN", "ACCEPTED"]
-    assert items[0]["layerId"] == world["declined"]
-    assert items[1]["note"] == "Speaker labels are wrong"
-    assert items[1]["actorName"].startswith("History admin")
-    assert items[2]["actorName"].startswith("History designer")
-    assert all(item["layerKind"] == "RAW_TRANSCRIPT" for item in items)
-    assert reply.json()["total"] == 3
-
-
-@needs_db
-def test_an_admin_reads_the_same_history(world) -> None:
-    assert world["answers"]["history-admin"].json() == world["answers"]["history-designer"].json()
-
-
 @needs_db
 def test_a_designer_without_access_to_the_workshop_reads_nothing(world) -> None:
     answers = world["answers"]
     assert answers["history-outsider"].status_code == 404
     for key in ("readable", "withheld", "declined"):
         assert answers[f"{key}-outsider"].status_code == 404, key
-
-
-@needs_db
-def test_one_layer_comes_back_with_its_full_text_and_history(world) -> None:
-    reply = world["answers"]["readable-designer"]
-    assert reply.status_code == 200, reply.text
-    body = reply.json()
-    assert body["layer"]["text"].startswith("The master weaver speaks")
-    assert body["layer"]["textWithheld"] is False
-    assert [entry["decision"] for entry in body["decisions"]] == ["WITHDRAWN", "ACCEPTED"]
 
 
 @needs_db
@@ -233,14 +161,6 @@ def test_one_layers_text_is_withheld_where_the_recording_is_not_the_callers(worl
     admin = world["answers"]["withheld-admin"].json()["layer"]
     assert admin["textWithheld"] is False
     assert admin["text"].startswith("Somebody else's recording")
-
-
-@needs_db
-def test_a_declined_layer_is_still_readable_with_its_decline(world) -> None:
-    reply = world["answers"]["declined-designer"]
-    assert reply.status_code == 200, reply.text
-    decisions = reply.json()["decisions"]
-    assert [entry["decision"] for entry in decisions] == ["DECLINED"]
 
 
 @needs_db

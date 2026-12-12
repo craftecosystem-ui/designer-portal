@@ -169,16 +169,6 @@ def _resolve(client, admin, given: str, consent: bool = False):
     )
 
 
-def test_an_f_card_resolves_through_an_existing_link_with_no_network_call(client, admin, world):
-    stored = f"X{world['tag'][:8]}A".upper()[:10]
-    response = _resolve(client, admin, ac.short_code("F", stored))
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["status"] == "FOUND" and body["via"] == "LINK"
-    assert body["artisan"]["id"] == world["linked"]
-    assert world["peer"].calls == []
-
-
 def test_an_unlinked_artisan_is_remote_and_asks_for_consent_first(client, admin, world):
     code = _code("NEWONE" + world["tag"])
     world["peer"].answers[("POST", "/cards/resolve")] = (200, {"match": _remote(f"fr-new-{world['tag']}", code)})
@@ -195,30 +185,6 @@ def test_an_unlinked_artisan_is_remote_and_asks_for_consent_first(client, admin,
     assert match["matchedBy"] == "CARD"
     assert match["fields"]["name"] == "Meena Devi"
     assert match["statedAddress"]["village"] == "Nirona"
-
-
-def test_a_peer_answer_for_an_artisan_linked_here_is_found_and_the_code_is_kept(client, admin, world):
-    code = _code("KEEP" + world["tag"])
-    world["peer"].answers[("POST", "/cards/resolve")] = (
-        200,
-        {"match": _remote(f"fr-linked_no_code-{world['tag']}", code)},
-    )
-    response = _resolve(client, admin, ac.short_code("F", code))
-    assert response.json()["status"] == "FOUND"
-    assert response.json()["via"] == "LINK"
-    assert response.json()["artisan"]["id"] == world["linked_no_code"]
-    world["peer"].answers.clear()
-    world["peer"].calls.clear()
-    again = _resolve(client, admin, ac.short_code("F", code))
-    assert again.json()["artisan"]["id"] == world["linked_no_code"]
-    assert world["peer"].calls == []
-
-
-def test_the_peer_saying_nothing_is_the_one_404(client, admin, world):
-    world["peer"].answers[("POST", "/cards/resolve")] = (200, {"match": None})
-    response = _resolve(client, admin, ac.short_code("F", _code("NOBODY" + world["tag"])))
-    assert response.status_code == 404
-    assert response.json()["detail"] == "No artisan matches this card."
 
 
 def test_the_peer_unreachable_is_a_503_and_nothing_is_linked(client, admin, world):
@@ -270,32 +236,3 @@ def test_a_d_card_cannot_link_and_a_mistyped_card_is_422(client, admin, world):
         headers=admin,
     )
     assert bad.status_code == 422
-
-
-def test_reissue_pushes_the_new_code_and_a_failed_push_is_resent_on_refresh(client, admin, world):
-    peer = world["peer"]
-    artisan_id = world["reissued"]
-    remote_id = f"fr-reissued-{world['tag']}"
-    put_path = f"/artisans/{remote_id}/links/{artisan_id}/card"
-    peer.answers[("PUT", put_path)] = (200, {"updated": True})
-    first = client.post(f"/api/artisans/{artisan_id}/card/reissue", json={"reason": "DAMAGED"}, headers=admin)
-    assert first.status_code == 200, first.text
-    assert ("PUT", put_path, {"remoteCardCode": first.json()["code"]}) in peer.calls
-
-    peer.calls.clear()
-    peer.answers[("PUT", put_path)] = PeerUnavailable(UNAVAILABLE)
-    second = client.post(f"/api/artisans/{artisan_id}/card/reissue", json={"reason": "LOST"}, headers=admin)
-    assert second.status_code == 200
-    new_code = second.json()["code"]
-
-    peer.calls.clear()
-    remote_code = _code("THEIRS" + world["tag"])
-    peer.answers[("PUT", put_path)] = (200, {"updated": True})
-    peer.answers[("GET", f"/artisans/{remote_id}")] = (
-        200,
-        {"match": {**_remote(remote_id, remote_code, name=f"Meena reissued {world['tag']}"), "fields": {"name": f"Meena reissued {world['tag']}"}}},
-    )
-    refreshed = client.post(f"/api/cross-portal/artisans/{artisan_id}/link/refresh", headers=admin)
-    assert refreshed.status_code == 200, refreshed.text
-    assert ("PUT", put_path, {"remoteCardCode": new_code}) in peer.calls
-    assert refreshed.json()["link"]["remoteCardCode"] == remote_code

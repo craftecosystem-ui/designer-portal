@@ -15,7 +15,7 @@ also generate any past month, or the current month to date, on `/ministry-export
 | Android | none — ministry authoring is web-only ([DECISION-ministry-surfaces-web-only.md](DECISION-ministry-surfaces-web-only.md)) |
 | Schema | `20261018120000_ministry_export_packs`: `MinistryExportRecipient`, `MinistryExportPack`, `MinistryExportDownload` ([DATA_MODEL.md](DATA_MODEL.md) §6) |
 | Infra | `infra/terraform/main.tf`: the `AppMinistryExports` IAM statement and the `expire-ministry-exports` lifecycle rule; `variables.tf`: `ministry_export_days` |
-| Tests | `backend/tests/test_ministry_exports_schedule.py`, `_queue.py`, `_routes.py`, `_mail.py`, `test_ministry_pack_sheets.py`, `test_ministry_pack_pdf.py`; `frontend/e2e/ministry-exports-unit.spec.ts` |
+| Tests | `backend/tests/test_ministry_exports_schedule.py`, `_queue.py`, `_routes.py`, `_mail.py`, `test_ministry_pack_sheets.py`; `frontend/e2e/ministry-exports-unit.spec.ts` |
 
 ---
 
@@ -132,7 +132,7 @@ Mail needs `MAIL_FROM_ADDRESS` as for every other message; without it the packs 
 | One pack per month and scheme; a rerun changes nothing | `test_ministry_exports_schedule.py` |
 | One pack per pass, stale builds recovered, no READY row without files | `test_ministry_exports_queue.py` |
 | No contact details, links, signatures or twelve-digit runs in a pack | `test_ministry_pack_sheets.py` |
-| The PDF is one or two pages and says "month to date" when it is | `test_ministry_pack_pdf.py` |
+| The PDF is one or two pages and says "month to date" when it is | Not tested since 2026-12-12; open a generated pack |
 | One digest per recipient per month, none on demand, no storage link | `test_ministry_exports_mail.py`, `test_mailer.py` |
 | The variables are documented | [ENVIRONMENT.md](ENVIRONMENT.md)'s set-difference command |
 

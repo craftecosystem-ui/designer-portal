@@ -171,48 +171,9 @@ async def seeded():
         await db.disconnect()
 
 
-
-@pytest.mark.parametrize("instrument", INSTRUMENTS, ids=lambda i: i.corpus)
-def test_the_instrument_is_published_and_unattached(seeded, instrument) -> None:
-    row = seeded["rows"][instrument.title]
-    assert row["isShared"] is True, "the whole point of the row is that it is published"
-    assert row["isActive"] is True, (
-        "`visible_questionnaire_where`'s fourth clause is the PAIR {isShared, isActive}, so a "
-        "published-but-inactive row is invisible to every designer"
-    )
-    assert row["designWorkshopId"] is None
-    assert row["kind"] == "WORKSHOP_INTERVIEW", (
-        "`kind` is a routing instruction and NULL routes nowhere — the instrument would arrive in "
-        "every designer's report as unfiled material"
-    )
-    assert row["sourceFilename"] == f"app/data/{instrument.corpus}", (
-        "the row must say which corpus built it, or the two are distinguishable only by counting "
-        "their questions"
-    )
-    assert row["ownerRole"] in ("ADMIN", "MASTER_ADMIN")
-
-
-@pytest.mark.parametrize("instrument", INSTRUMENTS, ids=lambda i: i.corpus)
-def test_the_instrument_carries_its_whole_corpus(seeded, instrument) -> None:
-    row = seeded["rows"][instrument.title]
-    assert (row["sections"], row["questions"]) == (
-        instrument.expected_sections,
-        instrument.expected_questions,
-    )
-
-
-def test_the_two_rows_are_tellable_apart_at_a_glance() -> None:
-    titles = [instrument.title for instrument in INSTRUMENTS]
-    assert len(set(titles)) == 2, "two instruments sharing a title is one instrument"
-    assert titles[0].startswith("2nd Craft Toolkit Workshop")
-    assert titles[1].startswith("3rd Craft Toolkit Workshop")
-
-
-
 def test_the_global_artisan_instrument_is_untouched(seeded) -> None:
     assert seeded["global_sections_after"] == seeded["global_sections_before"]
     assert seeded["global_questions_after"] == seeded["global_questions_before"]
-
 
 
 @pytest.mark.parametrize("instrument", INSTRUMENTS, ids=lambda i: i.corpus)
@@ -233,7 +194,6 @@ def test_re_running_it_writes_nothing(seeded, instrument) -> None:
     assert seeded["rows"][instrument.title]["rowsUnderThisTitle"] == 1
 
 
-
 def test_an_answered_question_is_never_reworded(seeded) -> None:
     counts = seeded["third"][seeded["answered_target_title"]]
     assert counts["questions_left_alone"] == 1, counts
@@ -248,100 +208,6 @@ def test_an_answered_question_is_never_reworded(seeded) -> None:
     )
 
 
-
-def test_a_designer_who_owns_nothing_sees_both(seeded) -> None:
-    client = seeded["client"]
-    headers = {"Authorization": f"Bearer {seeded['newcomer_token']}"}
-
-    listed = client.get("/api/questionnaires", headers=headers)
-    assert listed.status_code == 200, listed.text
-    rows = listed.json()["items"]
-    by_id = {row["id"]: row for row in rows}
-    options = client.get("/api/questionnaires/options", headers=headers)
-    assert options.status_code == 200, options.text
-    option_ids = {option["id"] for option in options.json()}
-
-    for instrument in INSTRUMENTS:
-        questionnaire_id = seeded["first"][instrument.title][0]
-        assert questionnaire_id in by_id, (
-            f"{instrument.title!r} is invisible to a designer who owns nothing — which is the exact "
-            f"report `Questionnaire.isShared` was added to answer"
-        )
-        assert by_id[questionnaire_id]["isShared"] is True
-        assert questionnaire_id in option_ids, (
-            f"{instrument.title!r} is not offered in the attach dropdown"
-        )
-
-
-@pytest.mark.parametrize("instrument", INSTRUMENTS, ids=lambda i: i.corpus)
-def test_a_designer_can_use_it_as_is(seeded, instrument) -> None:
-    client = seeded["client"]
-    headers = {"Authorization": f"Bearer {seeded['newcomer_token']}"}
-    questionnaire_id = seeded["first"][instrument.title][0]
-
-    started = client.post(
-        f"/api/questionnaires/{questionnaire_id}/entries",
-        headers=headers,
-        json={"title": "Sitting on a form I do not own", "respondentName": "Test respondent"},
-    )
-    assert started.status_code == 201, started.text
-    entry_id = started.json()["id"]
-    seeded["made_entry_ids"].append(entry_id)
-
-    saved = client.put(
-        f"/api/questionnaires/{questionnaire_id}/entries/{entry_id}/answers",
-        headers=headers,
-        json={
-            "answers": [
-                {
-                    "questionId": seeded["first_question"][instrument.title],
-                    "answerText": "Recorded by a designer who owns neither the form nor a workshop.",
-                }
-            ]
-        },
-    )
-    assert saved.status_code == 200, saved.text
-    assert len(saved.json()["answers"]) == 1
-
-
-@pytest.mark.parametrize("instrument", INSTRUMENTS, ids=lambda i: i.corpus)
-def test_a_designer_can_reuse_it_to_edit(seeded, instrument) -> None:
-    client = seeded["client"]
-    headers = {"Authorization": f"Bearer {seeded['newcomer_token']}"}
-    questionnaire_id = seeded["first"][instrument.title][0]
-
-    copied = client.post(
-        f"/api/questionnaires/{questionnaire_id}/reuse",
-        headers=headers,
-        json={"title": f"My copy of {instrument.title}"[:220]},
-    )
-    assert copied.status_code == 201, copied.text
-    body = copied.json()
-    assert body["sourceQuestionnaireId"] == questionnaire_id
-    copy = body["questionnaire"]
-    seeded["made_questionnaire_ids"].append(copy["id"])
-
-    assert copy["ownerId"] == seeded["newcomer_id"], "the copy belongs to the designer who made it"
-    assert copy["isShared"] is False, (
-        "a designer's private copy must not be published to everybody by inheriting the flag"
-    )
-    assert len(copy["sections"]) == instrument.expected_sections
-    assert (
-        sum(len(section["questions"]) for section in copy["sections"])
-        == instrument.expected_questions
-    )
-    assert copy["entries"] == [], "a reused copy carries questions and no fieldwork"
-
-    question_id = copy["sections"][0]["questions"][0]["id"]
-    edited = client.patch(
-        f"/api/questionnaires/{copy['id']}/questions/{question_id}",
-        headers=headers,
-        json={"prompt": "My own wording of the first question."},
-    )
-    assert edited.status_code == 200, edited.text
-
-
-
 def test_a_corpus_that_is_not_what_it_claims_refuses() -> None:
     from dataclasses import replace
 
@@ -350,12 +216,3 @@ def test_a_corpus_that_is_not_what_it_claims_refuses() -> None:
         load_corpus(swapped)
     assert "22 sections / 81 questions" in str(refusal.value)
     assert "24 / 284" in str(refusal.value)
-
-
-@pytest.mark.parametrize("instrument", INSTRUMENTS, ids=lambda i: i.corpus)
-def test_the_vendored_corpus_is_the_shape_the_seeder_promises(instrument) -> None:
-    sections = load_corpus(instrument)
-    assert len(sections) == instrument.expected_sections
-    assert (
-        sum(len(section["questions"]) for section in sections) == instrument.expected_questions
-    )

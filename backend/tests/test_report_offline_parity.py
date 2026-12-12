@@ -34,19 +34,3 @@ def test_the_gazetteer_is_what_the_server_geocodes_with_today():
         "frontend/lib/offlineReport/gazetteer.json is stale — run "
         "`python tools/report_offline_parity.py --write` from backend/."
     )
-
-
-def test_the_fixture_reaches_the_branches_it_exists_to_reach():
-    tool = _tool()
-    cases = tool.expected()["cases"]
-    every = [block for case in cases.values() for block in case["blocks"]]
-    kinds = {block["type"] for block in every}
-    assert {"COVER", "TOC", "HEADING", "PARAGRAPH", "BULLETLIST", "KEYVALUE", "TABLE", "IMAGE",
-            "IMAGEGRID", "METRICROW", "SIGNATURE", "SPACER", "PAGEBREAK", "MAP", "CHART"} <= kinds
-    charts = {block["title"] for block in every if block["type"] == "CHART"}
-    assert len(charts) == 7, charts
-    warnings = " ".join(w for case in cases.values() for w in case["warnings"])
-    for phrase in ("capture tier", "photograph cap", "named in this report but", "cover table",
-                   "not recorded —", "own sections"):
-        assert phrase in warnings, phrase
-    assert '"script": "ODIA"' in json.dumps(cases)

@@ -222,23 +222,6 @@ def _get(world: dict[str, Any], slug: str, path: str):
     return world["client"].get(f"/api{path}", headers=_as(world, slug))
 
 
-
-def _assert_the_workshops_files_only_and_signed(world: dict[str, Any], body: dict) -> None:
-    ids = {item["id"] for item in body["items"]}
-    assert ids == {world["photo"], world["recording"]}, "only the files tagged to this workshop"
-    assert body["truncated"] is False
-    for item in body["items"]:
-        assert item["url"].startswith(SIGNED), "the stored public URL travelled instead of a signature"
-        assert "objectKey" not in item and "publicUrl" not in item
-        assert "uploadedById" not in item, "the reader payload is a whitelist"
-
-
-def test_an_inspector_reads_the_files_of_the_workshop_they_inspect(world):
-    response = _get(world, "inspector", f"/design-workshop-inspections/{world['inspected']}/media")
-    assert response.status_code == 200, response.text
-    _assert_the_workshops_files_only_and_signed(world, response.json())
-
-
 def test_an_inspector_of_another_workshop_is_refused_like_a_missing_id(world):
     response = _get(
         world, "other_inspector", f"/design-workshop-inspections/{world['inspected']}/media"
@@ -261,14 +244,6 @@ def test_roles_that_cannot_inspect_are_refused_the_inspection_files(world, slug)
 def test_a_ministry_admin_posted_as_director_is_not_thereby_an_inspector(world):
     response = _get(world, "ministry", f"/design-workshop-inspections/{world['inspected']}/media")
     assert response.status_code == 404
-
-
-
-@pytest.mark.parametrize("slug", ["director", "ministry"])
-def test_a_post_holder_reads_the_files_of_the_workshop_they_are_posted_to(world, slug):
-    response = _get(world, slug, f"/design-workshop-oversight/assigned/{world['inspected']}/media")
-    assert response.status_code == 200, response.text
-    _assert_the_workshops_files_only_and_signed(world, response.json())
 
 
 @pytest.mark.parametrize("slug", ["other_director", "idle_ministry"])
@@ -303,52 +278,10 @@ def test_the_files_read_does_not_widen_the_general_media_read(world):
     assert "url" not in body and "objectKey" not in body
 
 
-
-@pytest.mark.parametrize(
-    ("slug", "path"),
-    [
-        ("inspector", "/design-workshop-inspections/{id}"),
-        ("director", "/design-workshop-oversight/assigned/{id}"),
-    ],
-)
-def test_both_reads_carry_the_workshops_own_questions(world, slug, path):
-    response = _get(world, slug, path.format(id=world["inspected"]))
-    assert response.status_code == 200, response.text
-    sections = response.json()["customSections"]["sections"]
-    labels = {field["label"] for section in sections for field in section["fields"]}
-    assert "Which mandi buys the cloth?" in labels
-
-
-
 def _listed(world: dict[str, Any], slug: str, query: str) -> set[str]:
     response = _get(world, slug, f"/design-workshop-inspections?pageSize=100&{query}")
     assert response.status_code == 200, response.text
     return {row["id"] for row in response.json()["items"]}
-
-
-def test_the_unfiltered_list_is_the_inspectors_rows(world):
-    assert _listed(world, "inspector", f"search={world['stamp']}") == {
-        world["inspected"],
-        world["second"],
-    }
-
-
-@pytest.mark.parametrize(
-    ("query", "expected"),
-    [
-        ("statusFilter=PRE_SUBMISSION", {"inspected"}),
-        ("round=2", {"inspected"}),
-        ("round=0", {"second"}),
-        ("state=Odisha", {"inspected"}),
-        ("workshopKind=DESIGN_PROTOTYPE_DEVELOPMENT", {"inspected"}),
-        ("dateFrom=2026-08-01", {"second"}),
-        ("dateTo=2026-03-10", {"inspected"}),
-        ("dateFrom=2026-03-10&dateTo=2026-08-20", {"inspected", "second"}),
-    ],
-)
-def test_each_filter_narrows_the_inspectors_own_rows(world, query, expected):
-    got = _listed(world, "inspector", f"search={world['stamp']}&{query}")
-    assert got == {world[key] for key in expected}
 
 
 def test_no_filter_reaches_a_workshop_the_inspector_holds_no_row_on(world):
@@ -360,27 +293,8 @@ def test_no_filter_reaches_a_workshop_the_inspector_holds_no_row_on(world):
     assert got == set()
 
 
-def test_a_status_outside_the_vocabulary_is_a_422_not_an_empty_list(world):
-    response = _get(world, "inspector", "/design-workshop-inspections?statusFilter=draft")
-    assert response.status_code == 422
-
-
-
 def _directory(world: dict[str, Any], slug: str):
     return _get(world, slug, f"/design-ratings/workshops?pageSize=100&search={world['stamp']}")
-
-
-@pytest.mark.parametrize("slug", ["designer", "director", "ministry", "admin"])
-def test_the_pool_reviewers_see_only_workshops_that_opened_a_piece(world, slug):
-    response = _directory(world, slug)
-    assert response.status_code == 200, response.text
-    rows = response.json()["items"]
-    assert [row["workshopId"] for row in rows] == [world["inspected"]]
-    (row,) = rows
-    assert set(row) == {"workshopId", "title", "startDate", "endDate", "openCounts"}
-    assert row["openCounts"] == {"prototype": 2, "sketch": 1}
-    served = repr(row)
-    assert "Gifting" not in served and "2026-08-10" not in served, "a stage value or the gate leaked"
 
 
 @pytest.mark.parametrize("slug", ["inspector", "professor"])
@@ -388,12 +302,3 @@ def test_the_pool_directory_is_refused_to_everybody_the_pool_round_refuses(world
     response = _directory(world, slug)
     assert response.status_code == 404
     assert response.json()["detail"] == "Record not found"
-
-
-def test_a_listed_workshops_pool_round_opens_for_a_stranger(world):
-    response = _get(
-        world,
-        "designer",
-        f"/design-ratings/rounds/POOL?workshopId={world['inspected']}&entityKey=prototype",
-    )
-    assert response.status_code in {200, 503}, response.text

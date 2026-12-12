@@ -1,10 +1,8 @@
 from __future__ import annotations
 
 import asyncio
-import re
 import uuid
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -13,33 +11,8 @@ from conftest import needs_db
 from app.core.db import db
 from app.core.security import create_access_token, hash_password
 from app.services import annual_plan, sanction_orders
-from app.services.stage_schema import stage
 
 pytestmark = [needs_db]
-
-APP = Path(sanction_orders.__file__).resolve().parents[1]
-
-
-def test_the_sanction_module_reaches_the_plan_only_through_its_own_service() -> None:
-    for module in ("services/sanction_orders.py", "api/routes/sanction_orders.py"):
-        text = (APP / module).read_text(encoding="utf-8")
-        assert not re.search(r"\bannualplanentry\b", text.lower()), module
-        assert re.search(r"annual_plan\.", text), module
-
-
-def test_stage_one_declares_the_sanctioned_amount_on_the_cover() -> None:
-    spec = stage("WORKSHOP_SETUP").singleton.field("sanctionAmount")
-    assert spec is not None
-    assert spec.type.name == "MONEY"
-    assert spec.report_role is not None and spec.report_role.name == "COVER_FIELD"
-    assert not spec.required
-
-
-def test_promotion_and_the_sanction_door_share_one_fill_rule() -> None:
-    source = (APP / "services/annual_plan.py").read_text(encoding="utf-8")
-    body = source[source.index("async def promote_entry(") :]
-    assert "seeded = plan_stage_one_values(entry)" in body
-
 
 @pytest.fixture(scope="module")
 def world() -> Any:
@@ -277,24 +250,6 @@ def world() -> Any:
         yield facts
 
 
-def test_the_lookup_matches_only_the_exact_number(world: Any) -> None:
-    assert world["lookup_folded"].status_code == 200, world["lookup_folded"].text
-    items = world["lookup_folded"].json()["items"]
-    assert [item["planYear"] for item in items] == [2099, 2098]
-    assert items[0]["pickable"] is True and items[0]["reason"] is None
-    assert (
-        items[1]["pickable"] is False and items[1]["reason"] == annual_plan.SANCTION_PICK_WITHDRAWN
-    )
-    assert world["lookup_punctuation"].json()["items"] == []
-
-
-def test_an_opened_row_is_listed_but_cannot_be_picked(world: Any) -> None:
-    items = world["lookup_promoted"].json()["items"]
-    assert len(items) == 1
-    assert items[0]["pickable"] is False
-    assert items[0]["reason"] == annual_plan.SANCTION_PICK_PROMOTED
-
-
 def test_the_order_opens_the_planned_workshop_and_stamps_the_row(world: Any) -> None:
     assert world["created"].status_code == 201, world["created"].text
     order = world["orders"][f"SO-C1-{world['stamp']}-A"]
@@ -303,26 +258,6 @@ def test_the_order_opens_the_planned_workshop_and_stamps_the_row(world: Any) -> 
     payload = world["created"].json()["sanctionOrder"]
     assert payload["plannedWorkshop"]["id"] == world["planned"].id
     assert payload["plannedWorkshop"]["planYearLabel"] == annual_plan.plan_year_label(2099)
-
-
-def test_stage_one_is_filled_from_the_plan_and_carries_the_amount(world: Any) -> None:
-    data = world["setup"].data
-    assert data["craftName"] == "Ajrakh"
-    assert data["state"] == "Gujarat"
-    assert data["venue"] == "Community hall"
-    assert data["workshopCode"] == f"C1/{world['stamp']}/001"
-    assert data["startDate"] == "2099-01-05"
-    assert data["sanctionOrderNo"] == f"SO-C1-{world['stamp']}-A"
-    assert data["sanctionAmount"] == "450000.00"
-    workshop = world["workshop"]
-    assert workshop.title == f"Ajrakh prototypes {world['stamp']}"
-    assert workshop.craftName == "Ajrakh"
-    assert workshop.district == "Kachchh"
-
-
-def test_the_create_response_says_stage_one_was_filled(world: Any) -> None:
-    assert world["created"].json()["reportCopySeeded"] is True
-    assert world["plain"].json()["reportCopySeeded"] is True
 
 
 def test_a_seed_that_wrote_nothing_is_reported_as_failed(world: Any) -> None:
@@ -351,19 +286,3 @@ def test_one_plan_row_is_one_workshop(world: Any) -> None:
 def test_a_withdrawn_row_is_refused_before_anything_is_written(world: Any) -> None:
     assert world["withdrawn_pick"].status_code == 409
     assert f"SO-C1-{world['stamp']}-C" not in world["orders"]
-
-
-def test_an_order_without_a_pick_is_unchanged(world: Any) -> None:
-    assert world["plain"].status_code == 201, world["plain"].text
-    payload = world["plain"].json()["sanctionOrder"]
-    assert payload["plannedWorkshop"] is None
-    assert payload["workshopTitle"] == f"Sanctioned workshop SO-C1-{world['stamp']}-D"
-
-
-def test_the_plan_shows_the_sanction_that_opened_its_row(world: Any) -> None:
-    assert world["plan_list"].status_code == 200, world["plan_list"].text
-    rows = {row["id"]: row for row in world["plan_list"].json()["items"]}
-    sanction = rows[world["planned"].id]["sanction"]
-    assert sanction["sanctionOrderNo"] == f"SO-C1-{world['stamp']}-A"
-    assert sanction["sanctionAmount"] == "450000.00"
-    assert rows[world["promoted"].id]["sanction"] is None

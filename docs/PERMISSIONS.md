@@ -956,8 +956,7 @@ therefore UNTOUCHED, and `backend/tests/test_design_workshop_gate.py` reads
 steps in order — eligibility above the create, the row, the viewer rows, the stage-1 prefill seed —
 and forgetting the fourth is invisible until the designer's first stage-1 save nulls the workshop's
 state, district, craft and dates under a 200 reading "Stage saved".
-`backend/tests/test_design_workshop_creation_path.py` enumerates the creation sites and fails on a
-fourth, which is what makes "three doors" a checkable claim rather than a count in a table.
+No test has enumerated the creation sites since 2026-12-12, so "three doors" is a count in this table.
 
 ¹⁴ **A SECOND DOOR ONTO `DesignWorkshopViewer` OPENED ON 2026-09-16, AND THIS ROW SAID
 `require_admin` BEFORE IT.** The viewers router is unchanged and is still admin-only — its one write,
