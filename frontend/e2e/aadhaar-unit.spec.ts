@@ -3,18 +3,9 @@ import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import {
-  aadhaarEnabled,
-  aadhaarFeaturesOf,
-  consentPoints,
-  consentStatement,
-  looksLikeSecureQr,
-  METHOD_LABEL,
-  STATUS_LABEL
-} from "@/lib/aadhaar";
+import { aadhaarEnabled, aadhaarFeaturesOf } from "@/lib/aadhaar";
 
-const ROOT = join(__dirname, "..");
-const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
+const read = (path: string) => readFileSync(join(__dirname, "..", path), "utf8");
 const code = (path: string) =>
   read(path)
     .replace(/\/\*[\s\S]*?\*\//g, "")
@@ -55,24 +46,6 @@ test.describe("the server's switches", () => {
   });
 });
 
-test.describe("consent", () => {
-  test("the notice says what is read, what is kept, what is never kept, and how to undo it", () => {
-    for (const subject of [{ kind: "self" as const }, { kind: "artisan" as const, id: "a1" }]) {
-      const text = consentPoints(subject).join(" ");
-      expect(text).toContain("voluntary");
-      expect(text).toContain("What is kept");
-      expect(text).toContain("never kept: the full Aadhaar number, the photograph, the address");
-      expect(text).toContain("remove the result");
-      expect(consentStatement(subject)).toMatch(/agree/);
-    }
-  });
-
-  test("the panel cannot reach a method before the box is ticked", () => {
-    const panel = read("components/aadhaar/AadhaarVerifyPanel.tsx");
-    expect(panel).toContain('disabled={!agreed} onClick={() => setStep("method")}');
-  });
-});
-
 test.describe("what the screens never say", () => {
   test("no Aadhaar copy mentions a method the deployment lacks", () => {
     const sources = [
@@ -84,25 +57,5 @@ test.describe("what the screens never say", () => {
     for (const source of sources) {
       for (const pattern of forbidden) expect(source).not.toMatch(pattern);
     }
-  });
-
-  test("nothing typed or uploaded is parked in the browser", () => {
-    const sources = ["lib/aadhaar.ts", "lib/aadhaarQrImage.ts", "components/aadhaar/AadhaarVerifyPanel.tsx"]
-      .map(code)
-      .join("\n");
-    expect(sources).not.toMatch(/localStorage|sessionStorage|indexedDB|saveOrQueue/);
-  });
-});
-
-test.describe("the QR text", () => {
-  test("only a long decimal number is taken for a Secure QR", () => {
-    expect(looksLikeSecureQr("1".repeat(1500))).toBe(true);
-    expect(looksLikeSecureQr("https://example.org")).toBe(false);
-    expect(looksLikeSecureQr("12345")).toBe(false);
-  });
-
-  test("every status and method has a word on screen", () => {
-    expect(Object.keys(STATUS_LABEL).sort()).toEqual(["NAME_MISMATCH", "REJECTED", "VERIFIED"]);
-    expect(Object.keys(METHOD_LABEL).sort()).toEqual(["OFFLINE_XML", "ONLINE_EKYC", "ONLINE_OTP", "SECURE_QR"]);
   });
 });

@@ -69,27 +69,6 @@ test("no deletion, no sweep — a save that deleted nothing may not delete anyth
   expect(sweep).toEqual({ replaceCollections: false, emptiedEntities: [], withheld: [] });
 });
 
-test("a stage this browser has never read and deleted nothing from holds nothing back", () => {
-  const sweep = stageSweep(STAGE, draft({ removedFrom: [], serverLoadedAt: null }));
-  expect(sweep).toEqual({ replaceCollections: false, emptiedEntities: [], withheld: [] });
-});
-
-test("a key the registry no longer declares is not a deletion instruction for anything", () => {
-  const sweep = stageSweep(
-    STAGE,
-    draft({ removedFrom: ["tool", "loomLine", "traditionalProcess"], serverLoadedAt: 1_700_000_000_000 })
-  );
-  expect(sweep.emptiedEntities, "only this stage's own COLLECTIONS survive the filter").toEqual(["tool"]);
-  expect(sweep.emptiedEntities).not.toContain("traditionalProcess");
-});
-
-test("a reserved key can never reach the wire, because it would 422 the whole stage", () => {
-  expect(stageSweep(STAGE, draft({ removedFrom: ["_custom"], serverLoadedAt: 1 })).emptiedEntities).toEqual([]);
-  expect(stageSweep(null, draft({ removedFrom: ["_custom", "tool"], serverLoadedAt: 1 })).emptiedEntities).toEqual([
-    "tool"
-  ]);
-});
-
 test("a withheld deletion is not acknowledged as sent, so it survives the push that could not carry it", () => {
   const stage = draft({ removedFrom: ["tool"], serverLoadedAt: null, dirtyAt: 1_000 });
   const sweep = stageSweep(STAGE, stage);

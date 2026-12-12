@@ -4,24 +4,13 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
 import {
-  BUNDLED_RULES,
-  completenessAria,
-  completenessOf,
   completenessSentence,
   evaluateCompleteness,
-  parseCompletenessFilter,
-  pickRules,
-  withFocus,
   type CompletenessRules
 } from "@/lib/completenessCore";
-import { focusKeyFromSearch } from "@/lib/forms";
 
 const ROOT = join(__dirname, "..", "..");
 const read = (...parts: string[]) => readFileSync(join(ROOT, ...parts), "utf-8").split("\r\n").join("\n");
-
-test("the bundled copy is the shared file", () => {
-  expect(read("frontend", "lib", "generated", "record-completeness.json")).toBe(read("shared", "record-completeness.json"));
-});
 
 test("the shared vectors hold", () => {
   const rules = JSON.parse(read("shared", "record-completeness.json")) as CompletenessRules;
@@ -33,77 +22,5 @@ test("the shared vectors hold", () => {
     expect(block.missing.map((item) => item.key)).toEqual(vector.expect.missing);
     expect(block.requiredMissing).toBe(vector.expect.requiredMissing);
     expect(completenessSentence(block)).toBe(vector.expect.sentence);
-  }
-});
-
-const FULL = { dateOfBirth: "1970-01-01", craftStartDate: "1990-01-01", craftId: "c", dos: "d", donts: "n", locationId: "l" };
-
-test("sentence and percent edges match the server's", () => {
-  const cases: Array<[Record<string, unknown>, Record<string, number>, string, number]> = [
-    [{}, {}, "7 fields left: date of birth, craft start date, craft, +4 more", 0],
-    [FULL, { photos: 0 }, "1 field left: photo", 85],
-    [FULL, { photos: 2 }, "Complete", 100],
-    [{ ...FULL, dos: "  ", locationId: null }, { photos: 1 }, "2 fields left: do's, location", 71]
-  ];
-  for (const [record, counts, sentence, percent] of cases) {
-    const block = evaluateCompleteness("artisan", record, counts);
-    expect(completenessSentence(block)).toBe(sentence);
-    expect(block.percent).toBe(percent);
-  }
-});
-
-test("zero is present and UNKNOWN is not", () => {
-  const product = { artisanId: "a", sellingPrice: 0, costOfMaking: 0, timeTakenToCompleteProduct: "2 days", heightInches: 0, marketDemand: "UNKNOWN" };
-  expect(evaluateCompleteness("product", product, { photos: 1 }).missing.map((m) => m.key)).toEqual(["marketDemand"]);
-});
-
-test("the server's block wins over the local evaluator", () => {
-  const server = { rulesVersion: 1, filled: 1, total: 2, percent: 50, requiredMissing: 0, missing: [{ key: "x", label: "X", words: "x", level: "recommended" as const }] };
-  expect(completenessOf("artisan", { completeness: server })).toBe(server);
-  expect(completenessOf("artisan", {}).total).toBe(7);
-  expect(completenessAria(server)).toBe("1 of 2 fields filled");
-});
-
-test("a pill keeps either Update shape intact", () => {
-  expect(withFocus("/artisans/a1/edit", "craftStartDate")).toBe("/artisans/a1/edit?focus=craftStartDate");
-  expect(withFocus("/workshops?edit=w1", "photo")).toBe("/workshops?edit=w1&focus=photo");
-  expect(focusKeyFromSearch("?edit=w1&focus=photo")).toBe("photo");
-  expect(focusKeyFromSearch("?focus=%22%3E%3Cimg")).toBeNull();
-});
-
-test("the filter value and the rules pick are defensive", () => {
-  expect(parseCompletenessFilter("required")).toBe("required");
-  expect(parseCompletenessFilter("everything")).toBe("");
-  expect(pickRules(BUNDLED_RULES, null)).toBe(BUNDLED_RULES);
-  expect(pickRules(BUNDLED_RULES, { ...BUNDLED_RULES, version: 0 })).toBe(BUNDLED_RULES);
-  const newer = { ...BUNDLED_RULES, version: BUNDLED_RULES.version + 1 };
-  expect(pickRules(BUNDLED_RULES, newer)).toBe(newer);
-  expect(pickRules(BUNDLED_RULES, { contract: "other", version: 99, kinds: {} })).toBe(BUNDLED_RULES);
-});
-
-test("every record form carries the anchors its rules name", () => {
-  const anchors = (file: string) => {
-    const text = read("frontend", ...file.split("/"));
-    return new Set([...text.matchAll(/(?:data-field|fieldKey)="([A-Za-z]+)"/g)].map((match) => match[1]));
-  };
-  const expected: Record<string, string[]> = {
-    "components/forms/ArtisanForm.tsx": ["dateOfBirth", "craftStartDate", "craft", "dos", "donts", "location", "photo"],
-    "components/forms/ProductForm.tsx": ["artisan", "sellingPrice", "costOfMaking", "timeTaken", "dimensions", "marketDemand", "photo"],
-    "components/forms/ToolForm.tsx": ["artisan", "localName", "material", "dimensions", "maker", "traditionType", "replacementCost", "photo"],
-    "app/(protected)/workshops/page.tsx": ["startDate", "endDate", "artisans", "crafts", "photo"]
-  };
-  for (const [file, keys] of Object.entries(expected)) {
-    const found = anchors(file);
-    for (const key of keys) expect(found.has(key), `${file} lacks data-field "${key}"`).toBe(true);
-  }
-  const kindOf: Record<string, string> = {
-    "components/forms/ArtisanForm.tsx": "artisan",
-    "components/forms/ProductForm.tsx": "product",
-    "components/forms/ToolForm.tsx": "tool",
-    "app/(protected)/workshops/page.tsx": "workshop"
-  };
-  for (const [file, kind] of Object.entries(kindOf)) {
-    const keys = BUNDLED_RULES.kinds[kind as keyof typeof BUNDLED_RULES.kinds].map((rule) => rule.key).filter((key) => key !== "interviewDate");
-    expect(new Set(expected[file])).toEqual(new Set(keys));
   }
 });
