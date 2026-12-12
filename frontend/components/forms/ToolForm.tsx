@@ -46,7 +46,7 @@ import { ApiError } from "@/lib/api";
 import { locationFromForm, recordedAtFromForm, recordedTimezoneFromForm, useFocusField, useUnsavedChanges } from "@/lib/forms";
 import { handleFormEnter } from "@/lib/formNav";
 import { collectExifMetadata, exifMetadataToRemark, inferMediaType, mediaKindWord, uploadMediaBatch, uploadMediaFile, type BatchProgress } from "@/lib/media";
-import { whenNamingReady, recordingFilename, splitExtension } from "@/lib/naming";
+import { recordingFilename, splitExtension } from "@/lib/naming";
 import { saveOrQueue } from "@/lib/offline";
 import { FILL_EMPTY_NOTE, fillsOnly, isBlankValue, KEPT_AFTER_REFUSAL, VIEW_ONLY_NOTE, viewOnly, lockFilledFields, FILLED_FIELD_REASON } from "@/lib/recordDiff";
 import { toolBody } from "@/lib/recordPayloads";
@@ -404,7 +404,6 @@ export function ToolForm({
     setError(null);
     setKeptAfterRefusal(false);
     try {
-      await whenNamingReady();
       const exifItems = await collectExifMetadata(
         [...Object.values(gridFiles), measurePhoto?.file, ...stageFiles, ...mediaFiles].filter(Boolean) as File[]
       );

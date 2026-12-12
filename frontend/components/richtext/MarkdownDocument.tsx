@@ -5,7 +5,7 @@ import { Check, Copy, Download, PencilLine, Sparkles } from "lucide-react";
 
 import { Markdown } from "@/components/Markdown";
 import { ActionGroup } from "@/components/ui/ActionGroup";
-import { asciiLeaf, fileName, splitExtension, whenNamingReady } from "@/lib/naming";
+import { asciiLeaf, fileName, splitExtension } from "@/lib/naming";
 import { PORTAL } from "@/lib/namingPortal";
 import { saveBlobToDevice } from "@/lib/saveToDevice";
 
@@ -66,8 +66,7 @@ export function MarkdownDocument({
     }
   }, [text]);
 
-  const save = useCallback(async () => {
-    await whenNamingReady();
+  const save = useCallback(() => {
     saveBlobToDevice(
       new Blob([text], { type: "text/markdown;charset=utf-8" }),
       safeDocumentFileName(filenameBase, "md")
@@ -83,7 +82,7 @@ export function MarkdownDocument({
             {copied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
             {copied ? "Copied" : "Copy"}
           </button>
-          <button type="button" className="field-button-secondary min-h-8! px-2.5! py-1! text-xs" onClick={() => void save()}>
+          <button type="button" className="field-button-secondary min-h-8! px-2.5! py-1! text-xs" onClick={save}>
             <Download className="h-3.5 w-3.5" aria-hidden />
             Download
           </button>

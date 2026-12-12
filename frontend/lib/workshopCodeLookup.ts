@@ -1,7 +1,6 @@
 import { ApiError, apiFetch } from "@/lib/api";
 import { getDesignWorkshop } from "@/lib/designWorkshops";
 import { formatDate } from "@/lib/format";
-import { whenNamingReady } from "@/lib/naming";
 import { isUnreachable } from "@/lib/failureTriage";
 import { RECORD_VIEW_HREF } from "@/lib/recordView";
 import type {
@@ -51,7 +50,6 @@ function line(...parts: Array<string | null | undefined>): string | undefined {
 }
 
 async function fetchHit(ref: WorkshopCodeRef): Promise<WorkshopCodeHit> {
-  await whenNamingReady();
   const href = OPEN_HREF[ref.recordType](ref.id);
   switch (ref.recordType) {
     case "artisan": {
