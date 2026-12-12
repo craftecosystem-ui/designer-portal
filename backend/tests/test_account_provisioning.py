@@ -959,3 +959,23 @@ def test_no_account_is_moved_onto_another_accounts_mailbox_and_its_owner_keeps_e
     assert row["decidedById"] == world["people"]["admin"].id
     assert [r["isActive"] for r in _roster_rows_at(client, world, dotless)] == [True]
     assert _login(client, victim.email, PASSWORD).status_code == 200
+
+
+def test_a_designer_provisioned_by_a_ministry_admin_is_admitted_and_empanelled(world, client):
+    email = _fresh(world, "designer")
+    made = _create(client, world, "ministry", email, role="DESIGNER")
+    assert made.status_code == 201, made.text
+
+    row = _access_rows(client, world, email)[email]
+    assert row["status"] == "ACTIVE"
+    assert row["admitRole"] == "DESIGNER"
+    assert row["decidedById"] == world["people"]["ministry"].id
+
+    roster = client.get(
+        "/api/designers/roster", params={"search": email}, headers=_headers(world, "admin")
+    )
+    assert roster.status_code == 200, roster.text
+    rows = [r for r in roster.json()["items"] if r["email"] == email]
+    assert len(rows) == 1 and rows[0]["isActive"] is True
+    assert rows[0]["addedById"] == world["people"]["ministry"].id
+    assert _login(client, email).status_code == 200

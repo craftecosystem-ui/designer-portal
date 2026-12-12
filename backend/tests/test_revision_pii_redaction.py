@@ -120,11 +120,14 @@ def test_a_historical_row_written_before_the_redaction_shows_no_digits() -> None
 
 
 _MASKED_WHOLE = "XXXX XXXX XXXX"
+_RETRACTION = {"old": "(value recorded)", "new": "(cleared)", "redacted": True}
+
+
 @pytest.mark.parametrize(
     ("blob", "expected"),
     [
         ({"redacted": True, "note": "123456789012"}, _MASKED_WHOLE),
-        (["123456789012"], _MASKED_WHOLE),
+        ({"old": 987654321098}, _RETRACTION),
         (
             {"redacted": True, "old": "111122223333", "new": "444455556666", "note": "x"},
             _MASKED_WHOLE,
