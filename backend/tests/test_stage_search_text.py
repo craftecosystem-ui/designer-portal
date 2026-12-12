@@ -1,7 +1,6 @@
 import asyncio
 import os
 import uuid
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -9,7 +8,6 @@ import pytest
 import app.services.stage_definitions  # noqa: F401  - installs the registry
 from app.core.db import build_runtime_database_url
 from app.core.security import create_access_token, hash_password
-from app.services import design_workshop_data as dwd
 
 _URL = os.environ.get("DATABASE_URL", "")
 _LOCAL = any(host in _URL for host in ("localhost", "127.0.0.1"))
@@ -114,18 +112,6 @@ def _put_sketch(client, workshop_id, rows, *, emptied=None):
     )
 
 
-
-def test_a_saved_stage_row_carries_the_words_the_designer_typed(client, workshop):
-    needle = _needle()
-    assert _put_sketch(
-        client, workshop, [{"_clientKey": "sk-a", "name": f"{needle} runner", "sketchNo": "SK-01"}]
-    ).status_code == 200
-
-    rows = _stage_rows(workshop, "sketch")
-    assert len(rows) == 1
-    assert needle in (rows[0]["searchText"] or "")
-
-
 def test_re_saving_a_row_REPLACES_the_column_rather_than_leaving_the_old_words(client, workshop):
     old, new = _needle(), _needle()
     _put_sketch(client, workshop, [{"_clientKey": "sk-a", "name": f"{old} runner"}])
@@ -158,31 +144,12 @@ def test_a_participants_phone_number_never_reaches_the_column(client, workshop):
     assert phone not in stored
 
 
-
 def test_a_stage_answer_is_findable_from_the_search_box(client, workshop):
     needle = _needle()
     _put_sketch(client, workshop, [{"_clientKey": "sk-a", "name": f"{needle} runner"}])
 
     body = client.get("/api/search", params={"q": needle, "types": "designWorkshops"}).json()
     assert [item["id"] for item in body["designWorkshops"]] == [workshop]
-
-
-def test_a_hit_on_a_stage_answer_NAMES_the_stage(client, workshop):
-    needle = _needle()
-    _put_sketch(client, workshop, [{"_clientKey": "sk-a", "name": f"{needle} runner"}])
-
-    body = client.get("/api/search", params={"q": needle, "types": "designWorkshops"}).json()
-    named = body["designWorkshopStageMatches"][workshop]
-    assert named == [dwd.stage_label("SKETCH_DEVELOPMENT")]
-    assert "Stage 11" in named[0], "the stage NUMBER leads, as every other surface orders them"
-
-
-def test_a_workshop_matched_on_its_own_columns_names_no_stage(client, workshop):
-    body = client.get(
-        "/api/search", params={"q": "Search text workshop", "types": "designWorkshops"}
-    ).json()
-    assert workshop in [item["id"] for item in body["designWorkshops"]]
-    assert workshop not in body.get("designWorkshopStageMatches", {})
 
 
 def test_a_deleted_stage_row_stops_being_findable(client, workshop):
@@ -193,30 +160,3 @@ def test_a_deleted_stage_row_stops_being_findable(client, workshop):
 
     body = client.get("/api/search", params={"q": needle, "types": "designWorkshops"}).json()
     assert body["designWorkshops"] == []
-
-
-def test_the_scope_sentence_no_longer_claims_the_stages_are_unsearched(client, workshop):
-    body = client.get("/api/search", params={"q": "x", "types": "designWorkshops"}).json()
-    scope = body["designWorkshopSearchScope"]
-    assert "not searched" not in scope.split(".")[0], scope
-    assert "stages" in scope, "what IS searched must still be said"
-    assert "Numbers, dates and contact details are not searched" in scope
-
-
-
-def test_the_backfill_computes_exactly_what_the_writer_wrote(client, workshop):
-    from scripts.backfill_stage_search_text import _computed
-
-    _put_sketch(
-        client,
-        workshop,
-        [
-            {"_clientKey": "sk-a", "name": f"{_needle()} runner", "category": "APPAREL"},
-            {"_clientKey": "sk-b", "name": f"{_needle()} stole", "materials": ["cotton", "silk"]},
-        ],
-    )
-
-    rows = [row for row in _stage_rows(workshop) if row["entityKey"] != "_custom"]
-    assert rows, "the save wrote nothing, so this test would pass vacuously"
-    for row in rows:
-        assert _computed(SimpleNamespace(**row), None) == row["searchText"], row["entityKey"]

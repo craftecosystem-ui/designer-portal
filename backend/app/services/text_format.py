@@ -114,18 +114,14 @@ def count_noun(count: int, one: str, many: str | None = None) -> str:
     return f"{count} {by_count(count, one, many if many is not None else one + 's')}"
 
 
-def title_case_rule() -> dict[str, Any]:
-    return {
-        "version": 1,
-        "smallWords": sorted(SMALL_WORDS),
-        "wordSeparators": [" ", "-", "/", ",", ".", "(", ")", "&", ":", ";"],
-        "wordCharacters": "0-9A-Za-zÀ-ɏ plus apostrophes (' and ’)",
-        "smallWordsCapitalisedWhen": ["first", "last"],
-        "preserveWordWhen": [
-            "contains a digit (identifier such as PMV001)",
-            "contains an uppercase letter after the first character (ABC, McDonald, O'Brien)",
-            "contains no Latin letters (Devanagari, Gujarati, and other scripts)",
-        ],
-        "trimsSurroundingWhitespace": True,
-        "idempotent": True,
-    }
+def group_indian_digits(digits: str) -> str:
+    if len(digits) <= 3:
+        return digits
+    head, tail = digits[:-3], digits[-3:]
+    parts: list[str] = []
+    while len(head) > 2:
+        parts.insert(0, head[-2:])
+        head = head[:-2]
+    if head:
+        parts.insert(0, head)
+    return ",".join([*parts, tail])

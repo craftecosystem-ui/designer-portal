@@ -105,19 +105,20 @@ def split_by_script(text: str) -> list[tuple[str, Script]]:
             resolved[i] = carried
 
     trailing: Script = Script.LATIN
+    filled: list[Script] = [trailing] * len(resolved)
     for i in range(len(resolved) - 1, -1, -1):
-        if resolved[i] is not None:
-            trailing = resolved[i]  # type: ignore[assignment]
-        else:
-            resolved[i] = trailing
+        current = resolved[i]
+        if current is not None:
+            trailing = current
+        filled[i] = trailing
 
     spans: list[tuple[str, Script]] = []
     start = 0
     for i in range(1, len(text)):
-        if resolved[i] is not resolved[i - 1]:
-            spans.append((text[start:i], resolved[i - 1]))  # type: ignore[arg-type]
+        if filled[i] is not filled[i - 1]:
+            spans.append((text[start:i], filled[i - 1]))
             start = i
-    spans.append((text[start:], resolved[-1]))  # type: ignore[arg-type]
+    spans.append((text[start:], filled[-1]))
     return spans
 
 

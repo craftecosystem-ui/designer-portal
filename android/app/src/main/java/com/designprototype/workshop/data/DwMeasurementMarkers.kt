@@ -64,7 +64,7 @@ class DwMeasurementMarkers {
 
     fun restoreDraft(text: String) {
         if (text.isBlank()) return
-        val root = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(text) as? JsonObject }
+        val root = attempt { kotlinx.serialization.json.Json.parseToJsonElement(text) as? JsonObject }
             .getOrNull() ?: return
         root.forEach { (column, value) ->
             val entry = value as? JsonObject ?: return@forEach

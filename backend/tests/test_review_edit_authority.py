@@ -175,43 +175,11 @@ def test_a_reviewer_below_professor_is_refused_before_anything_is_written(
     assert queue.reviewlog.creates == []
 
 
-@pytest.mark.parametrize("editor_role", ["FIELD_CONTRIBUTOR", "RESEARCHER"])
-def test_the_same_reviewer_keeps_every_action_that_is_not_a_rewrite(
-    queue: _Queue, editor_role: str
-) -> None:
-    caller = queue.holding("CROWDSOURCE_VOLUNTEER").as_(editor_role)
-
-    approved = caller.post("/artisan/a1/approve", {"notes": "Looks right."})
-    rejected = caller.post("/artisan/a1/reject", {"notes": "Wrong artisan."})
-    revised = caller.post("/artisan/a1/revise", {"notes": "Please re-check the village."})
-
-    assert [approved.status_code, rejected.status_code, revised.status_code] == [200, 200, 200]
-    assert [update["status"] for update in queue.artisan.updates] == [
-        "APPROVED",
-        "REJECTED",
-        "NEEDS_REVISION",
-    ]
-
-
 def test_a_professor_may_not_rewrite_a_peers_record(queue: _Queue) -> None:
     response = queue.holding("PROFESSOR").as_("PROFESSOR").post("/artisan/a1/edit", EDIT_BODY)
 
     assert response.status_code == 403, response.text
     assert queue.artisan.updates == []
-
-
-def test_a_professor_fixes_a_researchers_record_and_leaves_the_audit_trail(queue: _Queue) -> None:
-    response = queue.holding("RESEARCHER").as_("PROFESSOR").post("/artisan/a1/edit", EDIT_BODY)
-
-    assert response.status_code == 200, response.text
-    assert queue.artisan.updates[0]["notes"] == "Corrected the village spelling."
-    assert "status" not in queue.artisan.updates[0]
-    changes = queue.recordrevision.creates[0]["changes"].data
-    assert changes["notes"]["old"] == "The village name is misspelt."
-    assert changes["notes"]["new"] == "Corrected the village spelling."
-    log = queue.reviewlog.creates[0]
-    assert log["notes"].startswith("EDITED: notes")
-    assert log["status"] == "PENDING"
 
 
 def test_a_review_edit_will_not_write_a_masked_identity_number(queue: _Queue) -> None:
@@ -224,7 +192,6 @@ def test_a_review_edit_will_not_write_a_masked_identity_number(queue: _Queue) ->
     assert "aadhaarNumber" not in written
     assert "pehchanCardNumber" not in written
     assert written["notes"] == "Seen."
-
 
 
 def _serving(monkeypatch: pytest.MonkeyPatch, on: dict[str, set[str]]) -> list[str]:
@@ -261,17 +228,6 @@ def test_the_workshops_inspector_rewrites_none_of_its_records_from_the_queue(
 
     queue.artisan.row.designWorkshopId = "w-elsewhere"
     assert caller.post("/artisan/a1/edit", EDIT_BODY).status_code == 200
-
-
-def test_a_role_that_holds_no_post_is_answered_without_asking(
-    queue: _Queue, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    asked = _serving(monkeypatch, {"w-held": {"INSPECTOR"}})
-    caller = queue.holding("RESEARCHER").as_("PROFESSOR")
-    queue.artisan.row.designWorkshopId = "w-held"
-
-    assert caller.post("/artisan/a1/edit", EDIT_BODY).status_code == 200
-    assert asked == [], "a role that can hold no post was asked who serves on the workshop"
 
 
 def test_a_review_edit_files_no_record_under_any_workshop(

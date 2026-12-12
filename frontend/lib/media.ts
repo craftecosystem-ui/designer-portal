@@ -1,6 +1,5 @@
 import {
   API_BASE,
-  ApiError,
   apiFetch,
   getSessionMarker,
   listResource,

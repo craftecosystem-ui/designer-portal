@@ -5,7 +5,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -72,7 +71,7 @@ object TempIdMap {
 
     internal fun read(target: File): Map<String, String> =
         if (!target.isFile) emptyMap()
-        else runCatching { json.decodeFromString(serializer, target.readText()) }.getOrDefault(emptyMap())
+        else attempt { json.decodeFromString(serializer, target.readText()) }.getOrDefault(emptyMap())
 
     internal fun write(target: File, map: Map<String, String>) {
         val temp = File(target.parentFile, "${target.name}.writing")

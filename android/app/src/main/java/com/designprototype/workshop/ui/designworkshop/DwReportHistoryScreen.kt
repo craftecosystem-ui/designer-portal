@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.ActionRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +36,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.data.ReadCache
 import com.designprototype.workshop.data.readCacheNotice
 import com.designprototype.workshop.data.DW_REPORT_DIFF_LIMITS_TITLE
@@ -116,11 +116,11 @@ fun DwReportHistoryScreen(
         }
         onServer = true
 
-        runCatching { repository.designWorkshopSchema(appContext) }.onSuccess { registry = it }
-        runCatching { repository.designWorkshopTemplates(appContext) }.onSuccess { templates = it }
+        attempt { repository.designWorkshopSchema(appContext) }.onSuccess { registry = it }
+        attempt { repository.designWorkshopTemplates(appContext) }.onSuccess { templates = it }
 
         cachedNote = null
-        runCatching {
+        attempt {
             ReadCache.read(appContext, "report-history:$remoteId", DwReportHistoryDto.serializer()) {
                 repository.designWorkshopReportHistory(remoteId)
             }.also { read -> cachedNote = if (read.fromCache) readCacheNotice(read.cachedAt) else null }.value

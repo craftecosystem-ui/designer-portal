@@ -1,5 +1,6 @@
 package com.designprototype.workshop.recording
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.questionnaire.data.QCompleteSubject
 import com.designprototype.workshop.questionnaire.data.QTargetRef
 import com.designprototype.workshop.questionnaire.data.writeFileAtomically
@@ -45,11 +46,11 @@ object RecordingDrafts {
 
     fun all(filesDir: File): List<RecordingDraft> =
         dir(filesDir).listFiles { f -> f.extension == "json" }.orEmpty()
-            .mapNotNull { runCatching { json.decodeFromString(RecordingDraft.serializer(), it.readText()) }.getOrNull() }
+            .mapNotNull { attempt { json.decodeFromString(RecordingDraft.serializer(), it.readText()) }.getOrNull() }
 
     fun read(filesDir: File, clientClipKey: String): RecordingDraft? =
         File(dir(filesDir), "$clientClipKey.json").takeIf { it.isFile }?.let {
-            runCatching { json.decodeFromString(RecordingDraft.serializer(), it.readText()) }.getOrNull()
+            attempt { json.decodeFromString(RecordingDraft.serializer(), it.readText()) }.getOrNull()
         }
 
     fun delete(filesDir: File, draft: RecordingDraft, keepAudio: Boolean) {

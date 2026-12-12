@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import com.designprototype.workshop.data.attempt
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.serialization.json.Json
@@ -438,7 +439,7 @@ class DwTraceSession(private val host: DwTraceJsHost) {
 private val dwTraceJson = Json
 
 internal fun dwTraceReadEnvelope(text: String): DwTraceEnvelope {
-    val root = runCatching { dwTraceJson.parseToJsonElement(text) }.getOrNull() as? JsonObject
+    val root = attempt { dwTraceJson.parseToJsonElement(text) }.getOrNull() as? JsonObject
         ?: throw DwTraceHostFailure(
             DwTraceFailureKind.PROTOCOL_UNREADABLE,
             "not JSON: ${text.take(80)}",
@@ -480,7 +481,7 @@ internal fun dwTraceReadEnvelope(text: String): DwTraceEnvelope {
 }
 
 internal fun dwTraceValuesOf(wire: String): DwTraceValues {
-    val tree = runCatching { dwTraceJson.parseToJsonElement(wire) }.getOrNull() as? JsonObject
+    val tree = attempt { dwTraceJson.parseToJsonElement(wire) }.getOrNull() as? JsonObject
         ?: throw DwTraceHostFailure(
             DwTraceFailureKind.PROTOCOL_UNREADABLE,
             "a parameter tree that is not a JSON object",
@@ -597,7 +598,7 @@ private fun dwTraceStyleOf(element: JsonElement): DwTraceStyle {
 }
 
 private fun dwTraceRawBytes(base64: String, field: String): ByteArray =
-    runCatching { Base64.getDecoder().decode(base64) }.getOrElse {
+    attempt { Base64.getDecoder().decode(base64) }.getOrElse {
         throw DwTraceHostFailure(DwTraceFailureKind.PROTOCOL_UNREADABLE, "$field is not base64")
     }
 

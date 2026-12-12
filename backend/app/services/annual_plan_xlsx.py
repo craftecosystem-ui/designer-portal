@@ -302,12 +302,14 @@ def read_plan_year(
                 )
             )
             return year
-        return _refuse_year(str(year), sheet, row, problems)
+        _refuse_year(str(year), sheet, row, problems)
+        return None
     if isinstance(value, int | float) and not isinstance(value, bool):
         year = int(value)
         if MIN_PLAN_YEAR <= year <= MAX_PLAN_YEAR:
             return year
-        return _refuse_year(str(year), sheet, row, problems)
+        _refuse_year(str(year), sheet, row, problems)
+        return None
 
     text = cell_text(value)
     if not text:
@@ -341,7 +343,8 @@ def read_plan_year(
                 return None
         if MIN_PLAN_YEAR <= start <= MAX_PLAN_YEAR:
             return start
-        return _refuse_year(text, sheet, row, problems)
+        _refuse_year(text, sheet, row, problems)
+        return None
 
     problems.append(
         ParseProblem(

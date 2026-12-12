@@ -22,7 +22,7 @@ object DwSketchPlate {
 
     fun bitmapOf(plane: GreyPlane): Bitmap? {
         if (plane.width < 1 || plane.height < 1) return null
-        val bitmap = runCatching {
+        val bitmap = attempt {
             Bitmap.createBitmap(plane.width, plane.height, Bitmap.Config.ARGB_8888)
         }.getOrNull() ?: return null
         val row = IntArray(plane.width)
@@ -37,7 +37,7 @@ object DwSketchPlate {
         return bitmap
     }
 
-    fun platePng(bitmap: Bitmap, file: File): Boolean = runCatching {
+    fun platePng(bitmap: Bitmap, file: File): Boolean = attempt {
         FileOutputStream(file).use { out ->
             val ok = bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
             out.flush()

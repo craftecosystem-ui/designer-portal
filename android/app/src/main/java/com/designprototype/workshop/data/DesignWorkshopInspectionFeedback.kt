@@ -194,7 +194,7 @@ fun dwInspectionNoteAlreadyFiled(
 
 private fun dwInstantOrNull(text: String?): Instant? {
     val value = text?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-    return runCatching { OffsetDateTime.parse(value).toInstant() }
+    return attempt { OffsetDateTime.parse(value).toInstant() }
         .recoverCatching { Instant.parse(value) }
         .getOrNull()
         ?.truncatedTo(ChronoUnit.MILLIS)
@@ -286,7 +286,7 @@ class DwInspectionStore(private val dir: File) {
     fun detail(workshopId: String, ownerUserId: String): DwSavedInspection? = synchronized(LOCK) {
         val file = detailFile(workshopId)
         if (!file.exists()) return@synchronized null
-        runCatching { json.decodeFromString<DwSavedInspection>(file.readText()) }.getOrNull()
+        attempt { json.decodeFromString<DwSavedInspection>(file.readText()) }.getOrNull()
             ?.takeIf { it.ownerUserId == ownerUserId }
     }
 
@@ -312,17 +312,17 @@ class DwInspectionStore(private val dir: File) {
     private fun readList(): DwSavedInspectionList? {
         val file = listFile()
         if (!file.exists()) return null
-        return runCatching { json.decodeFromString<DwSavedInspectionList>(file.readText()) }.getOrNull()
+        return attempt { json.decodeFromString<DwSavedInspectionList>(file.readText()) }.getOrNull()
     }
 
     private fun readNotes(): List<DwQueuedInspectionNote> {
         val file = outboxFile()
         if (!file.exists()) return emptyList()
-        val text = runCatching { file.readText() }.getOrNull()
+        val text = attempt { file.readText() }.getOrNull()
         val parsed = text?.takeIf { it.isNotBlank() }
-            ?.let { runCatching { json.decodeFromString<List<DwQueuedInspectionNote>>(it) }.getOrNull() }
+            ?.let { attempt { json.decodeFromString<List<DwQueuedInspectionNote>>(it) }.getOrNull() }
         if (parsed == null) {
-            val _ = runCatching { file.renameTo(File(dir, "notes.damaged-${System.currentTimeMillis()}.json")) }
+            val _ = attempt { file.renameTo(File(dir, "notes.damaged-${System.currentTimeMillis()}.json")) }
             return emptyList()
         }
         return parsed
@@ -344,7 +344,7 @@ class DwInspectionStore(private val dir: File) {
                 if (!temp.renameTo(target)) throw IOException("Unable to replace ${target.name}")
             }
         } catch (e: Throwable) {
-            val _ = runCatching { temp.delete() }
+            val _ = attempt { temp.delete() }
             throw e
         }
     }

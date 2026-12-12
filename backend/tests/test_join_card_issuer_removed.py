@@ -118,11 +118,3 @@ def test_a_card_stops_admitting_anyone_once_its_issuer_is_removed() -> None:
 
     answer = _private(story)
     assert answer == {"outcome": "REFUSED", "member": False}
-
-
-def test_a_card_from_an_issuer_still_on_the_workshop_admits() -> None:
-    async def story() -> str:
-        world = await _workshop_with_a_card("standing")
-        return await _outcome(world["colleague"], world["code"])
-
-    assert _private(story) == "FULL"

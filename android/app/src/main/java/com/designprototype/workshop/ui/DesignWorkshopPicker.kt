@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.data.DesignWorkshopDto
 import com.designprototype.workshop.data.DesignWorkshopPageDto
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.visibleDesignWorkshops
 import com.designprototype.workshop.data.SchemaResponse
 import com.designprototype.workshop.data.StageSchemaStore
@@ -174,13 +175,13 @@ fun rememberWorkshopTypePicker(
     }
 
     LaunchedEffect(resetKey) {
-        runCatching { workshopTypeFloor(StageSchemaStore.load(appContext)) }
+        attempt { workshopTypeFloor(StageSchemaStore.load(appContext)) }
             .onSuccess { rows -> if (rows.isNotEmpty()) state.offer(rows, served = false) }
             .onFailure { error -> if (error is CancellationException) throw error }
     }
 
     LaunchedEffect(resetKey) {
-        runCatching { repository.workshopTypes() }
+        attempt { repository.workshopTypes() }
             .onSuccess { rows -> state.offer(rows, served = true) }
             .onFailure { error -> if (error is CancellationException) throw error }
     }
@@ -308,7 +309,7 @@ fun rememberDesignWorkshopPicker(
 
     LaunchedEffect(resetKey) {
         if (!isEdit && state.selectedId.isBlank()) {
-            runCatching { repository.designWorkshopDefaultForMe() }
+            attempt { repository.designWorkshopDefaultForMe() }
                 .onSuccess { answer ->
                     val id = answer.workshopId
                     if (!id.isNullOrBlank()) {

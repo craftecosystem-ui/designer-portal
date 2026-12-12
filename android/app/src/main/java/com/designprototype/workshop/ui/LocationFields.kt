@@ -38,9 +38,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.focus.onFocusChanged
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.report.INDIAN_STATES_AND_UNION_TERRITORIES
 import com.designprototype.workshop.PINCODE_LENGTH
 import com.designprototype.workshop.data.AddressReferenceDto
@@ -138,13 +138,13 @@ private val referenceJson = Json {
 
 internal object AddressReferenceCache {
 
-    fun read(context: Context): AddressReferenceDto? = runCatching {
+    fun read(context: Context): AddressReferenceDto? = attempt {
         val file = File(context.filesDir, REFERENCE_CACHE_FILE)
         if (!file.exists()) return null
         referenceJson.decodeFromString(AddressReferenceDto.serializer(), file.readText())
     }.getOrNull()
 
-    fun write(context: Context, value: AddressReferenceDto): Boolean = runCatching {
+    fun write(context: Context, value: AddressReferenceDto): Boolean = attempt {
         val file = File(context.filesDir, REFERENCE_CACHE_FILE)
         val encoded = referenceJson.encodeToString(AddressReferenceDto.serializer(), value)
         if (file.exists()) {
@@ -156,14 +156,14 @@ internal object AddressReferenceCache {
         true
     }.getOrDefault(false)
 
-    fun readFetchedAt(context: Context): String? = runCatching {
+    fun readFetchedAt(context: Context): String? = attempt {
         val file = File(context.filesDir, REFERENCE_CACHE_STAMP_FILE)
         if (!file.exists()) return null
         file.readText().trim().takeIf { it.isNotEmpty() }
     }.getOrNull()
 
     fun stamp(context: Context, at: String = Instant.now().toString()) {
-        val _ = runCatching { File(context.filesDir, REFERENCE_CACHE_STAMP_FILE).writeText(at) }
+        val _ = attempt { File(context.filesDir, REFERENCE_CACHE_STAMP_FILE).writeText(at) }
     }
 }
 
@@ -174,11 +174,11 @@ internal object AddressReferenceBaseline {
     @Volatile
     private var loaded: AddressReferenceDto? = null
 
-    fun read(context: Context): AddressReferenceDto? = loaded ?: runCatching {
+    fun read(context: Context): AddressReferenceDto? = loaded ?: attempt {
         context.assets.open(ADDRESS_REFERENCE_ASSET).bufferedReader(Charsets.UTF_8).use { decode(it.readText()) }
     }.getOrNull()?.also { loaded = it }
 
-    fun decode(text: String): AddressReferenceDto? = runCatching {
+    fun decode(text: String): AddressReferenceDto? = attempt {
         referenceJson.decodeFromString(AddressReferenceDto.serializer(), text)
     }.getOrNull()?.takeIf { it.statesAndUnionTerritories.isNotEmpty() || it.states.isNotEmpty() }
 }
@@ -226,7 +226,7 @@ fun rememberAddressReference(repository: WorkshopRepository): AddressReferenceSt
                 bundled = start.bundled
             )
         }
-        val fresh = runCatching { repository.addressReference() }
+        val fresh = attempt { repository.addressReference() }
         val payload = fresh.getOrNull()
         if (payload == null) {
             val cause = fresh.exceptionOrNull()
@@ -374,10 +374,10 @@ private fun PlaceSuggestion.crediting(fields: List<PlaceField>, values: PlaceSug
 private suspend fun geocode(context: Context, lat: Double, lng: Double): Triple<String?, String?, String?> =
     withContext(Dispatchers.IO) {
         if (!Geocoder.isPresent()) return@withContext Triple(null, null, null)
-        runCatching {
+        attempt {
             @Suppress("DEPRECATION")
             val results = Geocoder(context, Locale.UK).getFromLocation(lat, lng, 1)
-            val first = results?.firstOrNull() ?: return@runCatching Triple(null, null, null)
+            val first = results?.firstOrNull() ?: return@attempt Triple(null, null, null)
             Triple(first.adminArea, first.subAdminArea, first.postalCode)
         }.getOrDefault(Triple(null, null, null))
     }

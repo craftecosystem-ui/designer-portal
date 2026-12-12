@@ -1,6 +1,5 @@
 import {
   BLUR_VARIANCE_FLOOR,
-  MIN_CONTRAST_STDDEV,
   MIN_LONG_EDGE_PX,
   isBlurred,
   isUnderResolution,

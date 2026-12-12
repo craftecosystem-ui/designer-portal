@@ -5,6 +5,7 @@ import com.designprototype.workshop.data.DwDictationConditions
 import com.designprototype.workshop.data.DwDictationPlan
 import com.designprototype.workshop.data.DwDictationRung
 import com.designprototype.workshop.data.DwPackOffer
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.dwPackOffer
 import com.designprototype.workshop.report.BlockKind
 import com.designprototype.workshop.report.EMPTY_RICH_DOC
@@ -103,7 +104,7 @@ private fun parseMarker(line: String): ParsedMarker? {
 fun recordDocFromStored(stored: String?): RichDoc {
     val text = stored?.takeIf { it.isNotBlank() } ?: return EMPTY_RICH_DOC
     if (looksLikeRichDocument(text)) {
-        val parsed = runCatching { Json.parseToJsonElement(text) }.getOrNull()
+        val parsed = attempt { Json.parseToJsonElement(text) }.getOrNull()
         if (parsed is JsonObject) return fromJson(parsed)
     }
     val blocks = text.split("\n")

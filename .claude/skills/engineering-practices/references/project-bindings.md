@@ -1,0 +1,232 @@
+# Project bindings: designer-portal
+
+The project-specific file of the practice skills (`engineering-practices`, `backend-practices`,
+`frontend-practices`, `android-practices`, `testing-practices`). The rules live in the skills and
+do not change with the project; the facts below do. Review this file whenever the layout, the
+tooling or a workflow changes, and update the date. The sibling file in documentation-portal has
+the same sections; keep them aligned and let them differ only where the code differs.
+
+Last reviewed: 2026-12-12.
+
+| For | Read |
+|---|---|
+| The system map, the request path and the offline outbox | `docs/ARCHITECTURE.md` |
+| Invariants and traps that used to be code comments | `docs/INVARIANTS.md` |
+| Pipelines, jobs, secrets by name, troubleshooting | `docs/CI.md` |
+| Releases and the data steps each one takes | `docs/RELEASE.md` |
+| Every document, and where each reader starts | `docs/README.md` |
+
+## What this repository is
+
+Design Prototype Workshop (`designer-portal`, DesignWorkshop): a designer captures the stages of
+a design and prototype development workshop, and the system generates the workshop report as
+`.docx` or PDF, offline on Android. One FastAPI backend serves a Next.js web client and a Kotlin
+and Compose Android client. Its sibling is documentation-portal (FieldRepository). The two will
+merge.
+
+## Layout
+
+```
+backend/app/api/          router.py and routes/<resource>.py: the HTTP entry points
+backend/app/core/         settings, database, security, the role ladder and request dependencies
+backend/app/schemas/      Pydantic request and response models
+backend/app/services/     domain services, one topic per module; subpackages aadhaar/, datareport/,
+                          data_explorer/, field_voices/
+backend/app/questionnaire/   the questionnaire engine (shared tree)
+backend/app/transcription/   the transcription package (shared tree)
+backend/app/ai_features/  provider registry, runtime and settings for the AI features
+backend/app/scale/        cache, rate limit, keyset paging, single flight, replica routing
+backend/app/data/         vendored datasets and vocabularies
+backend/app/scripts/      modules run as `python -m app.scripts.<name>`
+backend/app/main.py       the ASGI app
+backend/app/worker.py     the queue worker process
+backend/prisma/           schema.prisma, migrations/, deferred/
+backend/scripts/          operator scripts: seeds, backfills, the Prisma client generator
+backend/deploy/           blue_green.sh and its test
+backend/tests/            pytest; database-backed modules skip without a local Postgres
+frontend/app/             Next.js App Router routes; (protected)/ is the signed-in app
+frontend/components/      ui/ is the generic kit; one folder per area beside it
+frontend/lib/             the API client, session, permissions, offline outbox, formatters, types
+frontend/e2e/             Playwright: *-unit.spec.ts and browser specs
+android/app/              the Android app, package com.designprototype.workshop
+android/core-*/           the trace engine's Kotlin modules (shared tree)
+trace-engine/             the trace engine's spec, presets, conformance and bench sets
+shared/                   contracts, vectors and manifests both clients and both portals read
+scripts/                  sync scripts, CI helpers (ci/), repo tools (tools/), ops (ops/)
+infra/                    Terraform and the box's first-boot script
+docs/                     living documents; tools/check-docs.mjs checks them
+.github/workflows/        CI and deploy
+```
+
+## Shared homes
+
+| Need | Home |
+|---|---|
+| Settings and environment | `backend/app/core/config.py` |
+| Database client and pool | `backend/app/core/db.py` |
+| Tokens, hashing | `backend/app/core/security.py` |
+| The current user, ranks and role sets | `backend/app/core/deps.py` |
+| Base model for every body | `APIModel` in `backend/app/schemas/common.py` |
+| Gathered reads | `gather_reads` in `backend/app/services/concurrency.py` |
+| Size caps from the box | `backend/app/services/memory_budget.py` |
+| Object storage | `backend/app/services/s3.py` |
+| Managed keys | `backend/app/services/managed_secrets.py` |
+| Generated names | `backend/app/services/naming.py`, `frontend/lib/naming.ts`, and the `naming` skill |
+| The web API client | `frontend/lib/api.ts` |
+| Web permissions mirror | `frontend/lib/permissions.ts` |
+| Web formatters | `frontend/lib/format.ts` |
+| Offline outbox | `frontend/lib/offline.ts`, and `Offline.kt` under the Android `data` package |
+| Enums and vocabularies both sides read | `shared/enums.json`, `backend/app/shared_vocab.py` |
+
+## Shared trees
+
+These are byte-identical in both portals. This repository is where they are edited; a sync
+script copies them to documentation-portal, and a manifest in `shared/` pins each copy.
+
+| Tree | Sync script | Manifest |
+|---|---|---|
+| Questionnaire engine: backend, web, contracts | `scripts/sync_questionnaire.py` | `shared/questionnaire.sha256` |
+| Questionnaire and recording on Android | `scripts/questionnaire_android.py` | `shared/android-questionnaire.sha256` |
+| Transcription backend | `scripts/sync_transcription.py` | `shared/transcription.sha256` |
+| Transcript viewer on the web | `scripts/sync_transcript_web.py` | `shared/transcript-web.sha256` |
+| Transcript viewer on Android | `scripts/transcript_android.py` | `shared/android-transcript.sha256` |
+| Data explorer on the web | `scripts/sync_data_explorer.py` | `shared/data-explorer-web.sha256` |
+| Data explorer on Android | `scripts/explorer_android.py` | `shared/android-explorer.sha256` |
+| Data report | `scripts/sync_data_report.py` | `shared/data-report.sha256` |
+| Field voices | `scripts/sync_field_voices.py` | `shared/field-voices.sha256` |
+| Trace engine: web, Kotlin, spec, conformance | `scripts/sync_trace_engine.py` | `shared/trace-engine.sha256` |
+
+Edit here, run the sync script with `--to` the other checkout (the Android questionnaire tree
+travels with `scripts/sync_questionnaire.py`), commit both. Portal-only behaviour
+lives beside a shared tree, never inside it. `shared/questionnaire-features.json` lists every
+cross-client questionnaire feature.
+
+## Generated files: regenerate, never edit
+
+| File | Command |
+|---|---|
+| `docs/REPO_FACTS.md` | `node docs/tools/check-docs.mjs --write`, after `git add` |
+| The Prisma client | `python scripts/generate_prisma_client.py --schema prisma/schema.prisma`, from `backend/` |
+| `backend/requirements.lock` | the procedure in `docs/CI.md`, the backend dependency lock |
+| `docs/readme-kit/assets` | `node docs/readme-kit/tools/build.mjs` |
+| The `shared/*.sha256` manifests | the sync script that owns each one |
+| `frontend/lib/trace/engine/spec.generated.ts` | `scripts/tools/trace_engine_spec.py` |
+
+## Budgets
+
+Guidance, not enforced by a tool. A unit over budget is split when it is next changed; a file
+already over budget does not grow.
+
+| Unit | Budget |
+|---|---|
+| Python file | about 400 lines |
+| Kotlin file | about 400 lines |
+| function, method or composable | about 40 lines |
+| parameters | 5, options named |
+| nesting depth | 3 |
+| React component file | about 150 lines |
+
+## Versions
+
+The latest stable release of everything. Where each is pinned:
+
+| What | Where |
+|---|---|
+| Python on CI and on the box | `python-version` in `.github/workflows/checks.yml`; `BOX_PYTHON_VERSION` in `.github/workflows/deploy-backend.yml` |
+| Backend packages | `backend/pyproject.toml`, locked in `backend/requirements.lock` |
+| Node and web packages | `engines` and the dependencies in `frontend/package.json`, locked in `frontend/package-lock.json` |
+| Gradle plugins, Kotlin | `android/build.gradle.kts` |
+| Android SDK levels and libraries | `android/app/build.gradle.kts` |
+| GitHub Actions | pinned to a commit SHA in each workflow |
+
+## Commands
+
+Static checks only on a development machine. Suites, builds, the database and the emulator run
+on GitHub Actions.
+
+| Purpose | Command |
+|---|---|
+| No comments | `python scripts/tools/strip_comments.py --check` |
+| Backend lint | `ruff check .` from `backend/` |
+| Web types | `npx tsc --noEmit` from `frontend/` |
+| Web lint | `npx eslint . --max-warnings=0` from `frontend/` |
+| Documents, paths and generated counts | `node docs/tools/check-docs.mjs` |
+| Shared trees unchanged | `python scripts/sync_questionnaire.py --check`, and the same flag on the other sync scripts |
+
+## CI
+
+| Workflow | Runs | Jobs to know |
+|---|---|---|
+| `.github/workflows/checks.yml` (Checks) | every pull request and push to `main` | gating: `Backend tests`, `Web typecheck, lint and unit specs`, `Docs check`. Also `Backend integration tests` (3 shards), `Comment stripper`, `Shared-file manifests`, `Questionnaire parity (both portals)`, `Every client request body validates against its backend model`, the browser jobs |
+| `.github/workflows/android-build.yml` (Android build) | pull requests touching `android/`, and after the frontend deploy | compile, JVM unit tests of `:app` and the five `:core-*` modules, lint (advisory), debug APK |
+| `.github/workflows/android-emulator.yml` (Android instrumented tests) | by dispatch | targeted classes, the instrumented suite in 2 shards, the take-interview flow on a phone and a tablet |
+| `.github/workflows/design-fidelity.yml` (Design fidelity) | pull requests, dispatch | boards against the web and Android builds |
+| `.github/workflows/targeted-tests.yml` (Targeted backend tests) | hotfix branches, dispatch | the files listed in `backend/tests/targeted.txt`, against a database |
+| `.github/workflows/e2e-live.yml`, `.github/workflows/release-gate.yml` | by dispatch | the browser suite on a live stack; read-only checks against production |
+| `.github/workflows/readme-check.yml` (README check) | changes to `README.md`, `docs/` Markdown, `.claude/skills/` | Markdown, images and mermaid render on GitHub |
+| `.github/workflows/deploy-backend.yml`, `.github/workflows/deploy-frontend.yml`, `.github/workflows/publish-android.yml` | push to `main`, a version tag | blue/green to EC2, then Vercel, then the signed APK |
+
+`Failing-first proofs` in Checks runs only the entries listed in `backend/tests/failing_first.json`.
+It demands no test for a change; an entry is removed once its release is on `main`.
+
+## Version control and release
+
+- `main` is the only long-lived branch and is what ships. Work lands through one release or
+  integration branch per portal; other branches are deleted once merged.
+- Commit messages are one plain sentence saying what the code now does. Author and committer
+  `ankits1802 <ankits1802@gmail.com>`. No trailers.
+- A push to `main` deploys: Checks, then the backend blue/green, then the web client, then the
+  Android build. Both portals' `main` branches land within about ten minutes of each other,
+  because each repository's Checks compares its shared files with the other's.
+- Migrations run while the previous release is still serving. A migration adds; a later release
+  drops.
+- One release per batch, one deployment per platform.
+
+## Living documents
+
+| Document | Must stay true about |
+|---|---|
+| `docs/ARCHITECTURE.md` | the system map, request path, authentication, capture, the outbox, deployment shapes |
+| `docs/INVARIANTS.md` | invariants and traps; where a reason goes instead of a comment |
+| `docs/DATA_MODEL.md` | what is stored and how it relates |
+| `docs/PERMISSIONS.md` | who may do what, and the review states |
+| `docs/SECURITY.md` | transport, secrets, personal data, open risks |
+| `docs/ENVIRONMENT.md` | every environment variable, and where production runs |
+| `docs/CI.md` | pipelines, jobs, secrets by name |
+| `docs/RELEASE.md` | releases and their data steps |
+| `docs/OPEN_FINDINGS.md` | the debt register: known defects and what would clear each |
+| `docs/DECISION-ministry-surfaces-web-only.md` and its `docs/DECISION-*.md` siblings | decisions, one file each |
+| `docs/REPO_FACTS.md` | generated counts; never edited by hand |
+| `docs/README.md` | the index of every document |
+
+Every document under `docs/` ends with a section saying how it is kept true.
+
+## Where the code does not yet meet the rules
+
+Known gaps on 2026-12-12. New code follows the rule; it does not
+copy the gap. Android's are in `../../android-practices/references/project-android.md`.
+
+| Rule | State |
+|---|---|
+| Size budgets | 135 of 503 Python files under `backend/app` exceed 400 lines (the largest is 3,812); 283 of 536 `.tsx` files under `frontend/components` and `frontend/app` exceed 150 |
+| Budgets are checked by a tool | no tool checks size, nesting, parameters or import direction |
+| Routes are thin | routes hold queries and rules: `backend/app/api/routes/data_browser.py` is 3,723 lines, `design_workshops.py` 2,921 |
+| Gathered reads go through `gather_reads` | 11 bare `asyncio.gather` calls under `backend/app`, outside the helper and the scale self-check |
+| Only `core/config.py` reads the environment | 8 other files under `backend/app` read it |
+| Catch the narrowest exception | 324 `except Exception` under `backend/app` |
+| Rank helpers have one home | `has_rank` and `is_admin` are defined again in three service and port modules |
+| Requests go through `lib/api.ts` | 11 files under `frontend/components` and `frontend/app` call `fetch` directly, some of them for static assets or presigned URLs |
+| Python version stated once | `requires-python` says 3.14 or later; CI and the box run 3.15 |
+| A debt register that only shrinks | `docs/OPEN_FINDINGS.md` is 3,662 lines and has no ratchet |
+| Tests only where necessary | 512 entries under `backend/tests`, 391 under `frontend/e2e` (292 unit specs; 238 spec files call `readFileSync`), 479 Kotlin JVM test files |
+
+## How this file is kept true
+
+| What | Kept true by |
+|---|---|
+| Paths named here | they are checked against the tree when this file is reviewed; a path that no longer exists is a defect |
+| The commands | the jobs in `.github/workflows/checks.yml` run the same commands |
+| The shared trees | the `Shared-file manifests` and parity jobs in Checks |
+| The living documents | `node docs/tools/check-docs.mjs`, and each document's own closing section |
+
+Re-read it when a package, a sync script, a workflow or a job name changes, or the owner adds a rule.

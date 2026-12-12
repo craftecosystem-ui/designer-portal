@@ -45,6 +45,7 @@ import com.designprototype.workshop.data.Naming
 import com.designprototype.workshop.data.OfflineMediaSpec
 import com.designprototype.workshop.data.ServerReachability
 import com.designprototype.workshop.data.WorkshopRepository
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.isConnectionFailure
 import com.designprototype.workshop.data.offlineSavedMessage
 import com.designprototype.workshop.data.serverDidNotAnswer
@@ -193,7 +194,7 @@ fun DwCleanPhotoDialog(
                 saving = true
                 saveError = null
                 scope.launch {
-                    runCatching {
+                    attempt {
                         dwCleanSave(context, repository, original, cleanedFile, ready.plates.derivation)
                     }.onSuccess { saved ->
                         saving = false
@@ -331,8 +332,8 @@ private suspend fun dwCleanFetch(
     target
 }
 
-private fun dwCleanFromImageCache(context: Context, url: String, part: File): Boolean = runCatching {
-    val cache = SingletonImageLoader.get(context).diskCache ?: return@runCatching false
+private fun dwCleanFromImageCache(context: Context, url: String, part: File): Boolean = attempt {
+    val cache = SingletonImageLoader.get(context).diskCache ?: return@attempt false
     cache.openSnapshot(url)?.use { snapshot ->
         cache.fileSystem.copy(snapshot.data, part.toOkioPath())
         part.length() > 0L
@@ -404,7 +405,7 @@ private fun dwCleanDecode(source: File): Bitmap {
         source.path,
         BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 },
     ) ?: throw DwCleanPhotoRefusal(CleanPhotoCopy.LOAD_FAILED)
-    val orientation = runCatching {
+    val orientation = attempt {
         ExifInterface(source.path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
     }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
     val turn = Matrix()

@@ -50,9 +50,9 @@ fun rememberPermissionGate(onRefused: (String) -> Unit): PermissionGate {
 }
 
 const val CAMERA_REFUSED_SENTENCE =
-    "Camera permission denied. Allow it in Settings, or pick a picture."
+    "Camera access is off. Allow it in Settings, or pick a photo instead."
 const val MICROPHONE_REFUSED_SENTENCE =
-    "Microphone permission denied. Allow it in Settings, or pick a recording."
+    "Microphone access is off. Allow it in Settings, or pick a recording instead."
 
 const val CAMERA_PERMISSION: String = Manifest.permission.CAMERA
 const val MICROPHONE_PERMISSION: String = Manifest.permission.RECORD_AUDIO
