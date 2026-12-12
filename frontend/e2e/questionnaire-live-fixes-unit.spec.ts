@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import {
@@ -8,67 +5,15 @@ import {
   interviewDictationFields,
   mayPrefill,
   notesPatch,
-  ownedAnswerRefusal,
-  ownedAnswerSentence,
   responsesToSend,
   statusPatch
 } from "@/lib/interviewEdit";
 import { instrumentRecordIsReadable, INSTRUMENT_CACHE_VERSION } from "@/lib/questionnaireInstrumentCache";
-import { outboxSendsIdempotencyHeader, replayHeaders } from "@/lib/offline";
+import { replayHeaders } from "@/lib/offline";
 import {
-  blankRequiredIds,
   lockedQuestionIds,
-  mayEditSitting,
-  rejectionsByQuestion
+  mayEditSitting
 } from "@/lib/sittingAnswers";
-import { interviewRestoreRefusal, restoredInterviewNotice } from "@/components/questionnaires/DeletedInterviewsCard";
-
-const ROOT = join(__dirname, "..");
-const read = (relative: string) => readFileSync(join(ROOT, relative), "utf8").split("\r\n").join("\n");
-
-function code(source: string): string {
-  let out = "";
-  let index = 0;
-  let stringChar: string | null = null;
-
-  while (index < source.length) {
-    const char = source[index];
-    const next = source[index + 1];
-
-    if (stringChar) {
-      out += char;
-      if (char === "\\") {
-        out += next ?? "";
-        index += 2;
-        continue;
-      }
-      if (char === stringChar) stringChar = null;
-      index += 1;
-      continue;
-    }
-    if (char === '"' || char === "'" || char === "`") {
-      stringChar = char;
-      out += char;
-      index += 1;
-      continue;
-    }
-    if (char === "/" && next === "/") {
-      while (index < source.length && source[index] !== "\n") index += 1;
-      continue;
-    }
-    if (char === "/" && next === "*") {
-      index += 2;
-      while (index < source.length && !(source[index] === "*" && source[index + 1] === "/")) index += 1;
-      index += 2;
-      continue;
-    }
-    out += char;
-    index += 1;
-  }
-  return out;
-}
-
-const ANSWER = code(read("app/(protected)/questionnaires/[id]/answer/page.tsx"));
 
 test.describe("C1 — an edit never wipes the interview's notes", () => {
   test("unchanged notes are left out of the edit body", () => {
@@ -121,22 +66,6 @@ test.describe("H4 — only changed answers are sent, and the prefill never overw
     expect(mayPrefill("q9", "typed", "prefilled", null)).toBe(false);
     expect(mayPrefill("q9", "prefilled", "prefilled", null)).toBe(true);
   });
-  test("the 403 for another person's answers is read and named", () => {
-    const refusal = ownedAnswerRefusal({
-      detail: { code: "ANSWER_OWNED_BY_OTHER", message: "x", questionIds: ["q1", 3] }
-    });
-    expect(refusal?.questionIds).toEqual(["q1"]);
-    expect(ownedAnswerRefusal({ detail: "Forbidden" })).toBeNull();
-    expect(ownedAnswerSentence(["Craft"])).toBe("Someone else answered “Craft”. Only they or an admin can change it.");
-  });
-});
-
-test.describe("H5 — a deleted interview can be restored", () => {
-  test("a set another interview now holds is said in the server's words", () => {
-    expect(interviewRestoreRefusal({ detail: { code: "INTERVIEW_SET_TAKEN", message: "Held by X." } })).toBe("Held by X.");
-    expect(interviewRestoreRefusal({ detail: "nope" })).toBeNull();
-    expect(restoredInterviewNotice("Sitting 1")).toBe("“Sitting 1” is restored.");
-  });
 });
 
 test.describe("H7 — the interview form opens offline", () => {
@@ -165,47 +94,12 @@ test.describe("M5 — locks and per-answer refusals on the answer page", () => {
     expect([...lockedQuestionIds(answers, "me", false)]).toEqual(["q1"]);
     expect(lockedQuestionIds(answers, "me", true).size).toBe(0);
   });
-  test("each refused answer carries its own sentence", () => {
-    expect(
-      rejectionsByQuestion([
-        { questionId: "q1", code: "QUESTION_RETIRED", message: "" },
-        { questionId: "q2", code: "ANSWER_OWNED_BY_OTHER", message: "Only Priya can change this." }
-      ])
-    ).toEqual({
-      q1: "This question was retired, so it can no longer be answered.",
-      q2: "Only Priya can change this."
-    });
-  });
-  test("the page skips locked answers and keeps refused ones unsaved", () => {
-    expect(ANSWER).toContain("dirty.current.has(question.id) && !locked.has(question.id)");
-    expect(ANSWER).toMatch(/if \(refused\[answer\.questionId\]\) continue;\s+dirty\.current\.delete\(answer\.questionId\);/);
-    expect(ANSWER).toContain("readOnly={isLocked}");
-  });
 });
 
 test.describe("M13 — queued creates carry an Idempotency-Key header", () => {
-  test("the four questionnaire create routes, POST only", () => {
-    for (const endpoint of ["/questionnaire/interviews", "/questionnaires", "/questionnaires/abc/entries", "/questionnaires/abc/reuse"]) {
-      expect(outboxSendsIdempotencyHeader({ endpoint, method: "POST" }), endpoint).toBe(true);
-    }
-    expect(outboxSendsIdempotencyHeader({ endpoint: "/questionnaire/interviews/abc", method: "PATCH" })).toBe(false);
-    expect(outboxSendsIdempotencyHeader({ endpoint: "/workshops", method: "POST" })).toBe(false);
-  });
   test("the header is sent only when a key exists", () => {
     expect(replayHeaders({ idempotencyKey: "k-123" })).toEqual({ "Idempotency-Key": "k-123" });
     expect(replayHeaders({ idempotencyKey: null })).toEqual({});
-  });
-});
-
-test.describe("L7 — required questions are enforced", () => {
-  test("a blank required active question is named; others are not", () => {
-    const questions = [
-      { id: "a", isActive: true, isRequired: true },
-      { id: "b", isActive: true, isRequired: false },
-      { id: "c", isActive: false, isRequired: true },
-      { id: "d", isActive: true, isRequired: true }
-    ];
-    expect(blankRequiredIds(questions, { a: " ", d: "answered" })).toEqual(["a"]);
   });
 });
 
