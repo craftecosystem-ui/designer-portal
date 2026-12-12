@@ -33,8 +33,7 @@ met any of them will read a web-only screen as a gap:
   register caches are specified as "what one client does, the other must" — [AUDIT-2026-08-30.md](AUDIT-2026-08-30.md)
   §7 is an asymmetry table of exactly that, and its own framing is that a fix on either client is a
   specification for the other.
-* **The walkthrough decks are held equal field-by-field** by `backend/tests/test_walkthrough_fields_parity.py`,
-  which reads the web register and the Kotlin one and compares them.
+* **The walkthrough decks were held equal field-by-field** by a backend test that read the web register and the Kotlin one; it was removed on 2026-12-12 and nothing compares them now.
 
 Against all of that, "this feature is web-only" is a claim that has to be argued rather than
 asserted. This file is the argument.
@@ -255,7 +254,7 @@ the table below.
 | The handset's role surface was not widened for one | `grep -rn "OFFICER_ROLES\|canReadWorkshopOversight\|canSeeMinistryDesk" android/app/src/main` — zero is the expected answer |
 | The handset registers two decks and the web three | `WALKTHROUGH_DECKS` in `android/app/src/main/java/com/designprototype/workshop/ui/WalkthroughSteps.kt` against the track register in `frontend/components/guide/tracks.ts`. The Kotlin file's own header carries the dated grep that justifies the difference |
 | The directorate deck admits the gap on screen rather than hiding it | `DIRECTORATE_TRACK`'s recap lead in `frontend/components/guide/tracks.ts` — it names the four web-only screens in words a reader meets |
-| The record forms are still on both clients | `frontend/components/forms/ToolForm.tsx` against the tool form in `android/app/src/main/java/com/designprototype/workshop/MainActivity.kt`, and the two walkthrough registers held equal by `backend/tests/test_walkthrough_fields_parity.py` |
+| The record forms are still on both clients | `frontend/components/forms/ToolForm.tsx` against the tool form in `android/app/src/main/java/com/designprototype/workshop/MainActivity.kt`, and the two walkthrough registers, which no test has compared since 2026-12-12 |
 | The handset's create pre-check still mirrors the door it calls | `DW_WORKSHOP_CREATOR_ROLES` in `android/app/src/main/java/com/designprototype/workshop/data/DwWorkshopCreation.kt` against `DESIGN_WORKSHOP_CREATOR_ROLES` in `backend/app/core/deps.py`. They must be equal; they must **not** be widened to cover the annual-plan or oversight doors |
 | A new server key stays inert on the phone | `ignoreUnknownKeys` in `android/app/src/main/java/com/designprototype/workshop/data/ApiClient.kt` |
 | Who may reach each web surface | [PERMISSIONS.md](PERMISSIONS.md) §4.6 and §5, which are the gates; this document decides only which CLIENT draws them |
