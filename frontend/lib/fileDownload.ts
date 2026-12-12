@@ -1,4 +1,7 @@
 import { API_BASE, ApiError, assertApiConfigured, describeApiDetail } from "@/lib/api";
+import { saveBlobToDevice } from "@/lib/saveToDevice";
+
+export { isSafeDownloadUrl, saveBlobToDevice as saveBlobToDisk } from "@/lib/saveToDevice";
 
 export type FetchedFile = {
   blob: Blob;
@@ -23,27 +26,6 @@ function decodeMaybe(value: string): string {
   } catch {
     return value;
   }
-}
-
-const SAFE_DOWNLOAD_PROTOCOLS = new Set(["http:", "https:", "blob:"]);
-
-export function isSafeDownloadUrl(url: string): boolean {
-  try {
-    return SAFE_DOWNLOAD_PROTOCOLS.has(new URL(url.trim(), "https://portal.invalid").protocol);
-  } catch {
-    return false;
-  }
-}
-
-export function saveBlobToDisk(blob: Blob, fileName: string): void {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = fileName;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 export async function fetchFile(
@@ -89,6 +71,6 @@ export async function fetchFile(
 
 export async function downloadFile(path: string, fallbackName: string): Promise<string> {
   const file = await fetchFile(path, fallbackName);
-  saveBlobToDisk(file.blob, file.fileName);
+  saveBlobToDevice(file.blob, file.fileName);
   return file.fileName;
 }
