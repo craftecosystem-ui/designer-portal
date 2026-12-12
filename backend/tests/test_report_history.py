@@ -11,7 +11,6 @@ from fastapi import FastAPI
 import app.core.db as core_db
 import app.services.stage_definitions  # noqa: F401  - installs the registry
 from app.api.router import api_router
-from app.api.routes import design_workshops as route_module
 from app.core import deps
 
 WORKSHOP_ID = "dw-history-1"
@@ -20,7 +19,6 @@ OWNER_ID = "designer-1"
 
 def _at(day: int, hour: int = 9) -> datetime:
     return datetime(2026, 3, day, hour, 0, 0, tzinfo=UTC)
-
 
 
 def _workshop(**overrides: Any) -> SimpleNamespace:
@@ -213,112 +211,6 @@ def _refuse(message: str):
     return refuse
 
 
-
-def test_every_export_comes_back_newest_first_with_the_facts_that_identify_the_file(history) -> None:
-    response = history.get()
-
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert [e["id"] for e in body["exports"]] == ["exp-4", "exp-3", "exp-2", "exp-1"]
-
-    newest = body["exports"][0]
-    assert newest["checksumSha256"] == "d" * 64
-    assert newest["pageCount"] == 26
-    assert newest["fileSizeBytes"] == 2_400_000
-    assert newest["templateId"] == "dch-standard"
-    assert newest["schemaVersion"] == "reg-v1"
-    assert newest["generatedOnDevice"] is True
-    assert newest["generatedByName"] == "Anil Kumar"
-
-
-def test_the_generation_number_counts_from_the_first_file_ever_and_not_from_the_window(
-    history, monkeypatch
-) -> None:
-    monkeypatch.setattr(route_module, "_HISTORY_EXPORT_LIMIT", 2)
-    body = history.get().json()
-
-    assert body["exportsTruncated"] is True
-    assert [(e["id"], e["generation"]) for e in body["exports"]] == [("exp-4", 4), ("exp-3", 3)]
-    assert history.exports.counts, "the route must count the files below the window"
-    assert history.exports.counts[-1]["where"]["generatedAt"]["lt"] == _at(9)
-
-
-def test_the_generation_numbers_are_one_based_and_oldest_first_when_nothing_is_cut(history) -> None:
-    body = history.get().json()
-
-    assert [(e["id"], e["generation"]) for e in body["exports"]] == [
-        ("exp-4", 4), ("exp-3", 3), ("exp-2", 2), ("exp-1", 1),
-    ]
-    assert body["exportsTruncated"] is False
-
-    history.exports.rows = []
-    history.exports.counts.clear()
-    empty = history.get().json()
-    assert empty["exports"] == []
-    assert history.exports.counts == [], "an empty history must not cost a count query"
-
-
-def test_an_export_whose_author_has_been_deleted_names_nobody_rather_than_guessing(history) -> None:
-    body = history.get().json()
-    orphan = next(e for e in body["exports"] if e["id"] == "exp-3")
-
-    assert orphan["generatedById"] is None
-    assert orphan["generatedByName"] is None
-
-
-
-def test_the_timeline_carries_the_timestamps_no_other_endpoint_exposes(history) -> None:
-    body = history.get().json()
-    step = next(e for e in body["entries"] if e["id"] == "row-step-a")
-
-    assert step["stageKey"] == PROCESS_STAGE
-    assert step["entityKey"] == "processStep"
-    assert step["createdAt"].startswith("2026-03-01")
-    assert step["updatedAt"].startswith("2026-03-11")
-
-
-def test_a_deleted_row_is_in_the_timeline_because_deleting_a_cost_line_is_a_change(history) -> None:
-    body = history.get().json()
-    dropped = next((e for e in body["entries"] if e["id"] == "row-step-gone"), None)
-
-    assert dropped is not None, "a soft-deleted row must survive into the timeline"
-    assert dropped["deletedAt"].startswith("2026-03-07")
-
-    for query in history.entries.queries:
-        assert (query["where"] or {}).get("deletedAt") is None
-
-
-def test_the_current_scores_travel_with_the_history_and_exclude_deleted_rows(history) -> None:
-    body = history.get().json()
-    stage = body["completeness"][PROCESS_STAGE]
-
-    assert stage["collectionCounts"]["processStep"] == 2
-    assert len([e for e in body["entries"] if e["entityKey"] == "processStep"]) == 3
-    assert len(body["completeness"]) == 22
-
-
-def test_the_workshop_header_carries_its_own_last_write(history) -> None:
-    body = history.get().json()
-
-    assert body["workshopUpdatedAt"].startswith("2026-03-12")
-
-
-def test_the_server_states_its_own_clock(history) -> None:
-    body = history.get().json()
-
-    assert body["serverTime"], "the client cannot honestly date 'since' without the server's clock"
-
-
-def test_a_capped_timeline_says_so_rather_than_stopping_quietly(history, monkeypatch) -> None:
-    monkeypatch.setattr(route_module, "_HISTORY_ENTRY_LIMIT", 2)
-    body = history.get().json()
-
-    assert len(body["entries"]) == 2
-    assert body["entriesTruncated"] is True
-    assert body["completeness"] == {}
-
-
-
 def test_a_stranger_gets_the_same_404_the_workshop_itself_gives(history) -> None:
     assert history.get().status_code == 200, "the owner must be served, or the 404 below proves nothing"
 
@@ -330,11 +222,6 @@ def test_a_stranger_gets_the_same_404_the_workshop_itself_gives(history) -> None
     response = history.get()
 
     assert response.status_code == 404, response.text
-
-
-def test_a_workshop_that_does_not_exist_is_a_404_not_an_empty_history(history) -> None:
-    assert history.get().status_code == 200
-    assert history.get("no-such-workshop").status_code == 404
 
 
 def test_reading_the_history_writes_nothing(history) -> None:

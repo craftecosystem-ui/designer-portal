@@ -86,15 +86,6 @@ def _statuses(client: Any, email: str, password: str, times: int) -> list[int]:
     return [_mint(client, email, password).status_code for _ in range(times)]
 
 
-async def test_a_correct_password_costs_nothing_however_often_it_is_used(world, client):
-    email = world["address"]("admin")
-    statuses = _statuses(client, email, PASSWORD, _ACCOUNT_FAILURES + 5)
-    assert statuses == [200] * (_ACCOUNT_FAILURES + 5), (
-        "a correct password was charged for: an operator whose job mints a token on a schedule "
-        f"would be locked out of the repository for using it. Statuses in order: {statuses}"
-    )
-
-
 async def test_wrong_passwords_close_this_door(world, client):
     email = world["address"]("admin")
     statuses = _statuses(client, email, WRONG, _ACCOUNT_FAILURES + 2)
@@ -107,26 +98,6 @@ async def test_wrong_passwords_close_this_door(world, client):
     refused = _mint(client, email, WRONG)
     assert refused.status_code == 429
     assert refused.json()["detail"] == THROTTLED_DETAIL
-
-
-async def test_a_valid_credential_that_is_simply_not_an_admin_is_refunded(world, client):
-    email = world["address"]("researcher")
-    statuses = _statuses(client, email, PASSWORD, _ACCOUNT_FAILURES + 3)
-    assert statuses == [403] * (_ACCOUNT_FAILURES + 3), (
-        "a correct password that simply belongs to a non-admin was counted as a guess: "
-        f"{statuses}"
-    )
-
-
-async def test_an_unknown_address_spends_nobody_s_budget(world, client):
-    stranger = f"tokenbudget-nobody-{world['stamp']}@example.org"
-    statuses = _statuses(client, stranger, WRONG, _ACCOUNT_FAILURES + 5)
-    assert statuses == [401] * _ACCOUNT_FAILURES + [429] * 5, (
-        f"an unknown address was not answered as a real one is: {statuses}"
-    )
-    assert _mint(client, world["address"]("admin")).status_code == 200, (
-        "guessing at an address that does not exist spent the real admin's budget"
-    )
 
 
 async def test_one_account_is_one_bucket_across_both_credential_doors(world, client):

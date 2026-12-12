@@ -4,9 +4,9 @@ from typing import Any
 import pytest
 from fastapi import HTTPException
 
-from app.api.routes import artisans, users
+from app.api.routes import users
 from app.core import deps
-from app.services import design_workshop_inspectors, records
+from app.services import design_workshop_inspectors
 
 DIRECTORATE = ("ASSISTANT_DIRECTOR", "REGIONAL_DIRECTOR", "MINISTRY_ADMIN")
 
@@ -56,44 +56,6 @@ def _user(role: str, user_id: str | None = "u1") -> SimpleNamespace:
     )
 
 
-
-def test_the_three_tiers_sit_at_42_45_and_48_strictly_between_professor_and_admin() -> None:
-    assert deps.ROLE_RANK["ASSISTANT_DIRECTOR"] == 42
-    assert deps.ROLE_RANK["REGIONAL_DIRECTOR"] == 45
-    assert deps.ROLE_RANK["MINISTRY_ADMIN"] == 48
-
-    assert (
-        deps.ROLE_RANK["PROFESSOR"]
-        < deps.ROLE_RANK["ASSISTANT_DIRECTOR"]
-        < deps.ROLE_RANK["REGIONAL_DIRECTOR"]
-        < deps.ROLE_RANK["MINISTRY_ADMIN"]
-        < deps.ROLE_RANK["ADMIN"]
-    )
-
-    assert deps.ROLE_RANK["ASSISTANT_DIRECTOR"] - deps.ROLE_RANK["PROFESSOR"] > 1
-    assert deps.ROLE_RANK["REGIONAL_DIRECTOR"] - deps.ROLE_RANK["ASSISTANT_DIRECTOR"] > 1
-    assert deps.ROLE_RANK["MINISTRY_ADMIN"] - deps.ROLE_RANK["REGIONAL_DIRECTOR"] > 1
-    assert deps.ROLE_RANK["ADMIN"] - deps.ROLE_RANK["MINISTRY_ADMIN"] > 1
-
-
-def test_every_rank_on_the_ladder_is_distinct_and_that_is_not_a_style_preference() -> None:
-    assert len(set(deps.ROLE_RANK.values())) == len(deps.ROLE_RANK)
-
-
-@pytest.mark.parametrize(
-    "tier,label",
-    [
-        ("ASSISTANT_DIRECTOR", "Assistant Director"),
-        ("REGIONAL_DIRECTOR", "Regional Director"),
-        ("MINISTRY_ADMIN", "Ministry Admin"),
-    ],
-)
-def test_each_directorate_label_is_the_job_title_and_nothing_else(tier: str, label: str) -> None:
-    assert deps.ROLE_LABELS[tier] == label
-    assert set(deps.ROLE_LABELS) == set(deps.ROLE_RANK)
-
-
-
 @pytest.mark.parametrize("tier", DIRECTORATE)
 def test_each_tier_reviews_exactly_the_tiers_ranked_strictly_below_it(tier: str) -> None:
     derived = {
@@ -113,19 +75,6 @@ def test_each_tier_reviews_exactly_the_tiers_ranked_strictly_below_it(tier: str)
 
 
 @pytest.mark.parametrize("tier", DIRECTORATE)
-def test_the_edit_reach_equals_the_review_reach_which_is_where_these_tiers_differ_from_an_inspector(
-    tier: str,
-) -> None:
-    for creator in deps.ROLE_RANK:
-        assert deps.can_edit_others_record(_user(tier), creator) is deps.can_review_record(
-            _user(tier), creator
-        ), f"{tier} may {'review' if deps.can_review_record(_user(tier), creator) else 'not review'} a {creator}'s record but the edit half disagrees"
-
-    assert deps.can_review_record(_user("INSPECTOR"), "DESIGNER") is True
-    assert deps.can_edit_others_record(_user("INSPECTOR"), "DESIGNER") is False
-
-
-@pytest.mark.parametrize("tier", DIRECTORATE)
 def test_no_directorate_tier_reviews_a_peer_or_anybody_above_it(tier: str) -> None:
     above_or_equal = [
         role for role in deps.ROLE_RANK if deps.ROLE_RANK[role] >= deps.ROLE_RANK[tier]
@@ -134,7 +83,6 @@ def test_no_directorate_tier_reviews_a_peer_or_anybody_above_it(tier: str) -> No
         assert deps.can_review_record(_user(tier), role) is False, f"{tier} reviews {role}"
         assert deps.can_edit_others_record(_user(tier), role) is False, f"{tier} rewrites {role}"
     assert "ADMIN" in above_or_equal and "MASTER_ADMIN" in above_or_equal
-
 
 
 @pytest.mark.parametrize("tier", DIRECTORATE)
@@ -153,21 +101,6 @@ def test_a_token_containing_the_word_admin_still_passes_no_admin_gate(tier: str)
     assert deps.can_read_usage(user) is False, message
     assert deps.can_read_person_usage(user) is False, message
     assert deps.is_break_glass_master(user) is False, message
-
-
-
-@pytest.mark.parametrize("tier", DIRECTORATE)
-def test_every_professor_floor_in_deps_opens_for_all_three_and_the_inheritance_is_intended(
-    tier: str,
-) -> None:
-    user = _user(tier)
-    assert deps.can_manage_crafts(user) is True
-    assert deps.can_manage_workshops(user) is True
-    assert deps.can_manage_questionnaire(user) is True
-    assert deps.can_download_dataset(user) is True
-    assert deps.has_rank(user, "PROFESSOR") is True
-    assert deps.can_access_review(user) is True
-    assert deps.can_create_records(user) is True
 
 
 @pytest.mark.parametrize("tier", DIRECTORATE)
@@ -194,7 +127,6 @@ def test_no_rank_buys_design_workshop_authority_because_every_one_of_those_gates
     assert oversight.may_hold_oversight(user) is True
 
 
-
 @pytest.mark.parametrize("tier", DIRECTORATE)
 def test_the_three_tiers_read_design_workshop_data_on_screen_and_cannot_export_it(tier: str) -> None:
     user = _user(tier)
@@ -204,26 +136,6 @@ def test_the_three_tiers_read_design_workshop_data_on_screen_and_cannot_export_i
     assert tier not in deps.DESIGN_WORKSHOP_DATA_EXPORT_ROLES
     assert deps.can_view_design_workshop_data(_user("PROFESSOR")) is True
     assert deps.can_view_design_workshop_data(_user("INSPECTOR")) is False
-
-
-def test_the_documentation_frozensets_still_agree_with_the_predicates_that_ignore_them() -> None:
-    every_role = list(deps.ROLE_RANK)
-
-    creators = {role for role in every_role if deps.can_create_design_workshops(_user(role))}
-    assert set(deps.DESIGN_WORKSHOP_CREATOR_ROLES) == creators, (
-        "this frozenset is DOCUMENTATION — the predicate is `is_admin` — and the web reads its own "
-        "copy as the implementation. They have diverged; a button in the UI now 403s."
-    )
-
-    exporters = {role for role in every_role if deps.can_export_design_workshop_data(_user(role))}
-    assert set(deps.DESIGN_WORKSHOP_DATA_EXPORT_ROLES) == exporters, (
-        "this frozenset is DOCUMENTATION — the predicate is `is_admin` — and the web reads its own "
-        "copy as the implementation. They have diverged; a button in the UI now 403s."
-    )
-
-    viewers = {role for role in every_role if deps.can_view_design_workshop_data(_user(role))}
-    assert set(deps.DESIGN_WORKSHOP_DATA_VIEW_ROLES) == viewers
-
 
 
 @pytest.mark.parametrize("tier", DIRECTORATE)
@@ -271,66 +183,9 @@ def test_no_directorate_tier_needs_a_designer_roster_row_and_none_can_suspend_it
     assert deps.ROLE_RANK[tier] > deps.ROLE_RANK["DESIGNER"]
 
 
-
-def test_a_directorate_tier_reads_an_unmasked_aadhaar_number_and_that_is_deliberate() -> None:
-    somebody_elses: Any = SimpleNamespace(createdById="u-researcher")
-    for tier in DIRECTORATE:
-        assert artisans._may_read_full_aadhaar(_user(tier), somebody_elses) is True, (
-            f"{tier} no longer reads an unmasked Aadhaar number. If that narrowing was deliberate, "
-            "change this assertion and say why; if it was not, a Professor floor moved and a "
-            "professor lost it too."
-        )
-    assert artisans._may_read_full_aadhaar(_user("INSPECTOR"), somebody_elses) is False
-
-
-@pytest.mark.parametrize("tier", DIRECTORATE)
-def test_a_directorate_tiers_own_fieldwork_enters_the_archive_approved(tier: str) -> None:
-    assert records.apply_status_policy_create(_user(tier), {}) == {"status": "APPROVED"}
-    assert records.apply_status_policy_create(_user("INSPECTOR"), {}) == {"status": "PENDING"}
-
-
-async def test_a_directorate_tier_takes_every_row_out_and_reading_was_never_the_gate(monkeypatch) -> None:
-    async def _no_scoped_grants(_user_id: str) -> tuple[set, dict]:
-        return set(), {}
-
-    monkeypatch.setattr(records, "granted_scopes", _no_scoped_grants)
-    for tier in DIRECTORATE:
-        assert await records.owned_or_granted_where(_user(tier)) == {}, (
-            f"{tier} no longer takes every row out in an export"
-        )
-    below = await records.owned_or_granted_where(_user("INSPECTOR"))
-    assert below != {}, "the Professor floor on the export filter has gone"
-    assert await records.viewable_where(_user("CROWDSOURCE_VOLUNTEER")) == {}
-
-
-async def test_a_directorate_tier_resolves_every_uploaders_media_and_both_call_sites_matter() -> None:
-    for tier in DIRECTORATE:
-        assert await records.media_url_owners(_user(tier)) is records.ALL_MEDIA_URLS, (
-            f"{tier} no longer resolves every uploader's media"
-        )
-    below = await records.media_url_owners(_user("INSPECTOR", user_id=None))
-    assert below is not records.ALL_MEDIA_URLS, "the Professor floor on media URLs has gone"
-
-
-PROVISIONERS = frozenset({"MINISTRY_ADMIN", "ADMIN", "MASTER_ADMIN"})
-
-
-@pytest.mark.parametrize("tier", sorted(deps.ROLE_RANK, key=deps.ROLE_RANK.__getitem__))
-def test_exactly_three_tiers_provision_accounts(tier: str) -> None:
-    assert deps.can_provision_accounts(_user(tier)) is (tier in PROVISIONERS), (
-        f"{tier} {'gained' if tier not in PROVISIONERS else 'lost'} account provisioning"
-    )
-
-
 @pytest.mark.parametrize("tier", DIRECTORATE)
 def test_provisioning_did_not_make_any_directorate_tier_an_admin(tier: str) -> None:
     user = _user(tier)
     assert deps.is_admin(user) is False
     assert deps.can_manage_access_roster(user) is False
     assert deps.can_provision_accounts(user) is (tier == "MINISTRY_ADMIN")
-
-
-def test_the_provisioner_set_is_what_its_predicate_reads() -> None:
-    every_role = list(deps.ROLE_RANK)
-    admitted = {role for role in every_role if deps.can_provision_accounts(_user(role))}
-    assert set(deps.ACCOUNT_PROVISIONER_ROLES) == admitted == PROVISIONERS

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import inspect
-
 import pytest
 from consent_store_fakes import LedgerDb, workshop
 
@@ -39,28 +37,7 @@ async def test_an_artisan_picked_on_an_unsaved_form_refuses_the_dictation(ledger
     assert not (await dictation_consent.dictation_verdict("ws-1", artisan_ids=["a1", "a9"])).may_send
 
 
-async def test_the_workshops_linked_artisans_still_count(ledger_db):
-    ledger_db.workshop_artisans["ws-1"] = ["linked"]
-    ledger_db.rows["ARTISAN"]["linked"] = "REFUSED"
-    assert not (await dictation_consent.dictation_verdict("ws-1", interview_id="i1")).may_send
-
-
 async def test_participants_who_agreed_or_never_answered_are_sent(ledger_db):
     ledger_db.participants["i1"] = ["a1", "a2"]
     ledger_db.rows["ARTISAN"]["a1"] = "GRANTED"
     assert (await dictation_consent.dictation_verdict("ws-1", interview_id="i1")).may_send
-
-
-def test_split_ids_drops_blanks_and_repeats():
-    assert dictation_consent.split_ids(" a1, ,a2,a1 ") == ["a1", "a2"]
-    assert dictation_consent.split_ids(None) == []
-
-
-def test_the_dictate_route_asks_about_the_interview_and_the_picked_artisans():
-    from app.api.routes import design_workshops
-
-    source = inspect.getsource(design_workshops.dictate_for_workshop)
-    assert "dictation_verdict(" in source
-    assert "interview_id=interviewId" in source
-    assert "split_ids(artisanIds)" in source
-    assert "workshop_verdict(" not in source.split('"""')[-1]

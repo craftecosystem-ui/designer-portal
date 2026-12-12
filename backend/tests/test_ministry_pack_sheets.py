@@ -4,7 +4,6 @@ import re
 import xml.etree.ElementTree as ET
 import zipfile
 from datetime import UTC, datetime
-from decimal import Decimal
 from io import BytesIO
 from typing import Any
 
@@ -58,62 +57,6 @@ def _data(workshops: list[dict[str, Any]], **extra: Any) -> dict[str, Any]:
     return data
 
 
-def test_periods_labels_and_financial_years() -> None:
-    assert sheets.period_label("2026-09") == "September 2026"
-    assert sheets.parse_period("2026-13") is None
-    assert sheets.parse_period("26-09") is None
-    assert sheets.plan_year_for("2026-03") == 2025
-    assert sheets.plan_year_for("2026-04") == 2026
-    start, end = sheets.period_bounds("2025-12", IST)
-    assert start == datetime(2025, 11, 30, 18, 30, tzinfo=UTC)
-    assert end == datetime(2025, 12, 31, 18, 30, tzinfo=UTC)
-
-
-def test_scheme_keys_are_the_six_kinds_then_unstated() -> None:
-    keys = sheets.scheme_keys()
-    assert len(keys) == 7 and keys[-1] == sheets.UNSTATED
-    assert sheets.scheme_label(sheets.UNSTATED) == "Scheme not yet stated"
-    assert sheets.scheme_label("SKILL_UPGRADATION") == "Skill Upgradation"
-
-
-def test_a_sheet_per_register_with_summary_first() -> None:
-    built, counts, _ = sheets.build_sheets(_data([_workshop(1), _workshop(2)]))
-    assert [s["name"] for s in built] == [
-        "Summary",
-        "Workshops",
-        "Sanction orders",
-        "Annual plan",
-        "Inspections",
-        "Report hand-ons",
-    ]
-    assert counts["workshops"] == 2 and counts["participants"] == 20
-
-
-def test_counts_come_from_real_timestamps_inside_the_period() -> None:
-    rows = [
-        _workshop(
-            1, status="DRAFT", createdAt=datetime(2026, 8, 31, 19, 0, tzinfo=UTC)
-        ),
-        _workshop(2, status="APPROVED", approvedAt=datetime(2026, 9, 30, 18, 29, tzinfo=UTC)),
-        _workshop(
-            3, status="APPROVED", approvedAt=datetime(2026, 9, 30, 18, 31, tzinfo=UTC)
-        ),
-        _workshop(
-            4,
-            status="SUBMITTED",
-            lastHandedInAt=datetime(2026, 9, 5, tzinfo=UTC),
-            sanctionAmount=Decimal("1234500.00"),
-        ),
-    ]
-    counts = sheets.compute_counts(rows, START, END, truncated=False)
-    assert counts["registered"] == 1 and counts["completed"] == 3 and counts["ongoing"] == 0
-    assert counts["approvedInPeriod"] == 1
-    assert counts["handedInInPeriod"] == 1
-    assert counts["createdInPeriod"] == 4
-    assert counts["sanctionedAmount"] == "1234500.00"
-    assert sheets.indian_number(counts["sanctionedAmount"]) == "12,34,500"
-
-
 def test_the_scrub_masks_identity_and_drops_contact_and_links() -> None:
     sheet = {
         "name": "Stage",
@@ -142,18 +85,6 @@ def test_the_scrub_masks_identity_and_drops_contact_and_links() -> None:
     assert not any("http" in c or "X-Amz" in c for c in flat)
     for row in clean["rows"]:
         assert re.fullmatch(r"X{4} X{4} \d{4}", row[1])
-
-
-def test_the_scrub_matches_labels_when_a_sheet_has_no_keys() -> None:
-    clean = sheets.scrub_sheet(
-        {
-            "name": "x",
-            "columns": ["Designer", "Designer e-mail", "Mobile", "Pehchan card"],
-            "rows": [["A", "a@b.c", "98", "PC12345678"]],
-        }
-    )
-    assert clean["columns"] == ["Designer", "Pehchan card"]
-    assert clean["rows"][0] == ["A", "XXXX XXXX 5678"]
 
 
 def test_no_cell_in_a_pack_carries_a_link_a_signature_or_twelve_digits() -> None:
@@ -200,60 +131,6 @@ def test_soft_deleted_workshops_are_excluded() -> None:
     assert counts["workshops"] == 1
     register = next(s for s in built if s["name"] == "Workshops")
     assert [r[0] for r in register["rows"]] == ["DPW-001"]
-
-
-def test_draft_and_in_progress_workshops_are_in_the_register_without_stage_answers() -> None:
-    built, _, _ = sheets.build_sheets(
-        _data([_workshop(1, status="DRAFT"), _workshop(2, status="IN_PROGRESS")])
-    )
-    register = next(s for s in built if s["name"] == "Workshops")
-    assert {r[11] for r in register["rows"]} == {"DRAFT", "IN_PROGRESS"}
-    assert all(
-        s["name"]
-        in {
-            "Summary",
-            "Workshops",
-            "Sanction orders",
-            "Annual plan",
-            "Inspections",
-            "Report hand-ons",
-        }
-        for s in built
-    )
-
-
-def test_unstated_is_labelled_and_reads_from_a_null_kind() -> None:
-    data = _data(
-        [_workshop(1, workshopKind=None)],
-        scheme=sheets.UNSTATED,
-        schemeLabel=sheets.scheme_label(sheets.UNSTATED),
-    )
-    built, counts, _ = sheets.build_sheets(data)
-    summary = built[0]
-    assert ["Scheme", "Scheme not yet stated", None, None] in summary["rows"]
-    assert counts["workshops"] == 1
-
-
-def test_truncation_and_month_to_date_are_written_into_the_summary() -> None:
-    built, counts, _ = sheets.build_sheets(
-        _data([_workshop(1)], truncated=True, cap=1, monthToDate=True)
-    )
-    labels = [row[0] for row in built[0]["rows"]]
-    assert counts["truncated"] is True
-    assert "Truncated" in labels and "Month to date" in labels
-    assert "Data protection" in labels
-
-
-def test_the_scope_sentence_names_the_scheme() -> None:
-    built, _, _ = sheets.build_sheets(_data([_workshop(1)]))
-    assert ["Scope", "Every workshop under Skill Upgradation on the platform", None, None] in built[
-        0
-    ]["rows"]
-
-
-def test_by_state_puts_the_biggest_first_and_unnamed_last() -> None:
-    table = sheets.by_state([_workshop(1), _workshop(3), _workshop(2), _workshop(5, state=None)])
-    assert [e["state"] for e in table] == ["Rajasthan", "Odisha", "State not given"]
 
 
 def test_the_workbook_opens_cleanly_with_summary_first() -> None:

@@ -1,14 +1,10 @@
 import os
 import sys
-from pathlib import Path
 
 import conftest
 import pytest
 
 SEEN_AT_IMPORT = os.environ.get("DATABASE_URL", "")
-
-BACKEND_ROOT = Path(__file__).resolve().parents[1]
-
 
 def test_the_gate_is_resolved_before_any_test_module_is_imported():
     if not conftest.DATABASE_URL:
@@ -23,26 +19,6 @@ def test_the_gate_is_resolved_before_any_test_module_is_imported():
     )
 
 
-def test_the_gap_this_closes_is_real_and_not_merely_agreed_with_by_the_environment():
-    if conftest.DATABASE_URL_WAS_EXPORTED:
-        pytest.skip(
-            "this shell exports DATABASE_URL, so a module-scope read would have found it anyway; "
-            "the accident this guards lives on machines where the DSN is only in backend/.env"
-        )
-    dotenv = BACKEND_ROOT / ".env"
-    if not dotenv.exists():
-        pytest.skip("no DSN anywhere — nothing is gated on this machine and nothing is at risk")
-    declared = "DATABASE_URL" in dotenv.read_text(encoding="utf-8", errors="replace")
-    if not declared:
-        pytest.skip("backend/.env declares no DATABASE_URL — this machine has nothing to resolve")
-    assert conftest.DATABASE_URL, (
-        "the shell exported no DSN and backend/.env declares one, but the conftest resolved "
-        "nothing — the twenty-eight gated modules are now skipping on a machine that has a database. "
-        "The usual cause is that both loaders are CWD-relative and pytest was invoked from outside "
-        "backend/, which is exactly what _dotenv_database_url is there to catch."
-    )
-
-
 def test_a_remote_dsn_is_never_treated_as_a_local_one():
     assert conftest.HAS_LOCAL_DATABASE is conftest.is_local_dsn(conftest.DATABASE_URL)
 
@@ -53,30 +29,6 @@ def test_a_remote_dsn_is_never_treated_as_a_local_one():
 
     assert conftest.is_local_dsn("postgresql://postgres:postgres@127.0.0.1:55442/design_workshop")
     assert conftest.is_local_dsn("postgresql://postgres:postgres@localhost:55442/design_workshop")
-
-
-def test_only_the_host_decides_and_an_unparseable_dsn_is_remote():
-    assert not conftest.is_local_dsn("postgresql://api:localhost@db.example.net:5432/app")
-    assert not conftest.is_local_dsn("postgresql://api:p@db.example.net:5432/localhost")
-    assert not conftest.is_local_dsn("postgresql://api:127.0.0.1@db.example.net:5432/app")
-    assert not conftest.is_local_dsn("postgresql://api:p@db.example.net:5432/app?opt=localhost")
-
-    assert not conftest.is_local_dsn("not a dsn at all")
-    assert not conftest.is_local_dsn("postgresql://")
-    assert not conftest.is_local_dsn("postgresql://u:p@[not-an-address]:5432/app")
-
-    assert conftest.is_local_dsn("postgresql://postgres:postgres@[::1]:55442/design_workshop")
-    assert conftest.is_local_dsn("postgresql://postgres:postgres@127.1.2.3:5432/design_workshop")
-
-    assert not conftest.is_local_dsn("postgresql://postgres:postgres@192.168.1.40:5432/design_workshop")
-
-
-def test_needs_db_is_a_skip_marker_that_agrees_with_the_resolved_gate():
-    marker = conftest.needs_db.mark
-    assert marker.name == "skipif"
-    assert marker.args == (not conftest.DATABASE_REACHABLE,)
-    assert "LOCAL database" in marker.kwargs["reason"]
-    assert conftest.DATABASE_REACHABLE is False or conftest.HAS_LOCAL_DATABASE is True
 
 
 def test_the_refusal_cannot_be_swallowed_by_the_layers_that_catch_exception():

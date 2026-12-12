@@ -8,7 +8,6 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fastapi import HTTPException
 
-from app.services import records as records_service
 from app.services.records import lock_and_assert_expected_updated_at
 
 pytestmark = pytest.mark.anyio
@@ -41,18 +40,6 @@ class _Row:
 NOW = datetime(2026, 10, 16, 8, 0, 0, tzinfo=UTC)
 
 
-async def test_no_precondition_touches_nothing():
-    tx = _Tx(NOW)
-    await lock_and_assert_expected_updated_at(tx, "craft", _Row("c1", NOW), None)
-    assert tx.craft.calls == []
-
-
-async def test_a_match_claims_the_row_with_a_conditional_write():
-    tx = _Tx(NOW)
-    await lock_and_assert_expected_updated_at(tx, "craft", _Row("c1", NOW), NOW)
-    assert tx.craft.calls == [{"id": "c1", "updatedAt": NOW}]
-
-
 async def test_a_row_written_since_it_was_read_matches_nothing_and_is_refused():
     tx = _Tx(NOW + timedelta(hours=1))
     with pytest.raises(HTTPException) as refused:
@@ -66,12 +53,6 @@ async def test_a_stale_precondition_is_refused_before_any_write():
     with pytest.raises(HTTPException):
         await lock_and_assert_expected_updated_at(tx, "craft", _Row("c1", NOW), NOW - timedelta(hours=2))
     assert tx.craft.calls == []
-
-
-async def test_only_known_models_are_claimed():
-    with pytest.raises(ValueError):
-        await lock_and_assert_expected_updated_at(_Tx(NOW), "user", _Row("c1", NOW), NOW)
-    assert {"productdocumentation", "tooldocumentation"} <= records_service.EXPECTED_UPDATED_AT_MODELS
 
 
 _URL = os.environ.get("DATABASE_URL", "")

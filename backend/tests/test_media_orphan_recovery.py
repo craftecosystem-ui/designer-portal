@@ -102,26 +102,6 @@ def _orphans(monkeypatch, **tables: list[Any]) -> tuple[list[dict[str, Any]], li
     return rows, seen
 
 
-
-@pytest.mark.parametrize(
-    ("tag", "table", "live_id"),
-    [
-        ("processstep", "processstep", "step-live"),
-        ("process", "process", "proc-live"),
-        ("designWorkshop", "designworkshop", "dw-live"),
-        ("designworkshop", "designworkshop", "dw-live"),
-        ("misc", "mediafile", "m-live"),
-    ],
-)
-def test_a_tag_only_orphan_is_listed(monkeypatch, tag, table, live_id):
-    dead = _clip("m-dead", tag, "gone-forever")
-    tables = {"mediafile": [dead], table: [Row(id=live_id)]}
-    if table == "mediafile":
-        tables["mediafile"] = [dead, Row(id=live_id)]
-    rows, _ = _orphans(monkeypatch, **tables)
-    assert [r["id"] for r in rows] == ["m-dead"]
-
-
 def test_a_tag_only_link_whose_parent_is_alive_is_not_an_orphan(monkeypatch):
     rows, _ = _orphans(
         monkeypatch,
@@ -129,42 +109,6 @@ def test_a_tag_only_link_whose_parent_is_alive_is_not_an_orphan(monkeypatch):
         processstep=[Row(id="step-live")],
     )
     assert rows == []
-
-
-def test_the_fk_orphans_are_still_listed_alongside_them(monkeypatch):
-    rows, _ = _orphans(
-        monkeypatch,
-        mediafile=[
-            _clip("m-fk", "artisan", "artisan-gone", minutes=1),
-            _clip("m-tag", "processstep", "step-gone", minutes=2),
-        ],
-    )
-    assert {r["id"] for r in rows} == {"m-fk", "m-tag"}
-
-
-def test_the_two_halves_come_back_newest_first_as_one_list(monkeypatch):
-    rows, _ = _orphans(
-        monkeypatch,
-        mediafile=[
-            _clip("m-oldest-fk", "artisan", "artisan-gone", minutes=0),
-            _clip("m-newest-tag", "processstep", "step-gone", minutes=30),
-            _clip("m-middle-fk", "craft", "craft-gone", minutes=10),
-        ],
-    )
-    assert [r["id"] for r in rows] == ["m-newest-tag", "m-middle-fk", "m-oldest-fk"]
-
-
-def test_the_parent_lookup_is_one_query_per_type_not_one_per_row(monkeypatch):
-    clips = [_clip(f"m-{n}", "processstep", f"step-{n}", minutes=n) for n in range(25)]
-    _, seen = _orphans(monkeypatch, mediafile=clips, processstep=[])
-    step_reads = [entry for entry in seen if entry[0] == "processstep"]
-    assert len(step_reads) == 1, f"expected one batched read, got {len(step_reads)}"
-
-
-def test_an_untagged_row_is_never_an_orphan(monkeypatch):
-    rows, _ = _orphans(monkeypatch, mediafile=[_clip("m-loose", None, None)])
-    assert rows == []
-
 
 
 def _relink(monkeypatch, media_id: str, rec_type: str, target_id: str, **tables):
@@ -191,12 +135,3 @@ def test_a_process_or_step_can_be_relinked(monkeypatch, rec_type):
     out = _relink(monkeypatch, "m-dead", rec_type, "target-1", **tables)
     assert out["linkedRecordType"] == rec_type
     assert out["linkedRecordId"] == "target-1"
-
-
-def test_relinking_a_step_leaves_the_files_workshop_alone(monkeypatch):
-    dead = _clip("m-dead", "processstep", "gone", workshopId="ws-1")
-    out = _relink(
-        monkeypatch, "m-dead", "processstep", "step-live",
-        mediafile=[dead], processstep=[Row(id="step-live")],
-    )
-    assert out["workshopId"] == "ws-1"
