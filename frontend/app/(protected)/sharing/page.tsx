@@ -716,7 +716,8 @@ export default function SharingPage() {
         );
       }
       const blob = await zip.generateAsync({ type: "blob" });
-      const { exportFilename } = await import("@/lib/naming");
+      const { exportFilename, whenNamingReady } = await import("@/lib/naming");
+      await whenNamingReady();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;

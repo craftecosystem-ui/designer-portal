@@ -16,6 +16,7 @@ import {
   rememberImported,
   type QuestionnaireBundle
 } from "@/lib/questionnaire/bundle";
+import { whenNamingReady } from "@/lib/naming";
 import { prompts } from "@/lib/questionnaire/prompts";
 import { qs } from "@/lib/questionnaire/qs";
 import { BUNDLE_EXTENSION, formHref, PORTAL } from "@/lib/questionnairePortal";
@@ -126,8 +127,8 @@ export function DownloadBundleButton({
           },
           PORTAL
         );
-        void bundleBlob(bundle)
-          .then((blob) => saveBlobToDisk(blob, bundleFileName(bundle, BUNDLE_EXTENSION)))
+        void Promise.all([bundleBlob(bundle), whenNamingReady()])
+          .then(([blob]) => saveBlobToDisk(blob, bundleFileName(bundle, BUNDLE_EXTENSION)))
           .finally(() => setBusy(false));
       }}
     >
