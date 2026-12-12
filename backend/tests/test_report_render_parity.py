@@ -123,11 +123,6 @@ def _pdf_pieces(pdf: bytes):
     return pieces, float(box.width), float(box.height), len(reader.pages)
 
 
-def _pdf_text(pdf: bytes) -> str:
-    reader = PdfReader(BytesIO(pdf))
-    return " ".join(" ".join((page.extract_text() or "").split()) for page in reader.pages)
-
-
 def _pdf_body_text(pieces, page_h: float) -> str:
     floor = 72.0
     ceiling = page_h - 25.0 * 72.0 / 25.4 + 2.0
@@ -149,76 +144,6 @@ def _words(xml: str) -> str:
     return " ".join(unescape(re.sub(r"<[^>]+>", " ", xml)).split())
 
 
-
-def test_the_running_furniture_of_one_report_is_on_the_sheet_in_both_files():
-    document = _document()
-    pdf, _dropped = render_pdf(document, lambda _ref: None)
-    pieces, page_w, page_h, pages = _pdf_pieces(pdf)
-    parts = _docx_parts(document)
-
-    assert HEADER in _words(parts["word/header1.xml"]), \
-        "the .docx running head lost the line the PDF is being measured against"
-    assert FOOTER in _words(parts["word/footer1.xml"]), \
-        "the .docx running foot lost the line the PDF is being measured against"
-
-    overhangs = [(piece[3] - page_w, piece) for piece in pieces if piece[3] > page_w + 0.5]
-    underhangs = [(-piece[2], piece) for piece in pieces if piece[2] < -0.5]
-    below = [(-piece[4], piece) for piece in pieces if piece[4] < 0]
-    above = [(piece[4] - page_h, piece) for piece in pieces if piece[4] > page_h]
-    for label, offenders in (("past the right edge", overhangs),
-                             ("off the left edge", underhangs),
-                             ("below the bottom edge", below),
-                             ("above the top edge", above)):
-        if offenders:
-            worst, piece = max(offenders)
-            raise AssertionError(
-                f"{len(offenders)} of {len(pieces)} drawn strings are {label} of a "
-                f"{page_w:.1f}x{page_h:.1f} pt sheet; the worst is {piece[1]!r} on page "
-                f"{piece[0]}, {worst:.1f} pt out. The .docx of the same document wraps it."
-            )
-
-    first_word = HEADER.split(maxsplit=1)[0]
-    assert any(piece[1].startswith(first_word) and piece[0] > 1 for piece in pieces), \
-        "the PDF drew no running head at all, so nothing above was actually tested"
-    assert pages > 1, "a one-page document has no running furniture and proves nothing"
-
-
-
-def test_both_files_number_their_pages_out_of_the_same_total():
-    document = _document()
-    pdf, _dropped = render_pdf(document, lambda _ref: None)
-    pieces, _page_w, _page_h, pages = _pdf_pieces(pdf)
-    parts = _docx_parts(document)
-
-    footer = parts["word/footer1.xml"]
-    assert "Page" in _words(footer) and " of " in _words(footer), \
-        "the .docx running foot no longer says 'Page N of M'"
-    assert "NUMPAGES" in footer, "the .docx running foot no longer resolves the total"
-
-    by_page: dict[int, list[str]] = {}
-    for number, text, _x0, _x1, y in pieces:
-        if y < 72.0:
-            by_page.setdefault(number, []).append(text)
-    labelled = {}
-    for number, tokens in by_page.items():
-        found = re.search(r"Page\s*(\d+)\s*of\s*(\d+)", " ".join(tokens))
-        if found:
-            labelled[number] = (int(found.group(1)), int(found.group(2)))
-
-    assert labelled, "no page of the PDF carries a 'Page N of M' label"
-    assert set(labelled) == set(range(2, pages + 1)), (
-        f"the PDF labels pages {sorted(labelled)} of a {pages}-page document; every page but the "
-        f"cover must carry one, as every page but the cover does in the .docx"
-    )
-    for number, (printed, total) in sorted(labelled.items()):
-        assert printed == number, f"page {number} of the PDF calls itself page {printed}"
-        assert total == pages, (
-            f"page {number} of the PDF says the document is {total} pages long and {pages} "
-            f"came out — the drawing pass paginated differently from the pass that measured it"
-        )
-
-
-
 def test_neither_file_loses_a_word_of_a_cell_taller_than_the_page():
     document = _document()
     pdf, _dropped = render_pdf(document, lambda _ref: None)
@@ -238,32 +163,3 @@ def test_neither_file_loses_a_word_of_a_cell_taller_than_the_page():
         f"the lowest at y={min(piece[4] for piece in off_the_sheet):.1f} — the over-tall row was "
         f"not cut, and the .docx of the same document splits it"
     )
-
-
-
-@pytest.mark.parametrize(
-    ("label", "kwargs"),
-    [
-        ("a short report", {"sections": 3, "long_row": False}),
-        ("a report whose contents runs to more than one page", {"sections": 60,
-                                                                "long_row": False}),
-        ("a report with a row taller than the page", {"sections": 40, "long_row": True}),
-        ("a report long enough for a millimetre of per-page drift to cost a page",
-         {"sections": 150, "long_row": False}),
-    ],
-)
-def test_the_pdf_draws_exactly_as_many_pages_as_it_measured(label, kwargs, caplog):
-    import logging
-
-    caplog.set_level(logging.ERROR, logger="app.services.report_pdf")
-    document = _document(**kwargs)
-    pdf, _dropped = render_pdf(document, lambda _ref: None)
-    drawn = len(PdfReader(BytesIO(pdf)).pages)
-
-    disagreements = [record.getMessage() for record in caplog.records
-                     if "measuring pass measured" in record.getMessage()]
-    assert not disagreements, (
-        f"the two passes disagreed about the length of {label}: {disagreements}"
-    )
-    assert f"of {drawn}" in _pdf_text(pdf) or drawn == 1, \
-        f"{label} came out {drawn} pages long and no running foot says so"

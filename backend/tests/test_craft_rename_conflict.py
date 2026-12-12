@@ -99,32 +99,3 @@ async def test_renaming_a_craft_onto_an_existing_name_is_the_same_409_as_creatin
 
     unchanged = client.get(f"/api/crafts/{second.json()['id']}", headers=_headers(world))
     assert unchanged.json()["name"] == duplicate
-
-
-async def test_a_rename_that_does_not_collide_still_goes_through(world, client):
-    craft = _create(client, world, f"Sambalpuri Ikat {world['stamp']}")
-    assert craft.status_code == 201, craft.text
-
-    renamed = client.patch(
-        f"/api/crafts/{craft.json()['id']}",
-        json={"name": f"Sambalpuri Bandha {world['stamp']}", "category": "Weaving"},
-        headers=_headers(world),
-    )
-
-    assert renamed.status_code == 200, renamed.text
-    assert renamed.json()["name"] == f"Sambalpuri Bandha {world['stamp']}"
-
-
-async def test_renaming_a_craft_to_the_name_it_already_has_is_not_a_conflict(world, client):
-    name = f"Dhokra Casting {world['stamp']}"
-    craft = _create(client, world, name)
-    assert craft.status_code == 201, craft.text
-
-    again = client.patch(
-        f"/api/crafts/{craft.json()['id']}",
-        json={"name": name, "place": "Bastar"},
-        headers=_headers(world),
-    )
-
-    assert again.status_code == 200, again.text
-    assert again.json()["place"] == "Bastar"

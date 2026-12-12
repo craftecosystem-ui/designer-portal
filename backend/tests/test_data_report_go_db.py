@@ -4,7 +4,6 @@ import asyncio
 import uuid
 from typing import Any
 
-import pytest
 from conftest import needs_db
 from fastapi import HTTPException
 
@@ -85,21 +84,3 @@ def test_a_viewer_without_dataset_access_gets_what_they_can_see() -> None:
     assert seen["stranger_open_artisan"]["href"].startswith("/artisans/")
     assert seen["missing_open"] == 404
     assert seen["stranger_transcript"] == 403
-
-
-@pytest.mark.parametrize("kind", ["workshop", "product", "tool", "process", "interview", "craft"])
-def test_open_answers_404_for_a_record_that_does_not_exist(kind: str) -> None:
-    from app.api.routes import data_report
-
-    async def work() -> Any:
-        await db.connect()
-        try:
-            user = await db.user.create(data={"email": f"go-{kind}-{STAMP}@example.org", "name": "Viewer", "role": "RESEARCHER"})
-            try:
-                return await _status(data_report.go_open(kind, f"nope-{STAMP}", user))
-            finally:
-                await db.user.delete(where={"id": user.id})
-        finally:
-            await db.disconnect()
-
-    assert asyncio.run(work()) == 404

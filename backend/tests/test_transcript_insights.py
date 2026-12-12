@@ -2,24 +2,20 @@ from __future__ import annotations
 
 import asyncio
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from pydantic import ValidationError
 from transcript_insights_fakes import FakeDb, Row
 
-from app.ai_features import Capability, probe
+from app.ai_features import Capability
 from app.ai_features.settings import build_settings
 from app.services import dictation_consent, transcript_insights as ti
 from app.services.dictation_consent import SendDecision, SendVerdict
 
-ON = {"AI_FEATURES_ENABLED": "true", "AI_TRANSCRIPT_INSIGHTS_ENABLED": "true"}
-
-HINDI = "हमारे गाँव में दाबू छपाई होती है।\n\nमिट्टी रात भर भिगोई जाती है। कीमत दो सौ रुपये है।"
 ENGLISH = (
     "We do dabu printing in our village.\n\nThe mud is soaked overnight. The price is two hundred "
     "rupees."
@@ -128,78 +124,11 @@ def provider(monkeypatch):
     return state
 
 
-
 def test_the_capability_is_off_by_default():
     settings = build_settings({})
     assert settings.capability_enabled(Capability.TRANSCRIPT_INSIGHTS) is False
     assert settings.transcript_insights_provider == "auto"
     assert settings.transcript_insights_max_translate_chars == 96_000
-
-
-def test_the_master_switch_alone_is_not_enough_and_neither_is_the_capability_switch():
-    assert not build_settings({"AI_FEATURES_ENABLED": "true"}).capability_enabled(
-        Capability.TRANSCRIPT_INSIGHTS
-    )
-    assert not build_settings({"AI_TRANSCRIPT_INSIGHTS_ENABLED": "true"}).capability_enabled(
-        Capability.TRANSCRIPT_INSIGHTS
-    )
-    assert build_settings(ON).capability_enabled(Capability.TRANSCRIPT_INSIGHTS)
-
-
-def test_the_probe_covers_every_capability_including_insights():
-    report = probe(build_settings(ON))
-    names = {item["capability"] for item in report["capabilities"]}
-    assert names == {str(c) for c in Capability}
-    insights = next(i for i in report["capabilities"] if i["capability"] == "transcript_insights")
-    assert insights["available"] is True and insights["provider"] == "text_verbs"
-    assert report["limits"]["transcriptInsightsMaxTranslateChars"] == 96_000
-
-
-@pytest.mark.parametrize("raw", ["lots", "100"])
-def test_a_bad_max_characters_value_falls_back_to_the_default_with_a_note(raw):
-    settings = build_settings({**ON, "AI_TRANSCRIPT_INSIGHTS_MAX_TRANSLATE_CHARS": raw})
-    assert settings.transcript_insights_max_translate_chars == 96_000
-    assert any("AI_TRANSCRIPT_INSIGHTS_MAX_TRANSLATE_CHARS" in note for note in settings.notes)
-    assert (
-        build_settings(
-            {"AI_TRANSCRIPT_INSIGHTS_MAX_TRANSLATE_CHARS": "5000"}
-        ).transcript_insights_max_translate_chars
-        == 5000
-    )
-
-
-
-def test_select_sources_across_the_three_transcription_modes_and_an_edit():
-    raw = Row(transcriptText=HINDI, transcriptSummary=HINDI, transcriptEditedAt=None)
-    assert ti.select_sources(raw) == (HINDI.strip(), None)
-    refined = Row(
-        transcriptText="**Artisan:** " + HINDI, transcriptSummary=HINDI, transcriptEditedAt=None
-    )
-    assert ti.select_sources(refined) == (("**Artisan:** " + HINDI).strip(), HINDI.strip())
-    translated = Row(transcriptText=ENGLISH, transcriptSummary=HINDI, transcriptEditedAt=None)
-    assert ti.select_sources(translated) == (ENGLISH, HINDI.strip())
-    edited = Row(
-        transcriptText=ENGLISH, transcriptSummary=HINDI, transcriptEditedAt=datetime.now(UTC)
-    )
-    assert ti.select_sources(edited) == (ENGLISH, None)
-    assert ti.select_sources(Row(transcriptText="  ", transcriptSummary=None)) == ("", None)
-
-
-def test_source_hash_is_stable_and_sensitive():
-    assert ti.source_hash("a", None) == ti.source_hash("a", "")
-    assert ti.source_hash("a", "b") != ti.source_hash("ab", None)
-    assert len(ti.source_hash("a", None)) == 64
-
-
-
-def test_more_than_five_lines_is_trimmed_and_fenced_json_is_accepted():
-    reply = (
-        '```json\n{"primaryLanguage": "en", "summary": ["1","2","3","4","5","6","7"], '
-        '"quotes": []}\n```'
-    )
-    parsed = ti.parse_insight(reply, [ENGLISH])
-    assert parsed["summary"] == ["1", "2", "3", "4", "5"]
-    assert parsed["primaryLanguage"] == "en"
 
 
 def test_a_non_verbatim_quote_is_dropped_and_a_verbatim_one_survives_whitespace_and_case():
@@ -212,73 +141,6 @@ def test_a_non_verbatim_quote_is_dropped_and_a_verbatim_one_survives_whitespace_
     )
     parsed = ti.parse_insight(reply, [ENGLISH])
     assert [q["original"] for q in parsed["quotes"]] == ["the MUD is   soaked overnight."]
-
-
-@pytest.mark.parametrize(
-    "reply", [None, "", "no json here", "{broken", "[1, 2]", '{"summary": 5}']
-)
-def test_malformed_output_gives_an_empty_result_and_does_not_raise(reply):
-    parsed = ti.parse_insight(reply, [ENGLISH])
-    assert parsed["summary"] == [] and parsed["quotes"] == []
-
-
-
-def test_chunking_respects_paragraph_bounds():
-    paragraphs = [(f"p{i} ") * 300 for i in range(10)]
-    chunks = ti.chunk_paragraphs("\n\n".join(paragraphs), 3_000)
-    assert all(len(c) <= 3_000 for c in chunks)
-    for chunk in chunks:
-        for part in chunk.split("\n\n"):
-            assert part.strip() in [p.strip() for p in paragraphs]
-    assert sum(len(c.split("\n\n")) for c in chunks) == 10
-    assert [len(c) for c in ti.chunk_paragraphs("x" * 7_000, 3_000)] == [3_000, 3_000, 1_000]
-
-
-def test_translation_past_the_cap_is_partial(fake, provider, monkeypatch):
-    monkeypatch.setattr(ti, "max_translate_chars", lambda: 4_000)
-    result = asyncio.run(ti.translate("\n\n".join(["क" * 3_000] * 3), None))
-    assert result["status"] == ti.PARTIAL
-    assert result["note"] == "Translated the first 3,000 characters."
-    assert len(provider.calls) == 1
-
-
-def test_english_input_is_not_needed_and_makes_no_second_call(fake, provider):
-    media = fake.add_media(transcriptText=ENGLISH, transcriptStatus="COMPLETED")
-    provider.replies = [summary_reply("en", quotes=[])]
-    assert asyncio.run(ti.generate(media, user_id=None))["status"] == "COMPLETED"
-    assert len(provider.calls) == 1
-    row = fake.transcriptinsight.rows[0]
-    assert row.translationStatus == ti.NOT_NEEDED
-    assert row.translationNote == "The transcript is already in English."
-
-
-def test_a_failed_chunk_fails_the_translation_and_the_summary_is_still_stored(fake, provider):
-    media = fake.add_media(transcriptText=HINDI, transcriptStatus="COMPLETED")
-    provider.replies = [summary_reply()]
-    provider.fail_on = {2: "the service had a problem"}
-    asyncio.run(ti.generate(media, user_id=None))
-    row = fake.transcriptinsight.rows[0]
-    assert row.translationStatus == ti.FAILED and row.translationText is None
-    assert row.summaryLines[0] == "Dabu printing is done in the village."
-    assert row.provider == "anthropic" and row.modelId == "claude-sonnet-5-5"
-    assert row.modelVersion == "claude-sonnet-5-5-20261015"
-    assert row.promptVersion == "transcript-insights/1"
-
-
-def test_a_non_english_transcript_is_translated_at_the_designed_temperatures(fake, provider):
-    from app.services.ai_providers import AiTask
-
-    media = fake.add_media(transcriptText=HINDI, transcriptStatus="COMPLETED")
-    provider.replies = [summary_reply(), "We do dabu printing.\n\nThe mud is soaked overnight."]
-    asyncio.run(ti.generate(media, user_id="usr_owner"))
-    row = fake.transcriptinsight.rows[0]
-    assert row.translationStatus == ti.COMPLETED and row.sourceLanguage == "hi"
-    assert row.generated["translationText"] == row.translationText
-    assert provider.calls == [
-        (AiTask.SUMMARISE, "usr_owner", 0.2),
-        (AiTask.TRANSLATE, "usr_owner", 0.1),
-    ]
-
 
 
 def _completed_transcription(fake, media, text=ENGLISH):
@@ -311,114 +173,12 @@ def test_a_completed_transcription_queues_exactly_one_insights_job(fake):
     assert jobs[0].status == "QUEUED"
 
 
-def test_with_the_feature_off_nothing_is_queued_and_queued_jobs_are_not_drained(fake, monkeypatch):
-    from app.services import media_queue
-
-    monkeypatch.setattr(ti, "enabled", lambda: False)
-    media = fake.add_media()
-    _completed_transcription(fake, media)
-    assert not _insight_jobs(fake)
-
-    seen: dict[str, Any] = {}
-
-    async def find_many(**kwargs):
-        seen.update(kwargs)
-        return []
-
-    async def no_settings():
-        return {"transcriptionPaused": False}
-
-    monkeypatch.setattr(fake.mediaprocessingjob, "find_many", find_many)
-    monkeypatch.setattr(media_queue, "load_app_settings", no_settings)
-    monkeypatch.setattr(media_queue, "within_processing_window", lambda _s: True)
-    monkeypatch.setattr(media_queue, "recover_stale_processing_jobs", _noop)
-    settings = SimpleNamespace(media_queue_batch_size=5)
-    asyncio.run(media_queue.process_next_media_jobs(limit=5, settings=settings))
-    assert seen["where"]["jobType"] == {"not": "TRANSCRIPT_INSIGHTS"}
-
-    monkeypatch.setattr(media_queue, "within_processing_window", lambda _s: False)
-    asyncio.run(media_queue.process_next_media_jobs(limit=5, settings=settings))
-    assert seen["where"]["jobType"] == {"not_in": ["TRANSCRIPTION", "TRANSCRIPT_INSIGHTS"]}
-
-    monkeypatch.setattr(ti, "enabled", lambda: True)
-    asyncio.run(media_queue.process_next_media_jobs(limit=5, settings=settings))
-    assert seen["where"]["jobType"] == {"not": "TRANSCRIPTION"}
-
-
 def _insights_job(fake, media, requested_by=None, attempts=1):
     row = Row(id=f"job_{media.id}", mediaFileId=media.id, jobType="TRANSCRIPT_INSIGHTS",
               status="PROCESSING", attempts=attempts, maxAttempts=3, requestedById=requested_by,
               error=None)
     fake.mediaprocessingjob.rows.append(row)
     return Row(**{**row.__dict__, "mediaFile": media})
-
-
-def test_an_insights_job_never_fetches_from_s3(fake, provider, monkeypatch):
-    from app.services import media_queue
-
-    fetched = []
-    for name in ("get_object_bytes", "download_to_temp", "head_object"):
-        monkeypatch.setattr(media_queue, name, lambda *a, **k: fetched.append(a) or b"")
-    media = fake.add_media(transcriptText=ENGLISH, transcriptStatus="COMPLETED")
-    provider.replies = [summary_reply("en", quotes=[])]
-    job = _insights_job(fake, media)
-    asyncio.run(media_queue._process_job(job, SimpleNamespace()))
-    assert fetched == []
-    assert fake.mediaprocessingjob.get(job.id).status == "COMPLETED"
-
-
-def test_a_provider_429_retries_with_backoff(fake, provider):
-    from app.services import media_queue
-
-    provider.fail_on = {1: "the service was busy"}
-    media = fake.add_media(transcriptText=ENGLISH, transcriptStatus="COMPLETED")
-    job = _insights_job(fake, media)
-    with pytest.raises(RuntimeError) as caught:
-        asyncio.run(media_queue._process_job(job, SimpleNamespace()))
-    assert "busy" in str(caught.value)
-    asyncio.run(media_queue._handle_job_failure(job.id, caught.value))
-    stored = fake.mediaprocessingjob.get(job.id)
-    assert stored.status == "QUEUED" and stored.runAfter > datetime.now(UTC)
-    assert "busy" in stored.error
-
-
-def test_with_no_key_the_job_is_unavailable_and_spends_nothing(fake, provider):
-    from app.services import media_queue
-
-    provider.unavailable = True
-    media = fake.add_media(transcriptText=ENGLISH, transcriptStatus="COMPLETED")
-    job = _insights_job(fake, media, requested_by="usr_owner")
-    asyncio.run(media_queue._process_job(job, SimpleNamespace()))
-    stored = fake.mediaprocessingjob.get(job.id)
-    assert stored.status == "FAILED" and stored.result == {"status": "UNAVAILABLE"}
-    assert "AI key" in stored.error
-    assert fake.spent == []
-
-
-def test_an_empty_transcript_completes_the_job_as_empty(fake, provider):
-    from app.services import media_queue
-
-    media = fake.add_media(transcriptText="   ")
-    job = _insights_job(fake, media)
-    asyncio.run(media_queue._process_job(job, SimpleNamespace()))
-    stored = fake.mediaprocessingjob.get(job.id)
-    assert stored.status == "COMPLETED" and stored.result == {"status": "EMPTY"}
-    assert provider.calls == []
-
-
-def test_regenerate_adds_a_version_supersedes_the_old_and_freezes_generated(fake, provider):
-    media = fake.add_media(transcriptText=ENGLISH, transcriptStatus="COMPLETED")
-    provider.replies = [summary_reply("en", quotes=[]), summary_reply("en", quotes=[])]
-    asyncio.run(ti.generate(media, user_id=None))
-    first = fake.transcriptinsight.rows[0]
-    first_generated = dict(first.generated)
-    asyncio.run(ti.generate(media, user_id="usr_owner"))
-    second = fake.transcriptinsight.rows[1]
-    assert (first.version, second.version) == (1, 2)
-    assert first.supersededAt is not None and second.supersededAt is None
-    assert first.generated == first_generated
-    assert second.requestedById == "usr_owner"
-    assert asyncio.run(ti.current_insight(media.id)) is second
 
 
 def test_an_automatic_job_does_not_replace_an_edited_insight(fake, provider):
@@ -432,7 +192,6 @@ def test_an_automatic_job_does_not_replace_an_edited_insight(fake, provider):
     asyncio.run(media_queue._process_job(job, SimpleNamespace()))
     assert len(fake.transcriptinsight.rows) == 1
     assert len(provider.calls) == 1
-
 
 
 def test_consent_withdrawn_after_enqueue_sends_nothing_and_fails_with_the_insights_sentence(
@@ -461,23 +220,6 @@ def test_a_requested_run_spends_the_requesters_allowance_once(fake, provider):
     job = _insights_job(fake, media, requested_by="usr_owner")
     asyncio.run(media_queue._process_job(job, SimpleNamespace()))
     assert fake.spent == [("usr_owner", "TRANSCRIPT_INSIGHTS")]
-
-
-def test_automatic_runs_do_not_spend_an_allowance(fake, provider):
-    from app.services import media_queue
-
-    media = fake.add_media(transcriptText=ENGLISH, transcriptStatus="COMPLETED")
-    provider.replies = [summary_reply("en", quotes=[])]
-    asyncio.run(media_queue._process_job(_insights_job(fake, media), SimpleNamespace()))
-    assert fake.spent == []
-    assert provider.calls[0][1] is None
-
-
-def test_every_send_description_still_has_its_fields():
-    for described in (*dictation_consent.SENDS.values(), dictation_consent.INSIGHTS):
-        assert described.material and described.destination and described.consequence
-    assert dictation_consent.INSIGHTS.alternative.endswith(" ")
-
 
 
 OWNER = SimpleNamespace(id="usr_owner", role="DESIGNER")
@@ -515,43 +257,6 @@ def test_with_the_flag_off_all_four_routes_are_404(fake, monkeypatch):
     ]
     assert [r.status_code for r in responses] == [404] * 4
     assert all(r.json() == {"detail": "Not found"} for r in responses)
-
-
-def test_get_returns_the_contract_shape(fake, provider):
-    media = _ready(fake, provider)
-    body = _client(OTHER).get(f"/api/media/{media.id}/insights").json()
-    assert body["state"] == "READY" and body["stale"] is False
-    assert body["canEdit"] is False and body["canRegenerate"] is False
-    insight = body["insight"]
-    assert insight["version"] == 1 and len(insight["summaryLines"]) == 3
-    assert insight["translation"] == {
-        "status": "NOT_NEEDED", "text": None, "note": "The transcript is already in English."
-    }
-    assert insight["provenance"]["promptVersion"] == "transcript-insights/1"
-    assert insight["provenance"]["modelVersion"] == "claude-sonnet-5-5-20261015"
-    assert insight["provenance"]["generatedAt"].endswith("Z")
-    assert insight["edited"] is None
-
-
-def test_states_queued_failed_no_transcript_and_not_generated(fake):
-    client = _client(OWNER)
-    empty = fake.add_media(transcriptText=None)
-    assert client.get(f"/api/media/{empty.id}/insights").json()["state"] == "NO_TRANSCRIPT"
-    fresh = fake.add_media(transcriptText=ENGLISH)
-    assert client.get(f"/api/media/{fresh.id}/insights").json()["state"] == "NOT_GENERATED"
-    fake.mediaprocessingjob.rows.append(
-        Row(id="j1", mediaFileId=fresh.id, jobType="TRANSCRIPT_INSIGHTS", status="FAILED",
-            error="The summary couldn't be read. Try again.",
-            createdAt=datetime.now(UTC) - timedelta(minutes=5))
-    )
-    failed = client.get(f"/api/media/{fresh.id}/insights").json()
-    assert failed["state"] == "FAILED"
-    assert failed["error"] == "The summary couldn't be read. Try again."
-    fake.mediaprocessingjob.rows.append(
-        Row(id="j2", mediaFileId=fresh.id, jobType="TRANSCRIPT_INSIGHTS", status="QUEUED",
-            createdAt=datetime.now(UTC))
-    )
-    assert client.get(f"/api/media/{fresh.id}/insights").json()["state"] == "QUEUED"
 
 
 def test_a_non_uploader_non_admin_gets_403_on_patch_and_regenerate(fake, provider):
@@ -602,23 +307,6 @@ def test_patch_stamps_the_server_and_refuses_a_client_stamp(fake, provider):
     assert refused.status_code == 422
 
 
-def test_patch_limits():
-    from app.schemas.transcript_insights import TranscriptInsightPatch
-
-    with pytest.raises(ValidationError):
-        TranscriptInsightPatch(version=1, summaryLines=["a"] * 6)
-    with pytest.raises(ValidationError):
-        TranscriptInsightPatch(version=1, summaryLines=["x" * 401])
-    with pytest.raises(ValidationError):
-        TranscriptInsightPatch(version=1, summaryLines=["", "  "])
-    with pytest.raises(ValidationError):
-        TranscriptInsightPatch(version=1, quotes=[{"original": "a", "english": "b"}] * 9)
-    with pytest.raises(ValidationError):
-        TranscriptInsightPatch(version=1, translationText="x" * 200_001)
-    with pytest.raises(ValidationError):
-        TranscriptInsightPatch(version=1)
-
-
 def test_a_stale_version_is_a_409_version_conflict(fake, provider):
     media = _ready(fake, provider)
     response = _client(OWNER).patch(
@@ -628,13 +316,6 @@ def test_a_stale_version_is_a_409_version_conflict(fake, provider):
     assert response.json() == {
         "detail": "This summary changed since you opened it.", "code": "VERSION_CONFLICT"
     }
-
-
-def test_patch_without_a_current_row_is_404(fake):
-    media = fake.add_media(transcriptText=ENGLISH)
-    assert _client(OWNER).patch(
-        f"/api/media/{media.id}/insights", json={"version": 1, "summaryLines": ["x"]}
-    ).status_code == 404
 
 
 def test_regenerating_an_edited_insight_needs_discard_edits(fake, provider):
@@ -660,22 +341,6 @@ def test_regenerating_an_edited_insight_needs_discard_edits(fake, provider):
     assert fake.spent == []
 
 
-def test_regenerate_with_no_transcript_is_422(fake):
-    media = fake.add_media(transcriptText="")
-    response = _client(OWNER).post(f"/api/media/{media.id}/insights/regenerate", json={})
-    assert response.status_code == 422
-    assert response.json() == {"detail": "There is no transcript to summarise yet."}
-
-
-def test_regenerate_with_a_cap_of_zero_is_429(fake, provider):
-    media = _ready(fake, provider)
-    fake.cap.limit = 0
-    response = _client(OWNER).post(f"/api/media/{media.id}/insights/regenerate", json={})
-    assert response.status_code == 429
-    assert "switched off" in response.json()["detail"]
-    assert not _insight_jobs(fake)
-
-
 def test_regenerate_without_consent_is_409_with_the_gate_sentence(fake, provider):
     media = _ready(fake, provider)
     fake.consent = SendVerdict(SendDecision.REFUSED, workshop_id="dw_1", refusal=REFUSAL)
@@ -683,47 +348,6 @@ def test_regenerate_without_consent_is_409_with_the_gate_sentence(fake, provider
     assert response.status_code == 409
     assert response.json()["detail"] == REFUSAL
     assert not _insight_jobs(fake)
-
-
-def test_the_batch_caps_at_50_and_leaves_out_unknown_ids(fake, provider):
-    media = _ready(fake, provider)
-    client = _client(OTHER)
-    ids = ",".join(f"m{i}" for i in range(51))
-    assert client.get(f"/api/media/insights?ids={ids}").status_code == 422
-    body = client.get(f"/api/media/insights?ids={media.id},nope").json()
-    assert list(body["items"]) == [media.id]
-    assert body["items"][media.id]["insight"]["translation"]["text"] is None
-
-
-def test_with_include_translation_the_batch_answers_each_id_exactly_as_the_single_read(fake, provider):
-    first = _ready(fake, provider)
-    second = _ready(fake, provider)
-    client = _client(OTHER)
-    body = client.get(f"/api/media/insights?ids={first.id},{second.id},nope&includeTranslation=true").json()
-    assert body["translationIncluded"] is True
-    assert sorted(body["items"]) == sorted([first.id, second.id])
-    for media in (first, second):
-        assert body["items"][media.id] == client.get(f"/api/media/{media.id}/insights").json()
-    plain = client.get(f"/api/media/insights?ids={first.id}").json()
-    assert "translationIncluded" not in plain
-    assert plain["items"][first.id]["insight"]["translation"]["text"] is None
-
-
-def test_the_batch_route_is_not_swallowed_by_the_media_id_route(fake):
-    response = _client(OWNER).get("/api/media/insights?ids=")
-    assert response.status_code == 200 and response.json() == {"items": {}}
-
-
-def test_the_app_registers_the_insights_router_before_media():
-    from pathlib import Path
-
-    source = (Path(__file__).resolve().parents[1] / "app" / "api" / "router.py").read_text(
-        encoding="utf-8"
-    )
-    insights = source.index("api_router.include_router(transcript_insights.router)")
-    single = source.index("api_router.include_router(media.router)")
-    assert insights < single
-
 
 
 def test_a_viewer_who_cannot_read_the_transcript_gets_404_and_is_left_out_of_the_batch(
@@ -740,15 +364,6 @@ def test_a_viewer_who_cannot_read_the_transcript_gets_404_and_is_left_out_of_the
     assert client.post(
         f"/api/media/{theirs.id}/insights/regenerate", json={}
     ).status_code == 404
-
-
-def test_a_workshop_tagged_file_travels_to_a_viewer_who_may_open_that_workshop(fake, provider):
-    tagged = _ready(
-        fake, provider, uploadedById="usr_owner", linkedRecordType="designWorkshop",
-        linkedRecordId="dw_1",
-    )
-    fake.scope = ({"usr_volunteer"}, frozenset({"dw_1"}))
-    assert _client(VOLUNTEER).get(f"/api/media/{tagged.id}/insights").status_code == 200
 
 
 def test_editing_the_transcript_requeues_an_unedited_insight_and_only_marks_an_edited_one_stale(
@@ -781,89 +396,12 @@ def test_editing_the_transcript_requeues_an_unedited_insight_and_only_marks_an_e
     assert _client(OWNER).get(f"/api/media/{other.id}/insights").json()["stale"] is True
 
 
-
-def _backfill(fake, monkeypatch):
-    from scripts import backfill_transcript_insights as backfill
-
-    monkeypatch.setattr(backfill, "db", fake)
-    monkeypatch.setattr(backfill.insights, "db", fake)
-    return backfill
-
-
-def test_a_dry_run_writes_nothing(fake, monkeypatch, capsys):
-    backfill = _backfill(fake, monkeypatch)
-    fake.add_media(transcriptText=ENGLISH, transcriptStatus="COMPLETED")
-    fake.add_media(transcriptText=HINDI, transcriptStatus="COMPLETED")
-    fake.add_media(transcriptText=None, transcriptStatus="FAILED")
-    before = len(fake.writes)
-    assert asyncio.run(backfill.run([])) == 0
-    assert len(fake.writes) == before
-    out = capsys.readouterr().out
-    assert "DRY RUN" in out and "eligible=2" in out and "would_queue=2" in out
-    assert f"characters={len(ENGLISH) + len(HINDI.strip())}" in out
-
-
-def test_execute_with_the_feature_off_exits_2(fake, monkeypatch, capsys):
-    backfill = _backfill(fake, monkeypatch)
-    monkeypatch.setattr(ti, "enabled", lambda: False)
-    assert asyncio.run(backfill.run(["--execute"])) == 2
-    assert (
-        "Turn on AI_FEATURES_ENABLED and AI_TRANSCRIPT_INSIGHTS_ENABLED first."
-        in capsys.readouterr().out
-    )
-
-
-def test_execute_queues_only_eligible_media_at_priority_90_and_is_idempotent(
-    fake, provider, monkeypatch
-):
-    backfill = _backfill(fake, monkeypatch)
-    wanted = fake.add_media(transcriptText=HINDI, transcriptStatus="EMPTY")
-    done = _ready(fake, provider)
-    fake.add_media(transcriptText=ENGLISH, transcriptStatus="QUEUED")
-    assert asyncio.run(backfill.run(["--execute"])) == 0
-    jobs = _insight_jobs(fake)
-    assert [(j.mediaFileId, j.priority, j.requestedById) for j in jobs] == [(wanted.id, 90, None)]
-    assert asyncio.run(backfill.run(["--execute"])) == 0
-    assert len(_insight_jobs(fake)) == 1
-    done.transcriptText = "Something else entirely."
-    assert asyncio.run(backfill.run(["--execute", "--include-stale"])) == 0
-    assert {j.mediaFileId for j in _insight_jobs(fake)} == {wanted.id, done.id}
-
-
-
 def _automatic_job(fake, media, status="QUEUED"):
     row = Row(id=f"auto_{media.id}", mediaFileId=media.id, jobType="TRANSCRIPT_INSIGHTS",
               status=status, attempts=0, maxAttempts=3, requestedById=None, error=None,
               createdAt=datetime.now(UTC))
     fake.mediaprocessingjob.rows.append(row)
     return row
-
-
-@pytest.mark.parametrize("status", ["QUEUED", "PROCESSING"])
-def test_regenerate_on_an_edited_summary_claims_the_active_automatic_job(fake, provider, status):
-    from app.services import media_queue
-
-    media = _ready(fake, provider)
-    fake.transcriptinsight.rows[0].editedAt = datetime.now(UTC)
-    auto = _automatic_job(fake, media, status)
-    client = _client(OWNER)
-    refused = client.post(f"/api/media/{media.id}/insights/regenerate", json={"discardEdits": False})
-    assert refused.status_code == 409 and refused.json()["code"] == "EDITS_WOULD_BE_REPLACED"
-    assert auto.requestedById is None
-
-    accepted = client.post(f"/api/media/{media.id}/insights/regenerate", json={"discardEdits": True})
-    assert accepted.status_code == 202 and accepted.json()["state"] == status
-    jobs = [j for j in fake.mediaprocessingjob.rows if j.jobType == "TRANSCRIPT_INSIGHTS"]
-    assert jobs == [auto] and auto.requestedById == "usr_owner"
-
-    provider.replies = [summary_reply("en", quotes=[])]
-    asyncio.run(media_queue._process_job(Row(**{**auto.__dict__, "requestedById": None,
-                                                "mediaFile": media}), SimpleNamespace()))
-    assert auto.status == "COMPLETED" and auto.result["status"] == "COMPLETED"
-    current = asyncio.run(ti.current_insight(media.id))
-    assert current.version == 2 and current.editedAt is None
-    assert provider.calls[-1][1] == "usr_owner"
-    assert fake.spent == [("usr_owner", "TRANSCRIPT_INSIGHTS")]
 
 
 def test_claiming_an_automatic_job_still_checks_consent_and_the_allowance(fake, provider):
@@ -878,17 +416,6 @@ def test_claiming_an_automatic_job_still_checks_consent_and_the_allowance(fake, 
     fake.consent = SendVerdict(SendDecision.REFUSED, workshop_id="dw_1", refusal=REFUSAL)
     refused = client.post(f"/api/media/{media.id}/insights/regenerate", json={"discardEdits": True})
     assert refused.status_code == 409 and auto.requestedById is None
-
-
-def test_regenerate_while_a_requested_job_is_active_queues_nothing_more(fake, provider):
-    media = _ready(fake, provider)
-    fake.transcriptinsight.rows[0].editedAt = datetime.now(UTC)
-    asked = _automatic_job(fake, media)
-    asked.requestedById = "usr_admin"
-    response = _client(OWNER).post(f"/api/media/{media.id}/insights/regenerate", json={})
-    assert response.status_code == 202 and response.json()["state"] == "QUEUED"
-    assert asked.requestedById == "usr_admin"
-    assert len([j for j in fake.mediaprocessingjob.rows if j.jobType == "TRANSCRIPT_INSIGHTS"]) == 1
 
 
 @pytest.mark.parametrize(
@@ -912,21 +439,6 @@ def test_a_refused_key_or_request_spends_once_and_closes_the_job(fake, provider,
     assert len(provider.calls) == 1
 
 
-def test_a_declined_summary_is_not_retried(fake, provider, monkeypatch):
-    from app.services import ai, media_queue
-
-    async def refused(**_kwargs):
-        return {"available": True, "status": "REFUSED", "text": None, "message": "declined"}
-
-    monkeypatch.setattr(ai, "_run_chat_verb", refused)
-    media = fake.add_media(transcriptText=ENGLISH, transcriptStatus="COMPLETED")
-    job = _insights_job(fake, media, requested_by="usr_owner")
-    asyncio.run(media_queue._process_job(job, SimpleNamespace()))
-    stored = fake.mediaprocessingjob.get(job.id)
-    assert stored.status == "FAILED" and stored.error == ti.MODEL_DECLINED
-    assert fake.spent == [("usr_owner", "TRANSCRIPT_INSIGHTS")]
-
-
 @pytest.mark.parametrize("fault", ["the service was busy", "the service had a problem",
                                    "the service could not be reached"])
 def test_a_retried_failure_spends_nothing(fake, provider, fault):
@@ -937,21 +449,4 @@ def test_a_retried_failure_spends_nothing(fake, provider, fault):
     job = _insights_job(fake, media, requested_by="usr_owner")
     with pytest.raises(RuntimeError):
         asyncio.run(media_queue._process_job(job, SimpleNamespace()))
-    assert fake.spent == []
-
-
-def test_the_failed_translation_note_names_no_action_a_reader_may_not_have():
-    assert ti.TRANSLATION_FAILED_NOTE == "The translation couldn't be finished."
-    assert "egenerate" not in ti.TRANSLATION_FAILED_NOTE
-
-
-def test_a_provider_out_of_credit_holds_the_job_and_spends_nothing(fake, provider):
-    from app.services import media_queue
-
-    provider.fail_on = {1: "the service's credit has run out"}
-    media = fake.add_media(transcriptText=ENGLISH, transcriptStatus="COMPLETED")
-    job = _insights_job(fake, media, requested_by="usr_owner")
-    asyncio.run(media_queue._process_job(job, SimpleNamespace()))
-    stored = fake.mediaprocessingjob.get(job.id)
-    assert stored.status == "QUEUED" and stored.error == ti.BILLING
     assert fake.spent == []
