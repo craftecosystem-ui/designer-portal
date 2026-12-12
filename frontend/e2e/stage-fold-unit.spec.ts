@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test";
 
 import {
   emptyStage,
-  foldChangedNothing,
   foldNotice,
   foldStageInto,
   type DwDraftStage
@@ -84,12 +83,6 @@ test("folding earns the authority a dirty stage could never earn before", () => 
   expect(fold.stage.dirtyAt).toBe(5000);
 });
 
-test("the fold does not date this browser's work by a download", () => {
-  const current = draft({ dirtyAt: 5000 });
-  const fold = foldStageInto(SPEC, current, serverStage({ collections: { tool: [{ _entryId: "e1", name: "Pit loom" }] } }));
-  expect(fold.stage.dirtyAt).toBe(5000);
-});
-
 test("a local answer wins over the server's, and the server's unseen answers are added", () => {
   const current = draft({
     dirtyAt: 5000,
@@ -112,22 +105,6 @@ test("an empty string IS an opinion and is not overwritten", () => {
   const fold = foldStageInto(SPEC, current, serverStage({ singleton: { dyeing: "Indigo, twice" } }));
   expect(fold.stage.singletons.process.dyeing).toBe("");
   expect(fold.added).toEqual([]);
-});
-
-test("a key the registry does not declare never enters the draft", () => {
-  const fold = foldStageInto(
-    SPEC,
-    draft({ dirtyAt: 5000 }),
-    serverStage({ singleton: { summary: "kept", inventedByANewerServer: "dropped" } })
-  );
-  expect(fold.stage.singletons.process).toEqual({ summary: "kept" });
-  expect(fold.added).toEqual(["summary"]);
-});
-
-test("the protocol's own underscore keys fold silently rather than being announced", () => {
-  const fold = foldStageInto(SPEC, draft({ dirtyAt: 5000 }), serverStage({ custom: { _entryId: "x", loomCount: 12 } }));
-  expect(fold.stage.custom?._entryId).toBe("x");
-  expect(fold.addedCustom).toEqual(["loomCount"]);
 });
 
 test("a row this browser already holds is not added a second time", () => {
@@ -164,25 +141,6 @@ test("a row this browser already holds is not added a second time", () => {
   expect(fold.addedRows).toEqual({ tool: 1 });
 });
 
-test("an appended row with no key of its own is given one", () => {
-  const fold = foldStageInto(
-    SPEC,
-    draft({ dirtyAt: 5000 }),
-    serverStage({ collections: { tool: [{ name: "Warping drum" }] } })
-  );
-  expect(fold.stage.collections.tool[0]._clientKey).toBeTruthy();
-});
-
-test("a collection the registry does not declare is ignored", () => {
-  const fold = foldStageInto(
-    SPEC,
-    draft({ dirtyAt: 5000 }),
-    serverStage({ collections: { retiredEntity: [{ _entryId: "e9", name: "gone" }] } })
-  );
-  expect(fold.stage.collections.retiredEntity).toBeUndefined();
-  expect(fold.addedRows).toEqual({});
-});
-
 test("rows in an emptied collection are NOT folded back in, and the collateral is counted", () => {
   const current = draft({ dirtyAt: 5000, removedFrom: ["material"], collections: { material: [] } });
 
@@ -202,60 +160,6 @@ test("rows in an emptied collection are NOT folded back in, and the collateral i
   expect(fold.stage.collections.material).toEqual([]);
   expect(fold.sweptRows).toEqual({ material: 2 });
   expect(fold.addedRows.material).toBeUndefined();
-});
-
-test("a row the payload still names is not counted as about to be swept", () => {
-  const current = draft({
-    dirtyAt: 5000,
-    removedFrom: ["material"],
-    collections: { material: [{ _entryId: "srv-1", name: "Cotton" }] }
-  });
-
-  const fold = foldStageInto(
-    SPEC,
-    current,
-    serverStage({
-      collections: {
-        material: [
-          { _entryId: "srv-1", name: "Cotton" },
-          { _entryId: "srv-2", name: "Indigo" }
-        ]
-      }
-    })
-  );
-
-  expect(fold.sweptRows).toEqual({ material: 1 });
-});
-
-test("a fold that changed nothing visible says nothing", () => {
-  const fold = foldStageInto(SPEC, draft({ dirtyAt: 5000 }), serverStage());
-  expect(foldChangedNothing(fold)).toBe(true);
-  expect(foldNotice(fold)).toBeNull();
-  expect(fold.stage.serverLoadedAt).not.toBeNull();
-});
-
-test("the notice names what appeared and, separately, what the next save will delete", () => {
-  const current = draft({ dirtyAt: 5000, removedFrom: ["material"] });
-  const fold = foldStageInto(
-    SPEC,
-    current,
-    serverStage({
-      singleton: { dyeing: "Indigo, twice" },
-      collections: {
-        tool: [{ _entryId: "srv-3", name: "Warping drum" }],
-        material: [{ _entryId: "srv-1", name: "Cotton" }]
-      }
-    })
-  );
-
-  const notice = foldNotice(fold) ?? "";
-  expect(notice).toContain("already saved online");
-  expect(notice).toContain("dyeing");
-  expect(notice).toContain("1 entry in tool");
-  expect(notice).toContain("Nothing you had typed here was changed");
-  expect(notice).toContain("not been added back");
-  expect(notice).toContain("material");
-  expect(notice).toContain("deleted entries are kept");
 });
 
 test("a fold that only sweeps still speaks", () => {

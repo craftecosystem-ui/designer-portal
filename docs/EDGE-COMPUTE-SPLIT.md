@@ -97,7 +97,7 @@ The handset's port carries the same guarantee in one line of its own header —
 *"Everything below runs on this device. There is no network call anywhere in this file."* — and names
 `frontend/lib/photoMeasure.ts` as the authority, so parity here is web↔handset with no server in the
 middle. `android/app/src/test/java/com/designprototype/workshop/data/DwPhotoMeasureTest.kt` and
-`frontend/e2e/photo-measure.spec.ts` both drive constructions whose answers are known in advance,
+`frontend/e2e/photo-measure-unit.spec.ts` both drive constructions whose answers are known in advance,
 which is only possible because neither side calls anything.
 
 **One honest qualification, because "works offline" is a stronger claim than "computes offline".**
