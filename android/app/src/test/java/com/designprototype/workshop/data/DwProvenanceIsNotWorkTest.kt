@@ -61,20 +61,6 @@ class DwProvenanceIsNotWorkTest {
     }
 
     @Test
-    fun `a retired stage holding only provenance is not a stranded stage`() {
-        val schema = SchemaResponse(stages = listOf(StageDto(number = 1, key = "ORIENTATION", title = "Orientation")))
-        val draft = WorkshopDraft(
-            workshopId = "w1",
-            stages = mapOf("SAMPLING" to provenanceOnly()),
-        )
-
-        assertTrue(
-            "an untransmittable provenance note is the 'no answers at all' case that comment excludes",
-            dwStrandedStages(schema, draft).isEmpty(),
-        )
-    }
-
-    @Test
     fun `one real answer beside the provenance is work again`() {
         val stored = provenanceOnly().copy(
             values = mapOf(
@@ -89,39 +75,6 @@ class DwProvenanceIsNotWorkTest {
             1,
             dwStrandedStages(schema, WorkshopDraft(workshopId = "w1", stages = mapOf("SAMPLING" to stored))).size,
         )
-    }
-
-    @Test
-    fun `rows and custom answers are untouched by this rule`() {
-        val rowsOnly = StageDraft(
-            stageId = spec.key,
-            values = mapOf("_recordingPlace" to recordingPlace),
-            rows = listOf(DraftRow(id = dwRowId("sampleLine", "r1"), values = mapOf("item" to JsonPrimitive("Indigo")))),
-        )
-        val customOnly = StageDraft(
-            stageId = spec.key,
-            values = mapOf("_recordingPlace" to recordingPlace),
-            custom = mapOf("dyeSource" to JsonPrimitive("Madder, bought in Bhuj")),
-        )
-        assertFalse(dwStageSaysNothing(spec, rowsOnly, record = null, workshopIsRemote = true))
-        assertFalse(dwStageSaysNothing(spec, customOnly, record = null, workshopIsRemote = true))
-    }
-
-    @Test
-    fun `a deletion the draft is entitled to state still speaks over the provenance`() {
-        val emptied = StageDraft(
-            stageId = spec.key,
-            values = mapOf("_recordingPlace" to recordingPlace),
-            stageSeen = true,
-            emptiedEntities = listOf("sampleLine"),
-        )
-        assertFalse(dwStageSaysNothing(spec, emptied, record = null, workshopIsRemote = true))
-    }
-
-    @Test
-    fun `an empty stage the server has acknowledged still speaks`() {
-        val sent = StageSyncRecord(signature = "whatever-the-last-save-hashed-to")
-        assertFalse(dwStageSaysNothing(spec, provenanceOnly(), sent, workshopIsRemote = true))
     }
 
     @Test

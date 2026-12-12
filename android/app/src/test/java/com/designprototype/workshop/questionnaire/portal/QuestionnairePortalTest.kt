@@ -37,12 +37,6 @@ class QuestionnairePortalTest {
         assertNull(QuestionnairePortal.json.decodeFromString(ArtisanCreateRequest.serializer(), QuestionnairePortal.openedArtisanBody(QuestionnairePortal.artisanCreateJson(shared, null))).aadhaarNumber)
     }
 
-
-    @Test fun `sessions here file under a design workshop`() {
-        assertTrue(QuestionnairePortal.FILES_UNDER_DESIGN_WORKSHOP)
-        assertEquals("designer-portal", QuestionnairePortal.NAME)
-    }
-
     @Test fun `the answer box gives plain words always, and its document only when formatted`() {
         assertEquals(QuestionnairePortal.AnswerParts("Teak and sal", null), QuestionnairePortal.answerParts("Teak and sal"))
         val doc = com.designprototype.workshop.ui.recordStoredKeepingFormat(

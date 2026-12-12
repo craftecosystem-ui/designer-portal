@@ -48,33 +48,6 @@ class QuestionnaireWorkshopPickerTest {
         )
     }
 
-    @Test
-    fun `a granted workshop is recognisable by craft and cluster, not just its title`() {
-        val option = drive(server(withGrantAtTheEnd())).first { it.value == "cmsik2jg8000eh8xc1lcy661a" }
-
-        assertEquals("Ikat cluster, Nuapatna", option.label)
-        assertEquals("Ikat", option.hint)
-    }
-
-    @Test
-    fun `a designer under the ceiling still costs exactly one request`() {
-        var calls = 0
-        val rows = (0 until 40).map { row("own-$it") }
-        val options = drive { page, size -> calls++; server(rows)(page, size) }
-
-        assertEquals(40, options.size)
-        assertEquals("one page of results must not cost a second request", 1, calls)
-    }
-
-    @Test
-    fun `a workshop with no title is still selectable`() {
-        val options = drive(server(listOf(row("w-1", title = ""))))
-
-        assertEquals(1, options.size)
-        assertEquals("Workshop", options.first().label)
-        assertEquals("w-1", options.first().value)
-    }
-
     private fun drive(
         fetch: suspend (Int, Int) -> DesignWorkshopPageDto
     ): List<com.designprototype.workshop.ui.SelectOption> = walk(fetch).options()

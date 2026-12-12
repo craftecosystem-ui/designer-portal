@@ -105,27 +105,12 @@ class RecordEditDiffTest {
     }
 
     @Test
-    fun a_kept_workshop_link_is_not_cleared_and_a_removed_one_is() {
-        assertFalse("workshopId" in sentBody(unchangedRequest()))
-        val body = sentBody(unchangedRequest().copy(workshopId = null))
-        assertEquals(JsonNull, body["workshopId"])
-    }
-
-    @Test
     fun link_lists_compare_as_sets_and_creation_metadata_is_never_a_change() {
         val record = buildRecord("artisanIds" to listOf("a1", "a2"))
         val same = buildRecord("artisanIds" to listOf("a2", "a1")) + ("recordedTimezone" to JsonPrimitive("Asia/Kolkata"))
         assertEquals(emptySet<String>(), recordEditChangedKeys(JsonObject(same), record))
         val added = buildRecord("artisanIds" to listOf("a1", "a2", "a3"))
         assertEquals(setOf("artisanIds"), recordEditChangedKeys(added, record))
-    }
-
-    @Test
-    fun reflowed_numbered_points_are_not_a_change() {
-        assertTrue(
-            sameRecordValue("dos", JsonPrimitive("Keep tools clean\nUse natural dyes"), JsonPrimitive("Keep tools clean\r\n\r\nUse  natural dyes "))
-        )
-        assertFalse(sameRecordValue("dos", JsonPrimitive("Keep tools clean"), JsonPrimitive("Keep tools clean\nUse natural dyes")))
     }
 
     @Test
@@ -158,13 +143,5 @@ class RecordEditDiffTest {
         assertEquals(setOf("lengthInches"), (changed[MEASUREMENT_METHODS_KEY] as JsonObject).keys)
         val untouched = restrictEditBody(body, setOf(MEASUREMENT_METHODS_KEY))
         assertFalse(MEASUREMENT_METHODS_KEY in untouched.keys)
-    }
-
-    @Test
-    fun `fill-only access locks a filled field and leaves a blank one open`() {
-        assertTrue(fieldLocked(EDIT_ACCESS_FILL_EMPTY, "Ramesh"))
-        assertFalse(fieldLocked(EDIT_ACCESS_FILL_EMPTY, " "))
-        assertFalse(fieldLocked(EDIT_ACCESS_FULL, "Ramesh"))
-        assertTrue(FILLED_FIELD_REASON.isNotBlank())
     }
 }

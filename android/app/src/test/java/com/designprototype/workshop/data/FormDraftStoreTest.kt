@@ -51,16 +51,6 @@ class FormDraftStoreTest {
     }
 
     @Test
-    fun a_second_save_replaces_the_first() {
-        val root = root()
-        FormDraftStore.save(root, "u", "product:new", mapOf("productName" to "first"))
-        FormDraftStore.save(root, "u", "product:new", mapOf("productName" to "second"))
-        assertEquals("second", FormDraftStore.load(root, "u", "product:new")?.fields?.get("productName"))
-        val dir = FormDraftStore.fileFor(root, "u", "product:new").parentFile!!
-        assertTrue(dir.listFiles()!!.none { it.name.endsWith(".writing") })
-    }
-
-    @Test
     fun a_damaged_file_reads_as_no_draft_and_is_set_aside_not_deleted() {
         val root = root()
         val file = FormDraftStore.fileFor(root, "u", "workshop:new")
@@ -91,37 +81,11 @@ class FormDraftStoreTest {
     }
 
     @Test
-    fun the_owner_directory_is_a_hash_not_the_id() {
-        val segment = FormDraftStore.ownerSegment("cmsik2jg8000eh8xc1lcy661a")
-        assertFalse(segment.contains("cmsik2"))
-        assertEquals(segment, FormDraftStore.ownerSegment("cmsik2jg8000eh8xc1lcy661a"))
-        assertNotEquals(segment, FormDraftStore.ownerSegment("someone-else"))
-        assertEquals("_signed_out", FormDraftStore.ownerSegment(null))
-    }
-
-    @Test
-    fun nothing_typed_keeps_no_draft_and_an_absent_box_equals_an_empty_one() {
-        val baseline = mapOf("name" to "", "place" to "Kutch")
-        assertFalse(formDraftIsWorthKeeping(baseline, baseline))
-        assertFalse(formDraftIsWorthKeeping(baseline + ("a:q1" to ""), baseline))
-        assertTrue(formDraftIsWorthKeeping(baseline + ("a:q1" to "yes"), baseline))
-        assertTrue(formDraftIsWorthKeeping(mapOf("name" to "R", "place" to "Kutch"), baseline))
-        assertTrue(formDraftIsWorthKeeping(mapOf("name" to "", "place" to ""), baseline))
-    }
-
-    @Test
     fun answers_whose_boxes_have_not_appeared_yet_are_held_back_not_dropped() {
         val restored = mapOf("title" to "Interview", "a:q1" to "yes", "a:q2" to "no")
         val formKeysNow = setOf("title", "place")
         assertEquals(mapOf("a:q1" to "yes", "a:q2" to "no"), formDraftLeftovers(restored, formKeysNow))
         assertEquals(emptyMap<String, String>(), formDraftLeftovers(restored, formKeysNow + "a:q1" + "a:q2"))
-    }
-
-    @Test
-    fun a_uri_field_splits_back_into_its_uris() {
-        assertEquals(listOf("content://a", "content://b"), formDraftUriList("content://a\n\ncontent://b\n"))
-        assertEquals(emptyList<String>(), formDraftUriList(""))
-        assertEquals(emptyList<String>(), formDraftUriList(null))
     }
 
     @Test

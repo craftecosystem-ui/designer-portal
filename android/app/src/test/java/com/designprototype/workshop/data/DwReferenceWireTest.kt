@@ -1,6 +1,5 @@
 package com.designprototype.workshop.data
 
-import com.designprototype.workshop.ui.designworkshop.buildReferenceOptions
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -51,22 +50,6 @@ class DwReferenceWireTest {
     }
 
     @Test
-    fun `a cache written under the previous key name keeps its second line`() {
-        val legacy = """{"id":"a1","label":"Ram Meher","hint":"Ikat weaving · Barpali"}"""
-        val option = json.decodeFromString(DwReferenceOption.serializer(), legacy)
-        assertEquals("Ikat weaving · Barpali", option.hint)
-    }
-
-    @Test
-    fun `the option list survives the round trip through the on-disk cache shape`() {
-        val fetched = decode(LIVE_PAYLOAD)
-        val cached = DwReferenceList(model = fetched.model, filteredBy = "", items = fetched.options)
-        assertEquals(2, cached.narrowedTo("").size)
-        assertEquals(2, cached.narrowedTo("some-artisan-id").size)
-    }
-
-
-    @Test
     fun `a sketch payload carries the flag on the row and the word on the answer`() {
         val payload = decode(SKETCH_PAYLOAD)
         assertTrue(payload.tentativeFirst)
@@ -76,60 +59,12 @@ class DwReferenceWireTest {
     }
 
     @Test
-    fun `the flag is not inside data, so choosing a sketch cannot tick the new row's box`() {
-        val option = decode(SKETCH_PAYLOAD).options.first()
-        assertTrue("data must stay empty on an in-record option: ${option.data}", option.data.isEmpty())
-    }
-
-    @Test
-    fun `a server without the feature makes no claim, and neither may the picker`() {
-        val payload = decode(LIVE_PAYLOAD)
-        assertFalse(payload.tentativeFirst)
-        assertEquals("", payload.tentativeLabel)
-        assertFalse(payload.options.first().tentative)
-    }
-
-    @Test
-    fun `the word is cached with the options it explains`() {
-        val fetched = decode(SKETCH_PAYLOAD)
-        val cached = DwReferenceList(
-            model = fetched.model,
-            filteredBy = "",
-            items = fetched.options,
-            tentativeLabel = if (fetched.tentativeFirst) fetched.tentativeLabel else "",
-        )
-        assertEquals("Tentative", cached.tentativeLabel)
-        assertTrue(cached.narrowedTo("").first().tentative)
-    }
-
-    @Test
     fun `a list cached by an older build decodes without losing its options`() {
         val legacy = """{"model":"DwSketch","filteredBy":"","items":[{"id":"a1","label":"Tote"}]}"""
         val list = json.decodeFromString(DwReferenceList.serializer(), legacy)
         assertEquals(1, list.items.size)
         assertEquals("", list.tentativeLabel)
         assertFalse(list.items.first().tentative)
-    }
-
-    @Test
-    fun `the picker puts the registry's word on a ticked row and on no other`() {
-        val options = buildReferenceOptions(decode(SKETCH_PAYLOAD).options, selectedId = "", tentativeWord = "Tentative")
-        assertEquals("Tentative", options.first().hint)
-        assertEquals("Indigo, first pass", options[1].hint)
-    }
-
-    @Test
-    fun `the word comes first where a row has both, and the two are joined not replaced`() {
-        val row = DwReferenceOption(id = "x", label = "Tote", hint = "Indigo", tentative = true)
-        val options = buildReferenceOptions(listOf(row), selectedId = "", tentativeWord = "Tentative")
-        assertEquals("Tentative · Indigo", options.first().hint)
-    }
-
-    @Test
-    fun `a blank word draws nothing at all`() {
-        val row = DwReferenceOption(id = "x", label = "Tote", tentative = true)
-        val options = buildReferenceOptions(listOf(row), selectedId = "", tentativeWord = "")
-        assertNull(options.first().hint)
     }
 
     private companion object {

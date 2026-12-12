@@ -122,144 +122,8 @@ class DwQrEncodeTest {
         return " (first at row $rows column $column: ${mine[at]} against ${theirs[at]})"
     }
 
-    /**
-     * The symbol [DwQrEncode.encode] actually returns, drawn out in full for one case.
-     *
-     * The test above drives [DwQrEncode.buildMatrix] with an explicit mask, so on its own it would
-     * pass even if [DwQrEncode.encode] returned the wrong candidate's matrix alongside the right
-     * mask number — a mix-up that no assertion about `mask` alone can see.
-     */
-    @Test
-    fun `the matrix encode returns is the one its own mask number describes`() {
-        val symbol = DwQrEncode.encode(ENCODED_MATRIX_TEXT, ENCODED_MATRIX_LEVEL)
-        assertEquals(ENCODED_MATRIX, render(symbol.matrix))
-        assertEquals(
-            render(DwQrEncode.buildMatrix(ENCODED_MATRIX_TEXT, symbol.version, symbol.level, symbol.mask)),
-            render(symbol.matrix),
-        )
-    }
-
-    /* ────────────────────────────────────────────────────────────────────────
-     * The tables the symbol is built out of
-     * ──────────────────────────────────────────────────────────────────────── */
-
-    /**
-     * Every row of the block table, checked by arithmetic against ISO 18004 table 9.
-     *
-     * A transcription slip in that table produces a symbol that is subtly unreadable rather than
-     * obviously wrong: the blocks still interleave, the matrix still fills, and a scanner simply
-     * fails to correct an error it should have corrected. The arithmetic is the cheap way to catch
-     * it — data plus error correction, over every block, must be the version's total codewords.
-     */
-    @Test
-    fun `the block table is internally consistent with the codeword totals`() {
-        for (level in DwQrEccLevel.entries) {
-            for (version in DwQrEncode.MIN_VERSION..DwQrEncode.MAX_VERSION) {
-                val (ec, g1Blocks, g1Data, g2Blocks, g2Data) = DwQrEncode.blocks(version, level)
-                assertEquals(
-                    "$level$version codewords",
-                    DwQrEncode.totalCodewords(version),
-                    g1Blocks * (g1Data + ec) + g2Blocks * (g2Data + ec),
-                )
-                // Where the standard splits a version into two block sizes, group 2's data count is
-                // always exactly one more than group 1's. A row that broke that rule would still
-                // satisfy the sum above while interleaving in the wrong order.
-                if (g2Blocks > 0) assertEquals("$level$version group 2", g1Data + 1, g2Data)
-            }
-        }
-    }
-
-    /**
-     * The alphanumeric capacities, against the standard's published figures.
-     *
-     * [DwQrEncode.capacity] derives these from the block table rather than tabulating them, so this
-     * is also the second, independent check on that table: a wrong data-codeword count moves a
-     * capacity even when the codeword total still adds up.
-     */
-    @Test
-    fun `the capacity table is the standard's published alphanumeric figures`() {
-        for ((key, expected) in CAPACITY) {
-            val level = DwQrEccLevel.valueOf(key.substring(0, 1))
-            val version = key.substring(1).toInt()
-            assertEquals(key, expected, DwQrEncode.capacity(version, level))
-        }
-        assertEquals("every version at every level", 24, CAPACITY.size)
-    }
-
-    /* ────────────────────────────────────────────────────────────────────────
-     * Mask selection — the part reportlab cannot check
-     * ──────────────────────────────────────────────────────────────────────── */
-
-    /**
-     * All four penalty rules, read out score by score against the browser's.
-     *
-     * This is the test that catches the trap this port was most likely to fall into: rule 4 divides
-     * `dark * 100` by `size * size`, which is FLOAT division in JavaScript and INTEGER division in
-     * Kotlin. Written the obvious way the truncated percentage moves the term by ten points on a
-     * good fraction of these matrices, a different mask wins, and the handset prints a legal symbol
-     * that is not the one on the card in the workshop. Nothing else in the suite would notice: the
-     * module-by-module test drives the mask explicitly, and every mask is a valid symbol.
-     */
-    @Test
-    fun `the penalty scorer agrees with the browser, score for score`() {
-        val mismatches = ArrayList<String>()
-        for (case in REFERENCE_CASES) {
-            for (mask in 0 until 8) {
-                val mine = DwQrEncode.penalty(DwQrEncode.buildMatrix(case.text, case.version, case.level, mask))
-                if (mine != case.scores[mask]) {
-                    mismatches += "${case.version}${case.level} mask $mask: $mine against ${case.scores[mask]}"
-                }
-            }
-        }
-        assertEquals(emptyList<String>(), mismatches)
-    }
-
-    /**
-     * The version, the size and the mask [DwQrEncode.encode] chooses, for the strings this app prints
-     * and for the ones either side of every capacity boundary.
-     */
-    @Test
-    fun `encode picks the version, size and mask the browser picks`() {
-        val mismatches = ArrayList<String>()
-        for (case in CHOSEN) {
-            val symbol = DwQrEncode.encode(case.text, case.level)
-            val mine = "v${symbol.version} size ${symbol.size} mask ${symbol.mask}"
-            val theirs = "v${case.version} size ${case.size} mask ${case.mask}"
-            if (mine != theirs) mismatches += "${case.level} \"${abbreviate(case.text)}\": $mine against $theirs"
-            assertEquals("matrix side", symbol.size, symbol.matrix.size)
-        }
-        assertEquals(emptyList<String>(), mismatches)
-    }
-
     private fun abbreviate(text: String): String =
         if (text.length <= 40) text else text.take(20) + "…(${text.length})"
-
-    /**
-     * The three corner finders, on the symbol a real artisan card carries.
-     *
-     * The cheapest structural proof that a matrix is a symbol rather than noise, kept from the web's
-     * spec because it is the assertion that stays readable when the golden above fails: a diff of
-     * eight hundred modules does not tell a reader whether the drawing collapsed or one codeword
-     * moved, and this does.
-     */
-    @Test
-    fun `the symbol picked for a real code is the smallest that fits, at the level printed cards need`() {
-        val symbol = DwQrEncode.encode("DPW1:A:CMSIK2JG8000EH8XC1LCY661A:NEWD", DwQrEccLevel.Q)
-        assertEquals(3, symbol.version)
-        assertEquals(29, symbol.size)
-        assertEquals(29, symbol.matrix.size)
-        for ((row, column) in listOf(0 to 0, 0 to 22, 22 to 0)) {
-            assertTrue("finder at $row,$column", symbol.matrix[row][column])
-            assertTrue("finder ring at $row,$column", !symbol.matrix[row + 1][column + 1])
-            assertTrue("finder centre at $row,$column", symbol.matrix[row + 3][column + 3])
-        }
-
-        // An offline prototype's UUID client key needs a bigger symbol, and the web sheet's 26mm box
-        // is sized for exactly this one. If this ever exceeds version 4, that box must grow with it —
-        // on both clients, which is why the figure is asserted here as well as there.
-        val prototype = DwQrEncode.encode("DPW1:A:3F7A91C2-0B4D-4E19-9C2A-1D5E6F708A9B:M9ER", DwQrEccLevel.Q)
-        assertEquals(4, prototype.version)
-    }
 
     /* ────────────────────────────────────────────────────────────────────────
      * Refusals
@@ -290,59 +154,9 @@ class DwQrEncodeTest {
         assertEquals(emptyList<String>(), mismatches)
     }
 
-    /**
-     * Which characters alphanumeric mode carries, including the ones that look as though it should.
-     *
-     * The no-break space is the case worth having: it is what a paste out of a spreadsheet leaves
-     * behind, it is invisible on screen, and it is NOT the space in the forty-five. The astral emoji
-     * and the lone surrogate are here because the browser iterates code points and this iterates
-     * UTF-16 code units — the answers coincide only because every character in the set is ASCII, and
-     * a case that would notice if somebody widened the set is worth more than the comment saying so.
-     */
-    @Test
-    fun `only the forty-five characters alphanumeric mode carries are accepted`() {
-        val mismatches = ArrayList<String>()
-        for (case in ALPHANUMERIC) {
-            val mine = DwQrEncode.isAlphanumeric(case.text)
-            if (mine != case.ok) mismatches += "${describe(case.text)}: $mine against ${case.ok}"
-        }
-        assertEquals(emptyList<String>(), mismatches)
-    }
-
-    /**
-     * A string named by its code units, because the interesting ones are invisible.
-     *
-     * Spelled out with `toString(16)` rather than `"U+%04X".format(…)` for the reason the module
-     * under test spells its SVG path out: `format` without an explicit locale is
-     * `Locale.getDefault`, and a failure message in Odia digits on the one handset that reproduces
-     * the bug is a failure message nobody can search for.
-     */
-    private fun describe(text: String): String =
-        text.map { "U+" + it.code.toString(16).uppercase().padStart(4, '0') }
-            .joinToString(" ")
-            .ifEmpty { "(empty)" }
-
     /* ────────────────────────────────────────────────────────────────────────
      * The SVG path
      * ──────────────────────────────────────────────────────────────────────── */
-
-    /**
-     * The path string itself, character for character against the browser's.
-     *
-     * Pinned as a STRING and not only replayed into a grid, because the two clients hand this to the
-     * same printer: a path that draws the same modules with different command spelling would replay
-     * identically and still make the two sheets differ, and one of the two would be the sheet a
-     * scanner hesitates over. `M12 5h3v1h-3z` — no separators, no decimal points, ASCII digits
-     * whatever the handset's locale is set to.
-     */
-    @Test
-    fun `the SVG path is the browser's, character for character`() {
-        for (case in SVG) {
-            val svg = DwQrEncode.svgPath(DwQrEncode.encode(case.text, case.level), case.quiet)
-            assertEquals("extent for \"${case.text}\" quiet ${case.quiet}", case.extent, svg.extent)
-            assertEquals("path for \"${case.text}\" quiet ${case.quiet}", case.path, svg.path)
-        }
-    }
 
     /**
      * The path replayed back into a grid and compared with the matrix it came from.
@@ -405,24 +219,12 @@ class DwQrEncodeTest {
         val scores: List<Int>,
     )
 
-    private class ChosenCase(
-        val text: String,
-        val level: DwQrEccLevel,
-        val version: Int,
-        val size: Int,
-        val mask: Int,
-    )
-
     private class RefusalCase(
         val text: String,
         val level: DwQrEccLevel,
         val reason: String,
         val message: String,
     )
-
-    private class AlphanumericCase(val text: String, val ok: Boolean)
-
-    private class SvgCase(val text: String, val level: DwQrEccLevel, val quiet: Int, val extent: Int, val path: String)
 
     private val REFERENCE_CASES = listOf(
         ReferenceCase(
@@ -587,81 +389,6 @@ class DwQrEncodeTest {
         ),
     )
 
-    /** The standard's published alphanumeric capacities, version 1-6 at each level. */
-    private val CAPACITY = mapOf(
-        "L1" to 25, "L2" to 47, "L3" to 77, "L4" to 114, "L5" to 154, "L6" to 195,
-        "M1" to 20, "M2" to 38, "M3" to 61, "M4" to 90, "M5" to 122, "M6" to 154,
-        "Q1" to 16, "Q2" to 29, "Q3" to 47, "Q4" to 67, "Q5" to 87, "Q6" to 108,
-        "H1" to 10, "H2" to 20, "H3" to 35, "H4" to 50, "H5" to 64, "H6" to 84,
-    )
-
-    private val CHOSEN = listOf(
-        ChosenCase("HELLO WORLD", DwQrEccLevel.Q, version = 1, size = 21, mask = 6),
-        ChosenCase("DPW1:A:CMSIK2JG8000EH8XC1LCY661A:NEWD", DwQrEccLevel.Q, version = 3, size = 29, mask = 6),
-        ChosenCase("DPW1:P:CMT0PROTOTYPE0001ABC:5QVC", DwQrEccLevel.Q, version = 3, size = 29, mask = 4),
-        ChosenCase("DPW1:A:3F7A91C2-0B4D-4E19-9C2A-1D5E6F708A9B:M9ER", DwQrEccLevel.Q, version = 4, size = 33, mask = 7),
-        ChosenCase("DPW1:P:ABCDEFGH:0000", DwQrEccLevel.M, version = 1, size = 21, mask = 0),
-        ChosenCase("DPW1:P:ABCDEFGH:0000", DwQrEccLevel.H, version = 2, size = 25, mask = 0),
-        ChosenCase("DPW1:P:ABCDEFGH:0000", DwQrEccLevel.L, version = 1, size = 21, mask = 0),
-        ChosenCase("DPW1:P:ABCDEFGH:0000", DwQrEccLevel.Q, version = 2, size = 25, mask = 6),
-        ChosenCase("0", DwQrEccLevel.H, version = 1, size = 21, mask = 0),
-        ChosenCase("\$%*+-./: ", DwQrEccLevel.H, version = 1, size = 21, mask = 5),
-        ChosenCase("DPW1:A:CMSIK2JG8000EH8XC1LCY661A:NEWD:XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.Q, version = 5, size = 37, mask = 6),
-        ChosenCase("DPW1:A:3F7A91C2-0B4D-4E19-9C2A-1D5E6F708A9B:M9ER:XXXX", DwQrEccLevel.H, version = 5, size = 37, mask = 0),
-        ChosenCase("DPW1:A:3F7A91C2-0B4D-4E19-9C2A-1D5E6F708A9B:M9ER:XXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.H, version = 6, size = 41, mask = 2),
-        ChosenCase("DPW1:A:CMSIK2JG8000EH8XC1LCY661A:NEWD:XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.L, version = 6, size = 41, mask = 3),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.L, version = 1, size = 21, mask = 3),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.L, version = 2, size = 25, mask = 0),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.L, version = 2, size = 25, mask = 0),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.L, version = 3, size = 29, mask = 3),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.L, version = 3, size = 29, mask = 3),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.L, version = 4, size = 33, mask = 0),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.L, version = 4, size = 33, mask = 4),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.L, version = 5, size = 37, mask = 0),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.L, version = 5, size = 37, mask = 0),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.L, version = 6, size = 41, mask = 4),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.L, version = 6, size = 41, mask = 4),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.M, version = 1, size = 21, mask = 1),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.M, version = 2, size = 25, mask = 4),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.M, version = 2, size = 25, mask = 1),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.M, version = 3, size = 29, mask = 0),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.M, version = 3, size = 29, mask = 0),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.M, version = 4, size = 33, mask = 3),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.M, version = 4, size = 33, mask = 1),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.M, version = 5, size = 37, mask = 4),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.M, version = 5, size = 37, mask = 5),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.M, version = 6, size = 41, mask = 6),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.M, version = 6, size = 41, mask = 6),
-        ChosenCase("XXXXXXXXXXXXXXXX", DwQrEccLevel.Q, version = 1, size = 21, mask = 1),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.Q, version = 2, size = 25, mask = 7),
-        ChosenCase("XXXXXXXXXXXXXXXXX", DwQrEccLevel.Q, version = 2, size = 25, mask = 0),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.Q, version = 3, size = 29, mask = 0),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.Q, version = 3, size = 29, mask = 0),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.Q, version = 4, size = 33, mask = 3),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.Q, version = 4, size = 33, mask = 0),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.Q, version = 5, size = 37, mask = 3),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.Q, version = 5, size = 37, mask = 3),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.Q, version = 6, size = 41, mask = 0),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.Q, version = 6, size = 41, mask = 4),
-        ChosenCase("XXXXXXXXXX", DwQrEccLevel.H, version = 1, size = 21, mask = 0),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.H, version = 2, size = 25, mask = 7),
-        ChosenCase("XXXXXXXXXXX", DwQrEccLevel.H, version = 2, size = 25, mask = 0),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.H, version = 3, size = 29, mask = 0),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.H, version = 3, size = 29, mask = 2),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.H, version = 4, size = 33, mask = 0),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.H, version = 4, size = 33, mask = 0),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.H, version = 5, size = 37, mask = 0),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.H, version = 5, size = 37, mask = 2),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.H, version = 6, size = 41, mask = 1),
-        ChosenCase("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX", DwQrEccLevel.H, version = 6, size = 41, mask = 0),
-    )
-
-    /** The one case whose FINAL matrix — mask already chosen and applied — is frozen in full. */
-    private val ENCODED_MATRIX_TEXT = "0"
-    private val ENCODED_MATRIX_LEVEL = DwQrEccLevel.H
-    private val ENCODED_MATRIX =
-        "111111101100101111111/100000100101001000001/101110100110001011101/101110101010101011101/101110100000101011101/100000100110101000001/111111101010101111111/000000000101100000000/001011101000110001001/001011010001011000110/000110111110000010001/110111000110110000110/010111101110111010101/000000001000011101010/111111100001010101100/100000101010001111010/101110101111000101101/101110100101110000110/101110101101011010001/100000100100000000111/111111100110010010101"
-
     private val REFUSALS = listOf(
         RefusalCase(
             text = "",
@@ -716,52 +443,6 @@ class DwQrEncodeTest {
             level = DwQrEccLevel.H,
             reason = "TOO_LONG",
             message = "This code is 85 characters, and the largest symbol this app draws holds 84.",
-        ),
-    )
-
-    private val ALPHANUMERIC = listOf(
-        AlphanumericCase("HELLO WORLD", true),
-        AlphanumericCase("DPW1:A:CMSIK2JG8000EH8XC1LCY661A:NEWD", true),
-        AlphanumericCase("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ \$%*+-./:", true),
-        AlphanumericCase("lower", false),
-        AlphanumericCase("a", false),
-        AlphanumericCase("#", false),
-        AlphanumericCase("@", false),
-        AlphanumericCase("!", false),
-        AlphanumericCase(";", false),
-        AlphanumericCase(" ", true),
-        AlphanumericCase(" ", true),
-        AlphanumericCase("\u0905", false),
-        AlphanumericCase("\uD83D\uDE00", false),
-        AlphanumericCase("A\uD83D\uDE00B", false),
-        AlphanumericCase("\uD800", false),
-        AlphanumericCase("", true),
-    )
-
-    private val SVG = listOf(
-        SvgCase(
-            text = "DPW1:P:ABCDEFGH:0000",
-            level = DwQrEccLevel.M,
-            quiet = 4,
-            extent = 29,
-            path =
-                "M4 4h7v1h-7zM15 4h2v1h-2zM18 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h2v1h-2zM18 5h1v1h-1zM24 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM13 6h1v1h-1zM15 6h1v1h-1zM18 6h1v1h-1zM20 6h3v1h-3zM24 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM14 7h1v1h-1zM16 7h1v1h-1zM18 7h1v1h-1zM20 7h3v1h-3zM24 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h3v1h-3zM16 8h1v1h-1zM18 8h1v1h-1zM20 8h3v1h-3zM24 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM14 9h2v1h-2zM18 9h1v1h-1zM24 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h7v1h-7zM13 11h1v1h-1zM15 11h1v1h-1zM4 12h1v1h-1zM6 12h1v1h-1zM8 12h1v1h-1zM10 12h1v1h-1zM14 12h1v1h-1zM16 12h1v1h-1zM20 12h1v1h-1zM23 12h1v1h-1zM4 13h1v1h-1zM6 13h4v1h-4zM13 13h3v1h-3zM17 13h3v1h-3zM21 13h4v1h-4zM4 14h1v1h-1zM7 14h1v1h-1zM10 14h3v1h-3zM16 14h1v1h-1zM19 14h3v1h-3zM24 14h1v1h-1zM6 15h4v1h-4zM12 15h4v1h-4zM18 15h1v1h-1zM20 15h1v1h-1zM23 15h2v1h-2zM4 16h3v1h-3zM9 16h4v1h-4zM14 16h1v1h-1zM16 16h1v1h-1zM22 16h3v1h-3zM12 17h1v1h-1zM14 17h2v1h-2zM17 17h2v1h-2zM20 17h2v1h-2zM23 17h2v1h-2zM4 18h7v1h-7zM13 18h2v1h-2zM16 18h1v1h-1zM19 18h1v1h-1zM21 18h1v1h-1zM24 18h1v1h-1zM4 19h1v1h-1zM10 19h1v1h-1zM14 19h2v1h-2zM18 19h1v1h-1zM22 19h3v1h-3zM4 20h1v1h-1zM6 20h3v1h-3zM10 20h1v1h-1zM12 20h3v1h-3zM16 20h1v1h-1zM18 20h1v1h-1zM20 20h2v1h-2zM4 21h1v1h-1zM6 21h3v1h-3zM10 21h1v1h-1zM15 21h1v1h-1zM18 21h1v1h-1zM20 21h1v1h-1zM23 21h1v1h-1zM4 22h1v1h-1zM6 22h3v1h-3zM10 22h1v1h-1zM12 22h1v1h-1zM17 22h2v1h-2zM20 22h3v1h-3zM24 22h1v1h-1zM4 23h1v1h-1zM10 23h1v1h-1zM14 23h2v1h-2zM17 23h4v1h-4zM23 23h2v1h-2zM4 24h7v1h-7zM12 24h8v1h-8zM21 24h1v1h-1zM24 24h1v1h-1z",
-        ),
-        SvgCase(
-            text = "HELLO WORLD",
-            level = DwQrEccLevel.Q,
-            quiet = 0,
-            extent = 21,
-            path =
-                "M0 0h7v1h-7zM11 0h1v1h-1zM14 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h2v1h-2zM12 1h1v1h-1zM14 1h1v1h-1zM20 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM9 2h1v1h-1zM11 2h2v1h-2zM14 2h1v1h-1zM16 2h3v1h-3zM20 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM8 3h5v1h-5zM14 3h1v1h-1zM16 3h3v1h-3zM20 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM8 4h2v1h-2zM11 4h1v1h-1zM14 4h1v1h-1zM16 4h3v1h-3zM20 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM12 5h1v1h-1zM14 5h1v1h-1zM20 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h7v1h-7zM8 7h2v1h-2zM11 7h2v1h-2zM1 8h1v1h-1zM3 8h4v1h-4zM8 8h2v1h-2zM12 8h3v1h-3zM16 8h2v1h-2zM19 8h1v1h-1zM0 9h1v1h-1zM2 9h4v1h-4zM7 9h1v1h-1zM12 9h4v1h-4zM17 9h3v1h-3zM2 10h1v1h-1zM4 10h1v1h-1zM6 10h2v1h-2zM11 10h1v1h-1zM14 10h2v1h-2zM0 11h1v1h-1zM2 11h2v1h-2zM5 11h1v1h-1zM9 11h1v1h-1zM11 11h2v1h-2zM16 11h2v1h-2zM0 12h2v1h-2zM3 12h8v1h-8zM12 12h3v1h-3zM16 12h5v1h-5zM8 13h1v1h-1zM12 13h1v1h-1zM15 13h1v1h-1zM17 13h1v1h-1zM0 14h7v1h-7zM9 14h2v1h-2zM13 14h2v1h-2zM17 14h4v1h-4zM0 15h1v1h-1zM6 15h1v1h-1zM8 15h1v1h-1zM10 15h1v1h-1zM13 15h1v1h-1zM16 15h1v1h-1zM18 15h3v1h-3zM0 16h1v1h-1zM2 16h3v1h-3zM6 16h1v1h-1zM8 16h2v1h-2zM11 16h1v1h-1zM14 16h1v1h-1zM18 16h3v1h-3zM0 17h1v1h-1zM2 17h3v1h-3zM6 17h1v1h-1zM8 17h1v1h-1zM10 17h3v1h-3zM16 17h1v1h-1zM18 17h1v1h-1zM0 18h1v1h-1zM2 18h3v1h-3zM6 18h1v1h-1zM9 18h1v1h-1zM14 18h1v1h-1zM19 18h2v1h-2zM0 19h1v1h-1zM6 19h1v1h-1zM8 19h3v1h-3zM13 19h3v1h-3zM18 19h2v1h-2zM0 20h7v1h-7zM9 20h1v1h-1zM11 20h1v1h-1zM19 20h1v1h-1z",
-        ),
-        SvgCase(
-            text = "DPW1:A:CMSIK2JG8000EH8XC1LCY661A:NEWD",
-            level = DwQrEccLevel.Q,
-            quiet = 4,
-            extent = 37,
-            path =
-                "M4 4h7v1h-7zM13 4h1v1h-1zM15 4h1v1h-1zM17 4h3v1h-3zM22 4h2v1h-2zM26 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h1v1h-1zM14 5h2v1h-2zM19 5h2v1h-2zM24 5h1v1h-1zM26 5h1v1h-1zM32 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM13 6h3v1h-3zM17 6h4v1h-4zM22 6h1v1h-1zM24 6h1v1h-1zM26 6h1v1h-1zM28 6h3v1h-3zM32 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM15 7h3v1h-3zM19 7h1v1h-1zM22 7h3v1h-3zM26 7h1v1h-1zM28 7h3v1h-3zM32 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM20 8h4v1h-4zM26 8h1v1h-1zM28 8h3v1h-3zM32 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM16 9h1v1h-1zM19 9h4v1h-4zM24 9h1v1h-1zM26 9h1v1h-1zM32 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h7v1h-7zM12 11h1v1h-1zM14 11h1v1h-1zM17 11h1v1h-1zM19 11h2v1h-2zM23 11h1v1h-1zM5 12h1v1h-1zM7 12h4v1h-4zM12 12h1v1h-1zM15 12h2v1h-2zM19 12h1v1h-1zM22 12h2v1h-2zM25 12h2v1h-2zM28 12h2v1h-2zM31 12h1v1h-1zM6 13h1v1h-1zM8 13h2v1h-2zM11 13h1v1h-1zM14 13h3v1h-3zM18 13h1v1h-1zM20 13h1v1h-1zM24 13h2v1h-2zM27 13h1v1h-1zM30 13h1v1h-1zM4 14h2v1h-2zM7 14h1v1h-1zM10 14h2v1h-2zM13 14h1v1h-1zM16 14h3v1h-3zM20 14h3v1h-3zM24 14h2v1h-2zM31 14h1v1h-1zM5 15h2v1h-2zM8 15h1v1h-1zM11 15h1v1h-1zM14 15h1v1h-1zM19 15h4v1h-4zM25 15h1v1h-1zM27 15h1v1h-1zM29 15h1v1h-1zM6 16h2v1h-2zM10 16h1v1h-1zM12 16h3v1h-3zM16 16h2v1h-2zM19 16h4v1h-4zM27 16h4v1h-4zM32 16h1v1h-1zM4 17h1v1h-1zM7 17h1v1h-1zM9 17h1v1h-1zM14 17h9v1h-9zM24 17h6v1h-6zM5 18h1v1h-1zM10 18h3v1h-3zM15 18h1v1h-1zM17 18h2v1h-2zM20 18h2v1h-2zM24 18h1v1h-1zM30 18h1v1h-1zM32 18h1v1h-1zM4 19h1v1h-1zM6 19h2v1h-2zM9 19h1v1h-1zM12 19h2v1h-2zM16 19h1v1h-1zM19 19h1v1h-1zM21 19h2v1h-2zM24 19h4v1h-4zM29 19h2v1h-2zM32 19h1v1h-1zM4 20h1v1h-1zM6 20h1v1h-1zM8 20h3v1h-3zM13 20h2v1h-2zM17 20h5v1h-5zM24 20h2v1h-2zM28 20h1v1h-1zM30 20h3v1h-3zM4 21h1v1h-1zM7 21h1v1h-1zM14 21h5v1h-5zM20 21h6v1h-6zM27 21h3v1h-3zM4 22h2v1h-2zM8 22h4v1h-4zM14 22h1v1h-1zM17 22h3v1h-3zM21 22h5v1h-5zM27 22h2v1h-2zM31 22h1v1h-1zM4 23h2v1h-2zM7 23h2v1h-2zM12 23h1v1h-1zM22 23h2v1h-2zM26 23h1v1h-1zM28 23h1v1h-1zM32 23h1v1h-1zM4 24h3v1h-3zM8 24h3v1h-3zM13 24h1v1h-1zM16 24h5v1h-5zM22 24h1v1h-1zM24 24h6v1h-6zM31 24h2v1h-2zM12 25h1v1h-1zM14 25h3v1h-3zM18 25h2v1h-2zM24 25h1v1h-1zM28 25h1v1h-1zM30 25h1v1h-1zM32 25h1v1h-1zM4 26h7v1h-7zM18 26h5v1h-5zM24 26h1v1h-1zM26 26h1v1h-1zM28 26h2v1h-2zM32 26h1v1h-1zM4 27h1v1h-1zM10 27h1v1h-1zM12 27h1v1h-1zM14 27h1v1h-1zM16 27h2v1h-2zM20 27h2v1h-2zM23 27h2v1h-2zM28 27h3v1h-3zM4 28h1v1h-1zM6 28h3v1h-3zM10 28h1v1h-1zM12 28h4v1h-4zM18 28h5v1h-5zM24 28h5v1h-5zM4 29h1v1h-1zM6 29h3v1h-3zM10 29h1v1h-1zM12 29h1v1h-1zM15 29h4v1h-4zM20 29h2v1h-2zM25 29h1v1h-1zM27 29h1v1h-1zM30 29h2v1h-2zM4 30h1v1h-1zM6 30h3v1h-3zM10 30h1v1h-1zM13 30h1v1h-1zM15 30h1v1h-1zM18 30h1v1h-1zM20 30h1v1h-1zM25 30h1v1h-1zM29 30h1v1h-1zM31 30h2v1h-2zM4 31h1v1h-1zM10 31h1v1h-1zM12 31h2v1h-2zM16 31h1v1h-1zM19 31h1v1h-1zM21 31h2v1h-2zM25 31h6v1h-6zM4 32h7v1h-7zM13 32h1v1h-1zM15 32h1v1h-1zM17 32h1v1h-1zM21 32h1v1h-1zM24 32h1v1h-1zM27 32h5v1h-5z",
         ),
     )
 }

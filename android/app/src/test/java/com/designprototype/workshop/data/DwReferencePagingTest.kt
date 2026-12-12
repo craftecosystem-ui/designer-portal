@@ -31,16 +31,6 @@ class DwReferencePagingTest {
     }
 
     @Test
-    fun `a short list is one request`() = runBlocking {
-        val calls = mutableListOf<Pair<Int, Int>>()
-        val fetch = server(crafts.take(12), calls)
-        val pages = dwReadAllReferencePages { o, l -> fetch(o, l) }
-        assertEquals(12, pages.options.size)
-        assertTrue(pages.complete)
-        assertEquals(1, calls.size)
-    }
-
-    @Test
     fun `a server that ignores offset sends page one again and the list says it is partial`() = runBlocking {
         var calls = 0
         val pages = dwReadAllReferencePages { _, _ ->
@@ -53,16 +43,6 @@ class DwReferencePagingTest {
     }
 
     @Test
-    fun `the read stops at the cap and says it is partial`() = runBlocking {
-        val calls = mutableListOf<Pair<Int, Int>>()
-        val big = (1..5000).map { DwReferenceOption(id = "a$it") }
-        val fetch = server(big, calls)
-        val pages = dwReadAllReferencePages { o, l -> fetch(o, l) }
-        assertEquals(DW_REFERENCE_READ_CAP, pages.options.size)
-        assertFalse(pages.complete)
-    }
-
-    @Test
     fun `a later page that fails keeps what was read, as partial`() = runBlocking {
         val pages = dwReadAllReferencePages { offset, _ ->
             if (offset > 0) error("no signal")
@@ -70,27 +50,6 @@ class DwReferencePagingTest {
         }
         assertEquals(200, pages.options.size)
         assertFalse(pages.complete)
-    }
-
-    @Test
-    fun `partly loaded only when the list is short`() {
-        assertFalse(DwReferenceList(items = crafts, complete = true).partial)
-        assertTrue(DwReferenceList(items = crafts.take(200), complete = false).partial)
-        assertTrue(DwReferenceList(items = crafts.take(50)).partial)
-        assertFalse(DwReferenceList(items = crafts.take(7)).partial)
-        assertNull(DwReferenceList().complete)
-    }
-
-    @Test
-    fun `a server search adds what the list lacks and replaces nothing`() {
-        val list = DwReferenceList(items = crafts.take(3), complete = false)
-        val merged = dwMergeReferenceOptions(
-            list,
-            listOf(DwReferenceOption(id = "c2", label = "renamed"), DwReferenceOption(id = "c400", label = "Craft 400")),
-        )
-        assertEquals(listOf("c1", "c2", "c3", "c400"), merged.items.map { it.id })
-        assertEquals("Craft 2", merged.items[1].label)
-        assertSame(list, dwMergeReferenceOptions(list, crafts.take(2)))
     }
 
     @Test

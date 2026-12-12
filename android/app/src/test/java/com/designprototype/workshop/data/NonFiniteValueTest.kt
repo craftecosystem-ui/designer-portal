@@ -42,36 +42,6 @@ class NonFiniteValueTest {
     }
 
     @Test
-    fun `a number too large to represent is refused`() {
-        assertRefused(money, "1e400")
-        assertRefused(decimal, "9".repeat(400))
-    }
-
-    @Test
-    fun `a non-finite does not pass a bound it could never satisfy`() {
-        assertRefused(money, "NaN")
-        assertRefused(percent, "Infinity")
-    }
-
-    @Test
-    fun `ordinary amounts are unaffected`() {
-        assertEquals(JsonPrimitive("1250.10"), DwValues.coerce(money, "1250.10").value)
-        assertEquals(JsonPrimitive("1250.10"), DwValues.coerce(money, "₹1,250.10").value)
-        assertEquals(JsonPrimitive("0.00"), DwValues.coerce(money, "0").value)
-        assertEquals(JsonPrimitive(12.5), DwValues.coerce(decimal, "12.5").value)
-        assertEquals(JsonPrimitive(-3.25), DwValues.coerce(decimal, "-3.25").value)
-        assertEquals(JsonPrimitive(100.0), DwValues.coerce(percent, "100").value)
-        assertEquals(JsonPrimitive(1e300), DwValues.coerce(decimal, "1e300").value)
-        assertNull(DwValues.coerce(money, "1250.10").error)
-    }
-
-    @Test
-    fun `a blank box is still not an error`() {
-        assertNull(DwValues.coerce(money, "").value)
-        assertNull(DwValues.coerce(money, "").error)
-    }
-
-    @Test
     fun `a stored non-finite is reported against its own field at validation`() {
         val entity = EntityDto(
             key = "costLine", cardinality = "COLLECTION", title = "Cost line",

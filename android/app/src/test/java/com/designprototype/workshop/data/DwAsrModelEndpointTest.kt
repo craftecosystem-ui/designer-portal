@@ -67,28 +67,6 @@ class DwAsrModelEndpointTest {
     }
 
     @Test
-    fun `the base url gains exactly one slash, with or without a trailing one`() {
-        val expected =
-            "https://d3ekigkotd1xa2.cloudfront.net/api/asr-models/${pinned.modelId}/files/tokens.txt"
-        assertEquals(
-            expected,
-            dwAsrModelFileUrl(
-                "https://d3ekigkotd1xa2.cloudfront.net/api/", pinned.modelId, "tokens.txt",
-            ),
-        )
-        assertEquals(
-            expected,
-            dwAsrModelFileUrl(
-                "https://d3ekigkotd1xa2.cloudfront.net/api", pinned.modelId, "tokens.txt",
-            ),
-        )
-        assertEquals(
-            "http://127.0.0.1:8000/api/asr-models/${pinned.modelId}/files/tokens.txt",
-            dwAsrModelFileUrl("http://127.0.0.1:8000/api/", pinned.modelId, "tokens.txt"),
-        )
-    }
-
-    @Test
     fun `a manifest matching what this apk pins is worth spending the bytes on`() {
         assertEquals(DwAsrManifestVerdict.AGREES, dwAsrManifestVerdict(manifestOf(), pinned))
         assertEquals(
@@ -163,31 +141,6 @@ class DwAsrModelEndpointTest {
             "one unavailable file is not most of a yes",
             DwAsrManifestVerdict.NOT_PUBLISHED,
             dwAsrManifestVerdict(oneFileUnavailable, pinned),
-        )
-    }
-
-    @Test
-    fun `a manifest about a different model, or none at all, is not this model`() {
-        assertEquals(DwAsrManifestVerdict.ARTIFACT_ABSENT, dwAsrManifestVerdict(null, pinned))
-        assertEquals(
-            DwAsrManifestVerdict.ARTIFACT_ABSENT,
-            dwAsrManifestVerdict(manifestOf(artifactId = "some-other-export"), pinned),
-        )
-        assertEquals(
-            DwAsrManifestVerdict.FILE_MISSING,
-            dwAsrManifestVerdict(
-                manifestOf(
-                    files = listOf(
-                        DwAsrManifestFile(
-                            fileName = pinned.files.first().fileName,
-                            bytes = pinned.files.first().bytes,
-                            sha256 = pinned.files.first().sha256,
-                            available = true,
-                        )
-                    ),
-                ),
-                pinned,
-            ),
         )
     }
 

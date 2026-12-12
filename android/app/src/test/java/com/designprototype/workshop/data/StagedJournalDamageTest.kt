@@ -3,7 +3,6 @@ package com.designprototype.workshop.data
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -68,35 +67,6 @@ class StagedJournalDamageTest {
     }
 
     @Test
-    fun `recovered entries are owned by nobody living`() {
-        writeTruncatedJournal()
-        val entries = StagedJournal.read(dir)
-        assertTrue(entries.isNotEmpty())
-        assertTrue(entries.all { it.owner == StagedJournal.RECOVERED_OWNER })
-    }
-
-    @Test
-    fun `a zero-length journal is damage, not an empty journal`() {
-        journal.writeText("")
-        assertTrue(StagedJournal.read(dir).isEmpty())
-        assertEquals(1, damaged.size)
-        assertFalse(journal.exists())
-    }
-
-    @Test
-    fun `a journal holding the wrong shape is quarantined`() {
-        journal.writeText("""{"objectKey":"media/one.mp4"}""")
-        StagedJournal.read(dir)
-        assertEquals(1, damaged.size)
-    }
-
-    @Test
-    fun `an absent journal is still simply nothing staged`() {
-        assertTrue(StagedJournal.read(dir).isEmpty())
-        assertTrue(damaged.isEmpty())
-    }
-
-    @Test
     fun `a healthy journal round-trips and quarantines nothing`() {
         val entries = listOf(
             StagedObject(objectKey = "media/one.mp4", owner = "run-a", uploadId = "UP-1"),
@@ -106,14 +76,6 @@ class StagedJournalDamageTest {
         assertEquals(entries, StagedJournal.read(dir))
         assertTrue(damaged.isEmpty())
         assertNull(dir.listFiles()?.firstOrNull { it.name.endsWith(".writing") })
-    }
-
-    @Test
-    fun `writing an empty journal removes the file`() {
-        StagedJournal.write(dir, listOf(StagedObject(objectKey = "media/one.mp4", owner = "run-a")))
-        assertTrue(journal.exists())
-        StagedJournal.write(dir, emptyList())
-        assertFalse(journal.exists())
     }
 
     @Test

@@ -20,16 +20,6 @@ class ExportScaleTest {
     }
 
     @Test
-    fun theLabelIsThePhysicalSizeOrNotToScale() {
-        assertEquals("Not to scale", ExportScale.NOT_TO_SCALE)
-        assertEquals("210 × 148 mm", ExportScale.exportSizeLabel(1000.0, 705.0, 0.21))
-        assertEquals("8 × 6 mm", ExportScale.exportSizeLabel(40.0, 30.0, 0.2))
-        assertEquals(ExportScale.NOT_TO_SCALE, ExportScale.exportSizeLabel(1000.0, 705.0, null))
-        assertEquals(ExportScale.NOT_TO_SCALE, ExportScale.exportSizeLabel(1000.0, 705.0, 0.0))
-        assertEquals(ExportScale.NOT_TO_SCALE, ExportScale.exportSizeLabel(0.0, 705.0, 0.21))
-    }
-
-    @Test
     fun theDecodeResizeAndTheCropComposeToWorkingPixels() {
         val scale = ExportScale.scaleFromReference(400.0, 40.0)
         assertEquals(

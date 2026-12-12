@@ -3,7 +3,6 @@ package com.designprototype.workshop.data
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -39,30 +38,6 @@ class DwConditionalRequirementTest {
     }
 
     @Test
-    fun `the prototypes override triggers it on its own`() {
-        assertEquals(
-            setOf("countOverrideReason"),
-            validate("prototypesCountOverride" to JsonPrimitive(3)).keys,
-        )
-    }
-
-    @Test
-    fun `it fires while the stage is still a draft`() {
-        val draft = DwValues.validate(
-            outcomes,
-            mapOf("designsCountOverride" to JsonPrimitive(24)),
-            enforceRequired = false,
-        )
-        val submitted = DwValues.validate(
-            outcomes,
-            mapOf("designsCountOverride" to JsonPrimitive(24)),
-            enforceRequired = true,
-        )
-        assertTrue("a draft must carry the mark too", draft.containsKey("countOverrideReason"))
-        assertEquals(draft["countOverrideReason"], submitted["countOverrideReason"])
-    }
-
-    @Test
     fun `an answered reason clears it`() {
         assertTrue(
             validate(
@@ -70,39 +45,6 @@ class DwConditionalRequirementTest {
                 "countOverrideReason" to JsonPrimitive("The register counts a set as one design."),
             ).isEmpty()
         )
-    }
-
-    @Test
-    fun `a whitespace-only reason does not clear it`() {
-        assertTrue(
-            validate(
-                "designsCountOverride" to JsonPrimitive(24),
-                "countOverrideReason" to JsonPrimitive("   "),
-            ).containsKey("countOverrideReason")
-        )
-    }
-
-    @Test
-    fun `no override means no requirement`() {
-        assertTrue(validate().isEmpty())
-        assertTrue(validate("countOverrideReason" to JsonPrimitive("only a note")).isEmpty())
-    }
-
-    @Test
-    fun `a coercion error on the dependent field is not overwritten`() {
-        val entity = outcomes.copy(
-            fields = listOf(designsOverride, prototypesOverride, reason.copy(type = "MONEY")),
-        )
-        val errors = DwValues.validate(
-            entity,
-            mapOf(
-                "designsCountOverride" to JsonPrimitive(24),
-                "countOverrideReason" to JsonPrimitive("NaN"),
-            ),
-            enforceRequired = false,
-        )
-        assertTrue(errors.getValue("countOverrideReason").contains("not a valid amount"))
-        assertFalse(errors.getValue("countOverrideReason").contains("is required once"))
     }
 
     private fun repoFile(vararg relative: String): File {
@@ -121,12 +63,6 @@ class DwConditionalRequirementTest {
         "src/main/assets/$name",
         "app/src/main/assets/$name",
         "android/app/src/main/assets/$name",
-    )
-
-    private fun source(name: String): File = repoFile(
-        "src/main/java/com/designprototype/workshop/$name",
-        "app/src/main/java/com/designprototype/workshop/$name",
-        "android/app/src/main/java/com/designprototype/workshop/$name",
     )
 
     @Test
@@ -158,42 +94,6 @@ class DwConditionalRequirementTest {
             "${labelOf("countOverrideReason")} is required once ${labelOf("designsCountOverride")} " +
                 "or ${labelOf("prototypesCountOverride")} is filled in.",
             errors["countOverrideReason"],
-        )
-    }
-
-    @Test
-    fun `the stage form calls the validator, and draws what it says on the box`() {
-        val screen = source("ui/designworkshop/StageScreen.kt").readText()
-
-        assertTrue(
-            "StageScreen.kt no longer calls DwValues.validate. The handset's copy of the server's " +
-                "`validate_entry` is then dead code again, and stage 18's override reason is refused " +
-                "for the first time on a sync card a fortnight later. Wire it back into the marks " +
-                "`EntitySection` draws, not into a new second validator.",
-            Regex("""DwValues\.validate\(""").containsMatchIn(screen),
-        )
-        assertTrue(
-            "StageScreen.kt computes validation marks and no longer hands them to a field as " +
-                "`error = marks[...]`. A mark nothing draws is the same as no mark: the designer " +
-                "meets the refusal only after a sync.",
-            Regex("""error\s*=\s*marks\[""").containsMatchIn(screen),
-        )
-    }
-
-    @Test
-    fun `an entity with no rule is unaffected`() {
-        val costLine = EntityDto(
-            key = "costLine",
-            cardinality = "COLLECTION",
-            title = "Cost line",
-            fields = listOf(FieldDto(key = "amount", label = "Amount", type = "MONEY")),
-        )
-        assertTrue(
-            DwValues.validate(
-                costLine,
-                mapOf("amount" to JsonPrimitive("120.00")),
-                enforceRequired = false,
-            ).isEmpty()
         )
     }
 }

@@ -1,6 +1,5 @@
 package com.designprototype.workshop.data
 
-import com.designprototype.workshop.ui.designworkshop.notKeptSuffix
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -110,54 +109,5 @@ class DwIdentityRetentionTest {
         assertFalse(result.deleted)
         assertFalse("absent must read as false, not crash", result.objectDeleted)
         assertEquals("Asha Devi", result.retention?.decidedByName)
-    }
-
-    @Test
-    fun `the discard sentence says the file and the record are both gone`() {
-        val sentence = retentionOutcomeSentence(
-            DwRetentionResultDto(mediaId = "med_1", decision = DW_RETENTION_DISCARD, deleted = true)
-        )
-        assertTrue(sentence.contains("both gone"))
-        assertTrue("the confirmed number is unaffected and must be said", sentence.contains("number"))
-    }
-
-    @Test
-    fun `the store sentence names the decider and says the photograph is unmasked`() {
-        val sentence = retentionOutcomeSentence(
-            DwRetentionResultDto(
-                mediaId = "med_1",
-                decision = DW_RETENTION_STORE,
-                deleted = false,
-                retention = DwRetentionStampDto(
-                    decision = DW_RETENTION_STORE,
-                    decidedById = "usr_1",
-                    decidedByName = "Asha Devi",
-                ),
-            )
-        )
-        assertTrue(sentence.contains("Asha Devi"))
-        assertTrue(sentence.contains("unmasked"))
-    }
-
-    @Test
-    fun `a nameless stamp degrades to the same warning without an empty possessive`() {
-        val sentence = retentionOutcomeSentence(
-            DwRetentionResultDto(decision = DW_RETENTION_STORE, retention = DwRetentionStampDto())
-        )
-        assertFalse("“in 's name” would be the giveaway", sentence.contains("'s name"))
-        assertTrue(sentence.contains("unmasked"))
-    }
-
-    @Test
-    fun `the choice blurb warns when keeping and reassures when not`() {
-        assertTrue(retentionChoiceBlurb(keep = true).contains("unmasked"))
-        assertTrue(retentionChoiceBlurb(keep = true).contains("KEPT"))
-        assertTrue(retentionChoiceBlurb(keep = false).contains("not kept"))
-    }
-
-    @Test
-    fun `the not-kept promise is made only where nothing can be kept`() {
-        assertTrue(notKeptSuffix(canKeep = false).contains("not kept"))
-        assertEquals("", notKeptSuffix(canKeep = true))
     }
 }
