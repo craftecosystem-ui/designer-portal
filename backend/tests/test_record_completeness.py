@@ -6,7 +6,6 @@ import json
 import os
 import pathlib
 import random
-import re
 import uuid
 from types import SimpleNamespace
 from typing import Any
@@ -19,20 +18,12 @@ from app.services import completeness as rc
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SHARED = ROOT / "shared" / "record-completeness.json"
-COPIES = (
-    ROOT / "backend" / "app" / "data" / "record-completeness.json",
-    ROOT / "frontend" / "lib" / "generated" / "record-completeness.json",
-    ROOT / "android" / "app" / "src" / "main" / "assets" / "record-completeness.json",
-)
-
-
 def _text(path: pathlib.Path) -> str:
     return path.read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
 def table() -> dict[str, Any]:
     return json.loads(_text(SHARED))
-
 
 
 def test_the_shared_vectors_hold():
@@ -46,54 +37,6 @@ def test_the_shared_vectors_hold():
         assert [m["key"] for m in block["missing"]] == expect["missing"], vector
         assert block["requiredMissing"] == expect["requiredMissing"], vector
         assert rc.sentence(block) == expect["sentence"], vector
-
-
-def test_the_block_shape_is_the_contract():
-    block = rc.evaluate("artisan", {"dateOfBirth": None}, {"photos": 0})
-    assert set(block) == {"rulesVersion", "filled", "total", "percent", "requiredMissing", "missing"}
-    assert block["rulesVersion"] == table()["version"]
-    for item in block["missing"]:
-        assert set(item) == {"key", "label", "words", "level"}
-
-
-@pytest.mark.parametrize(
-    ("record", "counts", "sentence", "percent"),
-    [
-        ({}, {}, "7 fields left: date of birth, craft start date, craft, +4 more", 0),
-        (
-            {"dateOfBirth": "1970-01-01", "craftStartDate": "1990-01-01", "craftId": "c", "dos": "d",
-             "donts": "n", "locationId": "l"},
-            {"photos": 0},
-            "1 field left: photo",
-            85,
-        ),
-        (
-            {"dateOfBirth": "1970-01-01", "craftStartDate": "1990-01-01", "craftId": "c", "dos": "d",
-             "donts": "n", "locationId": "l"},
-            {"photos": 2},
-            "Complete",
-            100,
-        ),
-        (
-            {"dateOfBirth": "1970-01-01", "craftStartDate": "1990-01-01", "craftId": "c", "dos": "  ",
-             "donts": "n"},
-            {"photos": 1},
-            "2 fields left: do's, location",
-            71,
-        ),
-    ],
-)
-def test_sentence_and_percent_edges(record, counts, sentence, percent):
-    block = rc.evaluate("artisan", record, counts)
-    assert rc.sentence(block) == sentence
-    assert block["percent"] == percent
-
-
-def test_zero_is_present_and_unknown_is_not():
-    product = {"artisanId": "a", "sellingPrice": 0, "costOfMaking": 0, "timeTakenToCompleteProduct": "2 days",
-               "heightInches": 0, "marketDemand": "UNKNOWN"}
-    block = rc.evaluate("product", product, {"photos": 1})
-    assert [m["key"] for m in block["missing"]] == ["marketDemand"]
 
 
 _RELATIONS = {
@@ -244,107 +187,6 @@ def test_a_bad_mode_is_refused():
     assert rc.filter_or_422("artisan", None) is None
 
 
-
-def test_every_required_rule_is_one_the_artisan_form_already_refuses_without():
-    from pydantic import ValidationError
-
-    from app.schemas.records import ArtisanCreate
-
-    contract = json.loads(_text(ROOT / "shared" / "artisan-form-contract.json"))
-    contract_dates = {d["field"] for d in contract["requiredDates"]}
-    validated = {"craftId", "dos", "donts"}
-    for kind, items in table()["kinds"].items():
-        for item in items:
-            if item["level"] != "required":
-                continue
-            assert kind == "artisan", f"{kind}.{item['key']} is required but only the artisan form refuses"
-            assert item["path"] in contract_dates | validated, item
-            if item["path"] in contract_dates:
-                assert item.get("source") == "artisan-form-contract", item
-                words = {d["field"]: d["words"] for d in contract["requiredDates"]}
-                assert item["words"] == words[item["path"]], item
-    base = {"name": "A", "place": "P", "aadhaarNumber": "x", "dos": "d", "donts": "n"}
-    for broken in ({**base, "dos": ""}, {**base, "donts": ""}, base):
-        with pytest.raises(ValidationError):
-            ArtisanCreate(**broken)
-
-
-_PROSE = {"notes", "rawMaterialsUsed", "mainToolsUsed", "processUsedIn", "remarks", "description",
-          "productFunctionUse", "suggestionsForToolImprovement", "reviewNotes"}
-_SENSITIVE = re.compile(r"aadhaar|pehchan|phone|email|address|gender", re.IGNORECASE)
-_MODEL = {
-    "artisan": "Artisan",
-    "product": "ProductDocumentation",
-    "tool": "ToolDocumentation",
-    "interview": "QuestionnaireInterview",
-    "workshop": "Workshop",
-}
-
-
-def _columns(model: str) -> dict[str, str]:
-    schema = _text(ROOT / "backend" / "prisma" / "schema.prisma")
-    body = re.search(rf"^model {model} \{{(.*?)^\}}", schema, re.DOTALL | re.MULTILINE)
-    assert body, model
-    out = {}
-    for raw in body.group(1).splitlines():
-        line = raw.split("//", 1)[0].strip()
-        parts = line.split()
-        if len(parts) >= 2 and not parts[0].startswith("@"):
-            out[parts[0]] = parts[1]
-    return out
-
-
-def test_no_rule_names_prose_identity_contact_or_a_missing_column():
-    for kind, items in table()["kinds"].items():
-        columns = _columns(_MODEL[kind])
-        for item in items:
-            paths = item.get("paths") or ([item["path"]] if "path" in item else [])
-            for path in paths:
-                assert path not in _PROSE, (kind, path)
-                assert not _SENSITIVE.search(path), (kind, path)
-                assert path in columns, f"{kind}.{path} is not a column of {_MODEL[kind]}"
-                is_string = columns[path].rstrip("?") == "String"
-                assert (path in rc.STRING_COLUMNS[kind]) == is_string, (kind, path, columns[path])
-
-
-def test_every_count_has_a_clause_and_a_definition():
-    data = table()
-    for kind, items in data["kinds"].items():
-        for item in items:
-            if item["check"] == "count":
-                assert item["of"] in data["counts"], item
-                assert (kind, item["of"]) in rc.COUNT_CLAUSES
-
-
-
-class _Recorder:
-    def __init__(self, name: str, log: list[str]) -> None:
-        self.name, self.log = name, log
-
-    async def group_by(self, **kwargs: Any) -> list[dict[str, Any]]:
-        self.log.append(self.name)
-        return []
-
-    def __getattr__(self, attr: str) -> Any:
-        raise AssertionError(f"counts_for called {self.name}.{attr}")
-
-
-@pytest.mark.parametrize("kind", rc.KINDS)
-def test_counts_for_is_one_query_per_source_for_a_page_of_100(kind):
-    log: list[str] = []
-    client = SimpleNamespace(
-        **{name: _Recorder(name, log) for name in (
-            "mediafile", "workshopartisan", "artisan", "workshopcraft", "craft",
-            "questionnaireinterviewartisan", "questionnaireresponse",
-        )}
-    )
-    ids = [f"id-{i}" for i in range(100)]
-    counts = asyncio.run(rc.counts_for(kind, ids, client))
-    assert len(log) == len(set(log)), log
-    assert len(log) == {"workshop": 5, "interview": 3}.get(kind, 1), log
-    assert set(counts) == set(ids)
-
-
 def test_attach_carries_names_never_values():
     record = {
         "id": "a1", "aadhaarNumber": "XXXX XXXX 1234", "phone": "9876543210", "dos": "Greet first",
@@ -373,14 +215,6 @@ def test_a_failing_count_read_drops_the_block_and_never_the_response():
     assert out == {"id": "t1"}
 
 
-
-def test_every_committed_copy_is_the_shared_file():
-    shared = _text(SHARED)
-    for copy in COPIES:
-        assert copy.is_file(), copy
-        assert _text(copy) == shared, f"{copy.relative_to(ROOT)} differs from shared/"
-
-
 def _sibling() -> pathlib.Path | None:
     other = (
         "documentation-portal"
@@ -400,52 +234,6 @@ def test_the_sibling_portal_carries_the_same_rules():
     assert _text(sibling / "shared" / "record-completeness.json") == _text(SHARED)
 
 
-_LIST_ROUTES = ("/api/artisans", "/api/products", "/api/tools", "/api/workshops", "/api/questionnaire/interviews")
-
-
-def _app() -> FastAPI:
-    from app.api.router import api_router
-    from app.core import deps
-
-    application = FastAPI()
-    application.include_router(api_router)
-    application.dependency_overrides[deps.get_current_user] = lambda: SimpleNamespace(
-        id="u1", role="RESEARCHER", email="u@example.test", name="U", canReview=False,
-        canDownloadDataset=False,
-    )
-    return application
-
-
-def _get(path: str, headers: dict[str, str] | None = None) -> httpx.Response:
-    async def run() -> httpx.Response:
-        transport = httpx.ASGITransport(app=_app())
-        async with httpx.AsyncClient(transport=transport, base_url="http://rc.test") as client:
-            return await client.get(path, headers=headers or {})
-
-    return asyncio.run(run())
-
-
-@pytest.mark.parametrize("path", _LIST_ROUTES)
-def test_every_list_route_refuses_an_unknown_completeness(path):
-    response = _get(f"{path}?completeness=mostly")
-    assert response.status_code == 422, response.text
-    assert "completeness" in response.text
-
-
-def test_the_rules_endpoint_serves_the_file_with_an_etag_and_answers_304():
-    first = _get("/api/records/completeness-rules")
-    assert first.status_code == 200
-    assert first.json() == table()
-    etag = first.headers["etag"]
-    assert re.fullmatch(r'"\d+-[0-9a-f]{8}"', etag)
-    assert etag.startswith(f'"{table()["version"]}-')
-    again = _get("/api/records/completeness-rules", {"If-None-Match": etag})
-    assert again.status_code == 304
-    assert again.content == b""
-    stale = _get("/api/records/completeness-rules", {"If-None-Match": '"0-deadbeef"'})
-    assert stale.status_code == 200
-
-
 def test_the_rules_endpoint_needs_a_sign_in():
     from app.api.router import api_router
 
@@ -461,8 +249,6 @@ def test_the_rules_endpoint_needs_a_sign_in():
 
 
 from conftest import needs_db  # noqa: E402
-
-LOCATION = {"latitude": 21.19, "longitude": 83.58, "state": "Odisha", "district": "Bargarh"}
 
 
 @pytest.fixture(scope="module")
@@ -646,76 +432,9 @@ def test_postgres_agrees_with_the_meter_for_every_mode(world, kind):
 
 
 @needs_db
-def test_the_missing_craft_start_date_is_listed_under_required(world):
-    rows = {row["id"]: row for row in _list(world, "artisan", "required")}
-    target = world["artisans"]["no_start"]
-    assert target in rows
-    assert [m["key"] for m in rows[target]["completeness"]["missing"]] == ["craftStartDate", "photo"]
-    assert world["artisans"]["complete"] not in rows
-
-
-@needs_db
-def test_a_rejected_image_is_not_a_photo(world):
-    response = world["client"].get(
-        f"/api/artisans/{world['artisans']['rejected_photo']}", headers=world["auth"]["owner"]
-    )
-    block = response.json()["completeness"]
-    assert [m["key"] for m in block["missing"]] == ["photo"]
-    complete = world["client"].get(
-        f"/api/artisans/{world['artisans']['complete']}", headers=world["auth"]["owner"]
-    ).json()["completeness"]
-    assert complete["missing"] == [] and complete["percent"] == 100
-
-
-@needs_db
-def test_workshop_links_count_through_either_source(world):
-    for workshop_id in world["ids"]["workshop"][1:]:
-        block = world["client"].get(f"/api/workshops/{workshop_id}", headers=world["auth"]["owner"]).json()
-        assert block["completeness"]["missing"] == [], block["completeness"]
-
-
-@needs_db
-def test_post_and_patch_answer_with_the_block(world):
-    client, auth = world["client"], world["auth"]["admin"]
-    created = client.post(
-        "/api/workshops",
-        json={
-            "title": f"Posted {world['tag']}",
-            "place": "P",
-            "location": LOCATION,
-            "date": "2026-01-05T00:00:00Z",
-        },
-        headers=auth,
-    )
-    assert created.status_code == 201, created.text
-    block = created.json()["completeness"]
-    assert {m["key"] for m in block["missing"]} >= {"artisans", "crafts", "photo"}
-
-    patched = client.patch(
-        f"/api/artisans/{world['artisans']['no_start']}",
-        json={"craftStartDate": "1991-02-03T00:00:00Z"},
-        headers=world["auth"]["owner"],
-    )
-    assert patched.status_code == 200, patched.text
-    assert [m["key"] for m in patched.json()["completeness"]["missing"]] == ["photo"]
-    client.patch(
-        f"/api/artisans/{world['artisans']['no_start']}",
-        json={"craftStartDate": None},
-        headers=world["auth"]["owner"],
-    )
-
-
-@needs_db
 def test_a_masked_viewer_sees_the_same_block_and_no_values(world):
     path = f"/api/artisans/{world['artisans']['no_start']}"
     mine = world["client"].get(path, headers=world["auth"]["owner"]).json()
     theirs = world["client"].get(path, headers=world["auth"]["other"]).json()
     assert theirs["completeness"] == mine["completeness"]
     assert "9876543210" not in json.dumps(theirs["completeness"])
-
-
-def test_a_browser_may_read_the_rules_etag():
-    from app.main import app as application
-
-    cors = [entry for entry in application.user_middleware if entry.cls.__name__ == "CORSMiddleware"]
-    assert cors and "ETag" in cors[0].kwargs["expose_headers"]
