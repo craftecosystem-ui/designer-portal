@@ -2845,7 +2845,11 @@ class WorkshopRepository(
         }
     }
 
-    suspend fun allFeedback(): List<FeedbackDto> = api.allFeedback()
+    suspend fun feedbackPage(page: Int): FeedbackPage {
+        val response = api.feedbackPage(page = page)
+        if (!response.isSuccessful) throw HttpException(response)
+        return FeedbackPage(response.body().orEmpty(), feedbackTotalOf(response.headers()["X-Total-Count"]))
+    }
 
     suspend fun feedbackVocabulary(): FeedbackVocabularyDto = api.feedbackVocabulary()
 
