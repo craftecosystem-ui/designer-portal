@@ -8,7 +8,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { CappedListNotice } from "@/components/data/CappedListNotice";
 import { LIST_PAGE_CEILING, listCut, mergeById, type ListCut } from "@/components/data/cappedList";
 import { OnDeviceDictationButton } from "@/components/dictation/OnDeviceDictationButton";
-import { Field, Select, TextInput } from "@/components/FormControls";
+import { Field, Select } from "@/components/FormControls";
 import { appendDictatedPhrase } from "@/components/richtext/dictatedValue";
 import { DictatedTextInput } from "@/components/richtext/DictatedTextInput";
 import { DictationUnavailableNotice } from "@/components/richtext/DictationUnavailableNotice";

@@ -41,7 +41,7 @@ import type { DwSummary } from "@/lib/designWorkshops";
 import { formatDateTime } from "@/lib/format";
 import { canViewDesignWorkshopData } from "@/lib/permissions";
 import { RECORD_VIEW_HREF } from "@/lib/recordView";
-import type { Artisan, Craft, MediaFile, ProductDocumentation, ToolDocumentation, Workshop } from "@/lib/types";
+import type { Artisan, MediaFile, ProductDocumentation, ToolDocumentation, Workshop } from "@/lib/types";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { UnifiedResults } from "@/components/search/UnifiedResults";
 import { RecordingSearchGroup } from "@/components/questionnaire/RecordingSearchGroup";
