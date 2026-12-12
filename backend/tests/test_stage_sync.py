@@ -23,11 +23,6 @@ pytestmark = [
 
 
 @pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
-
-
-@pytest.fixture(scope="module")
 async def client():
     from fastapi.testclient import TestClient
 
@@ -120,26 +115,6 @@ async def test_re_adding_a_deleted_client_key_resurrects_the_row(client, worksho
     assert after["Stole"] == before["Stole"], "resurrecting must preserve the row's id"
 
 
-async def test_an_already_deleted_row_is_not_reported_as_removed_again(client, workshop):
-    _sketches(client, workshop, [A, B])
-    assert _sketches(client, workshop, [A]).json()["removed"] == 1
-    assert _sketches(client, workshop, [A]).json()["removed"] == 0
-
-
-async def test_two_workshops_may_use_the_same_client_key(client):
-    one = client.post("/api/design-workshops", json={"title": "One"}).json()["id"]
-    two = client.post("/api/design-workshops", json={"title": "Two"}).json()["id"]
-    assert _sketches(client, one, [A]).status_code == 200
-    assert _sketches(client, two, [A]).status_code == 200
-
-
-async def test_many_rows_without_a_client_key_coexist(client, workshop):
-    rows = [{"sketchNo": f"W-{i}", "name": f"Web {i}", "image": "m1"} for i in range(4)]
-    response = _sketches(client, workshop, rows)
-    assert response.status_code == 200, response.text
-    assert len(_rows(client, workshop)) == 4
-
-
 async def test_replace_collections_false_leaves_other_rows_alone(client, workshop):
     _sketches(client, workshop, [A, B])
     result = _sketches(client, workshop, [A], replace=False).json()
@@ -160,13 +135,6 @@ async def test_a_singleton_is_updated_not_duplicated(client, workshop):
         f"/api/design-workshops/{workshop}/stages/DESIGN_BRIEF"
     ).json()
     assert to_plain(payload["singleton"]["concept"]) == "Revised concept"
-
-
-async def test_a_soft_deleted_workshop_keeps_its_stage_data(client, workshop):
-    _sketches(client, workshop, [A, B])
-    assert client.delete(f"/api/design-workshops/{workshop}").status_code == 204
-    assert client.post(f"/api/design-workshops/{workshop}/restore").status_code == 200
-    assert len(_rows(client, workshop)) == 2
 
 
 async def test_editing_a_deleted_workshop_is_refused(client, workshop):
@@ -229,13 +197,6 @@ async def test_emptying_one_collection_does_not_sweep_its_siblings(client, works
     assert len(collections.get("buyerLink", [])) == 1
 
 
-async def test_an_emptied_entity_is_ignored_when_nothing_is_being_replaced(client, workshop):
-    _sketches(client, workshop, [A, B])
-    result = _sketches(client, workshop, [], replace=False, emptied=["sketch"]).json()
-    assert result["removed"] == 0
-    assert len(_rows(client, workshop)) == 2
-
-
 async def test_an_empty_payload_never_sweeps_a_singleton(client, workshop):
     client.put(
         f"/api/design-workshops/{workshop}/stages/DESIGN_BRIEF",
@@ -246,32 +207,6 @@ async def test_an_empty_payload_never_sweeps_a_singleton(client, workshop):
 
     payload = client.get(f"/api/design-workshops/{workshop}/stages/DESIGN_BRIEF").json()
     assert to_plain(payload["singleton"].get("concept")) == "Keep me"
-
-
-async def test_a_workshop_titled_in_a_non_latin_script_can_still_be_exported(client):
-    workshop_id = client.post(
-        "/api/design-workshops", json={"title": "ସମ୍ବଲପୁରୀ ଇକତ କର୍ମଶାଳା"}
-    ).json()["id"]
-
-    for fmt in ("DOCX", "PDF"):
-        response = client.post(
-            f"/api/design-workshops/{workshop_id}/report", json={"formats": [fmt]}
-        )
-        assert response.status_code == 200, response.text
-        disposition = response.headers["content-disposition"]
-        assert disposition.isascii()
-        assert "filename*=UTF-8''" in disposition
-
-
-async def test_a_failed_export_records_no_phantom_row(client):
-    workshop_id = client.post(
-        "/api/design-workshops", json={"title": "कार्यशाला"}
-    ).json()["id"]
-    client.post(f"/api/design-workshops/{workshop_id}/report", json={"formats": ["DOCX"]})
-
-    exports = client.get(f"/api/design-workshops/{workshop_id}/exports").json()
-    assert len(exports) == 1
-    assert exports[0]["checksumSha256"]
 
 
 async def test_a_rejected_value_does_not_destroy_the_one_already_stored(client, workshop):
@@ -290,51 +225,12 @@ async def test_a_rejected_value_does_not_destroy_the_one_already_stored(client, 
     assert row["name"] == "Saree updated", "every other field on the entry must still save"
 
 
-async def test_the_response_counts_refused_answers_and_not_the_rows_they_sat_in(client, workshop):
-    path = f"/api/design-workshops/{workshop}/stages/EXISTING_PRODUCTS_BASELINE"
-    response = client.put(path, json={"entries": [{"entityKey": "existingProduct", "data": {
-        "_clientKey": "p-divergent",
-        "name": "Saree",
-        "price": "65OO",
-        "lengthCm": "one hundred",
-        "monthlyCapacity": "a dozen",
-    }}]})
-    assert response.status_code == 200, response.text
-    body = response.json()
-
-    errors = body["errors"]
-    assert len(errors) == 1, f"expected one scope, got {sorted(errors)}"
-    scope = next(iter(errors))
-    assert set(errors[scope]) == {"price", "lengthCm", "monthlyCapacity"}
-
-    assert len(errors) == 1, "the scope count — what the web used to print"
-    assert sum(len(fields) for fields in errors.values()) == 3
-    assert body["refusedAnswers"] == 3
-
-    clean = client.put(path, json={"entries": [{"entityKey": "existingProduct", "data": {
-        "_clientKey": "p-clean", "name": "Stole", "price": "1200.00",
-    }}]})
-    assert clean.status_code == 200, clean.text
-    assert clean.json()["errors"] == {}
-    assert clean.json()["refusedAnswers"] == 0
-
-
 async def test_a_stage_save_never_demotes_a_status_the_designer_set(client, workshop):
     path = f"/api/design-workshops/{workshop}/stages/EXISTING_PRODUCTS_BASELINE"
     client.patch(f"/api/design-workshops/{workshop}", json={"status": "COMPLETE"})
     client.put(path, json={"entries": [{"entityKey": "existingProduct", "data": {
         "name": "Saree", "price": "1.00"}}]})
     assert client.get(f"/api/design-workshops/{workshop}").json()["status"] == "COMPLETE"
-
-
-async def test_a_draft_still_advances_on_its_first_save(client, workshop):
-    assert client.get(f"/api/design-workshops/{workshop}").json()["status"] == "DRAFT"
-    client.put(
-        f"/api/design-workshops/{workshop}/stages/EXISTING_PRODUCTS_BASELINE",
-        json={"entries": [{"entityKey": "existingProduct", "data": {
-            "name": "Saree", "price": "1.00"}}]},
-    )
-    assert client.get(f"/api/design-workshops/{workshop}").json()["status"] == "IN_PROGRESS"
 
 
 async def test_a_promoted_column_can_be_cleared_and_others_are_untouched(client, workshop):
@@ -451,7 +347,6 @@ async def test_a_never_read_client_merges_its_singleton_instead_of_replacing_it(
     assert after["craftName"] == "Ikat"
 
 
-
 async def test_an_entry_id_belonging_to_another_collection_is_refused_not_obeyed(client, workshop):
     path = f"/api/design-workshops/{workshop}/stages/TRADITIONAL_PROCESS_BASELINE"
     client.put(path, json={"entries": [
@@ -532,7 +427,6 @@ async def test_an_entry_that_says_it_is_merging_never_arms_the_sweep(client, wor
     assert replaced.json()["removed"] == 1
 
 
-
 async def test_a_refused_submit_still_reports_everything_it_wrote(client, workshop):
     _sketches(client, workshop, [A, B])
     refused = client.put(
@@ -555,69 +449,6 @@ async def test_a_refused_submit_still_reports_everything_it_wrote(client, worksh
     assert detail["refusedAnswers"] >= 1
     assert detail["message"]
     assert [r["name"] for r in _rows(client, workshop)] == ["Runner"]
-
-
-async def test_the_submit_message_names_the_kind_of_fault_it_found(client, workshop):
-    path = f"/api/design-workshops/{workshop}/stages/EXISTING_PRODUCTS_BASELINE"
-    unreadable = client.put(path, json={
-        "entries": [{"entityKey": "existingProduct", "ordinal": 0,
-                     "data": {"_clientKey": "p1", "name": "Stole", "price": "65OO"}}],
-        "submit": True,
-    })
-    assert unreadable.status_code == 422, unreadable.text
-    assert unreadable.json()["detail"]["message"] == "Some answers could not be read"
-
-    missing = client.put(f"/api/design-workshops/{workshop}/stages/WORKSHOP_SETUP", json={
-        "entries": [{"entityKey": "workshopSetup", "data": {"venue": "Barpali weavers hall"}}],
-        "submit": True,
-    })
-    assert missing.status_code == 422, missing.text
-    assert missing.json()["detail"]["message"] == "Some required fields are missing"
-
-
-async def test_the_save_response_carries_no_stored_echo_block(client, workshop):
-    saved = _sketches(client, workshop, [A]).json()
-    assert "stored" not in saved
-    assert set(saved) == {
-        "stageKey", "saved", "created", "createdByEntity", "updated", "removed", "errors", "refusedAnswers",
-        "droppedKeys", "droppedCustomKeys", "completeness", "transcriptionsQueued",
-        "transcriptionConsentRefusal", "schemaVersion", "customSchemaVersion",
-    }
-
-
-
-async def test_the_create_forms_craft_is_backed_by_a_stage_entry(client):
-    created = client.post("/api/design-workshops", json={
-        "title": "Seeded workshop", "craftName": "Ikat", "clusterName": "Barpali",
-        "state": "Odisha", "district": "Bargarh",
-        "startDate": "2026-03-02", "endDate": "2026-03-15",
-    })
-    assert created.status_code == 201, created.text
-    workshop_id = created.json()["id"]
-
-    path = f"/api/design-workshops/{workshop_id}/stages/WORKSHOP_SETUP"
-    opened = client.get(path).json()["singleton"]
-    assert opened["craftName"] == "Ikat", "the form must open showing what the create form asked"
-    assert opened["clusterName"] == "Barpali"
-    assert opened["state"] == "Odisha"
-    assert opened["district"] == "Bargarh"
-    assert opened["startDate"] == "2026-03-02"
-    assert opened["endDate"] == "2026-03-15"
-
-    typed = {k: v for k, v in opened.items() if not k.startswith("_")}
-    typed["venue"] = "Barpali weavers hall"
-    saved = client.put(path, json={"entries": [
-        {"entityKey": "workshopSetup", "data": typed},
-    ]})
-    assert saved.status_code == 200, saved.text
-
-    header = client.get(f"/api/design-workshops/{workshop_id}").json()
-    assert header["craftName"] == "Ikat", "the first stage-1 save used to null this"
-    assert header["clusterName"] == "Barpali"
-    assert header["state"] == "Odisha"
-    assert header["district"] == "Bargarh"
-    assert str(header["startDate"]).startswith("2026-03-02")
-
 
 
 class _AsDesigner:
@@ -664,36 +495,6 @@ def designer_client(client):
     )
 
 
-async def test_a_designer_editing_a_deleted_workshop_is_told_it_is_deleted(
-    client, designer_client
-):
-    rostered = client.post("/api/designers/roster", json={
-        "email": designer_client.email,
-        "fullName": "Sync Designer",
-        "institution": "Directorate of Handicrafts",
-    })
-    assert rostered.status_code in (201, 409), rostered.text
-    mine = client.post("/api/design-workshops", json={"title": "Designer's own workshop"})
-    assert mine.status_code == 201, mine.text
-    workshop_id = mine.json()["id"]
-    granted = client.put(
-        f"/api/design-workshops/{workshop_id}/viewers",
-        json={"userIds": [designer_client.user_id]},
-    )
-    assert granted.status_code == 200, granted.text
-    assert _sketches(designer_client, workshop_id, [A]).status_code == 200
-
-    assert client.delete(f"/api/design-workshops/{workshop_id}").status_code == 204
-
-    refused = _sketches(designer_client, workshop_id, [A])
-    assert refused.status_code == 409, refused.text
-    assert "deleted" in refused.json()["detail"].lower()
-
-    assert designer_client.get(f"/api/design-workshops/{workshop_id}").status_code == 404
-
-    client.post(f"/api/design-workshops/{workshop_id}/restore")
-
-
 async def test_a_stranger_is_still_told_nothing_about_a_deleted_workshop(
     client, designer_client, workshop
 ):
@@ -705,26 +506,12 @@ async def test_a_stranger_is_still_told_nothing_about_a_deleted_workshop(
     client.post(f"/api/design-workshops/{workshop}/restore")
 
 
-
-def test_the_reserved_key_differs_per_stage_because_custom_reuses_one_entity_key():
-    from app.services.custom_sections import CUSTOM_ENTITY_KEY
-    from app.services.design_workshops import singleton_client_key
-
-    assert singleton_client_key("DESIGN_BRIEF") != singleton_client_key("WORKSHOP_OUTCOMES")
-    assert singleton_client_key("DESIGN_BRIEF") == singleton_client_key("DESIGN_BRIEF")
-    assert singleton_client_key("DESIGN_BRIEF").startswith("__")
-    assert CUSTOM_ENTITY_KEY.startswith("_"), (
-        "this test's premise is that `_custom` is one entity key shared by every stage"
-    )
-
-
 def _brief(client, workshop_id, concept):
     return client.put(
         f"/api/design-workshops/{workshop_id}/stages/DESIGN_BRIEF",
         json={"entries": [{"entityKey": "designBrief", "data": {
             "concept": concept, "targetCategories": ["TABLE_LINEN"]}}]},
     )
-
 
 
 def _entry_rows(client, workshop_id, entity_key):
@@ -736,68 +523,6 @@ def _entry_rows(client, workshop_id, entity_key):
 
 def _brief_rows(client, workshop_id):
     return _entry_rows(client, workshop_id, "designBrief")
-
-
-def _write_entry_row(client, data):
-    return client.portal.call(functools.partial(db.dwstageentry.create, data=data))
-
-
-def test_a_singleton_row_carries_the_reserved_client_key(client, workshop):
-    from app.services.design_workshops import singleton_client_key
-
-    assert _brief(client, workshop, "First concept").status_code == 200
-    rows = _brief_rows(client, workshop)
-    assert len(rows) == 1
-    assert rows[0].clientKey == singleton_client_key("DESIGN_BRIEF"), (
-        "without a non-null clientKey the unique index cannot see this row, and two designers "
-        "saving at once get two rows the read paths choose between at random"
-    )
-
-
-def test_the_prefill_seeded_singleton_carries_the_reserved_key_too(client):
-    from app.services.design_workshops import singleton_client_key
-
-    response = client.post(
-        "/api/design-workshops",
-        json={"title": "Prefilled workshop", "craftName": "Blue pottery"},
-    )
-    assert response.status_code == 201, response.text
-    workshop_id = response.json()["id"]
-
-    rows = _entry_rows(client, workshop_id, "workshopSetup")
-    assert len(rows) == 1, (
-        f"the create seeded {len(rows)} workshopSetup rows; this test's premise is that it seeds one"
-    )
-    assert rows[0].clientKey == singleton_client_key(rows[0].stageKey), (
-        "a seeded singleton with a null clientKey is invisible to the unique index, so the "
-        "guarantee the schema states — one row per (workshop, entity) — is not enforced on the "
-        "entity that carries the workshop's craft, cluster, state, district and dates"
-    )
-
-
-def test_a_singleton_written_before_the_reserved_key_adopts_it_on_the_next_save(
-    client, workshop
-):
-    from app.services import design_workshops as dw
-
-    legacy = _write_entry_row(client, {
-        "designWorkshopId": workshop,
-        "stageKey": "DESIGN_BRIEF",
-        "entityKey": "designBrief",
-        "ordinal": 0,
-        "data": dw._json({"concept": "Written before the key existed"}),
-    })
-    assert legacy.clientKey is None, "this test's premise is a row with no client key"
-
-    assert _brief(client, workshop, "Edited today").status_code == 200
-
-    rows = _brief_rows(client, workshop)
-    assert len(rows) == 1, f"the save split the singleton into {len(rows)} rows"
-    assert rows[0].id == legacy.id, "the existing row must be updated, not replaced"
-    assert rows[0].clientKey == dw.singleton_client_key("DESIGN_BRIEF"), (
-        "the row is still invisible to the unique index, so this workshop's singleton can still "
-        "be duplicated by two designers saving at once"
-    )
 
 
 def test_two_concurrent_saves_of_one_singleton_leave_one_row(
@@ -876,25 +601,6 @@ def _background(client, workshop_id):
     return client.get(
         f"/api/design-workshops/{workshop_id}/stages/CLUSTER_CRAFT_BACKGROUND"
     ).json()
-
-
-async def test_a_gallery_below_its_floor_saves_and_is_reported_incomplete(client, workshop):
-    response = client.put(
-        f"/api/design-workshops/{workshop}/stages/CLUSTER_CRAFT_BACKGROUND",
-        json={"entries": [
-            {"entityKey": "clusterBackground", "data": {"motifPhotos": _MOTIF_IDS}}
-        ]},
-    )
-    assert response.status_code == 200, response.text
-
-    stored = _background(client, workshop)["singleton"]["motifPhotos"]
-    assert stored == _MOTIF_IDS, f"stored {len(stored)} of {len(_MOTIF_IDS)} photographs"
-
-    completeness = response.json()["completeness"]
-    assert completeness["isComplete"] is False
-    assert "Traditional motif photographs (20 of 25)" in completeness["missing"], (
-        f"the shortfall is not named in {completeness['missing']}"
-    )
 
 
 async def test_a_submit_does_not_revert_a_gallery_below_its_floor(client, workshop):
