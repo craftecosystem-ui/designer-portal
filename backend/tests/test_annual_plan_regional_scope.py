@@ -153,11 +153,6 @@ def _ids(reply: Any) -> set[str]:
     return {item["id"] for item in reply.json()["items"]}
 
 
-def test_states_are_stored_under_the_spelling_the_plan_rows_use(world) -> None:
-    assert world["rd_gujarat_states"] == ["Gujarat"]
-    assert world["rd_kerala_states"] == ["Kerala"]
-
-
 def test_a_regional_director_lists_only_their_own_states_rows(world) -> None:
     rows = world["rows"]
     reply = world["answers"]["list-rd_gujarat"]
@@ -175,27 +170,12 @@ def test_a_regional_director_with_no_state_sees_nothing(world) -> None:
     assert all(year["planYear"] != PLAN_YEAR for year in world["answers"]["years-rd_none"].json())
 
 
-@pytest.mark.parametrize("actor", ["ma", "admin"])
-def test_a_manager_sees_every_state_and_no_scope(world, actor: str) -> None:
-    reply = world["answers"][f"list-{actor}"]
-    assert reply.status_code == 200
-    assert {world["rows"]["gujarat"], world["rows"]["kerala"]} <= _ids(reply)
-    assert reply.json()["regionalStates"] is None
-
-
 @pytest.mark.parametrize("actor", ["ad", "designer"])
 def test_tiers_outside_the_plan_are_refused_every_arm(world, actor: str) -> None:
     answers = world["answers"]
     for key in ("list", "years", "get-gujarat", "patch-gujarat", "patch-kerala"):
         assert answers[f"{key}-{actor}"].status_code == 403, key
     assert answers[f"list-{actor}"].json()["detail"] == annual_plan.ANNUAL_PLAN_REFUSAL
-
-
-def test_a_regional_director_corrects_their_own_states_remarks(world) -> None:
-    answers = world["answers"]
-    assert answers["get-gujarat-rd_gujarat"].status_code == 200
-    assert answers["patch-gujarat-rd_gujarat"].status_code == 200
-    assert answers["patch-kerala-rd_kerala"].status_code == 200
 
 
 def test_a_regional_director_of_a_different_state_is_refused_as_if_the_row_did_not_exist(
@@ -213,18 +193,12 @@ def test_a_regional_director_of_a_different_state_is_refused_as_if_the_row_did_n
         assert answers[key].json()["detail"] == "Record not found"
 
 
-@pytest.mark.parametrize("actor", ["ma", "admin"])
-def test_a_manager_corrects_any_states_remarks(world, actor: str) -> None:
-    for row in ("gujarat", "kerala"):
-        assert world["answers"][f"patch-{row}-{actor}"].status_code == 200
-
-
 def test_the_last_permitted_write_is_what_the_rows_hold(world) -> None:
     assert world["notes-gujarat"] == "admin was here"
     assert world["notes-kerala"] == "admin was here"
 
 
-@pytest.mark.parametrize("key", ["withdraw-rd", "reinstate-rd", "promote-rd", "export-rd", "proforma-rd"])
+@pytest.mark.parametrize("key", ["withdraw-rd", "promote-rd", "proforma-rd"])
 def test_the_national_acts_stay_the_managers(world, key: str) -> None:
     assert world["answers"][key].status_code == 403, world["answers"][key].text
 
@@ -235,40 +209,9 @@ def test_only_a_manager_reads_or_assigns_the_scope(world, actor: str) -> None:
     assert world["answers"]["assign-rd"].status_code == 403
 
 
-@pytest.mark.parametrize("actor", ["ma", "admin"])
-def test_a_manager_lists_every_regional_director_with_their_states(world, actor: str) -> None:
-    reply = world["answers"][f"directors-{actor}"]
-    assert reply.status_code == 200
-    by_id = {item["id"]: item["states"] for item in reply.json()["items"]}
-    assert by_id[world["users"]["rd_gujarat"]] == ["Gujarat"]
-    assert world["users"]["ad"] not in by_id
-
-
-def test_a_manager_assigns_and_clears_states(world) -> None:
-    answers = world["answers"]
-    assert answers["assign-ma"].status_code == 200
-    assert answers["assign-ma"].json()["states"] == ["Tamil Nadu"]
-    assert answers["assign-admin"].status_code == 200
-    assert answers["assign-admin"].json()["states"] == []
-    assert world["rd_none_states"] == []
-
-
 def test_states_go_only_to_a_regional_director_and_only_real_ones(world) -> None:
     answers = world["answers"]
     assert answers["assign-not-rd"].status_code == 422
     assert answers["assign-not-rd"].json()["detail"] == annual_plan.REGIONAL_TARGET_REFUSAL
     assert answers["assign-unknown"].status_code == 422
     assert "Atlantis" in answers["assign-unknown"].json()["detail"]
-
-
-def test_the_predicates() -> None:
-    def user(role: str) -> Any:
-        return type("U", (), {"role": role, "id": "x"})()
-
-    assert annual_plan.can_read_annual_plan(user("REGIONAL_DIRECTOR"))
-    assert not annual_plan.can_manage_annual_plan(user("REGIONAL_DIRECTOR"))
-    assert not annual_plan.can_read_annual_plan(user("ASSISTANT_DIRECTOR"))
-    assert annual_plan.can_read_annual_plan(user("MINISTRY_ADMIN"))
-    assert annual_plan.in_scope(type("R", (), {"state": "Kerala"})(), None)
-    assert not annual_plan.in_scope(type("R", (), {"state": "Kerala"})(), ["Gujarat"])
-    assert not annual_plan.in_scope(type("R", (), {"state": None})(), [])

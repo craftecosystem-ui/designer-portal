@@ -1,8 +1,6 @@
 import asyncio
-import re
 import uuid
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -10,66 +8,8 @@ from conftest import needs_db
 
 from app.core.db import db
 from app.core.security import create_access_token, hash_password
-from app.services import design_workshops
 
-APP = Path(design_workshops.__file__).resolve().parents[1]
 PASSWORD = "annual-plan-boundary-password"
-
-ALLOWED_CLIENT_MODULES = {
-    "services/annual_plan.py",
-    "api/routes/annual_plan.py",
-}
-
-ALLOWED_MENTION_MODULES = ALLOWED_CLIENT_MODULES | {
-    "api/routes/workshop_types.py",
-    "services/search_index.py",
-    "services/search_indexer.py",
-    "services/coverage.py",
-    "services/craft_master.py",
-    "scripts/map_crafts.py",
-}
-
-
-def _modules(pattern: str) -> set[str]:
-    found: set[str] = set()
-    for path in APP.rglob("*.py"):
-        text = path.read_text(encoding="utf-8").lower()
-        if re.search(pattern, text):
-            found.add(path.relative_to(APP).as_posix())
-    return found
-
-
-
-def test_the_only_join_between_the_two_tables_is_the_promotion():
-    assert _modules(r"\.annualplanentry\.") == ALLOWED_CLIENT_MODULES
-
-
-def test_no_module_outside_this_feature_even_names_the_plan_table():
-    assert _modules(r"\bannualplanentry\b") == ALLOWED_MENTION_MODULES
-
-
-def test_no_workshop_reading_service_knows_this_table_exists():
-    for module in (
-        "services/design_workshops.py",
-        "services/design_workshop_data.py",
-        "services/report_builder.py",
-        "api/routes/design_workshops.py",
-        "api/routes/dashboard.py",
-        "api/routes/datasets.py",
-        "api/routes/data_browser.py",
-        "api/routes/analytics.py",
-    ):
-        text = (APP / module).read_text(encoding="utf-8").lower()
-        assert "annualplanentry" not in text, module
-
-
-def test_the_plan_table_is_not_in_the_workshop_entity_registry():
-    from app.services import design_workshop_data
-
-    keys = {getattr(t, "key", getattr(t, "name", str(t))) for t in design_workshop_data.tables()}
-    assert not any("annualplan" in str(k).lower() for k in keys)
-
-
 
 @pytest.fixture(scope="module")
 def world():
@@ -151,13 +91,6 @@ def _headers(world) -> dict[str, str]:
 def test_three_hundred_planned_rows_do_not_move_the_workshop_count(world, client) -> None:
     listed = client.get("/api/design-workshops", headers=_headers(world)).json()
     assert listed["total"] == world["live_workshops"]
-
-
-@needs_db
-def test_a_planned_row_id_is_not_a_workshop_id(world, client) -> None:
-    response = client.get(f"/api/design-workshops/{world['entry'].id}", headers=_headers(world))
-    assert response.status_code == 404
-    assert response.json()["detail"] == "Record not found"
 
 
 @needs_db

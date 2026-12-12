@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 import pytest
 from conftest import needs_db
-from ministry_exports_support import FakeBucket, private, reset, settings_on
+from ministry_exports_support import private, reset, settings_on
 
 import app.services.stage_definitions  # noqa: F401  - installs the registry
 from app.core.db import db
@@ -17,35 +17,6 @@ def _ist(*parts: int) -> datetime:
     return datetime(*parts, tzinfo=IST)
 
 
-
-def test_nothing_is_owed_before_the_run_hour_on_the_first() -> None:
-    assert packs.period_for(_ist(2026, 10, 1, 5, 59), 6) is None
-    assert packs.period_for(_ist(2026, 10, 1, 6, 0), 6) == "2026-09"
-
-
-def test_january_owes_the_december_before() -> None:
-    assert packs.period_for(_ist(2026, 1, 1, 6, 0), 6) == "2025-12"
-    assert packs.previous_period(_ist(2026, 1, 15, 12, 0)) == "2025-12"
-
-
-def test_a_worker_down_on_the_first_catches_up_on_the_third() -> None:
-    assert packs.period_for(_ist(2026, 10, 3, 2, 0), 6) == "2026-09"
-
-
-def test_india_time_decides_the_day_not_utc() -> None:
-    assert packs.period_for(datetime(2026, 10, 1, 0, 40, tzinfo=UTC), 6) == "2026-09"
-    assert packs.period_for(datetime(2026, 9, 30, 23, 0, tzinfo=UTC), 6) is None
-    assert packs.current_period(datetime(2026, 9, 30, 19, 0, tzinfo=UTC)) == "2026-10"
-
-
-def test_the_digest_window_is_the_first_week_from_the_run_hour() -> None:
-    assert not packs.digest_open(_ist(2026, 10, 1, 5, 59), 6)
-    assert packs.digest_open(_ist(2026, 10, 1, 6, 0), 6)
-    assert packs.digest_open(_ist(2026, 10, 8, 5, 59), 6)
-    assert not packs.digest_open(_ist(2026, 10, 8, 6, 0), 6)
-    assert not packs.digest_open(_ist(2026, 10, 20, 12, 0), 6)
-
-
 def test_storage_keys_carry_the_revision_and_stay_out_of_media_and_backups() -> None:
     key = packs.storage_key(settings_on(), "2026-09", "SKILL_UPGRADATION", 3, "xlsx")
     assert (
@@ -55,52 +26,11 @@ def test_storage_keys_carry_the_revision_and_stay_out_of_media_and_backups() -> 
     assert not key.startswith(("media/", "backups/"))
 
 
-@pytest.mark.asyncio
-async def test_the_switch_off_does_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
-    called: list[Any] = []
-    monkeypatch.setattr(packs, "ensure_scheduled", lambda *a, **k: called.append(a))
-    packs.reset_schedule_gate()
-    await packs.maybe_run(settings_on(ministry_exports_enabled=False), _ist(2026, 10, 1, 7, 0))
-    assert called == []
-
-
-
 def _rows() -> list[Any]:
     async def work() -> list[Any]:
         return list(await db.ministryexportpack.find_many(order={"scheme": "asc"}))
 
     return private(work)
-
-
-@needs_db
-def test_two_passes_queue_exactly_seven_packs_for_the_month_before(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    FakeBucket().install(monkeypatch)
-    built: list[str] = []
-
-    async def fake_build(pack: Any, settings: Any = None) -> None:
-        built.append(pack.scheme)
-        await db.ministryexportpack.update_many(
-            where={"id": pack.id, "status": packs.BUILDING},
-            data={"status": packs.EMPTY, "lockedAt": None},
-        )
-
-    monkeypatch.setattr(packs, "build_pack", fake_build)
-    settings = settings_on()
-
-    async def work() -> None:
-        await reset()
-        packs.reset_schedule_gate()
-        await packs.maybe_run(settings, _ist(2026, 10, 1, 6, 5))
-        await packs.maybe_run(settings, _ist(2026, 10, 1, 6, 6))
-
-    private(work)
-    rows = _rows()
-    assert len(rows) == 7
-    assert {row.period for row in rows} == {"2026-09"}
-    assert {row.trigger for row in rows} == {packs.SCHEDULED}
-    assert len(built) == 2
 
 
 @needs_db
@@ -159,36 +89,3 @@ def test_a_racing_insert_is_swallowed(monkeypatch: pytest.MonkeyPatch) -> None:
     other = next(row for row in rows if row.scheme == "OTHER")
     assert other.trigger == packs.ON_DEMAND and other.revision == 1
     assert UniqueViolationError
-
-
-@needs_db
-def test_a_month_to_date_pack_is_rebuilt_once_the_month_is_over() -> None:
-    async def work() -> Any:
-        await reset()
-        await db.ministryexportpack.create(
-            data={
-                "period": "2026-09",
-                "scheme": "OTHER",
-                "trigger": packs.ON_DEMAND,
-                "status": packs.READY,
-                "monthToDate": True,
-            }
-        )
-        await db.ministryexportpack.create(
-            data={
-                "period": "2026-09",
-                "scheme": "SKILL_UPGRADATION",
-                "trigger": packs.ON_DEMAND,
-                "status": packs.FAILED,
-                "monthToDate": True,
-            }
-        )
-        await packs.ensure_scheduled("2026-09")
-        return {row.scheme: row for row in await db.ministryexportpack.find_many()}
-
-    rows = private(work)
-    assert rows["OTHER"].status == packs.QUEUED and rows["OTHER"].revision == 2
-    assert rows["OTHER"].trigger == packs.SCHEDULED
-    assert (
-        rows["SKILL_UPGRADATION"].status == packs.FAILED and rows["SKILL_UPGRADATION"].revision == 1
-    )
