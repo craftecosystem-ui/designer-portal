@@ -52,7 +52,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.data.ConnectivityObserver
 import com.designprototype.workshop.data.DW_DICTATION_NOTHING_RECORDED
 import com.designprototype.workshop.data.DW_TIER1_CATALOGUE

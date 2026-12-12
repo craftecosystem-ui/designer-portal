@@ -264,7 +264,7 @@ class WorkshopUpdate(APIModel):
 
 
 
-def validate_measurement_methods(model):
+def validate_measurement_methods(model: Any) -> Any:
     markers = getattr(model, MARKER_BODY_KEY, None)
     if markers is None:
         return model

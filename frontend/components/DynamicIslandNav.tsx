@@ -8,7 +8,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "framer-motion";
 import {
   Activity,
-  BadgeCheck,
   Bell,
   Binoculars,
   Boxes,
@@ -90,7 +89,6 @@ import {
   canManageAccessRoster,
   canReadAnnualPlan,
   canManageCrafts,
-  canManageDesignerRoster,
   canManageUsers,
   canManageWorkshops,
   canReadWorkshopOversight,
