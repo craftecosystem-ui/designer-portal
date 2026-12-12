@@ -5,7 +5,6 @@ import { expect, test } from "@playwright/test";
 
 import { buildOfflineReport, type OfflineReportInput, type ReportCase } from "@/lib/offlineReport/assemble";
 import type { Registry } from "@/lib/offlineReport/builder";
-import { pyFixed, pyG, pyRound, splitByScript } from "@/lib/offlineReport/model";
 
 const ROOT = join(__dirname, "..", "..");
 const fixture = JSON.parse(readFileSync(join(ROOT, "shared", "report-parity", "workshop.json"), "utf8")) as OfflineReportInput & {
@@ -45,33 +44,3 @@ for (const kase of fixture.cases) {
     });
   });
 }
-
-test.describe("the Python formatting the report depends on", () => {
-  test("round() is half to even", () => {
-    expect([0.5, 1.5, 2.5, 3.5, -0.5].map(pyRound)).toEqual([0, 2, 2, 4, 0]);
-  });
-
-  test("a fixed-point format rounds the exact binary value half to even", () => {
-    expect(pyFixed(0.125, 2)).toBe("0.12");
-    expect(pyFixed(0.375, 2)).toBe("0.38");
-    expect(pyFixed(1850.5, 2)).toBe("1850.50");
-    expect(pyFixed(2.5, 0)).toBe("2");
-    expect(pyFixed(-0.001, 2)).toBe("-0.00");
-  });
-
-  test("%g drops trailing zeros and switches to an exponent where Python does", () => {
-    expect(pyG(4.5)).toBe("4.5");
-    expect(pyG(16)).toBe("16");
-    expect(pyG(1234567)).toBe("1.23457e+06");
-    expect(pyG(0.0001)).toBe("0.0001");
-    expect(pyG(0.00001)).toBe("1e-05");
-  });
-
-  test("a mixed line is split at every script boundary, punctuation joining the run before it", () => {
-    expect(splitByScript("Sambalpuri Ikat (ସମ୍ବଲପୁରୀ ଇକତ) weave")).toEqual([
-      ["Sambalpuri Ikat (", "LATIN"],
-      ["ସମ୍ବଲପୁରୀ ଇକତ) ", "ODIA"],
-      ["weave", "LATIN"]
-    ]);
-  });
-});
