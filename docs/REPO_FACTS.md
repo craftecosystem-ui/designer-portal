@@ -188,9 +188,9 @@ and this one asserted an absence it had never looked for.
 | Area | Tracked files | Tracked lines | Tree files | Tree lines |
 |---|---|---|---|---|
 | `backend/app` | 503 | 166,530 | 503 | 166,530 |
-| `frontend/app` | 140 | 37,089 | 140 | 37,089 |
-| `frontend/components` | 526 | 116,623 | 526 | 116,623 |
-| `frontend/lib` | 308 | 71,941 | 308 | 71,941 |
+| `frontend/app` | 140 | 37,084 | 140 | 37,084 |
+| `frontend/components` | 525 | 116,555 | 525 | 116,555 |
+| `frontend/lib` | 307 | 71,845 | 307 | 71,845 |
 | `android/app/src/main/java` | 554 | 186,288 | 554 | 186,288 |
 
 Two columns because the two numbers get quoted interchangeably and disagree by however much work is

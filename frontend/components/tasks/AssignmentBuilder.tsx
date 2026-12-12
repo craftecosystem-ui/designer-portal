@@ -21,7 +21,6 @@ import {
   type WorkshopListVoice
 } from "@/lib/workshopOptions";
 import { handleFormEnter } from "@/lib/formNav";
-import type { UserRole } from "@/lib/types";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 
 function Step({ n, title, hint, children }: { n: number; title: string; hint?: string; children: React.ReactNode }) {

@@ -1,4 +1,4 @@
-import { ApiError, apiFetch, buildQuery } from "@/lib/api";
+import { apiFetch, buildQuery } from "@/lib/api";
 import { filtersToQuery, type Filters } from "@/lib/questionnaire/filters";
 import { fetchFile } from "@/lib/fileDownload";
 import type { PageResult } from "@/lib/types";
