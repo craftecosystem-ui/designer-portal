@@ -112,6 +112,7 @@ import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.time.Instant
+import com.designprototype.workshop.data.attempt
 
 @Composable
 fun WorkshopCodesScreen(
@@ -135,19 +136,19 @@ fun WorkshopCodesScreen(
     var artisanRegister by remember { mutableStateOf<Map<String, ArtisanDto>>(emptyMap()) }
     var artisanCardsOn by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        artisanCardsOn = runCatching { repository.artisanCardsEnabled(appContext) }.getOrDefault(false)
-        val _ = runCatching {
+        artisanCardsOn = attempt { repository.artisanCardsEnabled(appContext) }.getOrDefault(false)
+        val _ = attempt {
             loadArtisanRegister(appContext, repository) { list -> artisanRegister = list.associateBy { it.id } }
         }
     }
 
     LaunchedEffect(workshopId) {
         loading = true
-        runCatching {
+        attempt {
             val loadedSchema = repository.designWorkshopSchema(appContext)
             val local = WorkshopDraftStore.load(appContext, workshopId)
             val remoteId = local?.remoteId ?: workshopId.takeUnless { isLocalOnlyWorkshop(it) }
-            val remote = remoteId?.let { runCatching { repository.designWorkshopStages(it) }.getOrNull() }
+            val remote = remoteId?.let { attempt { repository.designWorkshopStages(it) }.getOrNull() }
             val note = when {
                 remoteId == null ->
                     "Not uploaded — showing items on this phone. Printing still works."
@@ -318,7 +319,7 @@ fun WorkshopCodesScreen(
                         what = "${workshopRecordTypeLabel(kind)} Cards",
                         ext = "pdf",
                     )
-                    runCatching { writeSheet(context, repository, kind, cards, sheetName) }
+                    attempt { writeSheet(context, repository, kind, cards, sheetName) }
                         .onSuccess {
                             exported = it
                             onMessage("Saved ${it.fileName}")
@@ -746,7 +747,7 @@ private fun DwDesignWorkshopCodeCard(workshopId: String) {
     val render = remember(workshopId) {
         when (val encoded = encodeWorkshopCode(DwWorkshopRecordType.DESIGN_WORKSHOP, workshopId)) {
             is DwEncodeResult.Refused -> null to encoded.message
-            is DwEncodeResult.Ok -> runCatching {
+            is DwEncodeResult.Ok -> attempt {
                 Triple(
                     DwQrEncode.encode(encoded.code, DwQrEccLevel.Q),
                     encoded.code,
@@ -943,7 +944,7 @@ private fun DwFreshJoinCard(card: DwJoinCardDto) {
     if (code.isNullOrBlank()) return
 
     val render = remember(code) {
-        runCatching {
+        attempt {
             DwQrEncode.encode(code, DwQrEccLevel.Q) to formatWorkshopCodeForPrint(code)
         }.getOrNull()
     }
@@ -1050,7 +1051,7 @@ internal fun dwJoinCardState(card: DwJoinCardDto, nowMs: Long): String {
     if (ceiling != null && card.usesConsumed >= ceiling) {
         return "Used up — it won't admit anyone else.$by$label"
     }
-    val expiresAtMs = card.expiresAt?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
+    val expiresAtMs = card.expiresAt?.let { attempt { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
     if (expiresAtMs != null && expiresAtMs <= nowMs) {
         return "Out of date. New scans won't get in directly, but can still reach an administrator.$by$label"
     }
@@ -1063,11 +1064,11 @@ private fun DwHoldScreenBright() {
     val context = LocalContext.current
     DisposableEffect(context) {
         val window = context.dwCodeHostActivity()?.window
-        val _ = runCatching {
+        val _ = attempt {
             window?.attributes = window.attributes?.apply { screenBrightness = 1f }
         }
         onDispose {
-            val _ = runCatching {
+            val _ = attempt {
                 window?.attributes = window.attributes?.apply { screenBrightness = -1f }
             }
         }

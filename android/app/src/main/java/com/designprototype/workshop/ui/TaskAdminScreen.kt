@@ -2,6 +2,7 @@
 
 package com.designprototype.workshop.ui
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.plural
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -252,14 +253,14 @@ private fun progressGap(reported: Int, derived: Int?): ProgressGap {
 
 private fun parseIsoDate(value: String?): LocalDate? {
     if (value.isNullOrBlank()) return null
-    return runCatching { OffsetDateTime.parse(value).toLocalDate() }.getOrNull()
-        ?: runCatching { Instant.parse(value).atZone(ZoneId.systemDefault()).toLocalDate() }.getOrNull()
-        ?: runCatching { LocalDate.parse(value.take(10)) }.getOrNull()
+    return attempt { OffsetDateTime.parse(value).toLocalDate() }.getOrNull()
+        ?: attempt { Instant.parse(value).atZone(ZoneId.systemDefault()).toLocalDate() }.getOrNull()
+        ?: attempt { LocalDate.parse(value.take(10)) }.getOrNull()
 }
 
 private fun formatDate(value: String?): String =
     parseIsoDate(value)?.let {
-        runCatching { it.format(DateTimeFormatter.ofPattern("dd MMM yyyy")) }.getOrNull()
+        attempt { it.format(DateTimeFormatter.ofPattern("dd MMM yyyy")) }.getOrNull()
     } ?: "-"
 
 private fun LocalDate.toDueInstant(): String =
@@ -337,7 +338,7 @@ fun TaskAdminScreen(
 
     LaunchedEffect(workshopId, appliedSearch) {
         optionsLoading = true
-        runCatching { repository.taskOptions(workshopId.ifBlank { null }, appliedSearch.ifBlank { null }) }
+        attempt { repository.taskOptions(workshopId.ifBlank { null }, appliedSearch.ifBlank { null }) }
             .onSuccess { options = it; optionsError = null }
             .onFailure {
                 val text = it.apiErrorMessage("Unable to load the assignment pickers")
@@ -349,7 +350,7 @@ fun TaskAdminScreen(
 
     LaunchedEffect(workshopId, refreshToken) {
         reportLoading = true
-        runCatching { repository.taskProgress(workshopId.ifBlank { null }) }
+        attempt { repository.taskProgress(workshopId.ifBlank { null }) }
             .onSuccess { report = it; reportError = null }
             .onFailure {
                 val text = it.apiErrorMessage("Unable to load progress")
@@ -361,7 +362,7 @@ fun TaskAdminScreen(
 
     LaunchedEffect(workshopId, batchPage, refreshToken) {
         batchesLoading = true
-        runCatching {
+        attempt {
             repository.taskBatches(workshopId = workshopId.ifBlank { null }, page = batchPage, pageSize = 10)
         }
             .onSuccess { batches = it; batchesError = null }
@@ -506,7 +507,7 @@ fun TaskAdminScreen(
                     scope.launch {
                         form.busy = true
                         form.error = null
-                        runCatching {
+                        attempt {
                             repository.createTaskBatch(
                                 assigneeIds = body.assigneeIds,
                                 workshopId = body.workshopId,
@@ -552,7 +553,7 @@ fun TaskAdminScreen(
                 onPage = { batchPage = it },
                 onDelete = { batch, onDone ->
                     scope.launch {
-                        runCatching {
+                        attempt {
                             val batchId = batch.batchId
                             if (batchId != null) {
                                 repository.deleteTaskBatch(batchId)

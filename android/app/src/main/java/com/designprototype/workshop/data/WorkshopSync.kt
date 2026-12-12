@@ -247,9 +247,9 @@ internal val DW_RESUMED_CREATE_LOOKBACK: Duration = Duration.ofDays(7)
 
 private fun dwStampInstant(value: String?): Instant? {
     if (value.isNullOrBlank()) return null
-    return runCatching { OffsetDateTime.parse(value).toInstant() }.getOrNull()
-        ?: runCatching { Instant.parse(value) }.getOrNull()
-        ?: runCatching { LocalDateTime.parse(value).toInstant(ZoneOffset.UTC) }.getOrNull()
+    return attempt { OffsetDateTime.parse(value).toInstant() }.getOrNull()
+        ?: attempt { Instant.parse(value) }.getOrNull()
+        ?: attempt { LocalDateTime.parse(value).toInstant(ZoneOffset.UTC) }.getOrNull()
 }
 
 internal data class DwDraftClaim(

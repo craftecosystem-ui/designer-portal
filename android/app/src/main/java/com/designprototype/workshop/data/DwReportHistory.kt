@@ -80,8 +80,8 @@ data class DwReportDiff(
 
 internal fun dwHistoryMillis(iso: String?): Long? {
     val text = iso?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-    return runCatching { OffsetDateTime.parse(text).toInstant().toEpochMilli() }.getOrNull()
-        ?: runCatching { Instant.parse(text).toEpochMilli() }.getOrNull()
+    return attempt { OffsetDateTime.parse(text).toInstant().toEpochMilli() }.getOrNull()
+        ?: attempt { Instant.parse(text).toEpochMilli() }.getOrNull()
 }
 
 internal fun dwEntryPresentAt(row: DwEntryTimestampDto, at: Long): Boolean {
