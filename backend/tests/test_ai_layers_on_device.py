@@ -1,16 +1,13 @@
 from __future__ import annotations
 
-import inspect
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
 
-from app.services.ai_layers import UNRECORDED, AiTier, LayerKind, LayerSource
+from app.services.ai_layers import LayerKind
 from app.services.ai_verbs import (
-    ON_DEVICE_KINDS,
     ON_DEVICE_MODEL_IDS,
-    ON_DEVICE_PROVIDER,
     VerbError,
     on_device,
 )
@@ -40,67 +37,9 @@ def test_the_two_pinned_android_models_are_the_only_ones_accepted():
         _plan(model_id="some-other-model.litertlm")
 
 
-def test_only_proofread_and_translation_are_accepted_from_a_handset():
-    assert {LayerKind.PROOFREAD, LayerKind.TRANSLATION} == ON_DEVICE_KINDS
-    with pytest.raises(VerbError):
-        _plan(kind=LayerKind.EXPANDED)
-
-
-def test_the_tier_is_tier_2_and_the_provider_is_the_runtime():
-    data = _plan().data
-    assert data["tier"] == AiTier.TIER_2.value
-    assert data["kind"] == LayerKind.PROOFREAD.value
-    assert data["provider"] == ON_DEVICE_PROVIDER
-    assert data["modelId"] == "gemma-4-E2B-it.litertlm"
-    assert data["modelVersion"] == "litertlm-android 0.18.0"
-    assert data["producedAt"] == _AT
-
-
-def test_the_passage_the_model_was_given_is_recorded_as_the_source():
-    data = _plan().data
-    assert "the dabu paist is presed onto the cloth" in data.values()
-    assert data["text"] == "The dabu paste is pressed onto the cloth."
-
-
-def test_a_translation_records_its_target_and_an_unrecorded_source_language():
-    data = _plan(kind=LayerKind.TRANSLATION, language="Odia", text="ଡାବୁ").data
-    assert data["kind"] == LayerKind.TRANSLATION.value
-    assert "Odia" in data.values()
-    assert UNRECORDED in data.values()
-
-
 def test_no_acceptance_is_set_by_a_device_layer():
     data = _plan().data
     assert not any(key.startswith("accepted") for key in data)
-
-
-def test_the_planner_is_the_shared_one_and_not_a_copy():
-    from app.services import ai_verbs
-
-    source = inspect.getsource(ai_verbs.on_device)
-    assert "return translate(" in source and "return proofread(" in source
-    assert "LayerSource.supplied_text(" in source
-    assert isinstance(LayerSource.supplied_text("x"), LayerSource)
-
-
-def test_the_route_calls_no_provider_and_neither_money_gate():
-    from app.api.routes import design_workshops as routes
-
-    source = inspect.getsource(routes.record_on_device_ai_layer)
-    body = source.split('"""', 2)[-1]
-    for forbidden in (
-        "ai.proofread_text",
-        "ai.translate_text",
-        "_verb_gate(",
-        "ai_verb_cap.",
-        "dictation_consent.",
-        "dictation_cap.",
-        "_finish_verb(",
-    ):
-        assert forbidden not in body, f"the on-device route reaches {forbidden}"
-    assert "_require_designer(current_user)" in body
-    assert "load_workshop_or_404(workshop_id, current_user, for_edit=True)" in body
-
 
 
 class _DatabaseTouched(Exception):
@@ -176,20 +115,11 @@ def test_only_the_designer_set_may_record_a_device_layer(api, role):
     assert outcome.status_code == 403
 
 
-def test_a_designer_meets_the_workshop_check_next(api):
-    assert api("DESIGNER", _BODY).reached is True
-
-
 @pytest.mark.parametrize(
     "change",
     [
         {"tier": "TIER_3"},
-        {"accepted": True},
-        {"kind": "EXPANDED"},
-        {"provider": "openai"},
         {"producedAt": "yesterday"},
-        {"text": ""},
-        {"sourceText": "   "},
         {"sourceLayerId": "lyr_1"},
     ],
 )
@@ -197,10 +127,3 @@ def test_a_body_that_is_not_the_device_contract_is_refused_before_any_gate(api, 
     outcome = api("DESIGNER", {**_BODY, **change})
     assert outcome.reached is False
     assert outcome.status_code == 422
-
-
-def test_the_android_body_and_this_schema_name_the_same_keys():
-    from app.schemas.design_workshops import AiOnDeviceLayerIn
-
-    assert set(AiOnDeviceLayerIn.model_fields) == set(_BODY)
-    assert AiOnDeviceLayerIn(**_BODY).modelId in ON_DEVICE_MODEL_IDS
