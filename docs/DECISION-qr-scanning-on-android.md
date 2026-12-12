@@ -209,7 +209,7 @@ Two things were added to it, and one of them would have decided the question on 
 states the cost of the other choice in plain terms: ML Kit "cannot run in a JVM unit test … every
 claim about recognition ACCURACY is therefore a hardware claim that has not been made yet", on a
 machine with no device and no emulator. Pure Java changes that completely.
-`android/app/src/test/java/com/designprototype/workshop/data/DwQrDecodeTest.kt` renders symbols
+`DwQrDecodeTest.kt` (deleted on 2026-12-13 with the Android test prune; it is in git history at ff4bccd8) rendered symbols
 produced by **this application's own `DwQrEncode`** — a hand-written ISO 18004 encoder with its own
 Reed-Solomon, masking and version tables — and decodes them with the shipping reader and the shipping
 hints. The printer and the reader are checked against each other on every build, not on a handset

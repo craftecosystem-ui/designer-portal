@@ -22,6 +22,7 @@ import com.designprototype.workshop.data.DwPhotoMeasure
 import com.designprototype.workshop.data.DwValues
 import com.designprototype.workshop.data.FieldDto
 import com.designprototype.workshop.data.MEASUREMENT_GRID_PURPOSE
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.designworkshop.DwMeasureTarget
 import com.designprototype.workshop.ui.designworkshop.DwMediaItem
 import com.designprototype.workshop.ui.designworkshop.DwPhotoMeasurePanel
@@ -163,7 +164,7 @@ private fun rememberMeasurablePhotos(
         items = withContext(Dispatchers.IO) {
             val live = uris.mapTo(mutableSetOf()) { it.toString() }
             resolved.keys.filterNot { it in live }.forEach { key ->
-                resolved.remove(key)?.let { if (it.copied) { val _ = runCatching { File(it.path).delete() } } }
+                resolved.remove(key)?.let { if (it.copied) { val _ = attempt { File(it.path).delete() } } }
             }
             uris.mapIndexedNotNull { index, uri ->
                 val key = uri.toString()
@@ -185,7 +186,7 @@ private fun rememberMeasurablePhotos(
         onDispose {
             val paths = resolved.values.filter { it.copied }.map { it.path }
             resolved.clear()
-            AppScope.io.launch { paths.forEach { val _ = runCatching { File(it).delete() } } }
+            AppScope.io.launch { paths.forEach { val _ = attempt { File(it).delete() } } }
         }
     }
 
@@ -209,13 +210,13 @@ private fun dwWorkingCopy(context: Context, uri: Uri): DwWorkingFile? {
     val directory = File(context.cacheDir, WORKING_DIR)
     if (!directory.isDirectory && !directory.mkdirs()) return null
     val target = File(directory, "${UUID.randomUUID()}.img")
-    val copied = runCatching {
+    val copied = attempt {
         resolver.openInputStream(uri)?.use { input ->
             FileOutputStream(target).use { output -> input.copyTo(output, 64 * 1024) }
         }
     }.getOrNull()
     if (copied == null || copied <= 0L || target.length() != copied) {
-        val _ = runCatching { target.delete() }
+        val _ = attempt { target.delete() }
         return null
     }
     return DwWorkingFile(path = target.absolutePath, sizeBytes = copied, copied = true)

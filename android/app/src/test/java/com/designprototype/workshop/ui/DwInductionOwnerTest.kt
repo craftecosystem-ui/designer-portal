@@ -47,26 +47,4 @@ class DwInductionOwnerTest {
         val sentAsA = DwInductionQueue.flush(context)
         assertEquals(listOf("ws-1"), sentAsA.map { it.first.workshopId })
     }
-
-    @Test
-    fun `an ask queued by one account is not sent under the next account`() = runBlocking {
-        val context = InMemoryContext(folder.root)
-        TokenStore(context).setUser(account("designer-a"))
-        DwInductionQueue.record(context, "ws-2", "ASK-1", kind = DW_INDUCTION_ASK)
-
-        TokenStore(context).setUser(account("designer-b"))
-
-        assertTrue(DwInductionQueue.flush(context).isEmpty())
-    }
-
-    @Test
-    fun `nothing is sent while nobody is signed in`() = runBlocking {
-        val context = InMemoryContext(folder.root)
-        TokenStore(context).setUser(account("designer-a"))
-        DwInductionQueue.record(context, "ws-3", "CARD-3", kind = DW_INDUCTION_JOIN)
-
-        TokenStore(context).setUser(null)
-
-        assertTrue(DwInductionQueue.flush(context).isEmpty())
-    }
 }

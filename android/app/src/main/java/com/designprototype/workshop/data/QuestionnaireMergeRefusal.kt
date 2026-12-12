@@ -42,13 +42,13 @@ fun Throwable.questionnaireSaveRefusal(fallback: String): QuestionnaireSaveRefus
     val plain = message?.takeIf { it.isNotBlank() } ?: fallback
     val http = this as? HttpException ?: return QuestionnaireSaveRefusal(message = plain)
     if (http.code() != 409) return QuestionnaireSaveRefusal(message = apiErrorMessage(fallback))
-    val raw = runCatching { http.response()?.errorBody()?.string() }.getOrNull()
+    val raw = attempt { http.response()?.errorBody()?.string() }.getOrNull()
     return questionnaireSaveRefusal(raw, plain)
 }
 
 fun questionnaireSaveRefusal(rawBody: String?, fallback: String): QuestionnaireSaveRefusal {
     if (rawBody.isNullOrBlank()) return QuestionnaireSaveRefusal(message = fallback)
-    val detail = (runCatching { refusalJson.parseToJsonElement(rawBody) }.getOrNull() as? JsonObject)
+    val detail = (attempt { refusalJson.parseToJsonElement(rawBody) }.getOrNull() as? JsonObject)
         ?.get("detail")
     val obj = detail as? JsonObject
         ?: return QuestionnaireSaveRefusal(

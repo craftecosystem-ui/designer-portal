@@ -37,7 +37,7 @@ measurement below is deliberately **not** copied back into those fixtures for th
 # MEASURED 2026-08-12 — what the fleet's own handset actually reports
 
 Raw logcat, not inference, in the shape `docs/DICTATION-LANGUAGE-PACK-MEASUREMENT.md` set. Taken by
-`android/app/src/androidTest/java/com/designprototype/workshop/DwDeviceTierProbeTest.kt`, which calls
+`DwDeviceTierProbeTest.kt` (deleted on 2026-12-13 with the Android test prune; it is in git history at ff4bccd8), which calls
 the real `dwProbeDevice(context)` and the real `dwRecommendTiers(...)` and prints every field. It
 asserts nothing, on purpose: an assertion would be a claim about a handset written before the handset
 was asked.
@@ -499,7 +499,7 @@ hardware, and no amount of handset time changes that.
 written in the same shape as the probe section at the head of this file: raw readout first, method
 next to every figure, and the word **unmeasured** wherever a figure would be an invention.
 
-Taken by `android/app/src/androidTest/java/com/designprototype/workshop/DwAsrEngineProbeTest.kt`,
+Taken by `DwAsrEngineProbeTest.kt` (deleted on 2026-12-13 with the Android test prune; it is in git history at ff4bccd8),
 which loads the real engine through the real verification gate and prints everything. **Two complete
 runs**, twenty minutes apart, one driven by Gradle and one by `am instrument` directly against the
 installed APKs; every transcript below is **byte-identical between them**, and the two peak-RSS

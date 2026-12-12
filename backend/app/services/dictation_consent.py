@@ -5,7 +5,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import Enum
-from typing import Any
+from typing import Any, overload
 
 from app.core.db import db
 from app.transcription import ledger
@@ -388,6 +388,10 @@ def decision_plans(
     )
 
 
+@overload
+def _as_utc(moment: datetime) -> datetime: ...
+@overload
+def _as_utc(moment: None) -> None: ...
 def _as_utc(moment: datetime | None) -> datetime | None:
     if moment is None or moment.tzinfo is not None:
         return moment
@@ -771,8 +775,8 @@ async def cancel_pending_transcriptions(workshop_id: str) -> int:
                 "completedAt": datetime.now(UTC),
                 "error": (
                     "Consent for this workshop's recordings was withdrawn, so this transcription was "
-                    "cancelled before it ran. Recording the artisan's answer again as GRANTED, and "
-                    "re-saving the stage the recording is attached to, is what queues it afresh."
+                    "cancelled before it ran. Recording the workshop's answer again as GRANTED "
+                    "queues it afresh."
                 ),
             },
         )

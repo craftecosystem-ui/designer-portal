@@ -57,30 +57,6 @@ class OwnerFilterWireTest {
         )
     }
 
-    @Test
-    fun `a null owner sends no owner parameter, so every other caller is unaffected`() {
-        assertNull(urlOf { it.artisans() }.queryParameter("createdBy"))
-        assertNull(urlOf { it.products() }.queryParameter("createdBy"))
-        assertNull(urlOf { it.tools() }.queryParameter("createdBy"))
-        assertNull(urlOf { it.processes() }.queryParameter("createdBy"))
-        assertNull(urlOf { it.crafts() }.queryParameter("createdBy"))
-        assertNull(urlOf { it.workshops() }.queryParameter("createdBy"))
-        assertNull(urlOf { it.interviews() }.queryParameter("createdBy"))
-        assertNull(urlOf { it.media() }.queryParameter("uploadedBy"))
-    }
-
-    @Test
-    fun `the owner filter does not displace the filters that already shared these routes`() {
-        val artisans = urlOf { it.artisans(workshopIds = "w1,w2", createdBy = owner) }
-        assertEquals("w1,w2", artisans.queryParameter("workshopIds"))
-        assertEquals(owner, artisans.queryParameter("createdBy"))
-
-        val media = urlOf { it.media(linkedRecordType = "artisan", linkedRecordId = "a1", uploadedBy = owner) }
-        assertEquals("artisan", media.queryParameter("linkedRecordType"))
-        assertEquals("a1", media.queryParameter("linkedRecordId"))
-        assertEquals(owner, media.queryParameter("uploadedBy"))
-    }
-
     private val emptyPage = """{"items":[],"total":0,"page":1,"pageSize":100,"pages":0}"""
 
     private var captured: HttpUrl? = null

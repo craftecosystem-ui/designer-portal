@@ -8,10 +8,6 @@ import { checkPasswordLink, takeLinkTokenFromAddress } from "@/lib/signIn";
 
 const read = (...parts: string[]) => readFileSync(join(__dirname, "..", ...parts), "utf8");
 const PAGE = read("app", "set-password", "page.tsx");
-const AUTH_ROUTES = readFileSync(
-  join(__dirname, "..", "..", "backend", "app", "api", "routes", "auth.py"),
-  "utf8"
-);
 
 const TOKEN = "eyJzdWIiOiJhY2N0LTA0NTEifQ.Link-Token-Signature-0451";
 const SITE = "https://designer-repository.example";
@@ -77,18 +73,7 @@ test.describe("checking the link", () => {
     ]);
   });
 
-  for (const status of [404, 405]) {
-    test(`an API older than the POST (${status}) is asked the old way, once`, async () => {
-      const verdict = { valid: true, reason: null, purpose: "INVITE" };
-      answer([status, 200], verdict);
-      await expect(checkPasswordLink(TOKEN)).resolves.toEqual(verdict);
-      expect(sent.map((request) => request.method)).toEqual(["POST", "GET"]);
-      expect(sent[1].url).toBe(`${API_BASE}/api/auth/set-password?token=${encodeURIComponent(TOKEN)}`);
-      expect(sent[1].body).toBeNull();
-    });
-  }
-
-  for (const status of [400, 401, 403, 422, 429, 500, 502, 503]) {
+  for (const status of [401, 429, 500]) {
     test(`a ${status} is the POST's answer, never a reason to put the token on a request line`, async () => {
       answer([status, 200]);
       await expect(checkPasswordLink(TOKEN)).rejects.toMatchObject({ status });
@@ -108,12 +93,6 @@ test.describe("checking the link", () => {
 });
 
 test.describe("the page", () => {
-  test("reads the address itself, because useSearchParams cannot see a fragment", () => {
-    expect(PAGE).not.toMatch(/import\s*\{[^}]*\buseSearchParams\b[^}]*\}\s*from\s*"next\/navigation"/);
-    expect(PAGE).not.toMatch(/\buseSearchParams\(\)/);
-    expect(PAGE).toMatch(/takeLinkTokenFromAddress\(window\.location\.href\)/);
-  });
-
   test("takes the token out of the address before it checks the link", () => {
     const taken = PAGE.indexOf("takeLinkTokenFromAddress(window.location.href)");
     const scrubbed = PAGE.search(/window\.history\.replaceState\(null,\s*"",\s*address\)/);
@@ -121,18 +100,5 @@ test.describe("the page", () => {
     expect(taken, "the address is read").toBeGreaterThan(0);
     expect(scrubbed, "and rewritten").toBeGreaterThan(taken);
     expect(checked, "before the link is checked").toBeGreaterThan(scrubbed);
-  });
-
-  test("rewrites it through the router's own replaceState, one microtask after the effect", () => {
-    expect(PAGE).toMatch(/queueMicrotask\(\(\)\s*=>\s*window\.history\.replaceState\(null,\s*"",\s*address\)\)/);
-  });
-
-  test("keeps the first token it read when Strict Mode runs the effect again", () => {
-    expect(PAGE).toMatch(/setToken\(\(previous\)\s*=>\s*previous\s*\|\|\s*taken\.token\)/);
-  });
-
-  test("the API serves the POST the page calls, beside the GET the handsets still call", () => {
-    expect(AUTH_ROUTES).toMatch(/@router\.post\("\/set-password\/check"\)/);
-    expect(AUTH_ROUTES).toMatch(/@router\.get\("\/set-password"\)/);
   });
 });

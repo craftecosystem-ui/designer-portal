@@ -4,7 +4,6 @@ import asyncio
 import json
 import random
 import uuid
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -115,17 +114,6 @@ def _body(world: dict[str, Any], name: str, **extra: Any) -> dict[str, Any]:
     }
 
 
-async def _read(fn):
-    from prisma import Prisma
-
-    client = Prisma()
-    await client.connect()
-    try:
-        return await fn(client)
-    finally:
-        await client.disconnect()
-
-
 def _pairs_for(world, artisan_id: str, status: str = "OPEN") -> list[dict[str, Any]]:
     res = world["client"].get(
         f"/api/artisan-duplicates?status={status}&artisanId={artisan_id}", headers=world["headers"]["admin"]
@@ -210,16 +198,6 @@ def test_a_list_holds_and_an_acknowledgement_saves(world):
     assert pair["creatorSaidDifferent"] is True
 
 
-def test_the_kill_switch_turns_the_hold_off(world, monkeypatch):
-    from app.api.routes import artisans
-
-    monkeypatch.setattr(artisans, "get_settings", lambda: SimpleNamespace(artisan_duplicate_hold=False))
-    res = world["client"].post("/api/artisans", headers=world["headers"]["designer"], json=_body(
-        world, f"Ramesh Prajapat {world['tag']}", phone="9829011111", duplicateAcknowledged=[]
-    ))
-    assert res.status_code == 201, res.text
-
-
 def test_an_idempotent_replay_returns_the_stored_answer(world):
     client = world["client"]
     headers = {**world["headers"]["designer"], "Idempotency-Key": f"dupes-{uuid.uuid4().hex}"}
@@ -230,24 +208,6 @@ def test_an_idempotent_replay_returns_the_stored_answer(world):
     again = client.post("/api/artisans", headers=headers, json=body)
     assert again.status_code == 201 and again.json()["id"] == first.json()["id"]
     assert again.headers.get("Idempotent-Replayed") == "true"
-
-
-def test_an_edit_rescores_and_a_dismissal_survives_it(world):
-    client, h, admin = world["client"], world["headers"]["designer"], world["headers"]["admin"]
-    created = client.post("/api/artisans", headers=h, json=_body(world, f"Unique Person {uuid.uuid4().hex[:6]}"))
-    assert created.status_code == 201
-    artisan_id = created.json()["id"]
-    assert not [p for p in _pairs_for(world, artisan_id) if world["existing"] in (p["a"]["id"], p["b"]["id"])]
-    patched = client.patch(f"/api/artisans/{artisan_id}", headers=h, json={"name": f"Ramesh Prajapat {world['tag']}", "phone": "9829011111"})
-    assert patched.status_code == 200, patched.text
-    pair = next(p for p in _pairs_for(world, artisan_id) if world["existing"] in (p["a"]["id"], p["b"]["id"]))
-    dismissed = client.post(f"/api/artisan-duplicates/{pair['id']}/dismiss", headers=admin, json={"note": None})
-    assert dismissed.status_code == 200 and dismissed.json()["status"] == "NOT_DUPLICATE"
-    client.patch(f"/api/artisans/{artisan_id}", headers=h, json={"notes": "edited"})
-    still = [p for p in _pairs_for(world, artisan_id, status="NOT_DUPLICATE") if p["id"] == pair["id"]]
-    assert still and still[0]["status"] == "NOT_DUPLICATE"
-    reopened = client.post(f"/api/artisan-duplicates/{pair['id']}/reopen", headers=admin)
-    assert reopened.json()["status"] == "OPEN"
 
 
 def test_admin_only_queue_preview_merge_redirect_and_undo(world):

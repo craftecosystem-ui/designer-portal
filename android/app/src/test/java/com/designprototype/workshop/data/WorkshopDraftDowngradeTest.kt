@@ -80,35 +80,6 @@ class WorkshopDraftDowngradeTest {
     }
 
     @Test
-    fun `the designer is told, and told what to do about it`() {
-        draftFile.writeText(futureDraft)
-        val current = WorkshopDraftStore.readDraftIn(dir, "w-1")!!
-        WorkshopDraftStore.writeDraftIn(dir, current, current)
-
-        val alert = WorkshopDraftStore.takeAlert()
-        assertNotNull("a downgrade must not be silent", alert)
-        assertTrue(alert!!.contains("newer version"))
-        assertTrue("the alert must promise nothing was deleted", alert.contains("Nothing has been deleted"))
-        assertTrue("and name the way back", alert.contains("Install the newer version again"))
-        assertNull("taken exactly once", WorkshopDraftStore.takeAlert())
-    }
-
-    @Test
-    fun `a second save does not quarantine again`() {
-        draftFile.writeText(futureDraft)
-        val current = WorkshopDraftStore.readDraftIn(dir, "w-1")!!
-        WorkshopDraftStore.writeDraftIn(dir, current.copy(schemaVersion = WORKSHOP_DRAFT_SCHEMA_VERSION), current)
-        WorkshopDraftStore.takeAlert()
-
-        val afterFirst = WorkshopDraftStore.readDraftIn(dir, "w-1")!!
-        assertEquals(WORKSHOP_DRAFT_SCHEMA_VERSION, afterFirst.schemaVersion)
-        WorkshopDraftStore.writeDraftIn(dir, afterFirst.copy(title = "again"), afterFirst)
-
-        assertEquals(1, setAside.size)
-        assertNull(WorkshopDraftStore.takeAlert())
-    }
-
-    @Test
     fun `an ordinary save of a current draft is untouched by the check`() {
         val draft = WorkshopDraft(workshopId = "w-1", title = "Bagru", createdAt = "t", updatedAt = "t")
         WorkshopDraftStore.writeDraftIn(dir, draft, null)

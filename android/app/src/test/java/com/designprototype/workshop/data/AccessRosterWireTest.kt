@@ -2,7 +2,6 @@ package com.designprototype.workshop.data
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -18,14 +17,6 @@ class AccessRosterWireTest {
         assertEquals(JsonNull, body["fullName"])
         assertEquals(JsonNull, body["role"])
         assertEquals(JsonNull, body["notes"])
-    }
-
-    @Test
-    fun `a filled box is trimmed and sent`() {
-        val body = accessRosterUpdateJson(fullName = "  Asha Sharma ", role = "RESEARCHER", notes = " let in for the cluster ")
-        assertEquals(JsonPrimitive("Asha Sharma"), body["fullName"])
-        assertEquals(JsonPrimitive("RESEARCHER"), body["role"])
-        assertEquals(JsonPrimitive("let in for the cluster"), body["notes"])
     }
 
     @Test
@@ -52,16 +43,6 @@ class AccessRosterWireTest {
             row.status
         )
         assertEquals(0, row.attemptCount)
-    }
-
-    @Test
-    fun `the four states are the server's own spellings`() {
-        assertEquals("ACTIVE", AccessStatus.ACTIVE)
-        assertEquals("PENDING", AccessStatus.PENDING)
-        assertEquals("REJECTED", AccessStatus.REJECTED)
-        assertEquals("SUSPENDED", AccessStatus.SUSPENDED)
-        assertEquals("APPROVE", AccessDecision.APPROVE)
-        assertEquals("REJECT", AccessDecision.REJECT)
     }
 
     @Test

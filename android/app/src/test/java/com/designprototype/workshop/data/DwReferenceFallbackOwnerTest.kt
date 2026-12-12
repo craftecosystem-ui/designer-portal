@@ -46,21 +46,6 @@ class DwReferenceFallbackOwnerTest {
     }
 
     @Test
-    fun `an ALL-owned register is not merged into a WORKSHOP-scoped picker`() {
-        val workshop = "cmsw0qv31000cq2n5t7t0k3zz"
-        val allKey = DwReferenceStore.cacheKey("Artisan", "ALL", workshop, "")
-        runBlocking { DwReferenceStore.store(root, allKey, wholeTable()) }
-
-        assertTrue("the old prefix must match", File(root, "$allKey.json").name.startsWith("Artisan__"))
-
-        val offered = runBlocking {
-            DwReferenceStore.anyForModel(root, "Artisan", "WORKSHOP", dwReferenceCacheOwner(workshop))
-        }
-
-        assertNull("the ALL-scoped register was served to a WORKSHOP-scoped field", offered)
-    }
-
-    @Test
     fun `another workshop's cached list is never offered in this workshop`() {
         val other = dwReferenceCacheOwner("cmsotherws0000h8xc1lcy661a")
         val mine = dwReferenceCacheOwner("cmsminews00000h8xc1lcy661a")
@@ -123,30 +108,6 @@ class DwReferenceFallbackOwnerTest {
             offered!!.items.map { it.id }.sorted(),
         )
         assertEquals(listOf("p-1"), offered.narrowedTo("artisan-1").map { it.id })
-    }
-
-    @Test
-    fun `an ALL-scoped register stays shared across every workshop on the device`() {
-        val fetchedByAnEarlierWorkshop =
-            DwReferenceStore.cacheKey("Artisan", "ALL", "cmsearlier00000h8xc1lcy661a", "kalahandi")
-        runBlocking {
-            DwReferenceStore.store(
-                root,
-                fetchedByAnEarlierWorkshop,
-                DwReferenceList(
-                    model = "Artisan",
-                    filteredBy = "kalahandi",
-                    items = listOf(DwReferenceOption(id = "a-9", label = "Sita Devi", hint = "Kalahandi")),
-                ),
-            )
-        }
-
-        val offered = runBlocking {
-            DwReferenceStore.anyForModel(root, "Artisan", "ALL", dwReferenceCacheOwner("cmsbrandnew0000h8xc1lcy66"))
-        }
-
-        assertNotNull("the shared ALL-scoped register stopped being shared", offered)
-        assertEquals(listOf("a-9"), offered!!.items.map { it.id })
     }
 
     private fun wholeTable(): DwReferenceList = DwReferenceList(

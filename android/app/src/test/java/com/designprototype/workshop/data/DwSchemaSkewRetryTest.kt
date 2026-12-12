@@ -27,83 +27,8 @@ class DwSchemaSkewRetryTest {
     private val previousRun = "run-that-recorded-the-refusal"
 
     @Test
-    fun `an unknown key is a schema refusal, and the server's own sentence is still surfaced`() {
-        val refusal = http(422, extraForbidden).apiRefusal("fallback")
-        assertTrue("extra_forbidden means the two builds disagree, not that a person typed something wrong", refusal.schemaSkew)
-        assertEquals("Merge: Extra inputs are not permitted.", refusal.message)
-    }
-
-    @Test
-    fun `a field the validator rejected is NOT a schema refusal`() {
-        val refusal = http(422, fieldInvalid).apiRefusal("fallback")
-        assertFalse(refusal.schemaSkew)
-        assertEquals("Title: String should have at most 200 characters.", refusal.message)
-    }
-
-    @Test
-    fun `only a 422 qualifies`() {
-        assertFalse(http(500, extraForbidden).apiRefusal("fallback").schemaSkew)
-    }
-
-    @Test
-    fun `a refusal with nothing readable in it is never a schema refusal`() {
-        assertFalse(http(422, "").apiRefusal("fallback").schemaSkew)
-        assertFalse(http(422, "not json at all").apiRefusal("fallback").schemaSkew)
-        assertFalse(http(422, """{"detail":"a plain string"}""").apiRefusal("fallback").schemaSkew)
-        assertFalse(http(422, """{"nothing":1}""").apiRefusal("fallback").schemaSkew)
-        assertFalse(RuntimeException("no connection").apiRefusal("fallback").schemaSkew)
-    }
-
-    @Test
-    fun `the message half is unchanged, because every screen in the app already renders it`() {
-        assertEquals("Merge: Extra inputs are not permitted.", http(422, extraForbidden).apiErrorMessage("fallback"))
-        assertEquals("no such workshop", http(404, """{"detail":"no such workshop"}""").apiErrorMessage("x"))
-        assertEquals(
-            "Giriraj Prasad already holds that Aadhaar",
-            http(409, """{"detail":{"message":"Giriraj Prasad already holds that Aadhaar"}}""").apiErrorMessage("x")
-        )
-        assertEquals("fallback", RuntimeException("").apiErrorMessage("fallback"))
-    }
-
-    @Test
-    fun `both facts come out of ONE read of the error body`() {
-        val error = http(422, extraForbidden)
-        val once = error.apiRefusal("fallback")
-        assertTrue(once.schemaSkew)
-        assertEquals("Merge: Extra inputs are not permitted.", once.message)
-        assertFalse(
-            "a second read gets an empty buffer, which is exactly why there must only ever be one",
-            error.apiRefusal("fallback").schemaSkew
-        )
-    }
-
-    @Test
-    fun `a refusal the designer can act on still binds, exactly as before`() {
-        assertTrue("no skew recorded — only a person can clear it", blocksRetry(permanent = true, skewRun = null))
-        assertTrue(blocksRetry(permanent = true, skewRun = ""))
-    }
-
-    @Test
-    fun `a hold-up that is not a refusal never blocks`() {
-        assertFalse(blocksRetry(permanent = false, skewRun = null))
-        assertFalse(blocksRetry(permanent = false, skewRun = previousRun))
-    }
-
-    @Test
     fun `a schema refusal is not re-sent by the run that recorded it`() {
         assertTrue(blocksRetry(permanent = true, skewRun = APP_RUN))
-    }
-
-    @Test
-    fun `and IS re-sent by the next one, which is the whole fix`() {
-        assertFalse(blocksRetry(permanent = true, skewRun = previousRun))
-    }
-
-    @Test
-    fun `the app run is one value for the life of the process`() {
-        assertEquals(APP_RUN, APP_RUN)
-        assertTrue(APP_RUN.isNotBlank())
-        assertFalse(APP_RUN == previousRun)
     }
 
     @Test

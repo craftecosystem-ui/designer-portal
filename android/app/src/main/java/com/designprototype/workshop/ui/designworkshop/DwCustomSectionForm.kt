@@ -12,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.data.DwCustomCache
 import com.designprototype.workshop.data.DwCustomCopy
 import com.designprototype.workshop.data.DwCustomFieldDto

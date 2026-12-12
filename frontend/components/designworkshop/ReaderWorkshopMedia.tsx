@@ -125,7 +125,7 @@ export function ReaderMediaTile({ file }: { file: ReaderMediaFile }) {
           href={file.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex w-fit items-center gap-2 rounded-md border border-line-200 bg-surface-50 px-3 py-2 text-sm text-ink-900 hover:bg-surface-100"
+          className="inline-flex w-fit items-center gap-2 rounded-md border border-line-200 bg-surface-50 px-3 py-2 text-sm text-ink-900 hover:bg-field-100"
         >
           <FileText className="h-4 w-4 shrink-0" aria-hidden />
           Open {name}

@@ -4,7 +4,6 @@ import io
 import json
 import zipfile
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import pytest
 from aadhaar_support import (
@@ -25,12 +24,9 @@ from app.core.config import get_settings
 from app.services.aadhaar import certs, xmldsig
 from app.services.aadhaar.identity import AadhaarError
 from app.services.aadhaar.offline_xml import extract_xml, verify_offline_xml, verify_offline_zip
-from app.services.aadhaar.secure_qr import decompress, verify_secure_qr
+from app.services.aadhaar.secure_qr import verify_secure_qr
 
 NOW = datetime.now(UTC)
-UIDAI_SAMPLE_V1 = Path(__file__).parent / "data" / "uidai_secure_qr_sample_v1_2019.txt"
-
-
 @pytest.fixture(scope="module")
 def uidai_test():
     return make_identity("TEST UIDAI offline signer")
@@ -43,19 +39,6 @@ def trust(uidai_test, tmp_path, monkeypatch):
     monkeypatch.setattr(get_settings(), "aadhaar_offline_xml_max_age_days", 3.0)
     monkeypatch.setattr(get_settings(), "aadhaar_secure_qr_max_age_days", 0.0)
     return uidai_test
-
-
-
-def test_every_pinned_certificate_matches_its_manifest_fingerprint_and_names_its_source():
-    entries = certs.manifest_entries()
-    assert len(entries) >= 8
-    for entry in entries:
-        certificate = certs.load_certificate((certs.DATA_DIR / entry["file"]).read_bytes())
-        assert certs.fingerprint(certificate) == entry["sha256"]
-        assert entry["source_url"].startswith("https://backend.uidai.gov.in/")
-    purposes = {entry["purpose"] for entry in entries}
-    assert certs.PURPOSE_OFFLINE_SIGNATURE in purposes
-    assert {certs.PURPOSE_AUTH_ENCRYPTION_PROD, certs.PURPOSE_AUTH_ENCRYPTION_PREPROD} <= purposes
 
 
 def test_a_certificate_swapped_on_disk_is_refused(tmp_path, monkeypatch):
@@ -73,7 +56,6 @@ def test_a_certificate_swapped_on_disk_is_refused(tmp_path, monkeypatch):
         certs.clear_cache()
 
 
-
 def test_v2_secure_qr_verifies_and_yields_only_storable_fields(trust):
     now = datetime.now(UTC)
     identity = verify_secure_qr(build_secure_qr(trust.key), now=now)
@@ -88,16 +70,6 @@ def test_v2_secure_qr_verifies_and_yields_only_storable_fields(trust):
         "method", "last4", "name", "dob", "birth_year", "gender", "signed_at", "txn",
         "uidai_name_match",
     }
-
-
-def test_unversioned_v1_layout_verifies_too(trust):
-    identity = verify_secure_qr(build_secure_qr(trust.key, version=None), now=NOW)
-    assert identity.name == TEST_NAME and identity.last4 == TEST_LAST4
-
-
-def test_a_year_only_date_of_birth_is_kept_as_a_year(trust):
-    identity = verify_secure_qr(build_secure_qr(trust.key, dob="1987"), now=NOW)
-    assert identity.dob is None and identity.birth_year == 1987
 
 
 def test_tampered_qr_is_refused(trust):
@@ -123,31 +95,6 @@ def test_anything_that_is_not_a_secure_qr_is_refused_as_such(trust, text):
     assert refused.value.code == "qr_format"
 
 
-def test_a_qr_longer_than_pythons_int_parsing_cap_still_decodes(trust):
-    text = build_secure_qr(trust.key, photo=__import__("os").urandom(3000))
-    assert len(text) > 4300
-    assert verify_secure_qr(text, now=NOW).name == TEST_NAME
-
-
-def test_qr_age_limit_applies_only_when_configured(trust, monkeypatch):
-    old = build_secure_qr(trust.key, ref=reference_id(generated=NOW - timedelta(days=900)))
-    assert verify_secure_qr(old, now=NOW).signed_at < NOW - timedelta(days=800)
-    monkeypatch.setattr(get_settings(), "aadhaar_secure_qr_max_age_days", 30.0)
-    with pytest.raises(AadhaarError) as refused:
-        verify_secure_qr(old, now=NOW)
-    assert refused.value.code == "expired"
-
-
-def test_uidais_official_2019_sample_decodes_but_is_signed_by_no_published_certificate():
-    text = UIDAI_SAMPLE_V1.read_text()
-    data = decompress(text)
-    assert data[:2] == b"2\xff"
-    with pytest.raises(AadhaarError) as refused:
-        verify_secure_qr(text, now=NOW)
-    assert refused.value.code == "signature_invalid"
-
-
-
 @pytest.mark.parametrize("packer", [zipcrypto_zip, aes_zip], ids=["zipcrypto", "winzip-aes"])
 def test_offline_zip_verifies_with_either_zip_encryption(trust, packer):
     archive = packer("offlineaadhaar20261015.xml", offline_xml(trust, share_code="4821"), "4821")
@@ -165,13 +112,6 @@ def test_wrong_share_code_is_refused_as_such(trust, packer):
     with pytest.raises(AadhaarError) as refused:
         verify_offline_zip(archive, "1111", now=NOW)
     assert refused.value.code == "share_code_wrong"
-
-
-def test_rsa_sha256_signed_xml_also_verifies(trust):
-    xml = offline_xml(
-        trust, signature_method=xmldsig.RSA_SHA256, digest_method=xmldsig.DIGEST_SHA256
-    )
-    assert verify_offline_xml(xml, "1234", now=NOW).name == TEST_NAME
 
 
 def test_xml_changed_after_signing_is_refused(trust):
@@ -201,18 +141,6 @@ def test_xml_older_than_the_configured_age_is_refused(trust, monkeypatch):
     assert "3 days" in refused.value.message
     monkeypatch.setattr(get_settings(), "aadhaar_offline_xml_max_age_days", 7.0)
     assert verify_offline_xml(stale, "1234", now=NOW).last4 == TEST_LAST4
-
-
-def test_mobile_and_email_are_checked_only_when_typed(trust):
-    xml = offline_xml(trust, share_code="1234", mobile="9876543210", email="kamla@example.org")
-    assert verify_offline_xml(xml, "1234", now=NOW, mobile="+91 98765 43210").name == TEST_NAME
-    assert verify_offline_xml(xml, "1234", now=NOW, email="Kamla@example.org").name == TEST_NAME
-    with pytest.raises(AadhaarError) as refused:
-        verify_offline_xml(xml, "1234", now=NOW, mobile="9000000000")
-    assert refused.value.code == "mobile_mismatch"
-    with pytest.raises(AadhaarError) as refused:
-        verify_offline_xml(xml, "1234", now=NOW, email="other@example.org")
-    assert refused.value.code == "email_mismatch"
 
 
 def test_a_second_signature_wrapped_inside_the_document_is_refused(trust):

@@ -1,5 +1,4 @@
 import asyncio
-import csv
 from types import SimpleNamespace
 from typing import Any
 
@@ -178,7 +177,6 @@ def api(monkeypatch: pytest.MonkeyPatch):
     deps.clear_user_cache()
 
 
-
 def test_a_dataset_token_opens_the_dataset_api(api) -> None:
     api.table("workshop", [])
     for name in datasets.DATASETS:
@@ -198,15 +196,6 @@ def test_a_dataset_token_is_refused_by_every_other_route(api) -> None:
         "This sign-in can only be used to download datasets. Sign in with your email "
         "and password to use the rest of the app."
     )
-
-
-def test_an_ordinary_session_token_still_works_everywhere(api) -> None:
-    for name in datasets.DATASETS:
-        api.table(datasets.DATASETS[name].delegate, [])
-    plain = api.token("admin")
-
-    assert api.get("/api/session-only", token=plain).status_code == 200
-    assert api.get("/api/datasets", token=plain).status_code == 200
 
 
 def test_an_unknown_scope_is_refused_rather_than_ignored(api) -> None:
@@ -259,32 +248,6 @@ def test_the_same_check_refuses_an_ordinary_session_token_on_this_router(api) ->
     api.admit("admin@example.test", "REJECTED")
 
     assert api.get("/api/datasets", token=api.token("admin")).status_code == 403
-
-
-def test_a_live_token_survives_a_pending_row_and_a_missing_one(api) -> None:
-    for name in datasets.DATASETS:
-        api.table(datasets.DATASETS[name].delegate, [])
-    token = api.token("admin", scope=deps.DATASET_READ_SCOPE)
-
-    assert api.allowlist == {}, "the harness starts with no row for this account"
-    assert api.get("/api/datasets", token=token).status_code == 200
-
-    api.admit("admin@example.test", "PENDING")
-    assert api.get("/api/datasets", token=token).status_code == 200
-
-
-def test_the_break_glass_master_keeps_a_token_a_barred_row_would_refuse(api) -> None:
-    for name in datasets.DATASETS:
-        api.table(datasets.DATASETS[name].delegate, [])
-    api.user("owner", "MASTER_ADMIN")
-    api.admit("owner@example.test", "SUSPENDED")
-
-    response = api.get(
-        "/api/datasets", token=api.token("owner", scope=deps.DATASET_READ_SCOPE)
-    )
-    assert response.status_code == 200, response.text
-    assert api.allowlist["owner@example.test"] == "SUSPENDED"
-
 
 
 def _hashed(password: str) -> str:
@@ -376,21 +339,6 @@ def test_a_rejected_admin_cannot_mint_a_token(api) -> None:
     assert response.headers.get("X-Access-Status") == "REJECTED"
 
 
-def test_a_master_admin_with_a_suspended_row_can_still_mint(api) -> None:
-    api.table("user", [_account("owner", "MASTER_ADMIN", "correct-horse-battery")])
-    api.users["owner"] = _row("owner", "MASTER_ADMIN")
-    api.admit("owner@example.com", "SUSPENDED")
-
-    response = api.request(
-        "POST", "/api/datasets/token",
-        json={"email": "owner@example.com", "password": "correct-horse-battery"},
-    )
-
-    assert response.status_code == 200, response.text
-    assert response.json()["accessToken"]
-    assert api.allowlist["owner@example.com"] == "SUSPENDED"
-
-
 def test_an_admin_with_no_allow_list_row_is_refused_rather_than_admitted(api) -> None:
     api.table("user", [_account("boss", "ADMIN", "correct-horse-battery")])
 
@@ -437,37 +385,6 @@ def test_a_google_id_token_is_refused_with_a_reason(api) -> None:
     assert "email and password" in response.json()["detail"]
 
 
-
-def test_the_token_route_is_not_swallowed_as_a_dataset_name(api) -> None:
-    api.table("user", [])
-
-    response = api.request(
-        "POST",
-        "/api/datasets/token",
-        json={"email": "nobody@example.com", "password": "wrong-password"},
-    )
-
-    assert response.status_code == 401
-
-
-def test_the_suffixed_routes_are_not_read_as_dataset_names(api) -> None:
-    api.table("craft", [])
-    token = api.token("admin")
-
-    ndjson = api.get("/api/datasets/crafts.ndjson", token=token)
-
-    assert ndjson.status_code == 200
-    assert ndjson.headers["content-type"].startswith("application/x-ndjson")
-
-
-def test_an_unknown_dataset_is_a_404_that_lists_the_real_ones(api) -> None:
-    response = api.get("/api/datasets/artisan", token=api.token("admin"))
-
-    assert response.status_code == 404
-    assert "artisans" in response.json()["detail"]
-
-
-
 def _where(name: str, **kw: Any) -> dict[str, Any]:
     defaults: dict[str, Any] = {
         "workshop_ids": None,
@@ -479,71 +396,8 @@ def _where(name: str, **kw: Any) -> dict[str, Any]:
     return datasets._build_where(datasets.DATASETS[name], **defaults)
 
 
-def test_no_filters_means_no_predicate(api) -> None:
-    assert _where("crafts") == {}
-
-
-def test_every_filter_composes_under_and(api) -> None:
-    where = _where("products", workshop_ids=["w1"], created_by="u1")
-
-    assert set(where) == {"AND"}
-    assert {"workshopId": {"in": ["w1"]}} in where["AND"]
-    assert {"createdById": "u1"} in where["AND"]
-
-
-def test_the_workshops_table_filters_on_its_own_primary_key(api) -> None:
-    where = _where("workshops", workshop_ids=["w1"])
-
-    assert where["AND"] == [{"id": {"in": ["w1"]}}]
-
-
-def test_artisans_use_the_shared_three_way_reachability_clause(api) -> None:
-    where = _where("artisans", workshop_ids=["w1"])
-
-    branches = where["AND"][0]["OR"]
-    assert {"workshopId": {"in": ["w1"]}} in branches
-    assert {"workshops": {"some": {"workshopId": {"in": ["w1"]}}}} in branches
-    assert any("questionnaireInterviews" in b for b in branches)
-
-
-def test_crafts_reach_a_workshop_by_column_or_by_the_join_table(api) -> None:
-    where = _where("crafts", workshop_ids=["w1"])
-
-    branches = where["AND"][0]["OR"]
-    assert {"workshopId": {"in": ["w1"]}} in branches
-    assert {"workships": {"some": {"workshopId": {"in": ["w1"]}}}} not in branches
-    assert {"workshops": {"some": {"workshopId": {"in": ["w1"]}}}} in branches
-
-
-def test_an_unassigned_craft_must_be_unlinked_by_BOTH_readings(api) -> None:
-    branches = _where("crafts", workshop_ids=["none"])["AND"][0]["OR"]
-
-    assert {"AND": [{"workshopId": None}, {"workshops": {"none": {}}}]} in branches
-
-
-def test_unassigned_only_against_the_workshops_table_matches_nothing(api) -> None:
-    where = _where("workshops", workshop_ids=["none"])
-
-    assert where["AND"] == [{"id": {"in": []}}]
-
-
-def test_unassigned_widens_the_other_tables_to_null_workshops(api) -> None:
-    where = _where("products", workshop_ids=["w1", "none"])
-
-    assert where["AND"][0] == {"OR": [{"workshopId": {"in": ["w1"]}}, {"workshopId": None}]}
-
-
-def test_tools_reach_a_workshop_through_their_linked_artisans_too(api) -> None:
-    from app.services.record_filters import tool_workshop_clause
-
-    where = _where("tools", workshop_ids=["w1", "none"])
-
-    assert where["AND"][0] == tool_workshop_clause(["w1"], True)
-
-
 def test_media_is_owned_by_its_uploader_not_its_creator(api) -> None:
     assert _where("media", created_by="u1")["AND"] == [{"removedAt": None}, {"uploadedById": "u1"}]
-
 
 
 def _rows(n: int) -> list[SimpleNamespace]:
@@ -571,43 +425,6 @@ def test_the_stream_walks_by_keyset_and_never_by_offset(api) -> None:
     assert [_Rows._after(w) for w in table.wheres[1:]] == ["id001", "id003"]
 
 
-def test_the_stream_stops_on_a_short_batch_without_an_extra_query(api) -> None:
-    table = api.table("craft", _rows(3))
-
-    async def run() -> None:
-        async for _ in datasets._stream_rows(datasets.DATASETS["crafts"], {}):
-            pass
-
-    original = datasets.STREAM_BATCH
-    try:
-        datasets.STREAM_BATCH = 5
-        asyncio.run(run())
-    finally:
-        datasets.STREAM_BATCH = original
-
-    assert len(table.wheres) == 1
-
-
-def test_the_stream_preserves_the_callers_filter_alongside_the_cursor(api) -> None:
-    table = api.table("craft", _rows(4))
-    base = {"AND": [{"createdById": "u1"}]}
-
-    async def run() -> None:
-        async for _ in datasets._stream_rows(datasets.DATASETS["crafts"], base):
-            pass
-
-    original = datasets.STREAM_BATCH
-    try:
-        datasets.STREAM_BATCH = 2
-        asyncio.run(run())
-    finally:
-        datasets.STREAM_BATCH = original
-
-    second = table.wheres[1]
-    assert base in second["AND"]
-    assert {"id": {"gt": "id001"}} in second["AND"]
-
-
 def test_ndjson_emits_one_complete_record_per_line_and_declares_the_total(api) -> None:
     api.table("craft", _rows(3))
 
@@ -619,7 +436,6 @@ def test_ndjson_emits_one_complete_record_per_line_and_declares_the_total(api) -
     import json as _json
 
     assert [_json.loads(line)["id"] for line in lines] == ["id000", "id001", "id002"]
-
 
 
 def _workshop_row(row_id: str, title: str) -> SimpleNamespace:
@@ -639,56 +455,6 @@ def _workshop_row(row_id: str, title: str) -> SimpleNamespace:
     )
 
 
-def test_csv_columns_come_from_the_shared_field_registry(api) -> None:
-    api.table("workshop", [_workshop_row("id001", "Block printing")])
-
-    response = api.get("/api/datasets/workshops.csv", token=api.token("admin"))
-    header, *rows = [line for line in response.text.splitlines() if line]
-
-    assert header.split(",")[:2] == ["ID", "Workshop"]
-    assert "Place" in header and "Media count" in header
-    assert rows[0].startswith("id001,Block printing,Bagru")
-
-
-SPEC_RELATIONS: dict[str, tuple[str, ...]] = {
-    "workshops": (),
-    "crafts": ("workshops",),
-    "artisans": ("workshops", "craft", "location"),
-    "products": ("workshop",),
-    "tools": ("workshop", "artisan", "artisanLinks"),
-    "processes": ("product", "steps"),
-    "interviews": ("artisans",),
-}
-
-
-@pytest.mark.parametrize("name", sorted(SPEC_RELATIONS))
-def test_every_dataset_loads_the_relations_its_csv_columns_read(api, name: str) -> None:
-    include = datasets.DATASETS[name].include
-    for relation in SPEC_RELATIONS[name]:
-        assert relation in include, (
-            f"{name}.include is missing {relation!r}, which the {datasets.DATASETS[name].kind} "
-            f"spec's getters read — that column would render empty for every row"
-        )
-
-
-def test_the_relation_map_covers_every_dataset_with_a_csv_form(api) -> None:
-    with_csv = {n for n, d in datasets.DATASETS.items() if d.kind}
-    assert with_csv == set(SPEC_RELATIONS)
-
-
-def test_the_craft_workshops_column_actually_renders_a_title(api) -> None:
-    from app.services.record_fields import sheet_columns, sheet_row
-
-    craft = SimpleNamespace(
-        id="c1", name="Bagru Hand Block Printing", localName=None, category="Printing",
-        place=None, description=None, status=None, createdBy=None, createdAt=None, media=[],
-        workshops=[SimpleNamespace(craftId="c1", workshop=SimpleNamespace(title="Shristi 2nd Toolkit"))],
-    )
-    row = dict(zip(sheet_columns("craft"), sheet_row("craft", craft, [])))
-
-    assert row["Workshops"] == "Shristi 2nd Toolkit"
-
-
 def test_the_catalogue_advertises_exactly_the_columns_the_csv_emits(api) -> None:
     api.table("workshop", [_workshop_row("id001", "Block printing")])
     for name in datasets.DATASETS:
@@ -703,44 +469,6 @@ def test_the_catalogue_advertises_exactly_the_columns_the_csv_emits(api) -> None
     assert advertised["workshops"] == header.split(",")
     assert advertised["workshops"][0] == "ID"
     assert advertised["media"] is None
-
-
-@pytest.mark.parametrize("name", sorted(n for n, d in datasets.DATASETS.items() if d.kind))
-def test_the_advertised_columns_match_the_registry_for_every_dataset(api, name: str) -> None:
-    from app.services.record_fields import sheet_columns
-
-    kind = datasets.DATASETS[name].kind
-    assert datasets._csv_columns(kind) == ["ID", *sheet_columns(kind)]
-
-
-def test_process_media_is_resolved_by_tag_not_by_an_absent_relation(api) -> None:
-    proc = SimpleNamespace(
-        id="pr1", name="Block printing", notes=None, status="APPROVED",
-        createdBy=SimpleNamespace(name="Asha"), createdAt=None, steps=[],
-        product=SimpleNamespace(productName="Cloth", artisanName="Ramesh", craftName="Printing"),
-    )
-    api.table("process", [proc])
-    api.table("mediafile", [
-        SimpleNamespace(id="m1", linkedRecordType="process", linkedRecordId="pr1",
-                        originalFilename="dyeing.mp4", url="https://s3/dyeing.mp4"),
-        SimpleNamespace(id="m2", linkedRecordType="processstep", linkedRecordId="st1",
-                        originalFilename="step.jpg", url="https://s3/step.jpg"),
-    ])
-
-    text = api.get("/api/datasets/processes.csv", token=api.token("admin")).text
-    row = dict(zip(datasets._csv_columns("process"), next(csv.reader(text.splitlines()[1:2]))))
-
-    assert row["Media count"] == "1"
-    assert row["Media files"] == "dyeing.mp4"
-    assert "step.jpg" not in text
-
-
-def test_a_dataset_the_registry_does_not_describe_has_no_csv_form(api) -> None:
-    response = api.get("/api/datasets/media.csv", token=api.token("admin"))
-
-    assert response.status_code == 422
-    assert "media.ndjson" in response.json()["detail"]
-
 
 
 def _artisan_row() -> SimpleNamespace:

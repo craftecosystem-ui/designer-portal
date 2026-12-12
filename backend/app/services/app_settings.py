@@ -19,9 +19,13 @@ DEFAULT_STT_PROVIDER_ORDER = ("elevenlabs", "deepgram", "whisper", "muse")
 LATE_STT_PROVIDERS = ("muse",)
 
 
+async def read_app_settings() -> Any | None:
+    return await db.appsetting.find_unique(where={"id": SINGLETON_ID})
+
+
 async def load_app_settings() -> Any | None:
     try:
-        return await db.appsetting.find_unique(where={"id": SINGLETON_ID})
+        return await read_app_settings()
     except Exception:  # noqa: BLE001 - settings must never break the request/worker path
         return None
 
@@ -106,17 +110,6 @@ def freeze_unrankable(order: list[str], rankable: Collection[str]) -> list[str]:
     proven = [provider for provider in order if provider in rankable]
     frozen = [provider for provider in order if provider not in rankable]
     return proven + frozen
-
-
-def order_violations(order: list[str], rankable: Collection[str]) -> int:
-    seen_frozen = 0
-    total = 0
-    for provider in order:
-        if provider in rankable:
-            total += seen_frozen
-        else:
-            seen_frozen += 1
-    return total
 
 
 _recalled_verdicts: dict[str, dict[str, Any]] = {}

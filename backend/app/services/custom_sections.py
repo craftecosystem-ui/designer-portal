@@ -131,9 +131,6 @@ class CustomDefinition:
     def is_empty(self) -> bool:
         return not self.sections
 
-    def sections_for(self, stage_key: str) -> tuple[CustomSectionSpec, ...]:
-        return tuple(s for s in self.sections if s.stage_key == stage_key and not s.retired)
-
     def fields_for(self, stage_key: str) -> tuple[CustomFieldSpec, ...]:
         out: list[CustomFieldSpec] = []
         slot_of: dict[str, int] = {}

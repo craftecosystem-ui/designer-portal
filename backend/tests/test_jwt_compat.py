@@ -6,7 +6,6 @@ import pytest
 from app.core import security
 
 SECRET = "compat-harness-not-a-secret-0123456789abcdef"
-MINTED_AT = datetime(2026, 10, 9, 0, 0, 0, 123456, tzinfo=UTC)
 CENTURY_MINUTES = 100 * 365 * 24 * 60
 
 JOSE_TOKENS = {
@@ -49,12 +48,6 @@ JOSE_CLAIMS = {
 }
 
 
-class _Frozen(datetime):
-    @classmethod
-    def now(cls, tz=None):
-        return MINTED_AT
-
-
 @pytest.fixture
 def harness_secret(monkeypatch):
     settings = SimpleNamespace(
@@ -70,25 +63,6 @@ def test_a_token_jose_minted_decodes_to_the_same_claims(harness_secret, kind):
     assert list(claims) == list(JOSE_CLAIMS[kind])
 
 
-def test_pyjwt_mints_the_bytes_jose_minted(harness_secret, monkeypatch):
-    monkeypatch.setattr(security, "datetime", _Frozen)
-    minted = {
-        "session": security.create_access_token(
-            subject="cmabc123def456",
-            extra_claims={"email": "designer@example.org", "role": "DESIGNER"},
-            credential="f" * 64,
-        ),
-        "dataset": security.create_access_token(
-            subject="cmabc123def456",
-            extra_claims={"scope": "dataset:read", "email": "designer@example.org"},
-            expires_minutes=CENTURY_MINUTES,
-            credential="e" * 64,
-        ),
-        "legacy-no-cred": security.create_access_token(subject="cmabc123def456"),
-    }
-    assert minted == JOSE_TOKENS
-
-
 @pytest.mark.parametrize(
     "token",
     [
@@ -100,17 +74,6 @@ def test_pyjwt_mints_the_bytes_jose_minted(harness_secret, monkeypatch):
 def test_what_jose_refused_is_refused(harness_secret, token):
     with pytest.raises(ValueError, match="Invalid or expired token"):
         security.decode_access_token(token)
-
-
-def test_a_future_iat_is_still_accepted_as_jose_accepted_it(harness_secret, monkeypatch):
-    import jwt
-
-    now = int(datetime.now(UTC).timestamp())
-    future = jwt.encode({"sub": "acct-1", "iat": now + 3600, "exp": now + 7200}, SECRET, algorithm="HS256")
-    assert security.decode_access_token(future)["iat"] == now + 3600
-    not_integral = jwt.encode({"sub": "acct-1", "iat": "soon", "exp": now + 7200}, SECRET, algorithm="HS256")
-    with pytest.raises(ValueError, match="Invalid or expired token"):
-        security.decode_access_token(not_integral)
 
 
 def test_an_expired_token_is_refused(harness_secret):

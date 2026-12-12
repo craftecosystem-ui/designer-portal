@@ -1,18 +1,6 @@
 package com.designprototype.workshop.ui.designworkshop
 
 import android.content.Context
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
@@ -21,35 +9,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.designprototype.workshop.data.DW_ASR_CARD_BLURB
 import com.designprototype.workshop.data.DW_ASR_MISMATCH_SENTENCE
-import com.designprototype.workshop.data.DW_ASR_OFFER_BLURB
-import com.designprototype.workshop.data.DW_ASR_VERIFY_SENTENCE
-import com.designprototype.workshop.data.DW_ASR_WHAT_IT_BUYS
 import com.designprototype.workshop.data.DwAsrArtifact
-import com.designprototype.workshop.data.DwAsrOffer
 import com.designprototype.workshop.data.DwAsrRuntimeState
 import com.designprototype.workshop.data.DwAsrRuntimeStatus
 import com.designprototype.workshop.data.DwAsrVerification
 import com.designprototype.workshop.data.DwConnection
 import com.designprototype.workshop.data.DwDeviceMeasurement
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.dwAsrArtifactFor
-import com.designprototype.workshop.data.dwAsrCostSentence
 import com.designprototype.workshop.data.dwAsrMayInstall
 import com.designprototype.workshop.data.dwAsrOffer
-import com.designprototype.workshop.data.dwAsrOfferSentence
-import com.designprototype.workshop.data.dwAsrStateLabel
-import com.designprototype.workshop.data.dwAsrMeasuredEngineBytes
 import com.designprototype.workshop.data.dwAsrVerify
-import com.designprototype.workshop.data.dwBytesLabel
 import com.designprototype.workshop.data.dwProbeDevice
-import com.designprototype.workshop.ui.Text
-import com.designprototype.workshop.ui.field
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -75,7 +48,7 @@ private const val DW_ASR_BUFFER = 64 * 1024
 internal fun dwAsrSha256OfFile(
     file: File,
     onBytesHashed: ((Long) -> Unit)? = null,
-): String? = runCatching {
+): String? = attempt {
     val digest = MessageDigest.getInstance("SHA-256")
     var hashed = 0L
     file.inputStream().use { stream ->
@@ -141,7 +114,7 @@ internal class DwAsrRuntimeController(
 
     private fun sweepIncoming() {
         val incoming = File(File(context.filesDir, DW_ASR_DIR), DW_ASR_INCOMING)
-        val _ = runCatching { incoming.listFiles()?.forEach { it.delete() } }
+        val _ = attempt { incoming.listFiles()?.forEach { it.delete() } }
     }
 
     private fun readInstalled(artifact: DwAsrArtifact): DwAsrRuntimeStatus {
@@ -151,7 +124,7 @@ internal class DwAsrRuntimeController(
             val file = File(dir, library.fileName)
             if (!file.isFile) return DwAsrRuntimeStatus(DwAsrRuntimeState.NOT_INSTALLED, artifact)
             if (file.length() != library.bytes) {
-                val _ = runCatching { file.delete() }
+                val _ = attempt { file.delete() }
                 return DwAsrRuntimeStatus(
                     DwAsrRuntimeState.NOT_INSTALLED,
                     artifact,
@@ -161,7 +134,7 @@ internal class DwAsrRuntimeController(
             val digest = dwAsrSha256OfFile(file)
                 ?: return DwAsrRuntimeStatus(DwAsrRuntimeState.NOT_INSTALLED, artifact)
             if (dwAsrVerify(library.sha256, digest) != DwAsrVerification.VERIFIED) {
-                val _ = runCatching { file.delete() }
+                val _ = attempt { file.delete() }
                 return DwAsrRuntimeStatus(
                     DwAsrRuntimeState.FAILED,
                     artifact,
@@ -195,8 +168,8 @@ internal class DwAsrRuntimeController(
             withContext(Dispatchers.IO) {
                 incoming.mkdirs()
                 target.mkdirs()
-                val _ = runCatching { container.delete() }
-                val _ = runCatching { target.listFiles()?.forEach { it.delete() } }
+                val _ = attempt { container.delete() }
+                val _ = attempt { target.listFiles()?.forEach { it.delete() } }
                 download(artifact, container) { percent ->
                     withContext(Dispatchers.Main) {
                         if (status.state == DwAsrRuntimeState.DOWNLOADING) {
@@ -226,7 +199,7 @@ internal class DwAsrRuntimeController(
                         }
                     }
                 }
-                val _ = runCatching { container.delete() }
+                val _ = attempt { container.delete() }
                 val installed = readInstalled(artifact)
                 if (installed.state == DwAsrRuntimeState.INSTALLED) {
                     installed
@@ -239,10 +212,10 @@ internal class DwAsrRuntimeController(
                 }
             }
         } catch (cancellation: kotlinx.coroutines.CancellationException) {
-            val _ = runCatching { cleanUp(container, target) }
+            val _ = attempt { cleanUp(container, target) }
             throw cancellation
         } catch (error: Exception) {
-            val _ = runCatching { cleanUp(container, target) }
+            val _ = attempt { cleanUp(container, target) }
             failed(
                 artifact,
                 "Couldn't download: ${(error as? IllegalStateException)?.message ?: "the connection dropped"}. Try again.",
@@ -295,8 +268,8 @@ internal class DwAsrRuntimeController(
     }
 
     private fun cleanUp(container: File, target: File) {
-        val _ = runCatching { container.delete() }
-        val _ = runCatching { target.listFiles()?.forEach { it.delete() } }
+        val _ = attempt { container.delete() }
+        val _ = attempt { target.listFiles()?.forEach { it.delete() } }
     }
 
     private fun failed(artifact: DwAsrArtifact, sentence: String): DwAsrRuntimeStatus =
@@ -319,8 +292,8 @@ internal class DwAsrRuntimeController(
         job = scope.launch {
             val next = withContext(Dispatchers.IO) {
                 val dir = dwAsrAbiDir(context, artifact.abi)
-                val _ = runCatching { dir.listFiles()?.forEach { it.delete() } }
-                val _ = runCatching { dir.delete() }
+                val _ = attempt { dir.listFiles()?.forEach { it.delete() } }
+                val _ = attempt { dir.delete() }
                 readInstalled(artifact)
             }
             status = next

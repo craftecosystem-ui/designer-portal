@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.questionnaires
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.AppToggle
 import android.net.Uri
 import androidx.compose.foundation.clickable
@@ -12,19 +13,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import com.designprototype.workshop.ui.FieldCircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.data.CustomQuestionnaireSummaryDto
 import com.designprototype.workshop.data.DwQuestionnaireArtefact
 import com.designprototype.workshop.data.QFormChangeReportDto
@@ -108,7 +103,7 @@ fun QuestionnaireListScreen(
         uploading = true
         uploadReport = null
         scope.launch {
-            runCatching { repository.uploadQuestionnaireWorkbook(appContext, uri) }
+            attempt { repository.uploadQuestionnaireWorkbook(appContext, uri) }
                 .onSuccess { result ->
                     uploadReport = result.report
                     reload++
@@ -128,7 +123,7 @@ fun QuestionnaireListScreen(
         if (search.isNotBlank()) delay(SEARCH_DEBOUNCE_MS)
         loading = true
         cachedNote = null
-        runCatching {
+        attempt {
             if (search.isBlank() && narrowed.isEmpty) {
                 var listing: com.designprototype.workshop.data.PagedListing<CustomQuestionnaireSummaryDto>? = null
                 val read = ReadCache.read(
@@ -151,7 +146,7 @@ fun QuestionnaireListScreen(
             }
         }.onSuccess {
             val waiting = if (search.isBlank() && narrowed.isEmpty) {
-                runCatching { repository.pendingQuestionnaires(appContext) }.getOrDefault(emptyList()).map { queued ->
+                attempt { repository.pendingQuestionnaires(appContext) }.getOrDefault(emptyList()).map { queued ->
                     CustomQuestionnaireSummaryDto(
                         id = queued.id,
                         title = queued.title,
@@ -205,7 +200,7 @@ fun QuestionnaireListScreen(
             downloadingProForma = true
             proFormaSavedTo = null
             scope.launch {
-                runCatching {
+                attempt {
                     repository.downloadQuestionnaireArtefact(
                         context = appContext,
                         artefact = DwQuestionnaireArtefact.PRO_FORMA,
@@ -503,7 +498,7 @@ private fun CreateQuestionnaireDialog(
                 onClick = {
                     busy = true
                     scope.launch {
-                        runCatching {
+                        attempt {
                             repository.createCustomQuestionnaireOrQueue(
                                 context = appContext,
                                 title = title,

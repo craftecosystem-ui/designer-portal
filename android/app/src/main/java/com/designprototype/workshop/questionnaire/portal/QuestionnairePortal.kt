@@ -10,6 +10,7 @@ import com.designprototype.workshop.data.ArtisanCreateRequest
 import com.designprototype.workshop.data.BackgroundSync
 import com.designprototype.workshop.data.OfflineOutbox
 import com.designprototype.workshop.data.TokenStore
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.questionnaire.data.QWorkshopOption
 import com.designprototype.workshop.questionnaire.ui.NewArtisan
 import com.designprototype.workshop.ui.DwQrLiveScanControl
@@ -75,10 +76,10 @@ object QuestionnairePortal {
     }
 
     suspend fun defaultWorkshopId(context: Context): String? =
-        runCatching { ApiClient.create(TokenStore(context.applicationContext)).designWorkshopDefaultForMe().workshopId }.getOrNull()
+        attempt { ApiClient.create(TokenStore(context.applicationContext)).designWorkshopDefaultForMe().workshopId }.getOrNull()
 
     suspend fun legacyQuestionnaireWaiting(context: Context): Int =
-        runCatching {
+        attempt {
             OfflineOutbox.all(context).count { entry -> entry.failure == null && entry.type in LEGACY_QUESTIONNAIRE_TYPES }
         }.getOrDefault(0)
 

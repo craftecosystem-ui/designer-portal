@@ -45,7 +45,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.data.MediaDownloads
 import com.designprototype.workshop.data.copyMediaInto
 import com.designprototype.workshop.data.saveToDownloads
@@ -54,6 +53,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.designprototype.workshop.data.attempt
 
 data class SavedMediaDownload(val uri: Uri, val name: String, val mimeType: String)
 
@@ -71,7 +71,7 @@ class MediaDownloader internal constructor(
         val name = MediaDownloads.downloadFileName(displayName, mime, capturedAtMillis)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             scope.launch {
-                runCatching { withContext(Dispatchers.IO) { saveToDownloads(context, source, name, mime) } }
+                attempt { withContext(Dispatchers.IO) { saveToDownloads(context, source, name, mime) } }
                     .onSuccess { saved = SavedMediaDownload(it, name, mime) }
                     .onFailure { failed(it) }
             }
@@ -83,7 +83,7 @@ class MediaDownloader internal constructor(
     fun saveFromServer(displayName: String, mimeType: String?, fetch: suspend () -> Uri?) {
         val mime = MediaDownloads.baseMimeType(mimeType).ifBlank { "application/octet-stream" }
         scope.launch {
-            runCatching { withContext(Dispatchers.IO) { fetch() } }
+            attempt { withContext(Dispatchers.IO) { fetch() } }
                 .onSuccess { uri ->
                     if (uri != null) {
                         saved = SavedMediaDownload(uri, displayName, mime)
@@ -97,7 +97,7 @@ class MediaDownloader internal constructor(
 
     internal fun copyChosen(source: Uri, target: Uri, name: String, mime: String) {
         scope.launch {
-            runCatching { withContext(Dispatchers.IO) { copyMediaInto(context, source, target) } }
+            attempt { withContext(Dispatchers.IO) { copyMediaInto(context, source, target) } }
                 .onSuccess { saved = SavedMediaDownload(target, name, mime) }
                 .onFailure { failed(it) }
         }

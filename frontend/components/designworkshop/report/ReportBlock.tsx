@@ -24,7 +24,6 @@ import { draftSessionUserId, isLocalMediaRef } from "@/lib/designWorkshopStore";
 import { mediaBlob } from "@/lib/offlineReport/images";
 import { hasMedia, putMedia } from "@/lib/offlineReport/reportCache";
 import type { DwImageRef, DwRun } from "@/lib/designWorkshops";
-import type { MediaFile } from "@/lib/types";
 import { ReportChartSvg } from "@/components/designworkshop/report/ReportChart";
 import {
   noteImageDimensions,

@@ -35,6 +35,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.designprototype.workshop.data.UsageClient
 import com.designprototype.workshop.data.UsageNoticeDto
 import com.designprototype.workshop.data.UsageNoticeStore
+import com.designprototype.workshop.data.attempt
 import kotlinx.coroutines.launch
 
 data class TermsClause(val number: Int, val title: String, val body: String)
@@ -230,7 +231,7 @@ fun TermsMenuDialog(onDismiss: () -> Unit) {
     var notice by remember(context) { mutableStateOf(store.read()) }
 
     suspend fun load(appContext: Context) {
-        val fresh = runCatching { UsageClient.of(appContext).consentNotice() }.getOrNull()
+        val fresh = attempt { UsageClient.of(appContext).consentNotice() }.getOrNull()
         if (fresh != null && fresh.isUsable) {
             notice = fresh
             store.write(fresh)

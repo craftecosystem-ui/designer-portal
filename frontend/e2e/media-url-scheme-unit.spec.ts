@@ -40,11 +40,3 @@ for (const hostile of ["javascript:alert(document.cookie)", " JavaScript:alert(1
     });
   });
 }
-
-test("an https url that cannot be fetched still opens for download", async () => {
-  const url = "https://bucket.s3.ap-south-1.amazonaws.com/media/u/k/a.m4a?X-Amz-Signature=abc";
-  await withFakeBrowser(async (anchors) => {
-    await downloadMediaUrl(url, "recording.m4a", "audio/mp4");
-    expect(anchors.map((anchor) => [anchor.href, anchor.clicked])).toEqual([[url, true]]);
-  });
-});

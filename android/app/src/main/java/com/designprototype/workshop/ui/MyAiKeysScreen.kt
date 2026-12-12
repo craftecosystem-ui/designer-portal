@@ -25,7 +25,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,6 +46,7 @@ import com.designprototype.workshop.data.AiProviderDto
 import com.designprototype.workshop.data.UserAiKeyDto
 import com.designprototype.workshop.data.WorkshopRepository
 import kotlinx.coroutines.launch
+import com.designprototype.workshop.data.attempt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,7 +63,7 @@ fun MyAiKeysScreen(
     suspend fun reload() {
         loading = true
         loadError = null
-        runCatching {
+        attempt {
             catalogue = repository.aiProviders()
             keys = repository.myAiKeys()
         }.onFailure { loadError = it.userMessage("Could not load your AI keys.") }
@@ -127,7 +127,7 @@ fun MyAiKeysScreen(
                             pricesCheckedOn = catalogue?.pricesCheckedOn.orEmpty(),
                             onSave = { key, model ->
                                 scope.launch {
-                                    runCatching { repository.setMyAiKey(provider.provider, key, model) }
+                                    attempt { repository.setMyAiKey(provider.provider, key, model) }
                                         .onSuccess { updated ->
                                             keys = keys.map { if (it.provider == updated.provider) updated else it }
                                         }
@@ -135,7 +135,7 @@ fun MyAiKeysScreen(
                             },
                             onTest = {
                                 scope.launch {
-                                    runCatching { repository.testMyAiKey(provider.provider) }
+                                    attempt { repository.testMyAiKey(provider.provider) }
                                         .onSuccess { updated ->
                                             keys = keys.map { if (it.provider == updated.provider) updated else it }
                                         }
@@ -143,7 +143,7 @@ fun MyAiKeysScreen(
                             },
                             onRemove = {
                                 scope.launch {
-                                    runCatching { repository.deleteMyAiKey(provider.provider) }
+                                    attempt { repository.deleteMyAiKey(provider.provider) }
                                         .onSuccess { updated ->
                                             keys = keys.map { if (it.provider == updated.provider) updated else it }
                                         }

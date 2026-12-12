@@ -1,4 +1,4 @@
-import { ApiError, apiFetch, buildQuery } from "@/lib/api";
+import { apiFetch, buildQuery } from "@/lib/api";
 import { downloadFile } from "@/lib/fileDownload";
 import { hasRank } from "@/lib/permissions";
 import type { DwStatus } from "@/lib/designWorkshops";

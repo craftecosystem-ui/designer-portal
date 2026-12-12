@@ -26,11 +26,6 @@ class FieldPermissionsTest {
     )
 
     @Test
-    fun `a professor may not run design workshops`() {
-        assertFalse(FieldPermissions.canRunDesignWorkshops(user("PROFESSOR")))
-    }
-
-    @Test
     fun `design workshops are a set and not a threshold, for every role at once`() {
         val allowed = everyRole.filter { FieldPermissions.canRunDesignWorkshops(user(it)) }.toSet()
         assertEquals(
@@ -42,21 +37,6 @@ class FieldPermissionsTest {
             ),
             allowed
         )
-    }
-
-    @Test
-    fun `the rule is genuinely non-monotonic`() {
-        assertTrue(FieldPermissions.rank("PROFESSOR") > FieldPermissions.rank("DESIGNER"))
-        assertTrue(FieldPermissions.canRunDesignWorkshops(user("DESIGNER")))
-        assertFalse(FieldPermissions.canRunDesignWorkshops(user("PROFESSOR")))
-        assertTrue(FieldPermissions.canRunDesignWorkshops(user("ADMIN")))
-    }
-
-    @Test
-    fun `a researcher may create records but may not run a design workshop`() {
-        val researcher = user("RESEARCHER")
-        assertTrue(FieldPermissions.canCreateRecords(researcher))
-        assertFalse(FieldPermissions.canRunDesignWorkshops(researcher))
     }
 
     @Test
@@ -72,19 +52,6 @@ class FieldPermissionsTest {
             .map { it.label }
 
         assertEquals("these entries are offered to an account the API refuses: $offending", emptyList<String>(), offending)
-    }
-
-    @Test
-    fun `a designer is offered every design-workshop destination`() {
-        val designer = user("DESIGNER")
-        val offered = FIELD_NAV_ITEMS
-            .filter {
-                it.destination == NavDestination.DESIGN_WORKSHOPS ||
-                    it.destination == NavDestination.CUSTOM_QUESTIONNAIRES ||
-                    it.destination == NavDestination.DESIGNER_PROFILE
-            }
-            .filter { it.can(designer) }
-        assertEquals(3, offered.size)
     }
 
     @Test

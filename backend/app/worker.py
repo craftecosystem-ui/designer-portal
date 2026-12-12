@@ -46,7 +46,7 @@ _clock = time.monotonic
 _last_search_compaction = {"at": float("-inf")}
 
 
-async def run_search_index_pass(settings) -> None:
+async def run_search_index_pass(settings: Any) -> None:
     if not settings.unified_search_enabled:
         now = time.monotonic()
         if now - _last_search_compaction["at"] >= SEARCH_COMPACT_INTERVAL_SECONDS:

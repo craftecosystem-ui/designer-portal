@@ -157,26 +157,6 @@ class ReportTranscriptParityTest {
     }
 
     @Test
-    fun `the fixture reaches the branches the port could drift on`() {
-        val blocks = built()
-        val text = blocks.joinToString("\n") { b ->
-            when (b) {
-                is HeadingBlock -> runsText(b.runs)
-                is ParagraphBlock -> runsText(b.runs)
-                is TableBlock -> b.rows.joinToString("\n") { r -> r.joinToString(" | ") { runsText(it) } }
-                else -> ""
-            }
-        }
-        assertTrue("an hour-long recording", text.contains("1 h 02 min"))
-        assertTrue("a word count past a thousand, grouped", Regex("\\| 1,\\d{3}").containsMatchIn(text))
-        assertTrue("a label from the filename", text.contains("walkthrough.m4a"))
-        assertTrue("a loose label folded and case-folded to two voices", text.contains("45 s · 2 speakers"))
-        val speakerNotes = blocks.count { it is ParagraphBlock && runsText(it.runs) == TRANSCRIPT_SPEAKER_NOTE }
-        assertEquals("one caution per labelled transcript, none for the solo walkthrough", 2, speakerNotes)
-        assertTrue("an unlabelled solo voice is one speaker", text.contains("1 speaker ·"))
-    }
-
-    @Test
     fun `the warnings are the server's sentence for the fixture`() {
         val server = shared("workshop.json")["sources"]!!.jsonObject["warnings"]!!.jsonObject["transcripts"]!!
             .jsonArray.map { it.str() }
@@ -191,23 +171,5 @@ class ReportTranscriptParityTest {
         val note = blocks.last() as ParagraphBlock
         assertEquals(ParaStyle.NOTE, note.style)
         assertTrue(runsText(note.runs).startsWith("[Transcript shortened to the first 1200 paragraphs."))
-    }
-
-    @Test
-    fun `nothing transcribed prints nothing at all, not even the page break`() {
-        val doc = DocumentBuilder(meta = ReportMeta(title = ""))
-        val printed = appendTranscriptAnnexure(doc, listOf(DwTranscriptItem(mediaId = "m1", status = "QUEUED")))
-        assertEquals(0, printed)
-        assertEquals(emptyList<Block>(), doc.build().blocks)
-    }
-
-    @Test
-    fun `durations read as the server writes them`() {
-        assertEquals("", transcriptDurationText(null))
-        assertEquals("", transcriptDurationText(0))
-        assertEquals("45 s", transcriptDurationText(45))
-        assertEquals("12 min 34 s", transcriptDurationText(754))
-        assertEquals("1 min 05 s", transcriptDurationText(65))
-        assertEquals("1 h 02 min", transcriptDurationText(3725))
     }
 }

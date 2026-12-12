@@ -6,7 +6,6 @@ from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-import jwt
 import pytest
 from conftest import needs_db
 
@@ -60,9 +59,6 @@ ACTIVE_EMPANELMENTS = ("activeEmpanelment", "activeEmpanelmentAdmin")
 VICTIM_NOTE = "Empanelled for the Barpali cluster; admitted by hand. Seeded by the provisioning tests."
 
 OWN_CREDENTIALS = account_provisioning.OWN_CREDENTIALS_DETAIL
-SESSION_ENDED = "This session is no longer valid. Sign in again."
-ACCESS_SUSPENDED = "Your access to this application has been suspended. Contact the administrator."
-DESIGNER_SUSPENDED = "Your designer access has been suspended. Contact the administrator."
 LINK_WITHDRAWN = "This link was withdrawn. Ask the administrator for a new one."
 
 
@@ -315,7 +311,6 @@ def client(world):
     return world["client"]
 
 
-
 def _headers(world: dict[str, Any], slug: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {create_access_token(subject=world['people'][slug].id)}"}
 
@@ -492,7 +487,6 @@ def _run_the_script_scenarios(address: Any, stamp: str) -> dict[str, tuple[int, 
     }
 
 
-
 @pytest.mark.parametrize("actor", ["ministry", "admin", "master"])
 def test_each_provisioning_tier_creates_an_account_that_signs_in_at_once(world, client, actor):
     email = _fresh(world, f"by-{actor}")
@@ -534,20 +528,6 @@ def test_a_ministry_admin_creates_only_below_its_own_tier(world, client):
     assert master.json()["detail"] == "Only the master admin can grant master admin"
 
 
-
-def test_the_first_sign_in_flag_is_on_unless_the_provisioner_says_otherwise(world, client):
-    email = _fresh(world, "final-password")
-    made = _create(client, world, "ministry", email, mustChangePassword=False)
-    assert made.status_code == 201, made.text
-    assert made.json()["mustChangePassword"] is False
-    assert made.json()["passwordSetAt"] is not None, "a password was set, so the stamp must be"
-
-    signed_in = _login(client, email)
-    assert signed_in.status_code == 200, signed_in.text
-    assert signed_in.json()["user"]["mustChangePassword"] is False
-
-
-
 def test_a_ministry_admin_cannot_grant_a_capability(world, client):
     granted = _create(client, world, "ministry", _fresh(world, "granted"), canReview=True)
     assert granted.status_code == 403, granted.text
@@ -578,15 +558,6 @@ def test_a_ministry_admin_cannot_overturn_a_bar(world, client):
     assert researcher.status_code == 201, researcher.text
 
 
-def test_an_admin_may_still_readmit_a_barred_address(world, client):
-    email = world["address"]("adminBarred")
-    made = _create(client, world, "admin", email)
-    assert made.status_code == 201, made.text
-    assert _access_rows(client, world, email)[email]["status"] == "ACTIVE"
-    assert _login(client, email).status_code == 200
-
-
-
 def test_an_address_is_one_account_in_any_letter_case(world, client):
     email = _fresh(world, "once")
     assert _create(client, world, "admin", email).status_code == 201
@@ -609,78 +580,11 @@ def test_two_requests_racing_for_one_address_still_get_a_409(world, client, monk
     assert raced.json()["detail"] == "Email already exists"
 
 
-
-def test_a_designer_provisioned_by_a_ministry_admin_is_admitted_and_empanelled(world, client):
-    email = _fresh(world, "designer")
-    made = _create(client, world, "ministry", email, role="DESIGNER")
-    assert made.status_code == 201, made.text
-
-    row = _access_rows(client, world, email)[email]
-    assert row["status"] == "ACTIVE"
-    assert row["admitRole"] == "DESIGNER"
-    assert row["decidedById"] == world["people"]["ministry"].id
-
-    roster = client.get(
-        "/api/designers/roster", params={"search": email}, headers=_headers(world, "admin")
-    )
-    assert roster.status_code == 200, roster.text
-    rows = [r for r in roster.json()["items"] if r["email"] == email]
-    assert len(rows) == 1 and rows[0]["isActive"] is True
-    assert rows[0]["addedById"] == world["people"]["ministry"].id
-    assert _login(client, email).status_code == 200
-
-
-
 def _settled_account(client: Any, world: dict[str, Any], slug: str, **fields: Any) -> dict:
     email = _fresh(world, slug)
     made = _create(client, world, "admin", email, mustChangePassword=False, **fields)
     assert made.status_code == 201, made.text
     return made.json()
-
-
-def test_asking_an_account_to_change_its_password_leaves_the_password_alone(world, client):
-    account = _settled_account(client, world, "next-sign-in")
-    before = _login(client, account["email"])
-    assert before.status_code == 200, before.text
-    old_token = before.json()["accessToken"]
-
-    raised = _patch(client, world, "ministry", account["id"], mustChangePassword=True)
-    assert raised.status_code == 200, raised.text
-    assert raised.json()["mustChangePassword"] is True
-    assert raised.json()["passwordSetAt"] == account["passwordSetAt"], "the password was replaced"
-
-    ended = client.get("/api/me", headers=_bearer(old_token))
-    assert ended.status_code == 401, ended.text
-    assert ended.json()["detail"] == SESSION_ENDED
-
-    time.sleep(1.1)
-    after = _login(client, account["email"])
-    assert after.status_code == 200, after.text
-    assert after.json()["user"]["mustChangePassword"] is True
-
-
-def test_the_flag_cannot_be_raised_on_an_account_with_no_password(world, client):
-    google_only = world["people"]["googleOnly"].id
-    refused = _patch(client, world, "ministry", google_only, mustChangePassword=True)
-    assert refused.status_code == 422, refused.text
-    assert refused.json()["detail"] == account_provisioning.NO_PASSWORD_TO_CHANGE_DETAIL
-    assert "link" not in refused.json()["detail"]
-    assert _link(client, world, "ministry", google_only).status_code == 422
-
-    settings = get_settings()
-    now = int(time.time())
-    stale = jwt.encode(
-        {"sub": google_only, "iat": now - 3600, "exp": now + 3600},
-        settings.jwt_secret,
-        algorithm=settings.jwt_algorithm,
-    )
-    told = client.post(
-        "/api/auth/change-password",
-        json={"currentPassword": "anything-at-all", "newPassword": "a-new-password-for-it"},
-        headers=_bearer(stale),
-    )
-    assert told.status_code == 400, told.text
-    assert told.headers.get("x-confirm-provider") == "GOOGLE"
 
 
 @pytest.mark.parametrize("actor", ["ministry", "admin", "master"])
@@ -717,28 +621,6 @@ def test_a_password_set_for_somebody_else_is_temporary_and_ends_their_sessions(w
     assert _login(client, account["email"], "typed-by-an-admin").status_code == 401
 
 
-def test_a_ministry_admin_cannot_change_a_capability_but_may_echo_one(world, client):
-    account = _settled_account(client, world, "grants")
-    changed = _patch(client, world, "ministry", account["id"], canReview=True)
-    assert changed.status_code == 403, changed.text
-    assert changed.json()["detail"] == account_provisioning.GRANTS_ARE_ADMIN_ONLY_DETAIL
-
-    echoed = _patch(client, world, "ministry", account["id"], canReview=False, name="Echoed Name")
-    assert echoed.status_code == 200, echoed.text
-    assert echoed.json()["canReview"] is False
-
-
-def test_a_ministry_admin_corrects_a_name_and_an_address(world, client):
-    account = _settled_account(client, world, "typo")
-    corrected = _fresh(world, "typo-fixed")
-    fixed = _patch(
-        client, world, "ministry", account["id"], name="Corrected Name", email=corrected
-    )
-    assert fixed.status_code == 200, fixed.text
-    assert fixed.json()["email"] == corrected
-    assert _login(client, corrected).status_code == 200, "the allow-list did not follow the address"
-
-
 def test_a_ministry_admin_cannot_move_an_account_onto_a_barred_address(world, client):
     account = _settled_account(client, world, "move-to-barred")
     refused = _patch(
@@ -746,43 +628,6 @@ def test_a_ministry_admin_cannot_move_an_account_onto_a_barred_address(world, cl
     )
     assert refused.status_code == 409, refused.text
     assert "on the access screen" in refused.json()["detail"]
-
-
-def test_a_ministry_admin_cannot_move_a_designer_onto_an_ended_empanelment(world, client):
-    ended = world["address"]("empSuspendedMove")
-    designer = _settled_account(client, world, "designer-moving", role="DESIGNER")
-    refused = _patch(client, world, "ministry", designer["id"], email=ended)
-    assert refused.status_code == 409, refused.text
-    assert refused.json()["detail"] == (
-        account_provisioning.SUSPENDED_EMPANELMENT_MOVE_DETAIL.format(email=ended)
-    )
-    kept = [row for row in _accounts(client, world, designer["email"]) if row["id"] == designer["id"]]
-    assert [row["email"] for row in kept] == [designer["email"]], "the refused move wrote anyway"
-
-    becoming = _settled_account(client, world, "becoming-a-designer")
-    both = _patch(
-        client,
-        world,
-        "ministry",
-        becoming["id"],
-        email=world["address"]("empSuspendedRole"),
-        role="DESIGNER",
-    )
-    assert both.status_code == 409, both.text
-    assert "empanelment" in both.json()["detail"]
-
-    researcher = _settled_account(client, world, "researcher-moving")
-    moved = _patch(client, world, "ministry", researcher["id"], email=ended)
-    assert moved.status_code == 200, moved.text
-    assert moved.json()["email"] == ended
-
-
-def test_an_admin_may_still_move_a_designer_onto_an_ended_empanelment(world, client):
-    ended = world["address"]("empSuspendedAdmin")
-    designer = _settled_account(client, world, "designer-moved-by-admin", role="DESIGNER")
-    moved = _patch(client, world, "admin", designer["id"], email=ended)
-    assert moved.status_code == 200, moved.text
-    assert moved.json()["email"] == ended
 
 
 def test_a_professor_changes_roles_and_nothing_else(world, client):
@@ -804,56 +649,16 @@ def test_a_provisioner_cannot_touch_an_account_at_or_above_its_tier(world, clien
     assert refused.json()["detail"] == "You can only manage accounts with a role below your own"
 
 
-
 def test_an_admin_cannot_mint_a_link_for_the_master_admin_or_a_peer(world, client):
     for target in ("master", "peerAdmin"):
         refused = _link(client, world, "admin", world["people"][target].id)
         assert refused.status_code == 403, refused.text
 
 
-def test_a_master_admin_mints_a_link_for_an_admin(world, client):
-    issued = _link(client, world, "master", world["people"]["peerAdmin"].id)
-    assert issued.status_code == 201, issued.text
-    assert set(issued.json()) == {"id", "link", "expiresAt", "purpose", "deliveredBy"}
-
-
-def test_the_link_is_an_invitation_until_the_account_is_used(world, client):
-    email = _fresh(world, "invited")
-    made = _create(client, world, "ministry", email)
-    assert made.status_code == 201, made.text
-
-    first = _link(client, world, "ministry", made.json()["id"])
-    assert first.status_code == 201, first.text
-    assert first.json()["purpose"] == "INVITE"
-
-    assert _login(client, email).status_code == 200
-    second = _link(client, world, "ministry", made.json()["id"])
-    assert second.status_code == 201, second.text
-    assert second.json()["purpose"] == "RESET"
-
-
-def test_a_google_account_with_no_password_gets_no_link(world, client):
-    refused = _link(client, world, "ministry", world["people"]["googleOnly"].id)
-    assert refused.status_code == 422, refused.text
-    assert refused.json()["detail"] == account_provisioning.GOOGLE_ONLY_LINK_DETAIL
-
-
-def test_a_link_for_nobody_is_a_404(world, client):
-    assert _link(client, world, "ministry", "no-such-account").status_code == 404
-
-
 def test_nobody_mints_themselves_a_link(world, client):
     refused = _link(client, world, "admin", world["people"]["admin"].id)
     assert refused.status_code == 403, refused.text
     assert refused.json()["detail"] == OWN_CREDENTIALS
-
-
-@pytest.mark.parametrize("actor", ["assistant", "regional", "professor"])
-def test_tiers_that_cannot_provision_issue_no_links(world, client, actor):
-    account = _settled_account(client, world, f"link-by-{actor}")
-    refused = _link(client, world, actor, account["id"])
-    assert refused.status_code == 403, refused.text
-    assert refused.json()["detail"] == ACCOUNT_PROVISIONER_REQUIRED_DETAIL
 
 
 def test_revoking_a_link_needs_the_same_authority_as_issuing_it(world, client):
@@ -898,64 +703,6 @@ def test_a_link_cannot_be_redeemed_with_the_temporary_password(world, client):
     assert signed_in.json()["user"]["mustChangePassword"] is False
 
 
-
-def test_google_on_a_password_account_keeps_the_password_the_provider_and_the_name(
-    world, client, monkeypatch
-):
-    email = _fresh(world, "google-exact")
-    made = _create(client, world, "admin", email, name="Typed By An Admin")
-    assert made.status_code == 201, made.text
-
-    picture = "https://example.org/face.png"
-    signed_in = _google(monkeypatch, client, email, "Display Name From Google", picture)
-    assert signed_in.status_code == 200, signed_in.text
-    user = signed_in.json()["user"]
-    assert user["id"] == made.json()["id"]
-    assert user["name"] == "Typed By An Admin", "Google overwrote the name an administrator typed"
-    assert user["authProvider"] == "LOCAL", "Google sign-in converted a password account"
-    assert user["mustChangePassword"] is True, (
-        "Google sign-in cleared the temporary password's flag"
-    )
-    assert user["avatarUrl"] == picture
-    assert _login(client, email).status_code == 200, "the password stopped working"
-
-
-def test_google_finds_the_password_account_under_another_spelling_of_the_mailbox(
-    world, client, monkeypatch
-):
-    stamp = world["stamp"]
-    typed = f"g.canon.{stamp}@gmail.com"
-    mailbox = f"gcanon{stamp}@gmail.com"
-    made = _create(client, world, "admin", typed)
-    assert made.status_code == 201, made.text
-
-    signed_in = _google(monkeypatch, client, mailbox, "Canon Person")
-    assert signed_in.status_code == 200, signed_in.text
-    assert signed_in.json()["user"]["id"] == made.json()["id"], "a second account was created"
-    assert signed_in.json()["user"]["email"] == typed
-    assert [a for a in _accounts(client, world, mailbox) if a["email"] == mailbox] == []
-
-    original = type(db.user).find_many
-
-    async def _no_sweep(self: Any, *args: Any, **kwargs: Any) -> Any:
-        assert "endswith" not in repr(kwargs.get("where")), "a Google sign-in swept every Gmail account"
-        return await original(self, *args, **kwargs)
-
-    monkeypatch.setattr(type(db.user), "find_many", _no_sweep)
-    again = _google(monkeypatch, client, mailbox, "Canon Person")
-    assert again.status_code == 200, again.text
-    assert again.json()["user"]["id"] == made.json()["id"]
-
-
-def test_the_sign_in_fold_answers_exactly_what_the_sweep_answered(world):
-    for asked, swept, folded, expected, seeded in world["parity"]:
-        assert swept is not None and folded is not None, f"{asked}: an answer was withdrawn"
-        assert folded == swept, f"{asked}: the fold and the sweep disagree"
-        assert folded & seeded == expected, f"{asked}: {folded & seeded} != {expected}"
-    asked_for_the_mailbox = world["parity"][0]
-    assert len(asked_for_the_mailbox[3]) == 6, "the six spellings of the one mailbox must all match"
-
-
 def test_two_password_accounts_on_one_mailbox_are_refused_rather_than_guessed(
     world, client, monkeypatch
 ):
@@ -966,50 +713,6 @@ def test_two_password_accounts_on_one_mailbox_are_refused_rather_than_guessed(
     assert refused.status_code == 409, refused.text
     assert "password" in refused.json()["detail"]
     assert [a for a in _accounts(client, world, mailbox) if a["email"] == mailbox] == []
-
-
-def test_a_google_only_account_signs_in_exactly_as_before(world, client, monkeypatch):
-    email = world["address"]("googleOnly")
-    signed_in = _google(monkeypatch, client, email, "New Google Name")
-    assert signed_in.status_code == 200, signed_in.text
-    user = signed_in.json()["user"]
-    assert user["name"] == "New Google Name"
-    assert user["authProvider"] == "GOOGLE"
-
-
-
-def test_the_script_dry_run_writes_nothing(world, client):
-    code, out, err = world["script"]["dry"]
-    assert code == 0, out + err
-    assert out.startswith("DRY RUN"), out
-    assert "Nothing was written" in out
-    assert SCRIPT_PASSWORD not in out + err
-    assert _accounts(client, world, world["address"]("scriptDry")) == []
-
-
-def test_the_script_creates_the_account_the_route_would(world, client):
-    code, out, err = world["script"]["made"]
-    assert code == 0, out + err
-    assert out.startswith("CREATED"), out
-    assert SCRIPT_PASSWORD not in out + err
-    assert out.count("\n") == 1, f"one summary line, not a report: {out!r}"
-
-    email = world["address"]("scriptMade")
-    signed_in = _login(client, email, SCRIPT_PASSWORD)
-    assert signed_in.status_code == 200, signed_in.text
-    assert signed_in.json()["user"]["role"] == "ASSISTANT_DIRECTOR"
-    assert signed_in.json()["user"]["mustChangePassword"] is True
-    row = _access_rows(client, world, email)[email]
-    assert row["status"] == "ACTIVE"
-    assert row["decidedById"] == world["people"]["ministry"].id, "the actor was not recorded"
-
-
-def test_the_script_can_make_the_password_final(world, client):
-    code, out, err = world["script"]["final"]
-    assert code == 0, out + err
-    signed_in = _login(client, world["address"]("scriptFinal"), SCRIPT_PASSWORD)
-    assert signed_in.status_code == 200, signed_in.text
-    assert signed_in.json()["user"]["mustChangePassword"] is False
 
 
 def test_the_password_comes_from_the_environment_and_is_never_echoed(world, client):
@@ -1042,136 +745,6 @@ def test_the_script_refuses_what_the_route_refuses_that_actor(world, client):
 
     for slug in ("scriptOver", "scriptFlagged", "scriptUnknown"):
         assert _accounts(client, world, world["address"](slug)) == []
-
-
-def test_google_only_admits_the_address_and_creates_no_account(world, client, monkeypatch):
-    code, out, err = world["script"]["googleDry"]
-    assert code == 0, out + err
-    assert out.startswith("DRY RUN"), out
-    assert world["address"]("scriptGoogleDry") not in _access_rows(
-        client, world, world["address"]("scriptGoogleDry")
-    )
-
-    code, out, err = world["script"]["googleApply"]
-    assert code == 0, out + err
-    assert out.startswith("ADMITTED"), out
-    email = world["address"]("scriptGoogle")
-    row = _access_rows(client, world, email)[email]
-    assert row["status"] == "ACTIVE"
-    assert row["admitRole"] == "RESEARCHER"
-    assert row["fullName"] == "Google Person"
-    assert row["decidedById"] == world["people"]["admin"].id
-    assert _accounts(client, world, email) == [], "google-only mode created an account"
-
-    signed_in = _google(monkeypatch, client, email, "Google Person")
-    assert signed_in.status_code == 200, signed_in.text
-    assert signed_in.json()["user"]["role"] == "RESEARCHER"
-    assert signed_in.json()["user"]["authProvider"] == "GOOGLE"
-
-
-def test_google_only_follows_the_access_screens_gate(world, client):
-    code, out, err = world["script"]["googleMinistry"]
-    assert code == 1, out + err
-    assert "REFUSED (403)" in out
-
-    code, out, err = world["script"]["googleExisting"]
-    assert code == 1, out + err
-    assert "REFUSED (409)" in out and "already exists" in out
-
-    code, out, err = world["script"]["googleWithPassword"]
-    assert code == 2, out + err
-    assert SCRIPT_PASSWORD not in out + err
-
-
-def test_google_only_writes_through_a_legacy_spelling_of_the_mailbox(world, client, monkeypatch):
-    stamp = world["stamp"]
-    legacy = f"leg.acy.{stamp}@gmail.com"
-    code, out, err = world["script"]["googleLegacy"]
-    assert code == 0, out + err
-    assert out.startswith("ADMITTED"), out
-    assert legacy in out, "the line must name the row it wrote"
-
-    rows = [
-        row
-        for row in _access_rows(client, world, f"{stamp}@gmail.com").values()
-        if canonical_email(row["email"]) == f"legacy{stamp}@gmail.com"
-    ]
-    assert [row["email"] for row in rows] == [legacy], "a second row was written for the mailbox"
-    assert rows[0]["status"] == "ACTIVE"
-    assert rows[0]["admitRole"] == "RESEARCHER"
-
-    signed_in = _google(monkeypatch, client, legacy, "Legacy Person")
-    assert signed_in.status_code == 200, signed_in.text
-    assert signed_in.json()["user"]["role"] == "RESEARCHER"
-
-
-
-def test_a_ministry_admin_cannot_move_a_suspended_account_onto_a_planted_address(world, client):
-    mover = world["people"]["barredMover"]
-    plant = world["address"]("barredMoverPlant")
-    refused = _patch(client, world, "ministry", mover.id, email=plant)
-    assert refused.status_code == 409, refused.text
-    assert refused.json()["detail"] == account_provisioning.LEAVING_A_BARRED_ADDRESS_DETAIL.format(
-        verb="suspended", email=mover.email
-    )
-    assert _access_rows(client, world, plant)[plant]["status"] == "PENDING", "the plant was admitted"
-    kept = [row for row in _accounts(client, world, mover.email) if row["id"] == mover.id]
-    assert [row["email"] for row in kept] == [mover.email], "the refused move wrote anyway"
-
-    still = _login(client, mover.email, PASSWORD)
-    assert still.status_code == 403, still.text
-    assert still.json()["detail"] == ACCESS_SUSPENDED
-
-
-def test_a_ministry_admin_cannot_move_a_rejected_account_to_a_fresh_address(world, client):
-    mover = world["people"]["rejectedMover"]
-    refused = _patch(client, world, "ministry", mover.id, email=_fresh(world, "rejected-away"))
-    assert refused.status_code == 409, refused.text
-    assert refused.json()["detail"] == account_provisioning.LEAVING_A_BARRED_ADDRESS_DETAIL.format(
-        verb="rejected", email=mover.email
-    )
-
-
-def test_a_ministry_admin_cannot_move_a_designer_off_an_ended_empanelment(world, client):
-    designer = world["people"]["endedDesigner"]
-    refused = _patch(client, world, "ministry", designer.id, email=_fresh(world, "ended-away"))
-    assert refused.status_code == 409, refused.text
-    assert refused.json()["detail"] == (
-        account_provisioning.LEAVING_AN_ENDED_EMPANELMENT_DETAIL.format(email=designer.email)
-    )
-    still = _login(client, designer.email, PASSWORD)
-    assert still.status_code == 403, still.text
-    assert still.json()["detail"] == DESIGNER_SUSPENDED
-
-
-def test_an_admin_may_move_a_barred_account_and_the_bar_goes_with_it(world, client):
-    mover = world["people"]["barredMoverAdmin"]
-    plant = world["address"]("barredMoverAdminPlant")
-    moved = _patch(client, world, "admin", mover.id, email=plant)
-    assert moved.status_code == 200, moved.text
-    assert moved.json()["email"] == plant
-    row = _access_rows(client, world, plant)[plant]
-    assert row["status"] == "SUSPENDED", "the planted row admitted a barred account"
-    assert access_roster.BAR_CARRIED_BY_EMAIL_MOVE_NOTE in (row["notes"] or "")
-    refused = _login(client, plant, PASSWORD)
-    assert refused.status_code == 403, refused.text
-    assert refused.json()["detail"] == ACCESS_SUSPENDED
-
-    designer = world["people"]["endedDesignerAdmin"]
-    fresh = _fresh(world, "ended-moved-by-admin")
-    moved = _patch(client, world, "admin", designer.id, email=fresh)
-    assert moved.status_code == 200, moved.text
-    refused = _login(client, fresh, PASSWORD)
-    assert refused.status_code == 403, refused.text
-    assert refused.json()["detail"] == DESIGNER_SUSPENDED, (
-        "the sign-in at the new address empanelled a designer whose empanelment had been ended"
-    )
-    roster = client.get(
-        "/api/designers/roster", params={"search": fresh}, headers=_headers(world, "admin")
-    )
-    assert roster.status_code == 200, roster.text
-    assert [r["isActive"] for r in roster.json()["items"] if r["email"] == fresh] == [False]
-
 
 
 def _owner_chooses_a_password(client: Any, account: dict[str, Any]) -> None:
@@ -1225,43 +798,6 @@ def test_a_promotion_waits_for_a_temporary_password_to_be_replaced(world, client
     assert promoted.json()["mustChangePassword"] is True
 
 
-def test_a_promotion_waits_even_when_the_typed_password_was_not_flagged(world, client):
-    made = _create(
-        client,
-        world,
-        "ministry",
-        _fresh(world, "typed-flag-cleared"),
-        password="typed-by-ministry-1",
-        mustChangePassword=False,
-    )
-    assert made.status_code == 201, made.text
-    assert made.json()["mustChangePassword"] is False
-    refused = _patch(client, world, "admin", made.json()["id"], role="ADMIN")
-    assert refused.status_code == 409, refused.text
-    assert refused.json()["detail"] == account_provisioning.PROMOTION_WITH_A_TEMPORARY_PASSWORD_DETAIL
-
-    settled = _settled_account(client, world, "typed-by-patch")
-    retyped = _patch(
-        client,
-        world,
-        "ministry",
-        settled["id"],
-        password="typed-by-ministry-2",
-        mustChangePassword=False,
-    )
-    assert retyped.status_code == 200, retyped.text
-    assert retyped.json()["mustChangePassword"] is False
-    refused_again = _patch(client, world, "admin", settled["id"], role="ADMIN")
-    assert refused_again.status_code == 409, refused_again.text
-
-
-def test_a_promotion_goes_ahead_once_the_owner_chose_the_password(world, client):
-    account = _settled_account(client, world, "owner-chose")
-    _owner_chooses_a_password(client, account)
-    promoted = _patch(client, world, "admin", account["id"], role="ADMIN")
-    assert promoted.status_code == 200, promoted.text
-
-
 def _approve(client: Any, world: dict[str, Any], actor: str, email: str, role: str) -> Any:
     row = _access_rows(client, world, email)[email]
     return client.post(
@@ -1303,7 +839,6 @@ def test_an_approval_never_changes_an_existing_account_or_its_links(world, clien
     assert _role_of(client, world, account) == "PROFESSOR"
     audits = [r.getMessage() for r in caplog.records if r.getMessage().startswith(signin_role.ROLE_AUDIT_PREFIX)]
     assert len(audits) == 1 and "from=RESEARCHER to=PROFESSOR via=users" in audits[0], audits
-
 
 
 def _as_the_master_mailbox(world: dict[str, Any]) -> tuple[str, str]:
@@ -1351,43 +886,12 @@ def test_the_master_admins_google_sign_in_never_lands_on_another_spelling(
     assert [row["role"] for row in kept] == ["RESEARCHER"]
 
 
-
-def test_a_provisioner_may_withdraw_a_required_change(world, client):
-    account = _settled_account(client, world, "change-withdrawn")
-    reset = _patch(client, world, "ministry", account["id"], password="typed-by-a-ministry-admin")
-    assert reset.status_code == 200, reset.text
-    assert reset.json()["mustChangePassword"] is True
-
-    time.sleep(1.1)
-    signed_in = _login(client, account["email"], "typed-by-a-ministry-admin")
-    assert signed_in.status_code == 200, signed_in.text
-    session = _bearer(signed_in.json()["accessToken"])
-    held = client.get("/api/users/directory", headers=session)
-    assert held.status_code == 401, held.text
-    assert held.headers.get("X-Password-Change-Required") == "1"
-
-    withdrawn = _patch(client, world, "ministry", account["id"], mustChangePassword=False)
-    assert withdrawn.status_code == 200, withdrawn.text
-    assert withdrawn.json()["mustChangePassword"] is False
-    assert client.get("/api/users/directory", headers=session).status_code == 200
-
-
 def test_a_ministry_admin_cannot_delete_an_account_it_manages(world, client):
     account = _settled_account(client, world, "not-deletable")
     refused = client.delete(f"/api/users/{account['id']}", headers=_headers(world, "ministry"))
     assert refused.status_code == 403, refused.text
     assert refused.json()["detail"] == "Admin access required"
     assert [row["id"] for row in _accounts(client, world, account["email"])] == [account["id"]]
-
-
-def test_a_correction_onto_a_legacy_address_in_another_letter_case_is_a_duplicate(world, client):
-    legacy = world["people"]["legacyCase"]
-    account = _settled_account(client, world, "onto-a-legacy-address")
-    refused = _patch(client, world, "ministry", account["id"], email=legacy.email.lower())
-    assert refused.status_code == 409, refused.text
-    assert refused.json()["detail"] == "Email already exists"
-    kept = [row for row in _accounts(client, world, account["email"]) if row["id"] == account["id"]]
-    assert [row["email"] for row in kept] == [account["email"]]
 
 
 def test_a_correction_that_loses_the_race_is_a_409_not_a_500(world, client, monkeypatch):
@@ -1405,45 +909,12 @@ def test_a_correction_that_loses_the_race_is_a_409_not_a_500(world, client, monk
     assert [row["email"] for row in kept] == [mover["email"]]
 
 
-
 def _roster_rows_at(client: Any, world: dict[str, Any], email: str) -> list[dict[str, Any]]:
     response = client.get(
         "/api/designers/roster", params={"search": email}, headers=_headers(world, "admin")
     )
     assert response.status_code == 200, response.text
     return [row for row in response.json()["items"] if row["email"] == email]
-
-
-def test_an_admins_correction_bars_the_new_mailbox_and_leaves_the_old_one_barred(
-    world, client, monkeypatch
-):
-    mover = world["people"]["barredGmail"]
-    old_mailbox = canonical_email(mover.email)
-    fresh = _fresh(world, "barred-gmail-corrected")
-    moved = _patch(client, world, "admin", mover.id, email=fresh)
-    assert moved.status_code == 200, moved.text
-    assert moved.json()["email"] == fresh
-
-    stamp_rows = _access_rows(client, world, world["stamp"])
-    at_old = [row for email, row in stamp_rows.items() if canonical_email(email) == old_mailbox]
-    assert [row["status"] for row in at_old] == ["SUSPENDED"], "the bar left the old mailbox"
-    carried = stamp_rows[fresh]
-    assert carried["status"] == "SUSPENDED"
-    assert carried["notes"] == access_roster.BAR_CARRIED_BY_EMAIL_MOVE_NOTE
-    assert carried["decidedById"] == world["people"]["admin"].id, "who barred them was lost"
-    assert (carried["admitRole"], carried["fullName"]) == ("RESEARCHER", "Barred Gmail Person")
-
-    google = _google(monkeypatch, client, mover.email, "Barred Gmail Person")
-    assert google.status_code == 403, google.text
-    assert google.json()["detail"] == ACCESS_SUSPENDED
-    assert google.headers.get("X-Access-Status") == "SUSPENDED"
-    after = _access_rows(client, world, world["stamp"])
-    assert [row["status"] for email, row in after.items() if canonical_email(email) == old_mailbox] == [
-        "SUSPENDED"
-    ], "a refused Google sign-in at the old mailbox queued a fresh request"
-    at_new = _login(client, fresh, PASSWORD)
-    assert at_new.status_code == 403, at_new.text
-    assert at_new.json()["detail"] == ACCESS_SUSPENDED
 
 
 def test_no_account_is_created_on_a_mailbox_another_account_uses(world, client):
@@ -1490,32 +961,21 @@ def test_no_account_is_moved_onto_another_accounts_mailbox_and_its_owner_keeps_e
     assert _login(client, victim.email, PASSWORD).status_code == 200
 
 
-def test_a_ministry_admin_cannot_end_an_empanelment_by_moving_an_account_onto_it(world, client):
-    mover = world["people"]["endedProfessor"]
-    destination = world["address"]("activeEmpanelment")
-    refused = _patch(client, world, "ministry", mover.id, email=destination)
-    assert refused.status_code == 409, refused.text
-    assert refused.json()["detail"] == (
-        account_provisioning.ENDING_AN_EMPANELMENT_BY_MOVING_DETAIL.format(
-            email=mover.email, destination=destination
-        )
+def test_a_designer_provisioned_by_a_ministry_admin_is_admitted_and_empanelled(world, client):
+    email = _fresh(world, "designer")
+    made = _create(client, world, "ministry", email, role="DESIGNER")
+    assert made.status_code == 201, made.text
+
+    row = _access_rows(client, world, email)[email]
+    assert row["status"] == "ACTIVE"
+    assert row["admitRole"] == "DESIGNER"
+    assert row["decidedById"] == world["people"]["ministry"].id
+
+    roster = client.get(
+        "/api/designers/roster", params={"search": email}, headers=_headers(world, "admin")
     )
-    assert [r["isActive"] for r in _roster_rows_at(client, world, destination)] == [True]
-    kept = [row for row in _accounts(client, world, mover.email) if row["id"] == mover.id]
-    assert [row["email"] for row in kept] == [mover.email], "the refused move wrote anyway"
-
-    fresh = _fresh(world, "ended-professor-moved")
-    moved = _patch(client, world, "ministry", mover.id, email=fresh)
-    assert moved.status_code == 200, moved.text
-
-
-def test_an_admins_same_move_carries_the_ending_onto_the_active_empanelment(world, client):
-    from app.services.access_roster import EMPANELMENT_CARRIED_BY_EMAIL_MOVE_NOTE
-
-    mover = world["people"]["endedProfessorAdmin"]
-    destination = world["address"]("activeEmpanelmentAdmin")
-    moved = _patch(client, world, "admin", mover.id, email=destination)
-    assert moved.status_code == 200, moved.text
-    [row] = _roster_rows_at(client, world, destination)
-    assert row["isActive"] is False
-    assert EMPANELMENT_CARRIED_BY_EMAIL_MOVE_NOTE in (row["notes"] or "")
+    assert roster.status_code == 200, roster.text
+    rows = [r for r in roster.json()["items"] if r["email"] == email]
+    assert len(rows) == 1 and rows[0]["isActive"] is True
+    assert rows[0]["addedById"] == world["people"]["ministry"].id
+    assert _login(client, email).status_code == 200

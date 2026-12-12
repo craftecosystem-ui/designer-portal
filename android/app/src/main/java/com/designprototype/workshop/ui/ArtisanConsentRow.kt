@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.designprototype.workshop.data.ArtisanConsentCopy
 import com.designprototype.workshop.data.ArtisanConsentDto
 import com.designprototype.workshop.data.WorkshopRepository
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -24,8 +25,8 @@ import java.util.Locale
 
 internal fun artisanConsentDate(recordedAt: String?): String? {
     val raw = recordedAt?.takeIf { it.isNotBlank() } ?: return null
-    val day = runCatching { OffsetDateTime.parse(raw).toLocalDate() }.getOrNull()
-        ?: runCatching { LocalDate.parse(raw.take(10)) }.getOrNull()
+    val day = attempt { OffsetDateTime.parse(raw).toLocalDate() }.getOrNull()
+        ?: attempt { LocalDate.parse(raw.take(10)) }.getOrNull()
         ?: return null
     return day.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH))
 }

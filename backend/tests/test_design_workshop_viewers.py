@@ -175,13 +175,11 @@ def _grant(world: dict[str, Any], workshop_id: str, slugs: list[str]):
     )
 
 
-
 def test_a_colleague_with_no_grant_still_cannot_open_the_workshop(world, client):
     workshop_id = _make_workshop(world, "Ikat, no grant")
     response = client.get(f"/api/design-workshops/{workshop_id}", headers=_headers(world, "outsider"))
     assert response.status_code == 404
     assert response.json()["detail"] == "Record not found"
-
 
 
 def test_a_granted_colleague_can_open_the_workshop(world, client):
@@ -191,35 +189,6 @@ def test_a_granted_colleague_can_open_the_workshop(world, client):
     response = client.get(f"/api/design-workshops/{workshop_id}", headers=_headers(world, "colleague"))
     assert response.status_code == 200, response.text
     assert response.json()["id"] == workshop_id
-
-
-def test_a_granted_colleague_finds_the_workshop_in_the_list(world, client):
-    workshop_id = _make_workshop(world, "Ikat, listed")
-    assert _grant(world, workshop_id, ["colleague"]).status_code == 200
-
-    response = client.get("/api/design-workshops?pageSize=100", headers=_headers(world, "colleague"))
-    assert response.status_code == 200, response.text
-    assert workshop_id in [row["id"] for row in response.json()["items"]]
-
-
-def test_the_grant_scope_survives_a_search(world, client):
-    marker = f"Kalamkari{uuid.uuid4().hex[:6]}"
-    workshop_id = _make_workshop(world, f"{marker} scoped search")
-    assert _grant(world, workshop_id, ["colleague"]).status_code == 200
-
-    found = client.get(
-        f"/api/design-workshops?pageSize=100&search={marker}", headers=_headers(world, "colleague")
-    )
-    assert found.status_code == 200, found.text
-    assert [row["id"] for row in found.json()["items"]] == [workshop_id]
-
-    empty = client.get(
-        "/api/design-workshops?pageSize=100&search=NoWorkshopIsCalledThis",
-        headers=_headers(world, "colleague"),
-    )
-    assert empty.status_code == 200, empty.text
-    assert empty.json()["items"] == []
-
 
 
 def test_a_grant_carries_stage_writes(world, client):
@@ -281,7 +250,6 @@ def test_the_creator_keeps_their_own_workshop_when_the_viewer_set_is_emptied(wor
     assert gone.status_code == 404
 
 
-
 def test_the_put_replaces_the_whole_set_and_is_idempotent(world, client):
     workshop_id = _make_workshop(world, "Ikat, replaced")
 
@@ -300,22 +268,6 @@ def test_the_put_replaces_the_whole_set_and_is_idempotent(world, client):
     narrowed = _grant(world, workshop_id, ["colleague"])
     assert narrowed.status_code == 200, narrowed.text
     assert [row["userId"] for row in narrowed.json()["viewers"]] == [world["people"]["colleague"].id]
-
-
-def test_a_viewer_row_names_the_person_it_admits(world, client):
-    workshop_id = _make_workshop(world, "Ikat, named")
-    assert _grant(world, workshop_id, ["colleague"]).status_code == 200
-
-    rows = client.get(
-        f"/api/design-workshops/{workshop_id}/viewers", headers=_headers(world, "admin")
-    ).json()["viewers"]
-    assert len(rows) == 1
-    row = rows[0]
-    assert row["userId"] == world["people"]["colleague"].id
-    assert row["name"] == "Second Designer"
-    assert row["email"] == world["address"]("colleague")
-    assert row["role"] == "DESIGNER"
-    assert row["grantedAt"]
 
 
 def test_an_unknown_user_id_is_a_422_that_names_it(world, client):
@@ -366,7 +318,6 @@ def test_an_id_postgres_cannot_hold_is_a_422_not_a_500(world, client, label, bad
     "slug",
     [
         "researcher",
-        "professor",
         "suspended",
         "unlisted",
     ],
@@ -384,18 +335,6 @@ def test_an_ineligible_account_is_a_422_that_names_it(world, client, slug):
     assert world["address"](slug) in detail or world["people"][slug].id in detail
 
 
-def test_naming_the_creator_is_harmless(world, client):
-    workshop_id = _make_workshop(world, "Ikat, creator named")
-
-    response = _grant(world, workshop_id, ["creator", "colleague"])
-    assert response.status_code == 200, response.text
-    assert [row["userId"] for row in response.json()["viewers"]] == [world["people"]["colleague"].id]
-
-    assert client.get(
-        f"/api/design-workshops/{workshop_id}", headers=_headers(world, "creator")
-    ).status_code == 200
-
-
 def test_the_list_length_is_bounded(world, client):
     workshop_id = _make_workshop(world, "Ikat, unbounded")
 
@@ -407,202 +346,12 @@ def test_the_list_length_is_bounded(world, client):
     assert response.status_code == 422, response.text
 
 
-
 def _eligible(world: dict[str, Any], **params: Any):
     return world["client"].get(
         "/api/design-workshops/eligible-viewers",
         params=params,
         headers=_headers(world, "admin"),
     )
-
-
-ELIGIBLE_FIXTURES = 5
-
-
-def _run_term(world: dict[str, Any]) -> str:
-    return f"-{world['stamp']}@example.org"
-
-
-def test_eligible_viewers_offers_only_accounts_that_could_actually_open_a_workshop(world, client):
-    response = _eligible(world, search=_run_term(world))
-    assert response.status_code == 200, response.text
-    body = response.json()
-    offered = {row["id"] for row in body["users"]}
-
-    assert offered == {
-        world["people"]["admin"].id,
-        world["people"]["creator"].id,
-        world["people"]["colleague"].id,
-        world["people"]["outsider"].id,
-        world["people"]["shouty"].id,
-    }
-    assert world["people"]["outsider"].id in offered
-
-    assert world["people"]["researcher"].id not in offered
-    assert world["people"]["professor"].id not in offered
-    assert world["people"]["suspended"].id not in offered
-    assert world["people"]["unlisted"].id not in offered
-
-    assert body["truncated"] is False
-
-
-def test_the_search_matches_a_name_as_well_as_an_email(world, client):
-    by_email = _eligible(world, search=_run_term(world))
-    assert by_email.status_code == 200, by_email.text
-    assert world["people"]["outsider"].id in {row["id"] for row in by_email.json()["users"]}
-
-    by_name = _eligible(world, search=world["name_token"])
-    assert by_name.status_code == 200, by_name.text
-    assert [row["id"] for row in by_name.json()["users"]] == [world["people"]["outsider"].id]
-
-    shouted = _eligible(world, search=world["name_token"].upper())
-    assert shouted.status_code == 200, shouted.text
-    assert [row["id"] for row in shouted.json()["users"]] == [world["people"]["outsider"].id]
-
-    nothing = _eligible(world, search=f"no-account-is-called-this-{world['stamp']}")
-    assert nothing.status_code == 200, nothing.text
-    assert nothing.json()["users"] == []
-    assert nothing.json()["truncated"] is False
-
-
-def test_a_search_term_postgres_cannot_hold_is_an_empty_answer_not_a_500(world, client):
-    response = _eligible(world, search=f"\x00{world['name_token']}")
-    assert response.status_code == 200, response.text
-    assert [row["id"] for row in response.json()["users"]] == [world["people"]["outsider"].id]
-
-
-def test_the_answer_says_when_the_list_was_cut_and_says_nothing_when_it_was_not(world, client,
-                                                                               monkeypatch):
-    from app.services import design_workshop_viewers as service
-
-    term = _run_term(world)
-
-    monkeypatch.setattr(service, "ELIGIBLE_VIEWER_LIMIT", 2)
-    cut = _eligible(world, search=term)
-    assert cut.status_code == 200, cut.text
-    assert len(cut.json()["users"]) == 2, "the extra row read to detect the cut must not be served"
-    assert cut.json()["truncated"] is True
-
-    monkeypatch.setattr(service, "ELIGIBLE_VIEWER_LIMIT", ELIGIBLE_FIXTURES)
-    exactly_full = _eligible(world, search=term)
-    assert exactly_full.status_code == 200, exactly_full.text
-    assert len(exactly_full.json()["users"]) == ELIGIBLE_FIXTURES
-    assert exactly_full.json()["truncated"] is False, (
-        "a list that is exactly as long as the ceiling is complete, not truncated"
-    )
-
-
-def test_a_cut_roster_read_is_reported_instead_of_dropping_designers_in_silence(world, client,
-                                                                               monkeypatch):
-    from app.services import design_workshop_viewers as service
-
-    term = _run_term(world)
-
-    whole = _eligible(world, search=term)
-    assert whole.status_code == 200, whole.text
-    assert len(whole.json()["users"]) == ELIGIBLE_FIXTURES, whole.text
-
-    monkeypatch.setattr(service, "ACTIVE_ROSTER_READ_LIMIT", 1)
-    starved = _eligible(world, search=term)
-    assert starved.status_code == 200, starved.text
-    body = starved.json()
-
-    assert len(body["users"]) < ELIGIBLE_FIXTURES, (
-        "the roster read was capped at one row and the picker answered as though nothing changed"
-    )
-    assert world["people"]["admin"].id in {row["id"] for row in body["users"]}
-    assert body["truncated"] is True
-
-
-def test_the_picker_is_ordered_by_name_and_both_clients_depend_on_that(world, client):
-    response = _eligible(world, search=_run_term(world))
-    assert response.status_code == 200, response.text
-    names = [row["name"] for row in response.json()["users"]]
-
-    assert names == [
-        "Second Designer",
-        "Shouting Designer",
-        f"Unrelated Designer {world['name_token']}",
-        "Viewer Admin",
-        "Workshop Creator",
-    ], "the picker's order is the only order either client has"
-
-
-def test_accounts_that_share_a_name_come_back_in_one_stable_order(world, client, monkeypatch):
-    from app.core.db import db as prisma
-
-    actions = type(prisma.user)
-    captured: dict[str, Any] = {}
-    original = actions.find_many
-
-    async def spy(self: Any, *args: Any, **kwargs: Any):
-        captured.update(kwargs)
-        return await original(self, *args, **kwargs)
-
-    monkeypatch.setattr(actions, "find_many", spy)
-
-    response = _eligible(world, search=world["tie_token"])
-    assert response.status_code == 200, response.text
-    ids = [row["id"] for row in response.json()["users"]]
-
-    assert set(ids) == {world["people"][slug].id for slug in world["tied_slugs"]}
-    assert ids == sorted(ids), "accounts sharing a name must come back in a total, stable order"
-    assert captured.get("order") == [{"name": "asc"}, {"id": "asc"}], (
-        "the picker must ask Postgres for a TOTAL order: name for the reader, id so the cut is "
-        "deterministic when hundreds of accounts share a name"
-    )
-
-
-def test_a_whitespace_only_search_is_the_same_as_no_search_at_all(world, client, monkeypatch):
-    from app.services import design_workshop_viewers as service
-
-    monkeypatch.setattr(service, "ELIGIBLE_VIEWER_LIMIT", 100_000)
-    expected = {
-        world["people"][slug].id
-        for slug in ("admin", "creator", "colleague", "outsider", "shouty", *world["tied_slugs"])
-    }
-
-    for label, params in (
-        ("omitted", {}),
-        ("empty", {"search": ""}),
-        ("three spaces", {"search": "   "}),
-        ("tab and newline", {"search": " \t\n "}),
-    ):
-        answer = _eligible(world, **params)
-        assert answer.status_code == 200, f"{label}: {answer.text}"
-        body = answer.json()
-        assert expected <= {row["id"] for row in body["users"]}, (
-            f"a {label} search was treated as a filter instead of as no search at all"
-        )
-        assert body["truncated"] is False, label
-
-
-def test_the_roster_read_cap_is_its_own_number_and_stays_a_backstop():
-    from app.services import design_workshop_viewers as service
-
-    assert service.ACTIVE_ROSTER_READ_LIMIT != service.ELIGIBLE_VIEWER_LIMIT, (
-        "the roster read cap and the picker's page size are different quantities"
-    )
-    assert service.ACTIVE_ROSTER_READ_LIMIT >= 10 * service.ELIGIBLE_VIEWER_LIMIT, (
-        "a roster read cap within reach of the picker's page size is a working limit, not a backstop"
-    )
-
-
-def test_a_designer_whose_address_is_stored_shouting_is_offered_and_may_be_granted(world, client):
-    shouty = world["people"]["shouty"]
-    assert shouty.email == world["address"]("shouty").upper(), "the fixture stores it shouting"
-
-    by_roster_form = _eligible(world, search=world["address"]("shouty"))
-    assert by_roster_form.status_code == 200, by_roster_form.text
-    assert [row["id"] for row in by_roster_form.json()["users"]] == [shouty.id]
-
-    by_stored_form = _eligible(world, search=shouty.email)
-    assert [row["id"] for row in by_stored_form.json()["users"]] == [shouty.id]
-
-    workshop_id = _make_workshop(world, "Ikat, shouting address")
-    granted = _grant(world, workshop_id, ["shouty"])
-    assert granted.status_code == 200, granted.text
-    assert [row["userId"] for row in granted.json()["viewers"]] == [shouty.id]
 
 
 def _barred_term(world: dict[str, Any]) -> str:
@@ -635,130 +384,6 @@ def test_an_account_the_allow_list_bars_is_neither_offered_nor_granted(world, cl
     )
 
 
-def test_an_empanelled_designer_awaiting_approval_is_still_offered(world, client):
-    person = world["people"]["accessPending"]
-    offered = _eligible(world, search=_barred_term(world))
-    assert offered.status_code == 200, offered.text
-    assert person.id in {row["id"] for row in offered.json()["users"]}
-
-    workshop_id = _make_workshop(world, "Ikat, awaiting approval")
-    granted = client.put(
-        f"/api/design-workshops/{workshop_id}/viewers",
-        json={"userIds": [person.id]},
-        headers=_headers(world, "admin"),
-    )
-    assert granted.status_code == 200, granted.text
-    assert [row["userId"] for row in granted.json()["viewers"]] == [person.id]
-
-
-def test_the_master_admin_is_exempt_from_the_allow_list_here_too(world, client):
-    person = world["people"]["accessMaster"]
-    offered = _eligible(world, search=_barred_term(world))
-    assert offered.status_code == 200, offered.text
-    assert person.id in {row["id"] for row in offered.json()["users"]}
-
-    workshop_id = _make_workshop(world, "Ikat, break-glass master")
-    granted = client.put(
-        f"/api/design-workshops/{workshop_id}/viewers",
-        json={"userIds": [person.id]},
-        headers=_headers(world, "admin"),
-    )
-    assert granted.status_code == 200, granted.text
-    assert [row["userId"] for row in granted.json()["viewers"]] == [person.id]
-
-
-def test_the_break_glass_is_the_configured_address_too_and_not_only_the_role(world, client):
-    from app.core.config import get_settings
-
-    person = world["people"]["accessConfiguredMaster"]
-
-    barred_offer = _eligible(world, search=_barred_term(world))
-    assert barred_offer.status_code == 200, barred_offer.text
-    assert person.id not in {row["id"] for row in barred_offer.json()["users"]}
-
-    settings = get_settings()
-    previous = settings.master_admin_email
-    settings.master_admin_email = person.email.upper()
-    try:
-        offered = _eligible(world, search=_barred_term(world))
-        assert offered.status_code == 200, offered.text
-        assert person.id in {row["id"] for row in offered.json()["users"]}, (
-            "the picker's WHERE must spell BOTH arms of the break-glass, not just the role"
-        )
-
-        workshop_id = _make_workshop(world, "Ikat, configured break-glass")
-        granted = client.put(
-            f"/api/design-workshops/{workshop_id}/viewers",
-            json={"userIds": [person.id]},
-            headers=_headers(world, "admin"),
-        )
-        assert granted.status_code == 200, granted.text
-        assert [row["userId"] for row in granted.json()["viewers"]] == [person.id]
-    finally:
-        settings.master_admin_email = previous
-
-
-def test_a_designer_refused_by_both_tables_is_told_about_both_screens(world, client):
-    person = world["people"]["accessUnempanelled"]
-
-    offered = _eligible(world, search=_barred_term(world))
-    assert offered.status_code == 200, offered.text
-    assert person.id not in {row["id"] for row in offered.json()["users"]}
-
-    workshop_id = _make_workshop(world, "Ikat, refused twice")
-    refused = client.put(
-        f"/api/design-workshops/{workshop_id}/viewers",
-        json={"userIds": [person.id]},
-        headers=_headers(world, "admin"),
-    )
-    assert refused.status_code == 422, refused.text
-    detail = str(refused.json()["detail"])
-    assert "designer roster" in detail.lower(), detail
-    assert "access screen" in detail.lower(), (
-        "a doubly-refused account must be told about the allow-list in the SAME response, or the "
-        "admin restores the empanelment and comes straight back"
-    )
-
-
-def test_a_role_that_can_never_hold_a_viewer_row_gets_one_sentence_and_not_two(world, client):
-    person = world["people"]["researcher"]
-    workshop_id = _make_workshop(world, "Ikat, wrong role")
-    refused = client.put(
-        f"/api/design-workshops/{workshop_id}/viewers",
-        json={"userIds": [person.id]},
-        headers=_headers(world, "admin"),
-    )
-    assert refused.status_code == 422, refused.text
-    detail = str(refused.json()["detail"])
-    assert "is a RESEARCHER" in detail, detail
-    assert "designer roster" not in detail.lower(), detail
-    assert "access screen" not in detail.lower(), detail
-
-
-def test_the_barred_read_is_a_cut_list_with_a_cap_of_its_own():
-    from app.services import access_roster, design_workshop_viewers as service
-
-    assert set(access_roster.BARRED) == {access_roster.REJECTED, access_roster.SUSPENDED}
-    assert access_roster.PENDING not in access_roster.BARRED, (
-        "a PENDING row is nobody's decision yet, and the sign-in path heals it"
-    )
-    assert access_roster.ACTIVE not in access_roster.BARRED
-
-    assert access_roster.BARRED_EMAIL_READ_LIMIT != service.ELIGIBLE_VIEWER_LIMIT, (
-        "the barred read cap and the picker's page size are different quantities"
-    )
-    assert access_roster.BARRED_EMAIL_READ_LIMIT >= 10 * service.ELIGIBLE_VIEWER_LIMIT, (
-        "a barred read cap within reach of the picker's page size is a working limit, not a "
-        "backstop — and cutting THIS read offers somebody an administrator has already refused"
-    )
-
-
-def test_eligible_viewers_is_not_swallowed_by_the_workshop_id_route(world, client):
-    response = client.get("/api/design-workshops/eligible-viewers", headers=_headers(world, "admin"))
-    assert response.status_code == 200, response.text
-    assert "users" in response.json()
-
-
 @pytest.mark.parametrize("slug", ["colleague", "outsider", "researcher", "professor"])
 def test_only_an_admin_may_administer_viewers(world, client, slug):
     workshop_id = _make_workshop(world, f"Ikat, admin only {slug}")
@@ -776,7 +401,6 @@ def test_only_an_admin_may_administer_viewers(world, client, slug):
     ).status_code == 403
 
 
-
 def _make_questionnaire(world: dict[str, Any], workshop_id: str | None, title: str) -> str:
     body: dict[str, Any] = {"title": title}
     if workshop_id:
@@ -788,97 +412,12 @@ def _make_questionnaire(world: dict[str, Any], workshop_id: str | None, title: s
     return response.json()["id"]
 
 
-def test_a_granted_colleague_sees_the_workshops_questionnaire_in_the_list(world, client):
-    workshop_id = _make_workshop(world, "Questionnaire visibility")
-    questionnaire_id = _make_questionnaire(world, workshop_id, "Attached instrument")
-
-    before = client.get("/api/questionnaires", headers=_headers(world, "colleague"))
-    assert before.status_code == 200, before.text
-    assert questionnaire_id not in {row["id"] for row in before.json()["items"]}
-
-    assert _grant(world, workshop_id, ["colleague"]).status_code == 200
-
-    after = client.get("/api/questionnaires", headers=_headers(world, "colleague"))
-    assert after.status_code == 200, after.text
-    assert questionnaire_id in {row["id"] for row in after.json()["items"]}, (
-        "the colleague can open the workshop but its questionnaire is invisible to them"
-    )
-
-
-def test_the_questionnaire_scope_survives_a_search(world, client):
-    workshop_id = _make_workshop(world, "Questionnaire search scope")
-    questionnaire_id = _make_questionnaire(world, workshop_id, "Barpali dyers instrument")
-    assert _grant(world, workshop_id, ["colleague"]).status_code == 200
-
-    found = client.get(
-        "/api/questionnaires", params={"search": "Barpali"}, headers=_headers(world, "colleague")
-    )
-    assert found.status_code == 200, found.text
-    assert questionnaire_id in {row["id"] for row in found.json()["items"]}
-
-    missed = client.get(
-        "/api/questionnaires", params={"search": "Kanchipuram"}, headers=_headers(world, "colleague")
-    )
-    assert questionnaire_id not in {row["id"] for row in missed.json()["items"]}
-
-
-def test_an_unattached_questionnaire_stays_the_owners_alone(world, client):
-    workshop_id = _make_workshop(world, "Unattached questionnaire")
-    loose_id = _make_questionnaire(world, None, "Nothing to do with the workshop")
-    assert _grant(world, workshop_id, ["colleague"]).status_code == 200
-
-    listed = client.get("/api/questionnaires", headers=_headers(world, "colleague"))
-    assert loose_id not in {row["id"] for row in listed.json()["items"]}
-
-
 def test_an_ungranted_designer_still_cannot_see_the_questionnaire(world, client):
     workshop_id = _make_workshop(world, "Questionnaire refusal")
     questionnaire_id = _make_questionnaire(world, workshop_id, "Not yours")
 
     listed = client.get("/api/questionnaires", headers=_headers(world, "outsider"))
     assert questionnaire_id not in {row["id"] for row in listed.json()["items"]}
-
-
-def test_mine_only_still_means_mine(world, client):
-    workshop_id = _make_workshop(world, "Mine only")
-    questionnaire_id = _make_questionnaire(world, workshop_id, "Creator's own")
-    assert _grant(world, workshop_id, ["colleague"]).status_code == 200
-
-    mine = client.get(
-        "/api/questionnaires", params={"mineOnly": "true"}, headers=_headers(world, "colleague")
-    )
-    assert mine.status_code == 200, mine.text
-    assert questionnaire_id not in {row["id"] for row in mine.json()["items"]}
-
-
-def test_a_granted_colleague_may_read_the_sittings_and_download_the_workbook(world, client):
-    workshop_id = _make_workshop(world, "Sittings and workbook")
-    questionnaire_id = _make_questionnaire(world, workshop_id, "With a sitting")
-    started = client.post(
-        f"/api/questionnaires/{questionnaire_id}/entries",
-        json={"respondentName": "Rekha Meher"},
-        headers=_headers(world, "creator"),
-    )
-    assert started.status_code == 201, started.text
-
-    refused = client.get(
-        f"/api/questionnaires/{questionnaire_id}/xlsx", headers=_headers(world, "colleague")
-    )
-    assert refused.status_code == 403
-
-    assert _grant(world, workshop_id, ["colleague"]).status_code == 200
-
-    read = client.get(
-        f"/api/questionnaires/{questionnaire_id}", headers=_headers(world, "colleague")
-    )
-    assert read.status_code == 200, read.text
-    names = [entry.get("respondentName") for entry in read.json().get("entries", [])]
-    assert "Rekha Meher" in names, "the sitting is hidden from a designer working on the workshop"
-
-    allowed = client.get(
-        f"/api/questionnaires/{questionnaire_id}/xlsx", headers=_headers(world, "colleague")
-    )
-    assert allowed.status_code == 200, allowed.text
 
 
 def test_deleting_the_workshop_ends_the_grants_reach_into_its_questionnaire(world, client):

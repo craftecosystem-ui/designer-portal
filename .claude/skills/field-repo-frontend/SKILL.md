@@ -203,7 +203,7 @@ utility whatever its weight; inside the utilities layer selector weight decides,
 Tailwind 3, and the block still wins the source-order tie described below.
 
 **⚠ "Surface accent only — no orange on any action control" was OVERRULED on 2026-09-20.** That
-ruling is kept verbatim in the block's own header and in `e2e/ministry-surface-unit.spec.ts`,
+ruling is kept verbatim in the block's own header and in `ministry-surface-unit` (removed 2026-12-13),
 because the reversal is a product decision and not a correction: the day somebody proposes putting
 it back, that paragraph is the argument they are making. The block repaints **seven** recipe classes
 today — `.field-header-chip`, `.eyebrow`, `.field-button`, `.field-button-secondary`,
@@ -225,7 +225,7 @@ waived:
   secondary button, whose label therefore **stays `text-ink-900`**: only its border and hover wash
   take the ramp.
 
-**What is still true, every line of it enforced by `frontend/e2e/ministry-surface-unit.spec.ts`:**
+**What is still true, every line of it enforced by `ministry-surface-unit` (removed 2026-12-13):**
 
 - **RECIPE classes only — never a utility class.** `[data-surface="ministry"] .text-purple-700 { … }`
   is the tidy-looking way to finish the job and it destroys information: `StatusBadge` paints
@@ -294,7 +294,7 @@ understand and navigate"*, and *"use the mango colour from this place for the mi
 icon chip (`bg-X-100 text-X-700 dark:bg-X-950/40 dark:text-X-300`), a `hover:border-X-300`, and the
 chevron that shares the chip's ink. It may paint **no button, no input, no focus ring, no card
 ground and no left-edge rule** — `globals.css:642-661` is a tombstone for that last one and
-`e2e/dashboard-megacard-unit.spec.ts` asserts its absence by name. The global `:focus-visible`
+`dashboard-megacard-unit` (removed 2026-12-13) asserts its absence by name. The global `:focus-visible`
 outline stays `--purple-700` on every control on every screen.
 
 **The tone is never the only channel.** Every mega card carries its group TITLE, a one-line NOTE, a
@@ -317,7 +317,7 @@ interpolated.** Tailwind scans source text: `bg-${'{'}tone{'}'}-100` emits no CS
 transparent, and nothing errors in the console, the build or the typecheck.
 
 The full ruling, the measurement behind the mango, and what the collapse cost
-`e2e/feature-entry-points.spec.ts` are in
+`feature-entry-points` (removed 2026-12-13) are in
 [docs/DECISION-mega-cards-and-group-colour.md](../../../docs/DECISION-mega-cards-and-group-colour.md).
 
 ---
@@ -458,7 +458,7 @@ form — they are siblings. Signed-in-only dialogs live in the protected layout,
 ```
 
 **`lg:pt-24` (96px) IS the island clearance contract**, and below `lg` the two `calc()`s clear the
-search header (60px + its 12px offset + 8px) and the bottom island (§7.11: `--bottom-nav-h`, the bar and its offset, plus 1.5rem, so a page's last action ends above the bar; `e2e/questionnaire-bottom-actions.spec.ts` measures it). Never reduce them and
+search header (60px + its 12px offset + 8px) and the bottom island (§7.11: `--bottom-nav-h`, the bar and its offset, plus 1.5rem, so a page's last action ends above the bar; `questionnaire-bottom-actions` (removed 2026-12-13) measures it). Never reduce them and
 never add your own top or bottom padding for the nav. `key={pathname}` is what replays the 6px-rise
 fade on every navigation.
 
@@ -594,7 +594,7 @@ html.nav-scroll-locked body { padding-right: var(--nav-scroll-gutter, 0px) }
 **On `<html>`, not only `<body>`** — iOS Safari ignores `overflow: hidden` on the body and keeps panning
 the page under the open menu. `position: fixed` chrome cannot inherit body padding, so
 `.nav-island-frame` and `.nav-sheet-overlay` re-pay the gutter themselves.
-Verified by `frontend/e2e/nav-sheet-scroll.spec.ts`.
+Verified by `nav-sheet-scroll` (removed 2026-12-13).
 
 ### 7.7 The sheet — three layers, and the scrim is a sibling
 
@@ -940,7 +940,7 @@ thing**; a second GSAP animation would mean two systems fighting over the same p
   held sixteen, and now derives it (`GUIDE_STEPS.length`, `app/(protected)/guide/page.tsx:42` and
   `:47`) — the one sentence a reader sees before scrolling was the one place that disagreed with the
   page. What holds the shape is a test rather than prose:
-  `frontend/e2e/guide-walkthrough-unit.spec.ts` pins the workshop arc's ids **and their printed
+  `guide-walkthrough-unit` (removed 2026-12-13) pins the workshop arc's ids **and their printed
   order**, that the arc comes after `view-data`, that every `href` resolves to a real `page.tsx`,
   that the ids are unique (the rail scrolls to `#${id}`), and that no card in the arc promises a live
   re-read of a referenced record. Add a step there when you add one here.
@@ -1100,7 +1100,7 @@ on `group-focus-visible`.
 ⚠ **A vendor-prefixed declaration goes BEFORE its standard form** in `globals.css`. The production
 build's minifier (Lightning CSS) keeps only the prefixed one when it comes second: `.glass-card` and
 `.glass-dark` shipped `-webkit-backdrop-filter` alone, which Chromium does not implement, and were never
-frosted there until 2026-10-09. `e2e/vendor-prefix-order-unit.spec.ts` holds every pair in the file to
+frosted there until 2026-10-09. `vendor-prefix-order-unit` (removed 2026-12-13) holds every pair in the file to
 that order.
 
 ### 11.2 Which primitives are live, and which are dormant
@@ -1242,7 +1242,7 @@ default offset 6, `CLOSE_ON_SCROLL_GRACE_MS 600`. Data attributes: `data-anchore
   `FormControls.Select` forwards `searchable` / `advanceOnSelect` / `emptyLabel` / `placeholder`.**
   None of them did before 2026-08-23, which is why `ProcessForm` calls `Dropdown` directly and why
   every single-select in the app was stuck with the literal "No options". `Select` still passes no
-  **id** or **ref** (see `e2e/process-refusal-a11y-unit.spec.ts`), which is what keeps a handful of
+  **id** or **ref** (see `process-refusal-a11y-unit` (removed 2026-12-13)), which is what keeps a handful of
   native `<select>`s honest: a control whose `<label htmlFor>` and `aria-describedby` are bound by id
   cannot become a themed dropdown without losing both.
 - **Android has no override.** `android/.../ui/SearchableSelect.kt` is
@@ -1507,7 +1507,7 @@ chooses ROWS (select these three records); a switch changes a SETTING.**
   is decoration with `onCheckedChange = null`).
 - **No keydown handler.** Space and Enter come from the native `<button>`; a hand-written one is how a
   switch flips twice. `toggleKeys.ts` (`switchAria`, `toggleOutcome`) is the pure half and
-  `e2e/toggle-semantics-unit.spec.ts` pins it.
+  `toggle-semantics-unit` (removed 2026-12-13) pins it.
 - `busy` = mid-change: clicks refused, `aria-busy`, `checked` still the truth. Do **not** make a
   switch busy just because a step is open under it — the two-step switch must stay pressable to LEAVE
   setup.
@@ -1523,7 +1523,7 @@ with a remove button** under the trigger (`chips`, default true, `CHIP_LIMIT` 12
 disabled option's chip has no remove; the remove button is 28px to look at and 44px to hit on a
 phone). Pass `chips={false}` only where the screen already lists the selection beside the control.
 **Long lists are virtualised past 200 rows** (`VIRTUALIZE_AT` and the pure `virtualSlice` /
-`scrollTopToShow` in `selectFilter.ts`, pinned by `e2e/select-virtual-unit.spec.ts`): a LOCAL list is
+`scrollTopToShow` in `selectFilter.ts`, pinned by `select-virtual-unit` (removed 2026-12-13)): a LOCAL list is
 never cut at `RENDER_CAP` any more — only a `serverQuery` answer is held to it, as its page size. A
 grouped list is drawn whole (headings break the fixed-row arithmetic). The single select takes
 `clearable` (+ `clearLabel`) for a separate Clear (x) button beside the trigger. Name a trigger with
@@ -1652,7 +1652,7 @@ dark the literal purple-700 fill was 2.32:1 on the card.
   (`bg-progress-*`, `stroke-progress-*`).
 - **Never hand-roll one.** `<div className="h-2 overflow-hidden rounded-full bg-line-200"><div
   className="h-full rounded-full bg-purple-700" style={{ width }} /></div>` is the shape that
-  shipped invisible; `e2e/progress-indicator-unit.spec.ts` fails on it and pins the token contrasts.
+  shipped invisible; `progress-indicator-unit` (removed 2026-12-13) fails on it and pins the token contrasts.
   A scoped surface may re-tint both halves with utilities (the ministry dashboard's bar is
   `bg-ministry-200 dark:bg-ministry-900` under a ministry fill) but must re-measure the 3:1.
 - **Android:** `ui/FieldProgress.kt` — `FieldLinearProgressIndicator`, `FieldCircularProgressIndicator`
@@ -2441,15 +2441,14 @@ group renders nothing at all — no heading, no empty card — because a heading
 a section that failed to load. Grid geometry is unchanged (`grid-cols-2 md:grid-cols-3`), because it
 is Android's. **A tile's `group` may be edited freely. Its POSITION may not.**
 
-⚠ **Nested arrays are the obvious shape for this and are refused, because THREE PARSERS IN THREE
+⚠ **Nested arrays are the obvious shape for this and are refused, because TWO PARSERS IN TWO
 LANGUAGES read the array as text.** `frontend/e2e/dashboard-tile-parity-unit.spec.ts` (TypeScript)
 and `android/…/DashboardTileParityTest.kt` (Kotlin, reaching out of `android/` into `frontend/`)
 both scan from the declaration and split on depth-zero commas; the Kotlin one additionally asserts
 every element `startsWith("{")`, and the TypeScript one keeps only elements whose `label` is a
 double-quoted string — a nested array would parse as one label-less element, be DROPPED, and take
 `TILES.length > 15` down with it, failing every assertion in that file with a misleading "the tile is
-missing" story. `backend/tests/test_annual_plan_web_surface.py` (Python) is the third, asserting an
-ABSENCE over the raw file.
+missing" story.
 
 ⚠ **AND THE DECLARATION MUST NOT BE QUOTED IN PROSE ANYWHERE ABOVE THE ARRAY.** Both scanners find
 it with a plain `indexOf` over the RAW file and strip comments only afterwards, so a comment
@@ -2657,7 +2656,7 @@ Each of these looks wrong and is deliberate. Most were a shipped bug.
 - **The stage form re-draws one field per keystroke (2026-10-17), and `fieldReadsRow` is why that is
   safe.** `FieldGrid` mounts `StageFieldInput`, a memoised `FieldInput` that ignores a new `row` for a
   control that never reads a sibling. A new `FieldInput` branch that reads `row` must be added to
-  `fieldReadsRow` (it answers true for anything it is unsure of); `e2e/stage-field-memo-unit.spec.ts`
+  `fieldReadsRow` (it answers true for anything it is unsure of); `stage-field-memo-unit` (removed 2026-12-13)
   counts the `row` reads and fails until somebody looks. Its callbacks are stable and always call the
   newest ones — never hand a memoised field a closure and keep it.
 - **Heavy, rarely shown tools on the stage form are `deferredTool`s, never bare `next/dynamic`** —
@@ -2668,7 +2667,7 @@ Each of these looks wrong and is deliberate. Most were a shipped bug.
   this browser never fetched is not in the service worker's cache, the import fails with no signal,
   and the PAGE's error boundary replaces the whole form. `deferredTool` gives each tool its own
   "needs a connection the first time … Try again" panel, and `registerWarm(tool.preload)` puts it in
-  the queue `warmDeferredTools` fetches once the form is up. `e2e/deferred-tools-unit.spec.ts` lists
+  the queue `warmDeferredTools` fetches once the form is up. `deferred-tools-unit` (removed 2026-12-13) lists
   every one.
 - **Off-screen rich-text narratives are drawn as text until they near the viewport**
   (`MountWhenNear`, 1000px ahead; focus or a press builds one at once and hands it the caret). A
@@ -2738,6 +2737,11 @@ Each of these looks wrong and is deliberate. Most were a shipped bug.
   workshop they belong to. The Android twin (`data/ToolArtisans.kt`) is held to the same
   `shared/tool-scope-vectors.json`. Narrowing tools by workshop is the server's job
   (`GET /tools?workshopId=`), never a client-side `workshopId` test.
+- **`lib/naming` is synchronous and bundles the any-ascii table; keep it that way (2026-12-13).** Every name
+  built during capture, an offline save, the outbox or a workshop-title render calls it directly, so no name can
+  wait on a download or fail for want of one. Only a download that needs the network anyway may name through
+  `lib/namingDeferred` (`deferredExportFilename`), which imports naming on first use; use it where it takes the
+  table out of a route's first-load JS, not as a habit. The data explorer's imports of `lib/naming` stay as they are.
 
 **Effects guarded by a ref (the deadlock shape)**
 - **An effect that claims a ref guard on START and gates its completion on a `cancelled` flag MUST
@@ -2828,7 +2832,7 @@ think to check are the ones that have shipped as "the feature is still not there
       diffs the path LIST in both directions and has **no opinion whatsoever about a number written
       out in words**, which is why that sentence has been wrong more than once
 - [ ] **ministry surface only** (`ministry: true` on the row): BOTH hand-typed literals in
-      `frontend/e2e/ministry-surface-unit.spec.ts` — `MINISTRY_PATHS`, written out rather than
+      `ministry-surface-unit` (removed 2026-12-13) — `MINISTRY_PATHS`, written out rather than
       derived from the flag so that a sixth surface has to be TYPED and is therefore a decision
       somebody made, and the `ROUTE_GUARDS.length` total. **Count the ARRAY, never a grep**:
       `^    path:` undercounts by three, because the last three rows are one-liners spread with
@@ -2876,8 +2880,9 @@ think to check are the ones that have shipped as "the feature is still not there
 - [ ] both clients gate on the same predicate, mirroring `deps.py`
 - [ ] platform differences are recorded in the parity registry or this document, not paraphrased
 - [ ] no comments or docstrings added (`python scripts/tools/strip_comments.py --check`)
-- [ ] `npm run typecheck && npm run lint` (frontend) · `ruff check app && pytest -q` (backend) ·
-      `./gradlew.bat :app:compileDebugKotlin` (Android)
+- [ ] static checks only on your machine: `npm run typecheck && npm run lint` (frontend) ·
+      `ruff check .` (backend). Suites, the Android build and the emulator run on GitHub Actions
+- [ ] no new test unless `testing-practices` allows one
 
 ---
 
@@ -2918,7 +2923,7 @@ label already says it. Calm and plain — a careful product designer, not a chat
 ### 19.2 Button rows — `ActionGroup`
 
 `components/ui/ActionGroup.tsx` (layout rule in `components/ui/actionGroupLayout.ts`, pinned by
-`e2e/action-group-unit.spec.ts`). It counts its rendered children (fragments looked through, `null`
+`action-group-unit` (removed 2026-12-13)). It counts its rendered children (fragments looked through, `null`
 and `false` ignored) and lays them out:
 
 | Buttons | Phone (< `sm`, 640px) | `sm` and up |

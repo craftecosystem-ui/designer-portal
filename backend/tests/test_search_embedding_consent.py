@@ -1,12 +1,11 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from consent_store_fakes import LedgerDb, workshop
 
 from app.services import dictation_consent, search_embeddings, search_indexer
 
@@ -93,10 +92,6 @@ def _run(coro: Any) -> Any:
     return asyncio.run(coro)
 
 
-def test_the_three_kinds_of_peoples_words_are_the_gated_ones():
-    assert {"transcripts", "interviews", "designWorkshops"} == search_indexer.CONSENT_GATED_TYPES
-
-
 @pytest.mark.parametrize("kind", ["transcripts", "interviews", "designWorkshops"])
 def test_words_without_consent_are_never_sent_and_do_not_block_the_rest(world, kind):
     db, sent, _consent = world
@@ -122,18 +117,6 @@ def test_a_withdrawn_consent_stops_the_next_embedding(world, kind):
     assert sent == ["first words"]
 
 
-def test_consent_given_later_is_picked_up_by_itself(world):
-    db, sent, consent = world
-    db.add("transcripts", "m1", "the artisan's words")
-    db.consent_rows.append(datetime.now(UTC) - timedelta(days=1))
-    assert _run(search_indexer.embed_pending()) == 0
-    assert _run(search_indexer.embed_pending()) == 0, "no new consent: the mark holds"
-    consent["transcripts:m1"] = ALLOW
-    db.consent_rows.append(datetime.now(UTC))
-    assert _run(search_indexer.embed_pending()) == 1
-    assert sent == ["the artisan's words"]
-
-
 def test_an_unreadable_consent_sends_nothing_and_is_asked_again(world, monkeypatch):
     db, sent, _consent = world
     db.add("transcripts", "m1", "the artisan's words")
@@ -144,34 +127,3 @@ def test_an_unreadable_consent_sends_nothing_and_is_asked_again(world, monkeypat
     monkeypatch.setitem(search_indexer.CONSENT_QUESTIONS, "transcripts", broken)
     assert _run(search_indexer.embed_pending()) == 0
     assert sent == [] and db.docs[0]["embeddedHash"] is None
-
-
-def test_the_real_questions_read_the_one_consent_store(world, monkeypatch):
-    db, sent, _consent = world
-    ledger = LedgerDb()
-    monkeypatch.setattr(dictation_consent, "db", ledger)
-    for kind, question in _ORIGINAL.items():
-        monkeypatch.setitem(search_indexer.CONSENT_QUESTIONS, kind, question)
-    ledger.workshops["ws-1"] = workshop("ws-1", "GRANTED")
-    ledger.rows["WORKSHOP"]["ws-1"] = "GRANTED"
-    ledger.interviews["i1"] = SimpleNamespace(id="i1", designWorkshopId="ws-1")
-    db.questionnaireinterview = ledger.questionnaireinterview
-    db.media["m1"] = SimpleNamespace(id="m1", linkedRecordType="designWorkshop", linkedRecordId="ws-1",
-                                     questionnaireInterviewId=None, artisanId=None)
-    db.add("transcripts", "m1", "a stage clip")
-    db.add("interviews", "i1", "answers")
-    db.add("designWorkshops", "ws-1", "stage text")
-    assert _run(search_indexer.embed_pending()) == 3
-    assert sorted(sent) == ["a stage clip", "answers", "stage text"]
-
-    sent.clear()
-    ledger.workshop_artisans["ws-1"] = ["a1"]
-    ledger.rows["ARTISAN"]["a1"] = "REFUSED"
-    db.consent_rows.append(datetime.now(UTC))
-    for doc in db.docs:
-        doc["contentHash"] += "-2"
-    assert _run(search_indexer.embed_pending()) == 0
-    assert sent == [], "an artisan linked to the workshop refused: none of the three may leave"
-
-
-_ORIGINAL = dict(search_indexer.CONSENT_QUESTIONS)

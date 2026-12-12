@@ -194,7 +194,7 @@ neither gates a merge.** \`Backend tests\` — the job that runs the whole pytes
 typecheck, lint and unit specs\`, which runs \`npm run test:unit\`, are two of the three names in the
 \`GATING_JOBS\` list that \`deploy-backend.yml\` and \`deploy-frontend.yml\` each poll for at the SHA
 being shipped, and neither workflow hands over to its \`deploy\` job until all three have concluded
-green. The web one is only **half** a gate because \`test:unit\` is every \`*-unit.spec.ts\` bar two
+green. The web one is only **half** a gate because \`test:unit\` is every \`*-unit.spec.ts\` bar one
 excluded by name for wanting a dev server: the specs that drive a real screen are gated by nothing.
 Merging is a separate question with a separate answer — required status checks live in branch
 protection, which no file in a checkout can prove — so a red Checks still merges to \`main\`. See
@@ -1669,11 +1669,9 @@ const ROT_BASELINE = new Set([
   "undated-call-site-count frontend/components/forms/MediaCaptureField.tsx 03d86ba2",
   "undated-call-site-count frontend/components/forms/inlineRecordHost.ts b4a0ea0c",
   "when-x-lands frontend/components/settings/ProviderOrderPanel.tsx b2302a21",
-  "not-before frontend/e2e/guide-walkthrough-unit.spec.ts 326990ef",
   "undated-call-site-count frontend/e2e/inline-record-host-unit.spec.ts e0a75647",
   "undated-call-site-count frontend/e2e/inline-record-host-unit.spec.ts 3719c355",
   "when-x-lands frontend/e2e/inline-record-host-unit.spec.ts 5ec39b6e",
-  "undated-call-site-count frontend/e2e/process-refusal-a11y-unit.spec.ts 5fd64ec0",
   "when-x-lands frontend/e2e/qr-decode-unit.spec.ts 56b5829d",
   "when-x-lands frontend/lib/aiLayers.ts 7169ea6f",
   "undated-call-site-count frontend/lib/aiVerbs.ts 19cfbc00",

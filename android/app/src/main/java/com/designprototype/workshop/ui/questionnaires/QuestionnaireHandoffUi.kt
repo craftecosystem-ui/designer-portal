@@ -12,7 +12,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -69,6 +68,7 @@ import com.designprototype.workshop.ui.field
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
+import com.designprototype.workshop.data.attempt
 
 private fun Modifier.heightIn48(): Modifier = this.heightIn(min = 48.dp)
 
@@ -123,7 +123,7 @@ internal fun QuestionnaireHandoffCard(
                         working = true
                         built = null
                         scope.launch {
-                            runCatching {
+                            attempt {
                                 repository.buildQuestionnaireHandoffFile(appContext, questionnaireId)
                             }
                                 .onSuccess { built = it }
@@ -226,7 +226,7 @@ internal fun QuestionnaireHandoffCard(
 
 @Composable
 private fun HandoffCodePanel(code: String) {
-    val symbol = remember(code) { runCatching { DwQrEncode.encode(code, DwQrEccLevel.Q) }.getOrNull() }
+    val symbol = remember(code) { attempt { DwQrEncode.encode(code, DwQrEccLevel.Q) }.getOrNull() }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             "The check code",
@@ -284,7 +284,7 @@ internal fun ReceivedQuestionnairesCard(
     var checked by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     LaunchedEffect(reload) {
-        rows = runCatching { repository.receivedQuestionnaires(appContext) }.getOrDefault(emptyList())
+        rows = attempt { repository.receivedQuestionnaires(appContext) }.getOrDefault(emptyList())
     }
 
     var queuedDeliveries by remember { mutableStateOf<List<Uri>>(emptyList()) }
@@ -419,7 +419,7 @@ internal fun ReceivedQuestionnairesCard(
                         if (busy) return@ReceivedQuestionnaireRow
                         busy = true
                         scope.launch {
-                            val _ = runCatching { repository.discardReceivedQuestionnaire(appContext, row.id) }
+                            val _ = attempt { repository.discardReceivedQuestionnaire(appContext, row.id) }
                             reload++
                             busy = false
                         }

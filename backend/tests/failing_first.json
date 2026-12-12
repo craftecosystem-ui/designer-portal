@@ -130,5 +130,15 @@
       "backend/app/services/paid_ai_allowance.py"
     ],
     "to": "8f9e26f8721463c4a700555a1e7626c5f64b2bef"
+  },
+  {
+    "id": "duplicate-pair-remote-view-stored-code",
+    "tests": [
+      "tests/test_artisan_duplicates_remote_view.py::test_the_remote_view_looks_the_peer_up_by_the_stored_fingerprint"
+    ],
+    "revert": [
+      "backend/app/api/routes/artisan_duplicates.py"
+    ],
+    "to": "ff4bccd83270653c46cb6d4610d838657884334f"
   }
 ]

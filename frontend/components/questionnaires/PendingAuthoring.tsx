@@ -64,7 +64,7 @@ export function PendingAuthoring({
   return (
     <section className="panel mb-5 grid gap-3 p-4" data-pending-authoring>
       <h2 className="font-display text-base font-bold text-ink-900">{qs("authoringWaiting")}</h2>
-      <p className="text-sm text-ink-600">{qs("authoringSavedHere")}</p>
+      <p className="text-sm text-ink-500">{qs("authoringSavedHere")}</p>
       <ul className="grid gap-3">
         {pendingSections.map((section) => (
           <li key={section.id} className="grid gap-2 rounded-md border border-line-200 p-3" data-pending-section={section.tempId}>
@@ -95,7 +95,7 @@ function StepLine({ step, owner, label }: { step: AuthoringStep; owner: string |
   return (
     <div className="grid gap-1 text-sm">
       <span className="font-medium text-ink-900">{label}</span>
-      <span className="text-ink-600" data-step-state={step.status}>
+      <span className="text-ink-500" data-step-state={step.status}>
         {step.status === "FAILED" ? qs("authoringNotSent", { error: step.error ?? "" }) : qs("authoringWaiting")}
       </span>
       <ButtonRow size="sm" align="start">
@@ -162,7 +162,7 @@ export function OfflineFormDraft({ id }: { id: string }) {
       <header className="grid gap-1">
         <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">{qs("authoringOfflineForm")}</p>
         <h1 className="font-display text-2xl font-bold text-ink-900">{formStep?.body.title ?? ""}</h1>
-        <p className="text-sm text-ink-600">{qs("authoringSavedHere")}</p>
+        <p className="text-sm text-ink-500">{qs("authoringSavedHere")}</p>
         {formStep ? <StepLine step={formStep} owner={owner} label={formStep.body.title} /> : null}
       </header>
       <form

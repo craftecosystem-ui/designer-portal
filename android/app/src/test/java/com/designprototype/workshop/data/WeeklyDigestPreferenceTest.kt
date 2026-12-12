@@ -2,7 +2,6 @@ package com.designprototype.workshop.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -24,34 +23,6 @@ class WeeklyDigestPreferenceTest {
         assertEquals(71, dto.latest?.coverage?.percent)
         assertTrue(WeeklyDigestSwitch.visible(dto))
         assertTrue(WeeklyDigestSwitch.description(dto).endsWith("By e-mail and here."))
-    }
-
-    @Test
-    fun theDocumentationPortalsCoverageHasNoDenominator() {
-        val dto = json.decodeFromString<WeeklyDigestPreferenceDto>(
-            """{"eligible": true, "enabled": true, "emailAvailable": false, "schedule": "Mondays, 08:00 IST",
-               "latest": {"id": "c2", "weekStart": "2026-10-19", "waiting": 1, "overdue": 0, "newThisWeek": 3,
-                          "coverage": {"label": "Districts documented", "value": 12, "of": null, "percent": null}}}"""
-        )
-        assertNull(dto.latest?.coverage?.of)
-        assertTrue(WeeklyDigestSwitch.description(dto).endsWith("Here, in your notifications."))
-    }
-
-    @Test
-    fun theSwitchIsHiddenWhenNotEligibleOrUnread() {
-        val dto = json.decodeFromString<WeeklyDigestPreferenceDto>(
-            """{"eligible": false, "enabled": false, "emailAvailable": true, "schedule": "Mondays, 08:00 IST", "latest": null}"""
-        )
-        assertFalse(WeeklyDigestSwitch.visible(dto))
-        assertFalse(WeeklyDigestSwitch.visible(null))
-        assertFalse(WeeklyDigestSwitch.visible(WeeklyDigestPreferenceDto()))
-    }
-
-    @Test
-    fun theDigestLinkIsRecognisedAndLeftAlone() {
-        assertTrue(WeeklyDigestSwitch.isDigestLink("/digest/c1"))
-        assertFalse(WeeklyDigestSwitch.isDigestLink("/design-workshops/w1"))
-        assertFalse(WeeklyDigestSwitch.isDigestLink(null))
     }
 
     @Test

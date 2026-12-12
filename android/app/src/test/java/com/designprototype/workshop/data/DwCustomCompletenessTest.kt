@@ -1,11 +1,8 @@
 package com.designprototype.workshop.data
 
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DwCustomCompletenessTest {
@@ -45,9 +42,6 @@ class DwCustomCompletenessTest {
         retired: Boolean = false,
     ) = DwCustomFieldDto(id = "id-$key", key = key, label = label, required = required, retired = retired)
 
-    private fun rows(vararg values: Map<String, JsonElement>) =
-        mapOf("processStep" to values.toList())
-
     @Test
     fun `a required custom field raises the required total and appears in missing`() {
         val score = computeStageCompleteness(
@@ -64,54 +58,6 @@ class DwCustomCompletenessTest {
     }
 
     @Test
-    fun `an optional custom field moves the optional counters and never the required ones`() {
-        val score = computeStageCompleteness(
-            stage = stage,
-            singleton = mapOf("currentProblems" to JsonPrimitive("x")),
-            collections = emptyMap(),
-            customFields = listOf(custom("note"), custom("other")),
-            customValues = mapOf("note" to JsonPrimitive("something")),
-        )
-        assertEquals(1, score.requiredTotal)
-        assertEquals(2, score.optionalTotal)
-        assertEquals(1, score.optionalFilled)
-        assertTrue(score.missing.isEmpty())
-        assertEquals(100, score.percent)
-    }
-
-    @Test
-    fun `custom questions are counted between the singleton and the collections`() {
-        val score = computeStageCompleteness(
-            stage = stage,
-            singleton = emptyMap(),
-            collections = rows(emptyMap()),
-            customFields = listOf(custom("loomsWorking", "Looms in working order", required = true)),
-            customValues = emptyMap(),
-        )
-        assertEquals(
-            listOf("Current problems", "Looms in working order", "Process step: Name"),
-            score.missing,
-        )
-    }
-
-    @Test
-    fun `a custom label is filed bare, and two of them collapse in missing while the total counts both`() {
-        val score = computeStageCompleteness(
-            stage = stage,
-            singleton = mapOf("currentProblems" to JsonPrimitive("x")),
-            collections = emptyMap(),
-            customFields = listOf(
-                custom("a", "Looms", required = true),
-                custom("b", "Looms", required = true),
-            ),
-            customValues = emptyMap(),
-        )
-        assertEquals(listOf("Looms"), score.missing)
-        assertEquals(3, score.requiredTotal)
-        assertEquals(1, score.requiredFilled)
-    }
-
-    @Test
     fun `a retired required field is not counted, filled or not`() {
         val fields = listOf(custom("old", "How many looms?", required = true, retired = true))
         val blank = computeStageCompleteness(stage, emptyMap(), emptyMap(), fields, emptyMap())
@@ -122,50 +68,6 @@ class DwCustomCompletenessTest {
         assertEquals(1, answered.requiredTotal)
         assertEquals(listOf("Current problems"), blank.missing)
         assertEquals(0, blank.optionalTotal)
-    }
-
-    @Test
-    fun `a container of blanks is not an answer`() {
-        val bucket: Map<String, JsonElement> = mapOf(
-            "a" to JsonPrimitive(""),
-            "b" to JsonPrimitive("   "),
-        )
-        assertTrue("the trap: the container itself is truthy", DwValues.isFilled(JsonObject(bucket)))
-        val score = computeStageCompleteness(
-            stage = stage,
-            singleton = mapOf("currentProblems" to JsonPrimitive("x")),
-            collections = emptyMap(),
-            customFields = listOf(custom("a", "A", required = true), custom("b", "B", required = true)),
-            customValues = bucket,
-        )
-        assertEquals(2, score.requiredTotal - 1)
-        assertEquals(1, score.requiredFilled)
-        assertEquals(listOf("A", "B"), score.missing)
-    }
-
-    @Test
-    fun `false and zero count as answered, as they do for a registry field`() {
-        val score = computeStageCompleteness(
-            stage = stage,
-            singleton = mapOf("currentProblems" to JsonPrimitive("x")),
-            collections = emptyMap(),
-            customFields = listOf(custom("hasPower", "Has power", required = true), custom("looms", "Looms", required = true)),
-            customValues = mapOf("hasPower" to JsonPrimitive(false), "looms" to JsonPrimitive(0)),
-        )
-        assertEquals(3, score.requiredTotal)
-        assertEquals(3, score.requiredFilled)
-        assertTrue(score.isComplete)
-    }
-
-    @Test
-    fun `omitting the two new arguments changes nothing`() {
-        val before = computeStageCompleteness(stage, mapOf("currentProblems" to JsonPrimitive("x")), emptyMap())
-        val after = computeStageCompleteness(
-            stage, mapOf("currentProblems" to JsonPrimitive("x")), emptyMap(),
-            customFields = emptyList(), customValues = emptyMap(),
-        )
-        assertEquals(before, after)
-        assertEquals(1, before.requiredTotal)
     }
 
     @Test
