@@ -400,11 +400,10 @@ Before this branch, no test opened a cross-portal duplicate pair (H1).
   - `transcript_pipeline.py` (:567): pinned.
 - **Fixed** in 7e8e76aa. The rest need a decision about the type, for example the `post` callable's signature.
 
-**L15. Open: comment reads have no documented rule.**
+**L15. Fixed on `fix/backend-rules`: comment reads had no documented rule.**
 
-- **Where:** `routes/data_access.py:350` (`GET /api/data-access/comments`). It depends only on `get_current_user` and returns every comment on a `recordType`/`recordId`, with authors.
-- **The asymmetry:** writing a comment (`add_comment`, :367) requires the COMMENT tier. `docs/PERMISSIONS.md:799` states rules for adding, editing and deleting comments, but none for reading them.
-- **Status: needs validation.** Under the security-audit bar this is not a confirmed finding. The intended read rule is unwritten, and record ids are opaque, so a reader must already know the id. The owner should state the rule; enforcing visibility would be a behaviour change.
+- **The rule now:** `GET /api/data-access/comments` takes exactly the record's own read rule, recorded in `docs/PERMISSIONS.md` beside the delete table. Every signed-in account reads the eight record types comments attach to, so their comments stay open to every signed-in account.
+- **The one gap closed:** an interview's own read refuses a deleted interview, while its comments still listed. `list_comments` now reads an interview through the same loader (`records.require_live_record`). `tests/test_comment_reads_follow_the_record.py` fails without it.
 
 **L16. Open: routes that no client calls.**
 
