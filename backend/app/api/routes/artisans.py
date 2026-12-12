@@ -710,7 +710,12 @@ async def record_artisan_consent(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only someone who may edit this artisan can record their consent.",
         )
+    actor_id = str(get_value(current_user, "id"))
     await dictation_consent.record_artisan_consent(
-        artisan_id, state=payload.state, actor_id=str(get_value(current_user, "id")), note=payload.note
+        artisan_id, state=payload.state, actor_id=actor_id, note=payload.note
     )
+    if payload.state == "GRANTED":
+        from app.services import questionnaire_transcription
+
+        await questionnaire_transcription.requeue_held(artisan_id=artisan_id, requested_by_id=actor_id)
     return await _artisan_consent(artisan_id)
