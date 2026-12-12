@@ -9,7 +9,6 @@ import { ClipboardList, Download, FileSpreadsheet, Plus, Upload } from "lucide-r
 import { attachHold, HeldPostNotice, useHeldPostRefusal, writesHeld } from "@/components/designworkshop/HeldPostNotice";
 import { useListMemory } from "@/components/hooks/useListMemory";
 import { EmptyState } from "@/components/EmptyState";
-import { Field, TextInput } from "@/components/FormControls";
 import { DictationUnavailableNotice } from "@/components/richtext/DictationUnavailableNotice";
 import { DictatedTextInput } from "@/components/richtext/DictatedTextInput";
 import { cappedListNotice, cutOf } from "@/components/data/cappedList";

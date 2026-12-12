@@ -1,4 +1,4 @@
-import { ApiError, apiFetch } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 import { fetchFile, saveBlobToDisk } from "@/lib/fileDownload";
 import type { PageResult } from "@/lib/types";
 import { exportFilename } from "@/lib/naming";
@@ -171,8 +171,6 @@ export async function uploadAnnualPlan(
   if (opts.withdrawAbsent) body.append("withdrawAbsent", "true");
   return apiFetch<PlanUploadReport>("/annual-plan/upload", { method: "POST", body });
 }
-
-type Workbook = { blob: Blob; fileName: string };
 
 const fetchWorkbook = fetchFile;
 

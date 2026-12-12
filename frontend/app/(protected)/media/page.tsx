@@ -24,7 +24,7 @@ import { LIST_PAGE_CEILING, listCut, type ListCut } from "@/components/data/capp
 import { deleteConfirm, useConfirm } from "@/components/dialogs/ConfirmDialog";
 import { useListMemory } from "@/components/hooks/useListMemory";
 import { EmptyState } from "@/components/EmptyState";
-import { Field, TextArea, TextInput } from "@/components/FormControls";
+import { Field } from "@/components/FormControls";
 import { LocationFields } from "@/components/forms/LocationFields";
 import { MediaCaptureField } from "@/components/forms/MediaCaptureField";
 import { Markdown } from "@/components/Markdown";
@@ -62,7 +62,6 @@ import { UploadsProvider, useUploads } from "@/lib/uploads";
 import { WORKSHOP_OPTION_PAGE_SIZE, fieldWorkshopOptions } from "@/lib/workshopOptions";
 import type {
   Artisan,
-  Craft,
   MediaFile,
   MediaType,
   PageResult,
