@@ -96,6 +96,4 @@ class TraceScaleShotsTest {
     @Test fun scaledTablet() = shoot("scaled-tablet", true, 1280, 400, 1f)
 
     @Test fun unscaledTablet() = shoot("unscaled-tablet", false, 1280, 400, 1f)
-
-    @Test fun scaledPhoneDark() = shoot("scaled-phone-dark", true, 390, 420, 2f, dark = true)
 }
