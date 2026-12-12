@@ -4,7 +4,7 @@ import type { Registry, Row } from "@/lib/offlineReport/builder";
 import { renderDocx, type FigureRasteriser, type ImageLoader } from "@/lib/offlineReport/docx";
 import type { ReportDocument, Script } from "@/lib/offlineReport/model";
 import { renderPdf, type FontSource, type PdfMakeLike } from "@/lib/offlineReport/pdf";
-import { workshopFilename, type WorkshopNameFields } from "@/lib/naming";
+import { whenNamingReady, workshopFilename, type WorkshopNameFields } from "@/lib/naming";
 
 export type DraftLike = {
   localId: string;
@@ -126,6 +126,7 @@ export async function generateOfflineFile(
   now: Date = new Date()
 ): Promise<OfflineFile> {
   const built = buildOfflineReport(registry, input, { kind: "FILE", options });
+  await whenNamingReady();
   const fileName = reportFileName(input.workshop, format, now);
   if (format === "DOCX") {
     const { blob, dropped } = await renderDocx(built.document, writers.loadImage, writers.rasterise);

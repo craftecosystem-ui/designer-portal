@@ -41,6 +41,7 @@ import { listAllPages } from "@/lib/listAllPages";
 import { countNoun, formatDate } from "@/lib/format";
 import { handleFormEnter } from "@/lib/formNav";
 import { describePreProcess, describeProcessStep, renameMediaFile, uploadMediaFile } from "@/lib/media";
+import { whenNamingReady } from "@/lib/naming";
 import { saveOrQueue } from "@/lib/offline";
 import { FILL_EMPTY_NOTE, fillsOnly, KEPT_AFTER_REFUSAL, VIEW_ONLY_NOTE, viewOnly, type EditAccess, lockFilledFields, FILLED_FIELD_REASON } from "@/lib/recordDiff";
 import { processBody } from "@/lib/recordPayloads";
@@ -590,6 +591,7 @@ export function ProcessForm({
 
     setSaving(true);
     try {
+      await whenNamingReady();
       const trimmedName = name.trim();
       const payload = processBody({
         name,
