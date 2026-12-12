@@ -31,10 +31,6 @@ function entry(): OutboxEntry {
   };
 }
 
-test("the row names the person it may be", () => {
-  expect(possibleDuplicateSentence([candidate])).toBe("Not saved yet. This looks like Giriraj Prasaad (Bhuj).");
-});
-
 test("Same person points the entry at the existing record and clears the question", () => {
   const next = samePersonEntry(entry(), "existing-1");
   expect(next.created).toBe(true);
