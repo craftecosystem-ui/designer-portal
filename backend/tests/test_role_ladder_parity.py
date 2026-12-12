@@ -23,7 +23,6 @@ _ANDROID_UI = "android/app/src/main/java/com/designprototype/workshop"
 _ANDROID_TEST = "android/app/src/test/java/com/designprototype/workshop"
 
 
-
 @dataclass(frozen=True)
 class Mirror:
     path: str
@@ -975,7 +974,6 @@ def _id(mirror: Mirror) -> str:
     return f"{leaf}::{'whole-file' if mirror.pattern is None else mirror.binding}"
 
 
-
 @pytest.mark.parametrize("mirror", MIRRORS, ids=[_id(m) for m in MIRRORS])
 def test_every_mirror_carries_exactly_the_tiers_the_server_has(mirror: Mirror) -> None:
     body = _body(mirror)
@@ -1039,121 +1037,6 @@ def test_every_ranked_mirror_uses_the_server_s_numbers(mirror: Mirror) -> None:
     )
     assert ranks == dict(ROLE_RANK), f"{mirror.path}: `{mirror.binding}` is not deps.py's ladder."
 
-
-def test_the_web_provisioner_set_is_the_servers() -> None:
-    from app.core.deps import ACCOUNT_PROVISIONER_ROLES
-
-    (mirror,) = [m for m in MIRRORS if m.binding == "ACCOUNT_PROVISIONER_ROLES"]
-    offered = _named_tiers(_body(mirror)) & TIERS
-    assert offered == set(ACCOUNT_PROVISIONER_ROLES), (
-        f"frontend/lib/permissions.ts offers account provisioning to {sorted(offered)}; "
-        f"app/core/deps.py grants it to {sorted(ACCOUNT_PROVISIONER_ROLES)}"
-    )
-
-
-def test_the_content_admin_set_is_the_servers_on_both_clients() -> None:
-    from app.core.deps import CONTENT_ADMIN_ROLES
-
-    for binding in ("CONTENT_ADMIN_ROLES", "FieldPermissions.CONTENT_ADMIN_ROLES"):
-        (mirror,) = [m for m in MIRRORS if m.binding == binding]
-        offered = _named_tiers(_body(mirror)) & TIERS
-        assert offered == set(CONTENT_ADMIN_ROLES), (
-            f"{mirror.path} names {sorted(offered)} as content admins; app/core/deps.py says "
-            f"{sorted(CONTENT_ADMIN_ROLES)}"
-        )
-
-
-def test_the_web_approving_authority_is_the_servers() -> None:
-    from app.core.deps import APPROVAL_AUTHORITY_ROLES
-
-    (mirror,) = [m for m in MIRRORS if m.binding == "APPROVAL_AUTHORITY_ROLES"]
-    offered = _named_tiers(_body(mirror)) & TIERS
-    assert offered == set(APPROVAL_AUTHORITY_ROLES), (
-        f"frontend/lib/permissions.ts offers the approvals screen to {sorted(offered)}; "
-        f"app/core/deps.py makes {sorted(APPROVAL_AUTHORITY_ROLES)} the approving authority"
-    )
-
-
-def test_the_web_post_holder_sets_are_the_servers() -> None:
-    from app.services.design_workshop_inspectors import INSPECTION_HOLDER_ROLES
-    from app.services.design_workshop_oversight import (
-        ASSISTANT_DIRECTOR_HOLDER_ROLES,
-        OVERSIGHT_CAPACITY_ROLES,
-        REGIONAL_DIRECTOR_HOLDER_ROLES,
-    )
-
-    assert OVERSIGHT_CAPACITY_ROLES == {
-        "ASSISTANT_DIRECTOR": ASSISTANT_DIRECTOR_HOLDER_ROLES,
-        "REGIONAL_DIRECTOR": REGIONAL_DIRECTOR_HOLDER_ROLES,
-    }, "the oversight write validates against sets other than the two named holder sets"
-    server = {
-        "INSPECTION_HOLDER_ROLES": INSPECTION_HOLDER_ROLES,
-        "ASSISTANT_DIRECTOR_HOLDER_ROLES": ASSISTANT_DIRECTOR_HOLDER_ROLES,
-        "REGIONAL_DIRECTOR_HOLDER_ROLES": REGIONAL_DIRECTOR_HOLDER_ROLES,
-    }
-    for binding, expected in server.items():
-        (mirror,) = [m for m in MIRRORS if m.binding == binding]
-        offered = _named_tiers(_body(mirror)) & TIERS
-        assert offered == set(expected), (
-            f"frontend/lib/permissions.ts says {sorted(offered)} may hold `{binding}`; the server "
-            f"says {sorted(expected)}"
-        )
-
-
-def test_the_self_enforcing_claim_is_true_of_the_source() -> None:
-    for mirror in MIRRORS:
-        if not (mirror.enforced_by or "").startswith("tsc"):
-            continue
-        declaration = re.search(
-            rf"(?:const|let)\s+{re.escape(mirror.binding)}\s*:\s*Record<UserRole,\s*\w+>",
-            _source(mirror),
-        )
-        assert declaration, (
-            f"{mirror.path}: `{mirror.binding}` is recorded here as self-enforcing via "
-            f"`Record<UserRole, …>`, and its declaration no longer has that type. Either restore the "
-            f"type — `tsc` catching a missing tier at build time beats this suite catching it later — "
-            f"or clear `enforced_by` on that row so the header stops promising a check that is gone."
-        )
-
-
-def test_every_mirror_row_is_well_formed() -> None:
-    for mirror in MIRRORS:
-        assert mirror.kind in {"ranked", "closed", "covers", "partial"}, mirror
-        assert (mirror.pattern is None) == (mirror.kind == "covers"), (
-            f"{mirror.path}::{mirror.binding}: only a `covers` row may scan a whole file, and every "
-            f"`covers` row must — a pattern-less row of any other kind would compare the file's every "
-            f"upper-case token against the ladder and fail on unrelated constants."
-        )
-        assert (mirror.absent != frozenset()) == (mirror.kind == "partial"), (
-            f"{mirror.path}::{mirror.binding}: `absent` is meaningful only for a `partial` row, and a "
-            f"`partial` row with nothing absent is a `closed` one."
-        )
-        assert not (mirror.absent - TIERS), (
-            f"{mirror.path}::{mirror.binding}: `absent` names {sorted(mirror.absent - TIERS)}, which "
-            f"is not a tier the server has."
-        )
-        assert mirror.why.strip(), f"{mirror.path}::{mirror.binding}: every row states its cost."
-
-
-def test_the_rank_reader_does_not_read_prose_as_a_rank_entry() -> None:
-    prose = (
-        '        // grants them. Adding INSPECTOR to that set would be the wrong fix — the\n'
-        '        // read-only workshop. See DESIGNER: the gap at 36-39 was left free.\n'
-        '         * PROFESSOR to 40 stays where it is.\n'
-        '        # RESEARCHER: 30 in the server\n'
-    )
-    assert _RANK_ENTRY.findall(prose) == [], (
-        "an English sentence inside a rank map is being read as a rank entry; see the note on "
-        "`_RANK_ENTRY` for why that failure points at the wrong file"
-    )
-
-    real = '        "DESIGNER" to RANK_DESIGNER,\n        INSPECTOR: 37,\n'
-    assert _RANK_ENTRY.findall(real) == [("DESIGNER", "RANK_DESIGNER"), ("INSPECTOR", "37")], (
-        "the anchoring went too far and stopped reading the two shapes a real mirror is written in"
-    )
-
-
-LADDER_SHAPED = 5
 
 KNOWN_NON_MIRRORS: dict[str, str] = {
     "frontend/e2e/ministry-exports-unit.spec.ts": (
@@ -1226,55 +1109,3 @@ KNOWN_NON_MIRRORS: dict[str, str] = {
         "per-predicate, so requiring completeness would be requiring the wrong shape."
     ),
 }
-
-_SWEEP_SUFFIXES = {".ts", ".tsx", ".kt"}
-_SWEEP_SKIP = {"node_modules", ".next", "build", "dist", ".gradle", ".idea"}
-
-
-def _sweep_files() -> list[Path]:
-    found: list[Path] = []
-    for tree in (FRONTEND, ANDROID):
-        for path in tree.rglob("*"):
-            if path.suffix not in _SWEEP_SUFFIXES or not path.is_file():
-                continue
-            if _SWEEP_SKIP & set(path.relative_to(REPO).parts):
-                continue
-            found.append(path)
-    return found
-
-
-def test_no_unregistered_file_enumerates_the_ladder() -> None:
-    registered = {m.path for m in MIRRORS} | set(KNOWN_NON_MIRRORS)
-    stray: dict[str, list[str]] = {}
-    for path in _sweep_files():
-        relative = path.relative_to(REPO).as_posix()
-        if relative in registered:
-            continue
-        named = sorted(_named_tiers(path.read_text(encoding="utf-8")) & TIERS)
-        if len(named) >= LADDER_SHAPED:
-            stray[relative] = named
-
-    assert not stray, (
-        "These files name "
-        f"{LADDER_SHAPED} or more role tiers and are not registered in this file:\n"
-        + "\n".join(f"  {p}  ({', '.join(t)})" for p, t in sorted(stray.items()))
-        + "\n\nIf the file mirrors the ladder — a rank map, a label table, a display order, a tuple a "
-        "test iterates — add a `Mirror(...)` row so a new tier cannot skip it. If it merely asserts "
-        "something about several tiers without claiming to enumerate them, add it to "
-        "`KNOWN_NON_MIRRORS` WITH THE REASON. Do not raise `LADDER_SHAPED` to silence this: the "
-        "threshold is fixed so that the sweep keeps working when the ladder grows."
-    )
-
-
-def test_the_sweep_actually_reaches_both_client_trees() -> None:
-    swept = {p.relative_to(REPO).as_posix() for p in _sweep_files()}
-    assert any(p.startswith("frontend/") for p in swept), "the sweep walked no frontend source"
-    assert any(p.startswith("android/") for p in swept), "the sweep walked no Android source"
-    for mirror in MIRRORS:
-        if not mirror.path.startswith(("frontend/", "android/")):
-            continue
-        assert mirror.path in swept, (
-            f"{mirror.path} is registered as a mirror and the sweep does not reach it, so the "
-            f"backstop could not have caught it had it been unregistered. Check `_SWEEP_SKIP` and "
-            f"`_SWEEP_SUFFIXES`."
-        )

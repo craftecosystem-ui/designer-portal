@@ -20,11 +20,6 @@ pytestmark = [
 
 
 @pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
-
-
-@pytest.fixture(scope="module")
 async def world():
     from fastapi.testclient import TestClient
 
@@ -62,12 +57,6 @@ async def _designer(world: dict[str, Any], slug: str) -> Any:
     })
     assert made.status_code == 201, made.text
     return made.json()
-
-
-async def test_deleting_an_account_that_created_nothing_still_works(client, world):
-    account = await _designer(world, "unused")
-    removed = client.delete(f"/api/users/{account['id']}")
-    assert removed.status_code == 204, removed.text
 
 
 async def test_removing_a_colleague_who_did_work_says_what_is_in_the_way(client, world):

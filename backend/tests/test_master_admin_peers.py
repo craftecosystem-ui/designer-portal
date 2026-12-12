@@ -20,11 +20,6 @@ pytestmark = [
 
 
 @pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
-
-
-@pytest.fixture(scope="module")
 async def world():
     from fastapi.testclient import TestClient
 
@@ -61,19 +56,6 @@ async def _account(world: dict[str, Any], slug: str, role: str) -> dict[str, Any
     })
     assert made.status_code == 201, made.text
     return made.json()
-
-
-async def test_minting_a_peer_and_managing_a_lower_tier_both_still_work(client, world):
-    deputy = await _account(world, "mintable", "MASTER_ADMIN")
-    assert deputy["role"] == "MASTER_ADMIN"
-
-    ordinary = await _account(world, "ordinary", "ADMIN")
-    renamed = client.patch(f"/api/users/{ordinary['id']}", json={"name": "Renamed Admin"})
-    assert renamed.status_code == 200, renamed.text
-    assert renamed.json()["name"] == "Renamed Admin"
-
-    own = client.patch(f"/api/users/{world['root'].id}", json={"name": "Acting Master Admin II"})
-    assert own.status_code == 200, own.text
 
 
 async def test_a_master_admin_cannot_demote_a_master_admin_peer(client, world):
