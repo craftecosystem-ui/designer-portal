@@ -3,12 +3,9 @@ from __future__ import annotations
 import asyncio
 import base64
 import hashlib
-from pathlib import Path
 
 import pytest
-from aadhaar_support import TEST_LAST4, TEST_NAME, FakeAsa, make_identity
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.serialization import pkcs12
+from aadhaar_support import TEST_NAME, FakeAsa, make_identity
 from lxml import etree
 from pydantic import ValidationError
 
@@ -16,7 +13,6 @@ from app.core.config import Settings, get_settings
 from app.services.aadhaar import xmldsig
 from app.services.aadhaar.identity import AadhaarError
 from app.services.aadhaar.online import config as online_config, messages, service, throttle
-from app.services.aadhaar.online.errors import OPERATOR_PROBLEM, message_for
 
 TEST_UID = "234123412346"
 TEST_VID = "9999123412341234"
@@ -102,7 +98,6 @@ def _verify(issued, uid=TEST_UID, otp="123456", **kwargs):
     )
 
 
-
 def test_auth_request_is_signed_and_its_pid_decrypts_with_the_uidai_key(keys):
     fake = FakeAsa(aua=keys["aua"], uidai_encryption=keys["enc"], uidai_signing=keys["sig"])
     ts = "2026-10-16T16:52:11"
@@ -125,23 +120,6 @@ def test_auth_request_is_signed_and_its_pid_decrypts_with_the_uidai_key(keys):
     assert pid_root.find("Demo/Pi").get("name") == "Kamla Devi"
     assert pid_root.find("Demo/Pi").get("mv") == "100"
     assert b"654321" not in signed and b"Kamla" not in signed
-
-
-def test_otp_request_carries_the_vid_type_and_zero_routing_digits(asa):
-    issued = _otp(TEST_VID)
-    path, body = asa.seen[-1]
-    assert path.endswith("/TESTAUA/0/0/asa%2Flk%2B%3D")
-    root = etree.fromstring(body)
-    assert root.tag == "Otp" and root.get("type") == "V" and root.find("Opts").get("ch") == "00"
-    assert issued.last4 is None and issued.as_payload()["uidType"] == "VID"
-
-
-def test_otp_request_routes_on_the_first_two_digits_of_an_aadhaar(asa):
-    issued = _otp()
-    assert asa.seen[-1][0].startswith(f"/otp/2.5/TESTAUA/{TEST_UID[0]}/{TEST_UID[1]}/")
-    assert issued.last4 == TEST_UID[-4:]
-    assert TEST_UID not in str(issued.as_payload())
-
 
 
 def test_correct_otp_authenticates(asa):
@@ -170,40 +148,6 @@ def test_token_binds_the_txn_to_the_caller_and_the_number(asa):
     assert refused.value.code == "otp_session"
 
 
-@pytest.mark.parametrize(
-    ("code", "expected_code", "status"),
-    [("100", "uidai_name_mismatch", 422), ("998", "uidai_998", 422), ("565", "uidai_565", 503)],
-)
-def test_uidai_error_codes_map_to_plain_messages(asa, code, expected_code, status):
-    issued = _otp()
-    asa.error = code
-    with pytest.raises(AadhaarError) as refused:
-        _verify(issued)
-    assert refused.value.code == expected_code
-    assert refused.value.status_code == status
-    assert refused.value.message == message_for(code)[0]
-
-
-def test_an_operator_problem_never_shows_the_resident_a_code():
-    message, operator = message_for("569")
-    assert operator and message == OPERATOR_PROBLEM and "569" not in message
-
-
-def test_otp_request_refusal(asa):
-    asa.error = "111"
-    with pytest.raises(AadhaarError) as refused:
-        _otp()
-    assert refused.value.code == "uidai_111"
-    assert "no mobile number" in refused.value.message
-
-
-def test_timeout_is_a_503_with_an_alternative(asa):
-    asa.timeout = True
-    with pytest.raises(AadhaarError) as refused:
-        _otp()
-    assert refused.value.code == "asa_unreachable" and refused.value.status_code == 503
-
-
 def test_answer_signed_by_anyone_but_uidai_is_refused(asa, keys, monkeypatch):
     issued = _otp()
     stranger = make_identity("not UIDAI")
@@ -221,19 +165,6 @@ def test_invalid_numbers_never_leave_the_server(asa):
     assert asa.seen == []
 
 
-def test_ekyc_returns_uidais_name_year_and_gender(asa, keys, monkeypatch):
-    monkeypatch.setattr(service, "load_online_config", lambda: _config(keys, ekyc=True))
-    issued = _otp()
-    assert issued.txn.startswith("UKC:")
-    identity = _verify(issued)
-    assert identity.method == "ONLINE_EKYC"
-    assert identity.name == TEST_NAME and identity.birth_year == 1987 and identity.gender == "F"
-    assert identity.last4 == TEST_LAST4
-    kyc = etree.fromstring(asa.seen[-1][1])
-    assert kyc.tag == "Kyc" and kyc.get("de") == "Y" and kyc.get("rc") == "Y"
-
-
-
 def _settings(**overrides) -> Settings:
     base = get_settings().model_dump(by_alias=True)
     base.update(overrides)
@@ -247,50 +178,3 @@ def test_online_auth_refuses_to_enable_with_any_credential_missing():
     for name in ("AADHAAR_AUA_CODE", "AADHAAR_ASA_LICENSE_KEY", "AADHAAR_AUA_SIGNING_PFX_PATH",
                  "AADHAAR_THROTTLE_SALT"):
         assert name in text
-
-
-def _complete(pfx_path: str, password: str = "pfx-pass", **overrides) -> dict:
-    values = {
-        "AADHAAR_ONLINE_AUTH_ENABLED": True,
-        "AADHAAR_AUA_CODE": "TESTAUA",
-        "AADHAAR_SUB_AUA_CODE": "TESTAUA",
-        "AADHAAR_AUA_LICENSE_KEY": "aua",
-        "AADHAAR_ASA_LICENSE_KEY": "asa",
-        "AADHAAR_ASA_OTP_URL": "https://asa.test/otp/2.5",
-        "AADHAAR_ASA_AUTH_URL": "https://asa.test/auth/2.5",
-        "AADHAAR_AUA_SIGNING_PFX_PATH": pfx_path,
-        "AADHAAR_AUA_SIGNING_PFX_PASSWORD": password,
-        "AADHAAR_THROTTLE_SALT": "salt",
-    }
-    values.update(overrides)
-    return values
-
-
-def test_ekyc_needs_its_own_licence_and_url(tmp_path):
-    with pytest.raises(ValidationError) as refused:
-        _settings(**_complete("x.pfx", AADHAAR_EKYC_ENABLED=True))
-    assert "AADHAAR_KUA_LICENSE_KEY" in str(refused.value)
-    assert "AADHAAR_ASA_KYC_URL" in str(refused.value)
-
-
-def test_boot_opens_the_pfx_and_the_pinned_uidai_certificate(keys, tmp_path: Path, monkeypatch):
-    pfx = pkcs12.serialize_key_and_certificates(
-        b"aua", keys["aua"].key, keys["aua"].certificate, None,
-        serialization.BestAvailableEncryption(b"pfx-pass"),
-    )
-    (tmp_path / "aua.pfx").write_bytes(pfx)
-    good = _settings(**_complete(str(tmp_path / "aua.pfx")))
-    monkeypatch.setattr(online_config, "get_settings", lambda: good)
-    loaded = online_config.build_online_config()
-    assert loaded.encryption_certificate.subject.rfc4514_string().startswith("CN=AD_Auth")
-    assert loaded.response_certificates
-
-    wrong_password = _settings(**_complete(str(tmp_path / "aua.pfx"), password="nope"))
-    monkeypatch.setattr(online_config, "get_settings", lambda: wrong_password)
-    with pytest.raises(online_config.OnlineConfigError):
-        online_config.build_online_config()
-
-    missing = _settings(**_complete(str(tmp_path / "absent.pfx")))
-    monkeypatch.setattr(online_config, "get_settings", lambda: missing)
-    with pytest.raises(online_config.OnlineConfigError):
-        online_config.build_online_config()

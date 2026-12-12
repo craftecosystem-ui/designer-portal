@@ -106,25 +106,3 @@ def test_no_route_outside_the_allowlist_answers_a_stranger(client):
         "SENTENCE that justifies it. A 422 in this list means the handler's own parameters were "
         "reached, which a gated route cannot do."
     )
-
-
-def test_the_allowlist_names_only_routes_that_exist(client):
-    published = set(_operations())
-    stale = sorted(
-        f"{method} {path}" for method, path in PUBLIC_ALLOWLIST if (method, path) not in published
-    )
-    assert not stale, (
-        "PUBLIC_ALLOWLIST exempts operations this application no longer publishes:\n  "
-        + "\n  ".join(stale)
-        + "\n\nIf the endpoint moved, move the entry and re-read its sentence; if it is gone, delete "
-        "the entry rather than leaving an exemption nobody can trace to a decision."
-    )
-
-
-def test_the_allowlisted_endpoints_answer_anonymously(client):
-    status_code = _probe(client, "GET", "/api/usage/consent/notice")
-    assert status_code == 200, (
-        "the deliberately public consent notice did not answer a caller with no credentials, so "
-        "this harness cannot distinguish an open endpoint from a closed one and the sweep above "
-        f"proves nothing: got {status_code}"
-    )

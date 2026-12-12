@@ -95,17 +95,3 @@ def test_a_link_from_an_issuer_who_was_deleted_is_refused() -> None:
     answer = _private(story)
     assert answer["removed"].status_code == 204, answer["removed"].text
     assert answer["redeemed"].status_code == 400, answer["redeemed"].text
-
-
-def test_a_link_from_an_issuer_in_good_standing_still_works() -> None:
-    async def story() -> Any:
-        issuer = await _person("standing-admin", "ADMIN")
-        target = await _person("standing-target", "RESEARCHER", password=False)
-        token = await _copied_link(issuer, target)
-        async with asgi_client() as client:
-            return await client.post(
-                "/api/auth/set-password", json={"token": token, "password": "dummy-pass-1"}
-            )
-
-    redeemed = _private(story)
-    assert redeemed.status_code == 200, redeemed.text

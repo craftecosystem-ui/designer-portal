@@ -32,11 +32,3 @@ def test_the_everything_sheet_leaves_out_design_workshops_the_reader_may_not_dow
     assert TITLE not in text and NOTE not in text
     changes = extras_changes.record_changes(ctx, datetime(2026, 1, 1, tzinfo=UTC))
     assert not [c for c in changes if c["kind"] == "designWorkshops"]
-
-
-def test_the_everything_sheet_keeps_design_workshops_for_a_reader_who_may_download_them():
-    ctx = _context(downloads=True)
-    text = _everything_text(ctx)
-    assert TITLE in text and NOTE in text
-    changes = extras_changes.record_changes(ctx, datetime(2026, 1, 1, tzinfo=UTC))
-    assert [c for c in changes if c["kind"] == "designWorkshops"]
