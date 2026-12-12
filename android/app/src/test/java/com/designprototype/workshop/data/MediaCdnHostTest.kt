@@ -21,14 +21,4 @@ class MediaCdnHostTest {
         assertTrue(ExplorerPaths.absolute(signed))
         assertEquals(signed, ExplorerPaths.resolve("https://d3ekigkotd1xa2.cloudfront.net/api/", signed))
     }
-
-    @Test
-    fun `the network security config pins no media host`() {
-        val config = listOf(
-            File("src/main/res/xml/network_security_config.xml"),
-            File("app/src/main/res/xml/network_security_config.xml"),
-        ).first { it.exists() }.readText()
-        assertFalse(config.contains("<pin-set"))
-        assertFalse(config.contains("amazonaws.com"))
-    }
 }

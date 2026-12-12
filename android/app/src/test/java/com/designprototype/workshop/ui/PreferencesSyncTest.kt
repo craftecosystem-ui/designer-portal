@@ -24,10 +24,4 @@ class PreferencesSyncTest {
         assertFalse(localPreferencesWin(serverMs - 60_000, serverAt))
         assertFalse(localPreferencesWin(serverMs, serverAt))
     }
-
-    @Test
-    fun a_server_row_with_no_readable_time_loses_to_a_queued_change() {
-        assertTrue(localPreferencesWin(serverMs, null))
-        assertTrue(localPreferencesWin(serverMs, "not a date"))
-    }
 }

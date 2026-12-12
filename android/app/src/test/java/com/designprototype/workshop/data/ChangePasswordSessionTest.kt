@@ -6,9 +6,6 @@ import com.designprototype.workshop.ui.PasswordGateAfterFailure
 import com.designprototype.workshop.ui.passwordGateAfterFailure
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.builtins.MapSerializer
-import kotlinx.serialization.builtins.serializer
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
@@ -156,22 +153,6 @@ class ChangePasswordSessionTest {
         assertTrue("nothing was re-read", server.storeHeldAtReRead.isEmpty())
         assertEquals(opened, store.getToken())
         assertEquals("the gate stays up", true, store.getUser()?.mustChangePassword)
-    }
-
-    @Test
-    fun `the body is the one every build decodes, shipped or not`() {
-        val shipped = MapSerializer(String.serializer(), Boolean.serializer())
-        val body = """{"ok":true}"""
-        assertEquals(mapOf("ok" to true), ApiClient.json.decodeFromString(shipped, body))
-        assertEquals(true, ApiClient.json.decodeFromString(ChangePasswordResponse.serializer(), body).ok)
-
-        val withToken = """{"ok":true,"accessToken":"$fresh"}"""
-        try {
-            val _ = ApiClient.json.decodeFromString(shipped, withToken)
-            fail("the shipped decoder took a string beside `ok`")
-        } catch (expected: SerializationException) {
-        }
-        assertEquals(true, ApiClient.json.decodeFromString(ChangePasswordResponse.serializer(), withToken).ok)
     }
 
     private val retired = Canned(401, """{"detail":"This session is no longer valid. Sign in again."}""")

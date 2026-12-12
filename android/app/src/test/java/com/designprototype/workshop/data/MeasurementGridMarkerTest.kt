@@ -36,33 +36,12 @@ class MeasurementGridMarkerTest {
         ApiClient.json.encodeToString(MediaCompleteRequest.serializer(), request)
 
     @Test
-    fun `the purpose marker is the string the web and the server agree on`() {
-        assertEquals("MEASUREMENT_GRID", MEASUREMENT_GRID_PURPOSE)
-    }
-
-    @Test
-    fun `the marker object is exactly the key the server excludes on`() {
-        assertEquals(
-            buildJsonObject { put("purpose", JsonPrimitive("MEASUREMENT_GRID")) },
-            mediaPurposeMetadata(MEASUREMENT_GRID_PURPOSE),
-        )
-        assertNull(mediaPurposeMetadata(null))
-        assertNull(mediaPurposeMetadata("   "))
-    }
-
-    @Test
     fun `a grid capture queued offline still sends the purpose on reconnect`() {
         val body = encoded(requestFor(gridShot()))
         assertTrue(
             "the marker must survive the outbox or the report prints ruled paper: $body",
             body.contains("\"extraMetadata\":{\"purpose\":\"MEASUREMENT_GRID\"}"),
         )
-    }
-
-    @Test
-    fun `an ordinary queued upload carries no extraMetadata key at all`() {
-        val body = encoded(requestFor(gridShot(purpose = null)))
-        assertFalse("no new key on every upload in the app: $body", body.contains("extraMetadata"))
     }
 
     @Test

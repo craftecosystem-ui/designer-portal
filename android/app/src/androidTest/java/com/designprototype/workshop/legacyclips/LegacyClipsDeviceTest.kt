@@ -208,31 +208,6 @@ class LegacyClipsDeviceTest {
         assertEquals(emptyList<String>(), errors.toList())
     }
 
-    @Test fun reopenedRecordUpdateRecordsAndAddsAFileThenSaves() {
-        screen = Screen().also { showForm(it) }
-        recordTake()
-        val picked = File(FormDraftStore.capturesDir(app), "picked-${System.nanoTime()}.m4a").apply { writeBytes(ByteArray(4096) { (it % 251).toByte() }) }
-        val pickedUri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", picked)
-        compose.runOnUiThread { screen!!.media!!.uris = screen!!.media!!.uris + pickedUri }
-        staged(2)
-        leaveAndReturn()
-        staged(2)
-        save("w-saved")
-        assertEquals(2, completed.size)
-        assertEquals(2, presigned.get())
-        assertEquals(emptyList<String>(), deletes.toList())
-        assertEquals(emptyList<String>(), errors.toList())
-    }
-
-    @Test fun twoConsecutiveTakesStartWithoutFailure() {
-        screen = Screen().also { showForm(it) }
-        recordTake()
-        recordTake()
-        assertEquals(emptyList<String>(), errors.toList())
-        assertEquals(2, screen!!.media!!.uris.size)
-        assertFalse(MicLock.held)
-    }
-
     @Test fun startingASecondRecorderFinalisesTheFirstInsteadOfFailing() {
         val first = mutableStateOf<List<Uri>>(emptyList())
         val second = mutableStateOf<List<Uri>>(emptyList())

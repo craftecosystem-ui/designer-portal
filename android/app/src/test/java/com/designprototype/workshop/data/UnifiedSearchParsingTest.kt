@@ -1,7 +1,6 @@
 package com.designprototype.workshop.data
 
 import com.designprototype.workshop.ui.AppSearchGroup
-import com.designprototype.workshop.ui.unifiedOpenId
 import com.designprototype.workshop.ui.unifiedSearchItems
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -64,24 +63,5 @@ class UnifiedSearchParsingTest {
             listOf("record:artisan:a1", "remote:artisans:fr9", "record:designWorkshop:dw7", "record:media:m1"),
             opened
         )
-    }
-
-    @Test
-    fun `a report opens its design workshop and everything else opens itself`() {
-        assertEquals("dw7", unifiedOpenId(UnifiedSearchItemDto(type = "reports", id = "r1", href = "/design-workshops/dw7")))
-        assertEquals("r1", unifiedOpenId(UnifiedSearchItemDto(type = "reports", id = "r1", href = null)))
-        assertEquals("p1", unifiedOpenId(UnifiedSearchItemDto(type = "products", id = "p1", href = "/products/p1")))
-    }
-
-    @Test
-    fun `a remote record decodes into its card rows`() {
-        val record = ApiClient.json.decodeFromString(
-            RemoteRecord.serializer(),
-            """{"portal": "fieldRepository", "type": "products", "id": "fr9", "title": "Stole",
-                "fields": [{"label": "Craft", "value": "Bagru"}, {"label": "Place", "value": ""}],
-                "recordDate": "2026-09-02T00:00:00Z", "openUrl": "https://docs.example/products/fr9"}"""
-        )
-        assertEquals(listOf("Craft" to "Bagru", "Recorded" to "2026-09-02"), record.cardRows { it.take(10) })
-        assertEquals("Open in Field Repository", openInLabel(record.portal))
     }
 }

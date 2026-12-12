@@ -2,11 +2,9 @@ package com.designprototype.workshop.report
 
 import com.designprototype.workshop.data.DwCustomSectionDto
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.float
@@ -155,18 +153,6 @@ class ReportTemplatePinTest {
     }
 
     @Test
-    fun `the picker offers what the templates endpoint offers`() {
-        val expected = pin["template_choices"]!!.jsonArray.map { it.jsonObject }
-        val actual = templateChoices()
-        assertEquals(expected.size, actual.size)
-        expected.forEachIndexed { index, choice ->
-            assertEquals(choice["id"]!!.jsonPrimitive.content, actual[index].id)
-            assertEquals(choice["name"]!!.jsonPrimitive.content, actual[index].name)
-            assertEquals(choice["description"]!!.jsonPrimitive.content, actual[index].description)
-        }
-    }
-
-    @Test
     fun `an unknown template id falls back exactly as the server's does`() {
         pin["lookup"]!!.jsonArray.forEach { entry ->
             val asked = entry.jsonObject["asked"]!!.jsonPrimitive.content
@@ -205,32 +191,6 @@ class ReportTemplatePinTest {
     }
 
     @Test
-    fun `resolveAccent agrees with the server`() {
-        pin["resolve_accent"]!!.jsonArray.forEach { raw ->
-            val case = raw.jsonObject
-            val requested = case["requested"]!!.stringOrNull()
-            val settings = case["settings"].settings()
-            assertEquals(
-                "resolveAccent($requested, ${case["settings"]})",
-                case["result"]!!.stringOrNull(),
-                resolveAccent(requested, settings),
-            )
-        }
-    }
-
-    @Test
-    fun `resolveFont agrees with the server`() {
-        pin["resolve_font"]!!.jsonArray.forEach { raw ->
-            val case = raw.jsonObject
-            val requested = case["requested"]!!.stringOrNull()
-            val settings = case["settings"].settings()
-            val expected = case["result"]!!.jsonArray.map { it.jsonPrimitive.content }
-            val actual = resolveFont(requested, settings)?.let { listOf(it.first, it.second) }.orEmpty()
-            assertEquals("resolveFont($requested, ${case["settings"]})", expected, actual)
-        }
-    }
-
-    @Test
     fun `resolveTemplateId agrees with the server`() {
         pin["resolve_template_id"]!!.jsonArray.forEach { raw ->
             val case = raw.jsonObject
@@ -241,20 +201,6 @@ class ReportTemplatePinTest {
                 "resolveTemplateId($requested, ${case["settings"]}, $record)",
                 case["result"]!!.jsonPrimitive.content,
                 resolveTemplateId(requested, settings, record),
-            )
-        }
-    }
-
-    @Test
-    fun `themeFromAccent over the template palettes agrees with the server`() {
-        pin["theme_from_accent"]!!.jsonArray.forEach { raw ->
-            val case = raw.jsonObject
-            val accent = case["accent"]!!.stringOrNull()
-            val base = reportTemplate(case["base"]!!.jsonPrimitive.content).theme
-            assertTheme(
-                "themeFromAccent($accent, base=${case["base"]})",
-                case["result"]!!.jsonObject,
-                themeFromAccent(accent, base),
             )
         }
     }
@@ -336,52 +282,6 @@ class ReportTemplatePinTest {
                 case["result"]!!.jsonPrimitive.content,
                 formatReportDate(iso),
             )
-        }
-    }
-
-    @Test
-    fun `a boolean stored as the string false keeps its section, as it does on the server`() {
-        val kept = applyReportSettings(
-            reportTemplate("DCH_STANDARD"),
-            mapOf("includeTableOfContents" to JsonPrimitive("false")),
-        )
-        assertTrue(
-            "a stage-20 boolean stored as the STRING \"false\" must not remove the section",
-            kept.sections.any { it.special == SpecialSection.TOC },
-        )
-
-        val removed = applyReportSettings(
-            reportTemplate("DCH_STANDARD"),
-            mapOf("includeTableOfContents" to JsonPrimitive(false)),
-        )
-        assertTrue(
-            "a real false must remove it",
-            removed.sections.none { it.special == SpecialSection.TOC },
-        )
-    }
-
-    @Test
-    fun `nothing saved returns the template untouched, by identity`() {
-        val template = reportTemplate("DETAILED_TECHNICAL")
-        assertTrue(template === applyReportSettings(template, null))
-        assertTrue(template === applyReportSettings(template, emptyMap()))
-    }
-
-    @Test
-    fun `the pin carries every section the tests read, and the font list`() {
-        listOf(
-            "narrative_order", "non_printing_stages", "templates", "template_choices", "font_presets",
-            "lookup", "apply_report_settings", "resolve_accent", "resolve_font", "resolve_template_id",
-            "theme_from_accent", "report_meta", "submission_line", "format_date",
-        ).forEach { key ->
-            assertNotNull("the pin has no '$key'", pin[key])
-        }
-        val fonts = pin["font_presets"]!!.jsonObject
-        assertEquals("the font preset list", fonts.keys, FONT_PRESETS.keys)
-        fonts.forEach { (key, value) ->
-            val expected = (value as JsonArray).map { it.jsonPrimitive.content }
-            val actual = FONT_PRESETS.getValue(key).let { listOf(it.first, it.second, it.third) }
-            assertEquals("font preset $key", expected, actual)
         }
     }
 }

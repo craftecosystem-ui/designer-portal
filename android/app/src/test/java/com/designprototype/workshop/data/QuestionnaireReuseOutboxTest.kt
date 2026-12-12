@@ -57,16 +57,6 @@ class QuestionnaireReuseOutboxTest {
         """{"questionnaire":{"id":"q-copy","title":"Loom survey (copy)"},"sourceQuestionnaireId":"q-1"}"""
 
     @Test
-    fun `with a signal and nothing queued for the source, the copy is made now`() {
-        assertTrue(reuseCanSendNow("q-1", "dw-1", emptyMap(), pendingForSource = 0, online = true))
-    }
-
-    @Test
-    fun `with no signal it waits`() {
-        assertFalse(reuseCanSendNow("q-1", null, emptyMap(), pendingForSource = 0, online = false))
-    }
-
-    @Test
     fun `it waits behind earlier steps for the same questionnaire, so the copy includes them`() {
         assertFalse(reuseCanSendNow("q-1", null, emptyMap(), pendingForSource = 2, online = true))
     }

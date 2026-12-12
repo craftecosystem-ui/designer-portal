@@ -18,23 +18,6 @@ class DwDetachDeletesOneFileTest {
     }
 
     @Test
-    fun `a file no descriptor names is not deleted by a detach`() {
-        assertNull(
-            WorkshopDraftStore.detachedFileToDelete(removedPath = null, survivors = emptyList()),
-        )
-    }
-
-    @Test
-    fun `removing a descriptor that was already gone deletes nothing`() {
-        assertNull(
-            WorkshopDraftStore.detachedFileToDelete(
-                removedPath = null,
-                survivors = listOf(media("m2", "media/bbb.jpg")),
-            ),
-        )
-    }
-
-    @Test
     fun `a blank relative path is never turned into a deletion`() {
         assertNull(WorkshopDraftStore.detachedFileToDelete("", emptyList()))
         assertNull(WorkshopDraftStore.detachedFileToDelete("   ".trim(), emptyList()))

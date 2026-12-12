@@ -282,8 +282,8 @@ On **2026-08-27** the condition was met.
 `android/app/src/main/java/com/designprototype/workshop/ui/designworkshop/DwSketchRectifyGuess.kt`
 ports the whole of it — Otsu, the morphological closing, the flood fill, the diagonal extremes and
 every confidence gate — the panel calls it, and
-`android/app/src/test/java/com/designprototype/workshop/ui/designworkshop/DwSketchRectifyGuessTest.kt`
-carries the web spec's cases across. The row is **BOTH**.
+`DwSketchRectifyGuessTest.kt` (deleted on 2026-12-13 with the Android test prune; it is in git history at ff4bccd8)
+carried the web spec's cases across. The row is **BOTH**.
 
 **The handset asks twice and the browser asks once, deliberately.** A guess that fires on the web
 moves the four handles; on the handset it draws an outline and a percentage, and nothing moves until

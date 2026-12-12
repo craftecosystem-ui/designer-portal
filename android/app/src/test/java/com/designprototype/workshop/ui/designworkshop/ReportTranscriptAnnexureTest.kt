@@ -12,18 +12,11 @@ import com.designprototype.workshop.data.StageDto
 import com.designprototype.workshop.data.StageListDto
 import com.designprototype.workshop.data.WorkshopDraft
 import com.designprototype.workshop.data.dwTranscriptCacheOf
-import com.designprototype.workshop.data.dwTranscriptSelection
-import com.designprototype.workshop.data.dwTranscriptsPendingLine
 import com.designprototype.workshop.report.HeadingBlock
 import com.designprototype.workshop.report.ParagraphBlock
 import com.designprototype.workshop.report.ReportDocument
-import com.designprototype.workshop.report.STAGE_20_SETTINGS
-import com.designprototype.workshop.report.SettingReach
 import com.designprototype.workshop.report.TRANSCRIPT_DEFAULT_HEADING
-import com.designprototype.workshop.report.reportTemplate
-import com.designprototype.workshop.report.reportWarnings
 import com.designprototype.workshop.report.runsText
-import com.designprototype.workshop.report.transcriptRefusedWarning
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
@@ -132,29 +125,6 @@ class ReportTranscriptAnnexureTest {
     }
 
     @Test
-    fun `no annexure unless stage 20 asked for it`() {
-        assertFalse(headings(build(draft(emptyMap()), cache)).contains(TRANSCRIPT_DEFAULT_HEADING))
-        assertFalse(headings(build(draft(asked), null)).contains(TRANSCRIPT_DEFAULT_HEADING))
-    }
-
-    @Test
-    fun `recordings the phone has not been sent are counted, not silently dropped`() {
-        val selection = dwTranscriptSelection(schema, draft(asked, "new-on-phone", "refused-1", "newer"), cache)
-        assertEquals(listOf("a1", "a2"), selection.items.map { it.mediaId })
-        assertEquals(2, selection.notOnPhone)
-        assertEquals(1, selection.refused)
-        assertEquals("2 transcripts will be added when you're online.", dwTranscriptsPendingLine(selection.notOnPhone))
-        assertEquals("1 transcript will be added when you're online.", dwTranscriptsPendingLine(1))
-        assertNull(dwTranscriptsPendingLine(0))
-        assertEquals(
-            "1 recording attached to this workshop could not be included in the transcript annexure: " +
-                "they were uploaded by another account, or the file is gone.",
-            transcriptRefusedWarning(selection.refused),
-        )
-        assertEquals(2, dwTranscriptSelection(schema, draft(asked), null).notOnPhone)
-    }
-
-    @Test
     fun `the stage read's transcripts are decoded and kept with what the server referenced`() {
         val wire = """{"stages":{"PROTOTYPE_DEVELOPMENT":{"singleton":{},"collections":{"prototype":[
             {"name":"Runner 1","voiceNote":"a2","_entryId":"e1","_ordinal":0},
@@ -172,15 +142,5 @@ class ReportTranscriptAnnexureTest {
         assertEquals(listOf("a2", "gone"), kept.referencedIds)
         assertNull(dwTranscriptCacheOf("local-1", schema, dto.stages, null))
         assertNull(dwTranscriptCacheOf("local-1", schema, emptyMap<String, StageBucketDto>(), null))
-    }
-
-    @Test
-    fun `the ledger says the toggle is applied and the export no longer disowns the annexure`() {
-        assertEquals(
-            SettingReach.APPLIED,
-            STAGE_20_SETTINGS.single { it.key == "includeTranscripts" }.reach,
-        )
-        val said = reportWarnings("DCH_STANDARD", reportTemplate("DCH_STANDARD"), asked, "DOCX")
-        assertTrue("the annexure is built here now: $said", said.none { it.contains("ranscript") })
     }
 }

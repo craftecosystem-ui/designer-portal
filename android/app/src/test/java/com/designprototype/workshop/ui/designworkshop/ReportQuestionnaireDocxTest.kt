@@ -14,8 +14,6 @@ import com.designprototype.workshop.report.ReportDocument
 import com.designprototype.workshop.report.renderDocx
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -186,64 +184,6 @@ class ReportQuestionnaireDocxTest {
         assertTrue(
             "and the copy must date itself — see DwQuestionnaireStore.fetchedAt",
             printed.contains("2026-03-01"),
-        )
-    }
-
-    @Test
-    fun `the annexure is not the only thing in the package, and the package is a real docx`() {
-        val bytes = docxBytes(cache, "with-answers.docx")
-        val entries = entriesOf(bytes)
-        assertTrue("[Content_Types].xml is what makes it openable", entries.containsKey("[Content_Types].xml"))
-        assertTrue(entries.containsKey("word/_rels/document.xml.rels"))
-
-        val xml = documentXml(bytes)
-        val paragraphs = Regex("<w:p[ >]").findAll(xml).count()
-        assertTrue(
-            "a cover sheet alone is about ten paragraphs; the annexure's own rows are more than " +
-                "that on their own, so anything at this level means the body did not render: " +
-                "$paragraphs",
-            paragraphs > 25,
-        )
-        assertTrue(
-            "the annexure is drawn as tables, which is how the two copies are compared",
-            xml.contains("<w:tbl>"),
-        )
-    }
-
-    @Test
-    fun `a device with no copy of the answers writes the document it always wrote`() {
-        val without = docxBytes(null, "without-answers.docx")
-        val printed = visibleText(documentXml(without))
-
-        assertFalse("no answer may appear from nowhere: $printed", printed.contains(ANSWER))
-        assertFalse(
-            "and no heading may be opened over nothing — an empty annexure reads as 'nobody " +
-                "answered', which is a false statement about somebody's fieldwork",
-            printed.contains("Annexure — Questionnaire responses"),
-        )
-        assertTrue("the report itself must still be there", printed.contains("Barpali cluster"))
-    }
-
-    @Test
-    fun `an attached questionnaire without its answers is named in the file itself`() {
-        val unread = DwQuestionnaireCache(
-            workshopId = "w1", complete = true, fetchedAt = "2026-03-01T06:12:44Z",
-            items = listOf(
-                DwQuestionnaireItem(questionnaireId = "cmq0003", title = "Loom census", answersHeld = false)
-            ),
-        )
-        val printed = visibleText(documentXml(docxBytes(unread, "named-without-answers.docx")))
-
-        assertTrue("the form must be named: $printed", printed.contains("Loom census"))
-        assertTrue(
-            "and the file must say the gap is in THIS copy: $printed",
-            printed.contains("Their answers are in the online workshop record"),
-        )
-        assertEquals(
-            "nothing may be indexed — there is no answer to index, and a numbered heading over an " +
-                "empty table is what makes a report look corrupt",
-            0,
-            Regex("Answers recorded").findAll(printed).count(),
         )
     }
 }

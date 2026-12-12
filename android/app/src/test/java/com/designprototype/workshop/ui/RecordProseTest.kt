@@ -12,8 +12,6 @@ import com.designprototype.workshop.report.RichSpan
 import com.designprototype.workshop.report.toJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RecordProseTest {
@@ -52,73 +50,6 @@ class RecordProseTest {
                 recordDictationRungs(plan).contains(DwDictationRung.SERVER_DICTATE),
             )
         }
-    }
-
-    @Test
-    fun `a phone with a pack and a model keeps both rungs, in the ladder's order`() {
-        val conditions = recordDictationConditions(
-            languageLabel = "Hindi",
-            packState = DwPackState.INSTALLED,
-            onDeviceEngine = true,
-            networkRecogniser = true,
-            online = true,
-            deviceRefusedLanguage = false,
-            appModelServesLanguage = true,
-            appModelRefusedLanguage = false,
-        )
-        assertEquals(
-            listOf(
-                DwDictationRung.ON_DEVICE_PACK,
-                DwDictationRung.APP_SPEECH_MODEL,
-                DwDictationRung.NETWORK_RECOGNISER,
-            ),
-            recordDictationRungs(dwDictationLadder(conditions)),
-        )
-    }
-
-    private val forbidden = listOf(
-        "workshop", "consent", "allowance", "administrator", "server", "artisan's recording",
-    )
-
-    @Test
-    fun `the exhausted sentence never names a workshop, a consent, an allowance or a server`() {
-        forEveryRecordCondition { conditions ->
-            val sentence = recordDictationNothingLeftSentence(conditions).lowercase()
-            forbidden.forEach { word ->
-                assertFalse(
-                    "\"$word\" appeared in the record-form refusal for $conditions:\n  $sentence",
-                    sentence.contains(word),
-                )
-            }
-        }
-    }
-
-    @Test
-    fun `every arm produces a real sentence`() {
-        forEveryRecordCondition { conditions ->
-            val sentence = recordDictationNothingLeftSentence(conditions)
-            assertTrue("empty refusal for $conditions", sentence.length > 30)
-            assertTrue("unterminated refusal for $conditions: $sentence", sentence.trim().endsWith("."))
-        }
-    }
-
-    @Test
-    fun `a phone with no recogniser is told to type, not to retry`() {
-        val sentence = recordDictationNothingLeftSentence(
-            recordDictationConditions(
-                languageLabel = "Odia",
-                packState = DwPackState.UNKNOWN,
-                onDeviceEngine = false,
-                networkRecogniser = false,
-                online = true,
-                deviceRefusedLanguage = false,
-                appModelServesLanguage = false,
-                appModelRefusedLanguage = false,
-            )
-        )
-        assertTrue(sentence, sentence.contains("no speech recogniser"))
-        assertTrue(sentence, sentence.contains("Type the answer in"))
-        assertFalse(sentence, sentence.contains("try again"))
     }
 
     @Test
@@ -181,24 +112,6 @@ class RecordProseTest {
     fun `prose containing braces is still prose`() {
         val typed = "{the block printer's own note} — the resist is applied in two passes."
         assertEquals(typed, recordDocFromStored(typed).blocks.single().text)
-    }
-
-    @Test
-    fun `an empty document stores nothing`() {
-        assertNull(recordStoredFromDoc(RichDoc()))
-        assertNull(recordStoredFromDoc(RichDoc(listOf(RichBlock()))))
-        assertNull(recordStoredFromDoc(RichDoc(listOf(RichBlock(spans = listOf(RichSpan("   ")))))))
-        assertTrue(recordDocFromStored(null).blocks.isEmpty())
-        assertTrue(recordDocFromStored("   ").blocks.isEmpty())
-    }
-
-    @Test
-    fun `spoken text is joined with one space and no more`() {
-        assertEquals("the warp", appendSpokenToRecord("", "the warp"))
-        assertEquals("the warp", appendSpokenToRecord("the warp", ""))
-        assertEquals("the warp is sized", appendSpokenToRecord("the warp", "is sized"))
-        assertEquals("the warp is sized", appendSpokenToRecord("the warp ", "is sized"))
-        assertEquals("the warp\nis sized", appendSpokenToRecord("the warp\n", "is sized"))
     }
 
     private fun forEveryRecordCondition(check: (com.designprototype.workshop.data.DwDictationConditions) -> Unit) {

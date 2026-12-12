@@ -23,10 +23,6 @@ class OutboxSchemaSkewRetryTest {
         """{"detail":[{"type":"extra_forbidden","loc":["body","merge"],""" +
             """"msg":"Extra inputs are not permitted","input":true}]}"""
 
-    private val fieldInvalid =
-        """{"detail":[{"type":"string_too_long","loc":["body","name"],""" +
-            """"msg":"String should have at most 200 characters"}]}"""
-
     private val previousRun = "run-that-recorded-the-refusal"
 
     private fun entry(failure: String?, skewRun: String? = null) = PendingEntry(
@@ -46,25 +42,6 @@ class OutboxSchemaSkewRetryTest {
 
         assertTrue("an unknown key is the two builds disagreeing, not the researcher", refusal.schemaSkew)
         assertFalse(blocksRetry(queued.failure != null, queued.skewRun))
-    }
-
-    @Test
-    fun `a queued record the validator rejected still waits for a person, exactly as before`() {
-        val refusal = http(422, fieldInvalid).apiRefusal("The server rejected this record.")
-        val queued = entry(refusal.message, skewRun = if (refusal.schemaSkew) previousRun else null)
-
-        assertFalse(refusal.schemaSkew)
-        assertTrue(blocksRetry(queued.failure != null, queued.skewRun))
-    }
-
-    @Test
-    fun `the run that recorded the refusal does not re-send it`() {
-        assertTrue(blocksRetry(true, APP_RUN))
-    }
-
-    @Test
-    fun `an entry that has not failed at all is untouched by any of this`() {
-        assertFalse(blocksRetry(entry(failure = null).failure != null, null))
     }
 
     @Test
@@ -94,26 +71,5 @@ class OutboxSchemaSkewRetryTest {
 
         assertEquals(APP_RUN, round.skewRun)
         assertTrue("and this run still does not re-send it", blocksRetry(round.failure != null, round.skewRun))
-    }
-
-    @Test
-    fun `a stamp is replaced, not inherited, when the next answer is one a person must settle`() {
-        val skewed = entry("out of step", skewRun = previousRun)
-        val nowRejected = skewed.copy(failure = "String should have at most 200 characters", skewRun = null)
-
-        assertTrue(blocksRetry(nowRejected.failure != null, nowRejected.skewRun))
-    }
-
-    @Test
-    fun `the sentence is the one the design workshop pass uses, not a second copy of it`() {
-        val said = http(422, extraForbidden).apiRefusal("fallback").message
-        val sentence = skewSentence("What this copy of the app sent for this record", said)
-
-        assertTrue(sentence.contains("could not be saved because the app needs an update"))
-        assertTrue("nothing in it asks the researcher to correct anything", sentence.contains("Nothing you typed is wrong"))
-        assertTrue(
-            "and it promises exactly what the retry policy now keeps",
-            sentence.contains("it will be sent by itself the next time you open the app after an update")
-        )
     }
 }

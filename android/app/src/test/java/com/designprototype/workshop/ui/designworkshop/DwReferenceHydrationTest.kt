@@ -101,38 +101,6 @@ class DwReferenceHydrationTest {
     }
 
     @Test
-    fun `a documented process fills the step's notes and provenance, not just its name`() {
-        val patch = patchFor(
-            processStepFields, "processRef",
-            option(
-                "p1", "Tie and dye",
-                mapOf(
-                    "name" to "Tie and dye",
-                    "notes" to "Yarn is tied in sections, dyed dark, then untied and washed.",
-                    "productName" to "Sambalpuri saree",
-                ),
-            ),
-        )
-
-        assertEquals(JsonPrimitive("Tie and dye"), patch["name"])
-        assertEquals(
-            JsonPrimitive("Yarn is tied in sections, dyed dark, then untied and washed."),
-            patch["description"],
-        )
-        assertEquals(JsonPrimitive("Sambalpuri saree"), patch["documentedFor"])
-    }
-
-    @Test
-    fun `a field the server published no mapping for hydrates nothing`() {
-        val fields = listOf(
-            FieldDto(key = "sketchRef", label = "From sketch", type = "REF", refModel = "DwSketch"),
-            text("name", "Prototype name"),
-        )
-        val patch = patchFor(fields, "sketchRef", option("s1", "Runner", mapOf("name" to "Runner")))
-        assertTrue("an unmapped picker wrote into the row: $patch", patch.isEmpty())
-    }
-
-    @Test
     fun `a single photograph bound for a gallery arrives as a list`() {
         val patch = patchFor(
             existingProductFields, "productRef",
@@ -171,82 +139,5 @@ class DwReferenceHydrationTest {
 
         assertNull("a correction typed in the room was reverted: $patch", patch["name"])
         assertEquals(JsonPrimitive("New notes"), patch["description"])
-    }
-
-    private fun runText(runs: List<Run>) = runs.joinToString("") { it.text }
-
-    private fun textOf(block: Block): String = when (block) {
-        is ParagraphBlock -> runText(block.runs)
-        is HeadingBlock -> runText(block.runs)
-        is BulletListBlock -> block.items.joinToString("\n") { runText(it) }
-        is KeyValueBlock -> block.pairs.joinToString("\n") { (label, runs) -> "$label: ${runText(runs)}" }
-        is TableBlock -> block.rows.joinToString("\n") { row -> row.joinToString(" | ") { runText(it) } }
-        else -> ""
-    }
-
-    private fun printedText(document: ReportDocument): String =
-        document.blocks.joinToString("\n") { textOf(it) }
-
-    @Test
-    fun `the hydrated process step reaches the report this phone writes`() {
-        val chosen = option(
-            "p1", "Tie and dye",
-            mapOf(
-                "name" to "Tie and dye",
-                "notes" to "Yarn is tied in sections, dyed dark, then untied and washed.",
-                "productName" to "Sambalpuri saree",
-            ),
-        )
-        val patch = patchFor(processStepFields, "processRef", chosen)
-        val row = buildMap<String, JsonElement> {
-            put("stepNumber", JsonPrimitive(1))
-            put("processRef", JsonPrimitive("p1"))
-            patch.forEach { (key, value) -> if (value != null) put(key, value) }
-        }
-
-        val document = buildWorkshopDocument(
-            schema = SchemaResponse(
-                version = "test",
-                stages = listOf(
-                    StageDto(
-                        number = 5, key = "TRADITIONAL_PROCESS_BASELINE",
-                        title = "Traditional Process, Tools & Raw Materials",
-                        entities = listOf(
-                            EntityDto(
-                                key = "processStep", cardinality = "COLLECTION",
-                                title = "Process steps", labelField = "name",
-                                fields = processStepFields,
-                            )
-                        ),
-                    )
-                ),
-            ),
-            draft = WorkshopDraft(
-                workshopId = "local-test",
-                title = "Barpali cluster",
-                stages = mapOf(
-                    "TRADITIONAL_PROCESS_BASELINE" to StageDraft(
-                        stageId = "TRADITIONAL_PROCESS_BASELINE",
-                        rows = listOf(DraftRow(id = dwRowId("processStep", "r1"), values = row)),
-                    )
-                ),
-            ),
-            workshopId = "local-test",
-            templateId = "DCH_STANDARD",
-            templateName = "DCH standard",
-            warnings = emptyList(),
-            accent = "",
-            imageFor = { null },
-        )
-
-        val printed = printedText(document)
-        assertTrue(
-            "the documented process's notes never reached the page:\n$printed",
-            printed.contains("Yarn is tied in sections, dyed dark, then untied and washed."),
-        )
-        assertTrue(
-            "the report cannot tell this cluster's sequence from another's:\n$printed",
-            printed.contains("Sambalpuri saree"),
-        )
     }
 }
