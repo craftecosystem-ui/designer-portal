@@ -76,7 +76,7 @@ object ZxingQrImageDecoder : DwQrImageDecoder {
         null
     }
 
-    private fun readBitmap(context: Context, source: Uri, sample: Int): Bitmap? = runCatching {
+    private fun readBitmap(context: Context, source: Uri, sample: Int): Bitmap? = attempt {
         context.contentResolver.openInputStream(source)?.use { stream ->
             BitmapFactory.decodeStream(
                 stream,
@@ -97,7 +97,7 @@ object ZxingQrImageDecoder : DwQrImageDecoder {
         val pixels = IntArray(width * height)
         bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
         val binary = BinaryBitmap(HybridBinarizer(RGBLuminanceSource(width, height, pixels)))
-        return runCatching { MultiFormatReader().apply { setHints(hints) }.decode(binary).text }
+        return attempt { MultiFormatReader().apply { setHints(hints) }.decode(binary).text }
             .getOrNull()
             ?.takeIf { it.isNotBlank() }
     }
@@ -108,7 +108,7 @@ suspend fun dwReadQrPicture(
     source: Uri,
     from: DwQrSource,
     decoder: DwQrImageDecoder = ZxingQrImageDecoder,
-): DwQrReadResult = runCatching { decoder.decode(context, source) }
+): DwQrReadResult = attempt { decoder.decode(context, source) }
     .fold(
         onSuccess = { text ->
             if (text.isNullOrBlank()) {
@@ -254,10 +254,10 @@ class DwQrLiveDecoder {
             height,
             false,
         )
-        val text = runCatching { reader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text }
+        val text = attempt { reader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text }
             .getOrNull()
             ?.takeIf { it.isNotBlank() }
-        val _ = runCatching { reader.reset() }
+        val _ = attempt { reader.reset() }
         return text
     }
 }

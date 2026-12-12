@@ -38,6 +38,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.designprototype.workshop.BuildConfig
 import com.designprototype.workshop.data.ArtisanAnswerDto
 import com.designprototype.workshop.data.LocationRequest
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.cameraForPlace
 import com.designprototype.workshop.data.leafletCameraScript
 import com.designprototype.workshop.ui.questionnaires.questionnaireAnswerPlain
@@ -415,7 +416,7 @@ fun ArtisanQuestionnairePanel(answers: List<ArtisanAnswerDto>, loading: Boolean,
                     if (wanted != null) {
                         androidx.compose.runtime.LaunchedEffect(wanted, answers.size) {
                             kotlinx.coroutines.delay(150)
-                            val _ = runCatching { focus.bringIntoView() }
+                            val _ = attempt { focus.bringIntoView() }
                         }
                     }
                 }

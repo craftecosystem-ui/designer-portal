@@ -44,6 +44,7 @@ import com.designprototype.workshop.data.UsageCollectionDto
 import com.designprototype.workshop.data.UsageRouteRow
 import com.designprototype.workshop.data.UsageRoutesPageDto
 import com.designprototype.workshop.data.WorkshopRepository
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.usageCount
 import com.designprototype.workshop.data.usageDurationText
 import com.designprototype.workshop.data.usageMetricText
@@ -73,7 +74,7 @@ fun UsageScreen(
     suspend fun loadMethod() {
         methodRead = UsageReadState.Loading
         online = repository.isOnline(context)
-        val answer = runCatching { UsageClient.of(context).usageCollection() }.getOrNull()
+        val answer = attempt { UsageClient.of(context).usageCollection() }.getOrNull()
         method = answer
         methodRead = if (answer == null) UsageReadState.Failed else UsageReadState.Answered(1)
     }
@@ -81,7 +82,7 @@ fun UsageScreen(
     suspend fun loadRoutes() {
         routesRead = UsageReadState.Loading
         online = repository.isOnline(context)
-        val answer = runCatching {
+        val answer = attempt {
             UsageClient.of(context).usageRoutes(
                 from = usageWindowStart(windowDays),
                 to = usageNowStamp(),

@@ -35,14 +35,14 @@ object DwCustomSectionStore {
             mutex.withLock {
                 val file = fileFor(context, workshopId)
                 if (!file.exists()) return@withLock null
-                val text = runCatching { file.readText() }.getOrNull()
+                val text = attempt { file.readText() }.getOrNull()
                 if (text.isNullOrBlank()) {
-                    val _ = runCatching { file.delete() }
+                    val _ = attempt { file.delete() }
                     return@withLock null
                 }
-                runCatching { json.decodeFromString(DwCustomCache.serializer(), text) }
+                attempt { json.decodeFromString(DwCustomCache.serializer(), text) }
                     .onSuccess { memory[workshopId] = it }
-                    .onFailure { val _ = runCatching { file.delete() } }
+                    .onFailure { val _ = attempt { file.delete() } }
                     .getOrNull()
             }
         }
@@ -66,7 +66,7 @@ object DwCustomSectionStore {
                     }
                     if (!temp.renameTo(target)) throw IOException("Unable to replace ${target.name}")
                 } catch (e: Throwable) {
-                    val _ = runCatching { temp.delete() }
+                    val _ = attempt { temp.delete() }
                     throw e
                 }
             }
@@ -78,7 +78,7 @@ object DwCustomSectionStore {
     suspend fun forget(context: Context, workshopId: String) {
         if (workshopId.isBlank()) return
         withContext(Dispatchers.IO) {
-            mutex.withLock { runCatching { fileFor(context, workshopId).delete() } }
+            mutex.withLock { attempt { fileFor(context, workshopId).delete() } }
         }
         memory.remove(workshopId)
     }
@@ -108,7 +108,7 @@ suspend fun WorkshopRepository.dwCustomDefinition(
     remoteId: String?,
 ): DwCustomCache? {
     if (remoteId != null) {
-        runCatching { designWorkshopCustomSections(context, remoteId, cacheAs = workshopId) }
+        attempt { designWorkshopCustomSections(context, remoteId, cacheAs = workshopId) }
             .onSuccess { fresh -> return fresh }
     }
     return DwCustomSectionStore.load(context, workshopId)

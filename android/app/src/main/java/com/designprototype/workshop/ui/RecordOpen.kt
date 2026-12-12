@@ -1,6 +1,7 @@
 package com.designprototype.workshop.ui
 
 import com.designprototype.workshop.data.UserDto
+import com.designprototype.workshop.data.attempt
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -28,7 +29,7 @@ object RecordOpen {
 
     fun mergedSurvivorId(code: Int, body: String?): String? {
         if (code != 404 || body.isNullOrBlank()) return null
-        val root = runCatching { Json.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return null
+        val root = attempt { Json.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return null
         val detail = root["detail"] as? JsonObject ?: return null
         if ((detail["code"] as? JsonPrimitive)?.content != "artisan_merged") return null
         return (detail["survivorId"] as? JsonPrimitive)?.content?.trim()?.ifBlank { null }

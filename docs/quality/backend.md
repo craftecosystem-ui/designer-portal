@@ -163,7 +163,9 @@ Longest functions:
 
 Splitting these is refactoring work for its own lane.
 
-**M4. Open: about 7,500 lines are copied between the portals with nothing keeping them equal.**
+**M4. Partly fixed on `fix/android-findings`: about 7,500 lines were copied between the portals with nothing keeping them equal.**
+
+- **Fixed (6c5fe8d0):** `shared/backend-common.sha256` pins the 78 backend files that are now the same in both portals (15 near-identical ones converged first), with `scripts/sync_common.py --check`. Left out: `services/craft_master.py` (the performance lane is changing it), the data explorer, `backend/tests`, and files another manifest already pins.
 
 - **Identical copies:** 55 files exist byte-identically in both portals, outside every `shared/*.sha256` manifest (7,524 lines). The largest:
   - `services/craft_master.py` (934 lines)

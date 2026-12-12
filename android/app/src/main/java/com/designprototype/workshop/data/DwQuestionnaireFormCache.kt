@@ -55,7 +55,7 @@ object DwQuestionnaireFormCache {
     ): Boolean = withContext(Dispatchers.IO) {
         if (ownerUserId.isNullOrBlank()) return@withContext false
         mutex.withLock {
-            runCatching {
+            attempt {
                 val target = file(context, form.id, includeRetired)
                 val temp = File(target.parentFile, "${target.name}.writing")
                 val bytes = json.encodeToString(
@@ -73,7 +73,7 @@ object DwQuestionnaireFormCache {
                     out.fd.sync()
                 }
                 if (!temp.renameTo(target)) {
-                    val _ = runCatching { temp.delete() }
+                    val _ = attempt { temp.delete() }
                     throw IOException("Unable to replace ${target.name}")
                 }
                 true
@@ -90,7 +90,7 @@ object DwQuestionnaireFormCache {
         mutex.withLock {
             val target = file(context, id, includeRetired)
             if (!target.isFile) return@withLock null
-            val cached = runCatching {
+            val cached = attempt {
                 json.decodeFromString<CachedQuestionnaireForm>(target.readText())
             }.getOrNull() ?: return@withLock null
             if (cached.schemaVersion > QUESTIONNAIRE_FORM_CACHE_VERSION) return@withLock null
@@ -108,15 +108,15 @@ object DwQuestionnaireFormCache {
 
     suspend fun forget(context: Context, id: String) = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val _ = runCatching { file(context, id, includeRetired = true).delete() }
-            val _ = runCatching { file(context, id, includeRetired = false).delete() }
+            val _ = attempt { file(context, id, includeRetired = true).delete() }
+            val _ = attempt { file(context, id, includeRetired = false).delete() }
             Unit
         }
     }
 
     suspend fun forgetAll(context: Context) = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val _ = runCatching { dir(context).listFiles()?.forEach { file -> file.delete() } }
+            val _ = attempt { dir(context).listFiles()?.forEach { file -> file.delete() } }
             Unit
         }
     }

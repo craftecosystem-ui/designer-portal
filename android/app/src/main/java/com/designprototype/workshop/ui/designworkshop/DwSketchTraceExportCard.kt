@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Share
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.FieldCircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -227,7 +228,7 @@ fun DwSketchTraceExportCard(
                         saved = null
                         savedNote = ""
                         scope.launch {
-                            runCatching {
+                            attempt {
                                 dwWriteTraceExport(
                                     context = context,
                                     repository = repository,
@@ -319,7 +320,7 @@ fun DwSketchTraceExportCard(
                         OutlinedButton(
                             onClick = {
                                 val send = dwTraceExportShareIntent(file) ?: return@OutlinedButton
-                                runCatching {
+                                attempt {
                                     context.startActivity(
                                         Intent.createChooser(send, "Send the drawing")
                                     )

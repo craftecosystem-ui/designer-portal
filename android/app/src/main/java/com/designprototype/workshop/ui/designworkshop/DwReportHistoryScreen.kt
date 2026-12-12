@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.ActionRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -115,11 +116,11 @@ fun DwReportHistoryScreen(
         }
         onServer = true
 
-        runCatching { repository.designWorkshopSchema(appContext) }.onSuccess { registry = it }
-        runCatching { repository.designWorkshopTemplates(appContext) }.onSuccess { templates = it }
+        attempt { repository.designWorkshopSchema(appContext) }.onSuccess { registry = it }
+        attempt { repository.designWorkshopTemplates(appContext) }.onSuccess { templates = it }
 
         cachedNote = null
-        runCatching {
+        attempt {
             ReadCache.read(appContext, "report-history:$remoteId", DwReportHistoryDto.serializer()) {
                 repository.designWorkshopReportHistory(remoteId)
             }.also { read -> cachedNote = if (read.fromCache) readCacheNotice(read.cachedAt) else null }.value

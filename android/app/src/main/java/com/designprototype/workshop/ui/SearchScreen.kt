@@ -2,6 +2,7 @@ package com.designprototype.workshop.ui
 
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.toolArtisanNames
 import com.designprototype.workshop.data.occurrenceDate
 import com.designprototype.workshop.data.workshopDisplayTitle
@@ -1276,9 +1277,9 @@ private val searchDateTimeFormatter: DateTimeFormatter =
 
 private fun formatSearchDateTime(value: String?): String {
     if (value.isNullOrBlank()) return "-"
-    val instant = runCatching { Instant.parse(value) }.getOrNull()
-        ?: runCatching { OffsetDateTime.parse(value).toInstant() }.getOrNull()
-        ?: runCatching { LocalDate.parse(value.take(10)).atStartOfDay(ZoneId.systemDefault()).toInstant() }.getOrNull()
+    val instant = attempt { Instant.parse(value) }.getOrNull()
+        ?: attempt { OffsetDateTime.parse(value).toInstant() }.getOrNull()
+        ?: attempt { LocalDate.parse(value.take(10)).atStartOfDay(ZoneId.systemDefault()).toInstant() }.getOrNull()
         ?: return "-"
-    return runCatching { searchDateTimeFormatter.format(instant.atZone(ZoneId.systemDefault())) }.getOrElse { "-" }
+    return attempt { searchDateTimeFormatter.format(instant.atZone(ZoneId.systemDefault())) }.getOrElse { "-" }
 }

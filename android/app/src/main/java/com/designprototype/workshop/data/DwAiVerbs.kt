@@ -260,7 +260,7 @@ object DwAiVerbAllowanceStore {
     fun read(context: Context, userId: String?): DwAiVerbAllowance? {
         if (userId.isNullOrBlank()) return null
         val raw = preferences(context).getString(key(userId), null) ?: return null
-        val row = runCatching {
+        val row = attempt {
             json.decodeFromString(DwAiVerbAllowance.serializer(), raw)
         }.getOrNull()
         if (row == null || row.userId != userId) {

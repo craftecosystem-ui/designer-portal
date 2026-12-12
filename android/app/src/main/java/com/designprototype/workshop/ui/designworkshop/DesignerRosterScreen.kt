@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.ActionRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -196,7 +197,7 @@ fun DesignerRosterScreen(
         }
         busy = true
         scope.launch {
-            runCatching { block() }
+            attempt { block() }
                 .onSuccess {
                     onMessage(what)
                     reload++
