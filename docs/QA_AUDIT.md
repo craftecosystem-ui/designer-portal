@@ -387,7 +387,7 @@ under the table before treating any of them as closed.**
 | Not gated | Consequence |
 |---|---|
 | ~~**Backend tests**~~ | ~~Not in any workflow — `grep -rn pytest .github/workflows/*.yml` is empty.~~ **Struck 2026-08-20.** That grep now returns `checks.yml`. The `Backend tests` job runs the whole suite with a `ci.invalid` DSN, so the database-backed modules skip by design: 2862 passed, 381 skipped. The ~28 modules that need Postgres are still ungated, and adding a service container is a separate decision (§1). |
-| ~~**Web e2e / smoke**~~ | ~~Playwright specs exist and nothing runs them.~~ **Half struck 2026-08-20.** `npm run test:unit` runs the `*-unit.spec.ts` selection — minus two files excluded by name — in the `Web typecheck, lint and unit specs` job: no dev server, no browser download, seconds not minutes. **No total is written here on purpose**; this row said "536 tests" after the number had moved, and Playwright prints the count in the step's own log every run. **The server-dependent specs and `frontend/scripts/pw-smoke.mjs` are still gated by nothing**, and they are the ones that drive screens. |
+| ~~**Web e2e / smoke**~~ | ~~Playwright specs exist and nothing runs them.~~ **Half struck 2026-08-20.** `npm run test:unit` runs the `*-unit.spec.ts` selection — minus one file excluded by name — in the `Web typecheck, lint and unit specs` job: no dev server, no browser download, seconds not minutes. **No total is written here on purpose**; this row said "536 tests" after the number had moved, and Playwright prints the count in the step's own log every run. **The server-dependent specs and `frontend/scripts/pw-smoke.mjs` are still gated by nothing**, and they are the ones that drive screens. |
 | ~~**Web typecheck / lint as a separate step**~~ | ~~`next build` fails on TS and ESLint errors … but it fails **after the backend has already deployed**.~~ **Struck 2026-08-20.** The same job runs `npx tsc --noEmit` and `npx eslint . --max-warnings=0` on the PR, before any deploy. |
 | **Android lint** | Advisory by `continue-on-error` alone since 2026-10-09: the one pre-existing error (`PermissionImpliesUnsupportedChromeOsHardware`) and the six AGP 9.4's lint added were fixed, and run 37929056714 measured 0 errors, 99 warnings, 47 hints. Making it a gate is deleting that flag — an owner's decision (CI.md §5). |
 | ~~**Android tests**~~ | ~~None exist.~~ **This row is wrong and is struck rather than removed, because it was quoted onward.** The Android unit suite is a gate (§1.3). What is not gated is the **instrumented** set — it needs an emulator, and the only job that provides one, `android-emulator.yml`, runs on demand and is never a gate. |
@@ -452,14 +452,14 @@ cd backend && ./.venv/Scripts/ruff.exe check .
 cd frontend && npx tsc --noEmit && npx eslint . --max-warnings=0
 
 # The web specs that need NO dev server and NO browser download: every `*-unit.spec.ts` except
-# access-refusal-unit.spec.ts and login-credential-floor-unit.spec.ts, which are excluded by name.
+# access-refusal-unit.spec.ts, which is excluded by name.
 # NO TOTAL IS PRINTED HERE ON PURPOSE — this line carried "536 tests in ~31 s" past the day that
 # stopped being true, and Playwright prints "N passed" itself on every run. The selection lives in
 # package.json's `test:unit`, and the reasoning for it is in the `Unit specs` step of checks.yml,
 # because package.json cannot hold a comment.
 cd frontend && npm run test:unit
 
-# If you drop the exclusion and run the whole `*-unit.spec.ts` pattern, the two excluded files fail
+# If you drop the exclusion and run the whole `*-unit.spec.ts` pattern, the excluded file fails
 # and the rest are green. WHAT THEY FAIL WITH IS THE RULE, so read it rather than the count: every
 # failure is inside `page.goto` with `net::ERR_CONNECTION_REFUSED at http://localhost:3000/login`.
 # Connection refused (or a navigation timeout, where something answers :3000 but does not serve) is
