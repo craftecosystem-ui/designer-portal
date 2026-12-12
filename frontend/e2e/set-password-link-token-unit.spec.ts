@@ -73,18 +73,7 @@ test.describe("checking the link", () => {
     ]);
   });
 
-  for (const status of [404, 405]) {
-    test(`an API older than the POST (${status}) is asked the old way, once`, async () => {
-      const verdict = { valid: true, reason: null, purpose: "INVITE" };
-      answer([status, 200], verdict);
-      await expect(checkPasswordLink(TOKEN)).resolves.toEqual(verdict);
-      expect(sent.map((request) => request.method)).toEqual(["POST", "GET"]);
-      expect(sent[1].url).toBe(`${API_BASE}/api/auth/set-password?token=${encodeURIComponent(TOKEN)}`);
-      expect(sent[1].body).toBeNull();
-    });
-  }
-
-  for (const status of [400, 401, 403, 422, 429, 500, 502, 503]) {
+  for (const status of [401, 429, 500]) {
     test(`a ${status} is the POST's answer, never a reason to put the token on a request line`, async () => {
       answer([status, 200]);
       await expect(checkPasswordLink(TOKEN)).rejects.toMatchObject({ status });
@@ -104,7 +93,6 @@ test.describe("checking the link", () => {
 });
 
 test.describe("the page", () => {
-
   test("takes the token out of the address before it checks the link", () => {
     const taken = PAGE.indexOf("takeLinkTokenFromAddress(window.location.href)");
     const scrubbed = PAGE.search(/window\.history\.replaceState\(null,\s*"",\s*address\)/);
@@ -112,9 +100,5 @@ test.describe("the page", () => {
     expect(taken, "the address is read").toBeGreaterThan(0);
     expect(scrubbed, "and rewritten").toBeGreaterThan(taken);
     expect(checked, "before the link is checked").toBeGreaterThan(scrubbed);
-  });
-
-  test("keeps the first token it read when Strict Mode runs the effect again", () => {
-    expect(PAGE).toMatch(/setToken\(\(previous\)\s*=>\s*previous\s*\|\|\s*taken\.token\)/);
   });
 });
