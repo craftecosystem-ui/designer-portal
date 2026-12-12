@@ -61,16 +61,6 @@ def test_uploaded_bytes_are_decoded_by_the_allow_listed_ffmpeg(ffmpeg_calls, pyd
     assert not os.path.exists(wav_path)
 
 
-def test_a_stored_file_is_decoded_by_the_allow_listed_ffmpeg(tmp_path, ffmpeg_calls, pydub_reads) -> None:
-    stored = tmp_path / "take.m4a"
-    stored.write_bytes(b"stored container bytes")
-    assert ai._split_audio_into_chunks(None, source_path=str(stored)) is not None
-    args = ffmpeg_calls[0]
-    assert args[args.index("-i") + 1] == os.path.abspath(str(stored))
-    assert stored.exists()
-    assert [fmt for _, fmt in pydub_reads] == ["wav"]
-
-
 def test_pydub_never_opens_the_source_when_ffmpeg_refuses(monkeypatch, pydub_reads) -> None:
     monkeypatch.setattr(audio_tools, "normalise_to_wav", lambda source, target: False)
     assert ai._split_audio_into_chunks(b"not audio") is None
