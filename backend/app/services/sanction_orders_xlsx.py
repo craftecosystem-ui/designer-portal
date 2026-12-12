@@ -348,7 +348,8 @@ def read_amount(
             )
         )
         return None
-    if amount.as_tuple().exponent < -2:
+    exponent = amount.as_tuple().exponent
+    if isinstance(exponent, int) and exponent < -2:
         rounded = amount.quantize(Decimal("0.01"))
         problems.append(
             ParseProblem(

@@ -219,7 +219,7 @@ async def counts_for(kind: str, ids: list[str], client: Any = None) -> dict[str,
         return result
 
     if kind == "interview":
-        recordings, artisans, answers = await gather_reads(
+        recordings, artisans, responses = await gather_reads(
             client.mediafile.group_by(
                 by=["questionnaireInterviewId"],
                 count=True,
@@ -234,7 +234,7 @@ async def counts_for(kind: str, ids: list[str], client: Any = None) -> dict[str,
         )
         rec = _group_counts(recordings, "questionnaireInterviewId")
         art = _group_counts(artisans, "interviewId")
-        ans = _group_counts(answers, "interviewId")
+        ans = _group_counts(responses, "interviewId")
         from app.services import questionnaire_readers
 
         for session_id, n in (await questionnaire_readers.answer_counts(ids, client=client)).items():
