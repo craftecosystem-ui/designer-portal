@@ -54,6 +54,13 @@ test("@qf:B28 @qf:A14 @qf:Q7 the sessions list names artisans and guests, counts
   await expect.poll(() => fake.calledWith("POST", "/questionnaire/sessions/s-gone/restore").length).toBe(1);
 });
 
+test("@qf:B36 with the switch off the session screens send the reader to the forms", async ({ page }) => {
+  const fake = new QuestionnaireFake();
+  fake.v2 = false;
+  await open(page, fake, "/questionnaire?edit=int1");
+  await expect(page).toHaveURL(/\/questionnaires$/);
+});
+
 test("@qf:A18 @qf:A8 @qf:B1 @qf:B3 @qf:B30 @qf:B31 @qf:D2 @qf:D3 @qf:B38 a session with only a guest, on the workshop's primary form", async ({ page }) => {
   const fake = new QuestionnaireFake();
   await open(page, fake, "/questionnaire/sessions/new");
