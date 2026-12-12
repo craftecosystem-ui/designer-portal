@@ -680,11 +680,6 @@ async def notify_second_factor_locked(user: Any, until: datetime, budget: Attemp
         logger.exception("mail: could not queue a second-factor lock notice for %s", _user_id(user))
 
 
-async def clear_failures(user_id: str) -> None:
-    await db.user.update(where={"id": user_id}, data=dict(CLEAR_FAILURES))
-    invalidate_cached_user(user_id)
-
-
 async def check_second_factor(user: Any, code: str, *, allow_recovery: bool = True) -> bool:
     user_id = _user_field(user, "id")
     budget = budget_for(code, allow_recovery=allow_recovery)
