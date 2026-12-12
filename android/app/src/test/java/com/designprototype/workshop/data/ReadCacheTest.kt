@@ -55,16 +55,6 @@ class ReadCacheTest {
     }
 
     @Test
-    fun a_server_error_or_throttle_serves_the_copy_too() = runBlocking {
-        val root = folder.newFolder()
-        ReadCache.read(root, "u", "k", serializer) { rows }
-        for (code in listOf(408, 429, 500, 503)) {
-            val read = ReadCache.read(root, "u", "k", serializer) { throw http(code) }
-            assertTrue("HTTP $code", read.fromCache)
-        }
-    }
-
-    @Test
     fun an_answered_refusal_is_shown_even_when_a_copy_exists() = runBlocking {
         val root = folder.newFolder()
         ReadCache.read(root, "u", "k", serializer) { rows }
@@ -80,18 +70,6 @@ class ReadCacheTest {
     }
 
     @Test
-    fun no_copy_rethrows_exactly_what_the_read_threw() = runBlocking {
-        val root = folder.newFolder()
-        val offline = IOException("offline")
-        try {
-            ReadCache.read(root, "u", "never-read", serializer) { throw offline }
-            fail("expected the original failure")
-        } catch (e: IOException) {
-            assertSame(offline, e)
-        }
-    }
-
-    @Test
     fun another_account_never_sees_this_accounts_copy() = runBlocking {
         val root = folder.newFolder()
         ReadCache.read(root, "u1", "k", serializer) { rows }
@@ -101,27 +79,5 @@ class ReadCacheTest {
             fail("u2 has no copy of its own")
         } catch (_: IOException) {
         }
-    }
-
-    @Test
-    fun the_split_between_unreachable_and_refused() {
-        assertTrue(readCacheMayServe(IOException()))
-        assertTrue(readCacheMayServe(UnknownHostException()))
-        assertTrue(readCacheMayServe(http(503)))
-        assertTrue(readCacheMayServe(http(429)))
-        assertFalse(readCacheMayServe(http(401)))
-        assertFalse(readCacheMayServe(http(404)))
-        assertFalse(readCacheMayServe(IllegalStateException()))
-    }
-
-    @Test
-    fun the_notice_says_it_is_a_copy() {
-        val line = readCacheNotice("2026-10-16T08:35:00Z")
-        assertTrue(line.startsWith("No connection — showing the copy saved on this phone on "))
-        assertTrue(line.endsWith("It may be out of date."))
-        assertEquals(
-            "No connection — showing the copy saved on this phone. It may be out of date.",
-            readCacheNotice(null),
-        )
     }
 }

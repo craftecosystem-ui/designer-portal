@@ -483,8 +483,8 @@ MIRRORS: tuple[Mirror, ...] = (
             "owner reported the original defect from the designer's side.\n"
             "THE THIRD FILE THIS SWEEP CAUGHT RATHER THAN THE REGISTRY ANTICIPATING -- the other two "
             "are `design-workshop-inspections-unit.spec.ts`, the row directly above this one, and "
-            "`DashboardTileParityTest.kt`, further down among the Android rows; read their `why` for "
-            "the same story told twice. It appeared in the tree while the handset lane was running "
+            "`DashboardTileParityTest.kt`, an Android test deleted on 2026-12-13; read the first one's "
+            "`why` for the same story. It appeared in the tree while the handset lane was running "
             "this suite, which reported it and deliberately left it -- that lane had not read the "
             "file and would have been guessing at `kind` and `pattern`. Read before registering: the "
             "tuple is a complete, ordered ladder and `closed` is the honest kind.\n"
@@ -620,28 +620,6 @@ MIRRORS: tuple[Mirror, ...] = (
         ),
     ),
     Mirror(
-        path=f"{_ANDROID_TEST}/DesignWorkshopCardTest.kt",
-        binding="everyRole",
-        kind="closed",
-        pattern=r"private val everyRole = listOf\(([\s\S]*?)\n[ \t]*\)",
-        why="Same filter-and-compare shape, over who is offered the design-workshop card.",
-    ),
-    Mirror(
-        path=f"{_ANDROID_TEST}/DashboardTileParityTest.kt",
-        binding="everyRole",
-        kind="closed",
-        pattern=r"private val everyRole = listOf\(([\s\S]*?)\n[ \t]*\)",
-        why=(
-            "Asserts the Sketches & prototypes card is offered to exactly {DESIGNER, ADMIN, "
-            "MASTER_ADMIN} by filtering this tuple, so an unlisted tier can be offered the card and "
-            "the equality still holds.\n"
-            "REGISTERED BECAUSE THE SWEEP BELOW FOUND IT, while this file was being written: the "
-            "test did not exist when the mirrors were enumerated and appeared in the tree an hour "
-            "later. That is the whole argument for having a backstop as well as a registry, and it "
-            "is the reason to add a row here rather than reach for KNOWN_NON_MIRRORS."
-        ),
-    ),
-    Mirror(
         path=f"{_ANDROID_TEST}/ui/designworkshop/InspectionGateTest.kt",
         binding="everyRole",
         kind="closed",
@@ -738,20 +716,6 @@ MIRRORS: tuple[Mirror, ...] = (
         ),
     ),
     Mirror(
-        path=f"{_ANDROID_TEST}/ui/WalkthroughSurfaceTest.kt",
-        binding="the inline `listOf(...)` in `the menu row into the walkthrough is ungated for every role there is`",
-        kind="covers",
-        pattern=None,
-        why=(
-            "The walkthrough's nav entry is the one row this repository has decided must NEVER be "
-            "gated — a crowdsource volunteer on day one needs it more than an admin does, per the "
-            "test's own comment — so this walks every tier and asserts the menu item's `can` "
-            "predicate admits each one. Coverage only: a tier absent from the literal is not a false "
-            "claim about the ladder, it is a tier this test forgot to prove is still let in, which a "
-            "future `can` predicate tightened elsewhere could then take away from silently."
-        ),
-    ),
-    Mirror(
         path="frontend/e2e/directorate-tiers-unit.spec.ts",
         binding="ALL_ROLES",
         kind="closed",
@@ -792,42 +756,6 @@ MIRRORS: tuple[Mirror, ...] = (
             "build. This row is still the binding one: `ALL_ROLES` is a `UserRole[]`, so a SHORT "
             "tuple type-checks, and the spec's own cross-check that the two agree is only as "
             "complete as the tuple it starts from."
-        ),
-    ),
-    Mirror(
-        path=f"{_ANDROID_TEST}/ui/WalkthroughDecksTest.kt",
-        binding="everyRole",
-        kind="closed",
-        pattern=r"private val everyRole = listOf\(([\s\S]*?)\n[ \t]*\)",
-        why=(
-            "The handset twin of `frontend/e2e/guide-tracks-unit.spec.ts`. The walkthrough carries "
-            "two decks now -- the designer's fortnight and the inspector's -- and "
-            "`walkthroughDeckFor` picks which one OPENS from the reader's role. This tuple is what "
-            "makes that sweep exhaustive: the test walks every tier and asserts which deck it lands "
-            "on.\n"
-            "THE LADDER GIVES THE WRONG ANSWER FOR THIS ROW, WHICH IS WHY COMPLETENESS MATTERS HERE "
-            "MORE THAN ON MOST. INSPECTOR is 37, BETWEEN designer (35) and professor (40), and the "
-            "handset's `canInspectDesignWorkshops` is set membership on {INSPECTOR} -- so the SIX "
-            "tiers above 37 (professor, the three directorate posts, admin, master admin) all clear "
-            "every threshold instinct and all open on the designer's deck. (The server's inspection "
-            "surface is no longer that set: since 2026-10-09 it admits the three administrator "
-            "tiers by appointment, and the handset keeps the tier set under D5.) A tier missing "
-            "from this tuple is a tier nobody ever asked the question about, on the one file whose "
-            "reason for existing is asking it.\n"
-            "ON THE HANDSET IT IS STILL A DEFAULT AND NOT A GATE -- every deck ships for everybody "
-            "and the opening card switches between them -- so a wrong answer costs one tap rather "
-            "than a refusal, which is also exactly why it would go unnoticed: nothing breaks, nobody "
-            "is locked out, and an inspector simply opens on a walkthrough about somebody else's job "
-            "forever.\n"
-            "AND THE TWO CLIENTS STOPPED AGREEING ON 2026-09-16, which is stated here so the word "
-            "'twin' above is not read as a claim about behaviour. The WEB now scopes its decks per "
-            "role -- only ADMIN and MASTER_ADMIN keep the switcher -- while the handset keeps both of "
-            "its decks ungated under the standing web-and-backend-only carve-out for administrative "
-            "work. Nothing in Kotlin changed and no Android test goes red: `WalkthroughSurfaceTest.kt` "
-            "asserts on Kotlin source. What did go stale is the RATIONALE three Kotlin comments "
-            "borrow, each of which quotes the web's 'a default, not a gate' rule at a web file that "
-            "no longer says it. Comments only; whether the handset follows is a product call and not "
-            "this row's."
         ),
     ),
     Mirror(
@@ -1070,20 +998,6 @@ KNOWN_NON_MIRRORS: dict[str, str] = {
         "Tiers named in individual assertions, and NOT an enumeration. It pins `provisionableRoles` at "
         "its edges (strictly below the viewer; ADMIN only for the master admin); the ladder that "
         "function walks is `lib/permissions.ts::ROLE_RANK`, already a `ranked` mirror above."
-    ),
-    "android/app/src/test/java/com/designprototype/workshop/ui/designworkshop/DwAdoptOfferScopeTest.kt": (
-        "Eight tiers named in individual assertions, and NOT an enumeration -- there is no tuple, no "
-        "map and no loop. It pins one boolean, `dwOfferDraftMove`, at the four points where its two "
-        "inputs disagree: a DESIGNER is offered 'Move into a workshop', an ADMIN and a MASTER ADMIN "
-        "are not (they may create, so their draft creates itself on the next sync and the control "
-        "could only lose work by mis-tap), and a PROFESSOR and an INSPECTOR are not (they may "
-        "neither create nor run one), and neither are the three directorate tiers added 2026-09-13, "
-        "which sit in PROFESSOR's cell because every design-workshop gate is set membership and no "
-        "rank above 40 reaches one. Those eight are the interesting cases; the three tiers below "
-        "DESIGNER are uninteresting because they fail the same clause a PROFESSOR fails.\n"
-        "A NEW TIER GENUINELY DOES WANT A LINE HERE, and this row is not a claim otherwise -- it is "
-        "the statement that the file asserts a predicate rather than mirroring the ladder, so the "
-        "sweep should not demand the shape a Mirror row has."
     ),
     "frontend/e2e/ministry-desk-unit.spec.ts": (
         "Five tiers named in individual assertions, and NOT an enumeration -- the file's own sweep "

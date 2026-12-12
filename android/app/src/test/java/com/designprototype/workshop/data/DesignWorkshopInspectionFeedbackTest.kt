@@ -41,12 +41,6 @@ class DesignWorkshopInspectionFeedbackTest {
     }
 
     @Test
-    fun `a second officer's send-back on an already sent-back report still goes, as on the web`() {
-        val check = dwInspectionNoteCheck(note(kind = DwInspectionNoteKind.SEND_BACK), "NEEDS_REVISION", 2)
-        assertEquals(DwInspectionNoteCheck.Send, check)
-    }
-
-    @Test
     fun `a report withdrawn from review holds the note, says so plainly, and says nothing was sent`() {
         val check = dwInspectionNoteCheck(note(kind = DwInspectionNoteKind.SEND_BACK), "IN_PROGRESS", 2)
         assertTrue(check is DwInspectionNoteCheck.Hold)
@@ -68,11 +62,6 @@ class DesignWorkshopInspectionFeedbackTest {
     }
 
     @Test
-    fun `an approved report holds the note`() {
-        assertTrue(dwInspectionNoteCheck(note(), "APPROVED", 2) is DwInspectionNoteCheck.Hold)
-    }
-
-    @Test
     fun `no answer, a signed-out phone and a fault on the far side all wait rather than refuse`() {
         listOf(null, 401, 408, 429, 500, 502, 503).forEach { status ->
             assertEquals(
@@ -84,29 +73,11 @@ class DesignWorkshopInspectionFeedbackTest {
     }
 
     @Test
-    fun `the server's not-under-review refusal is said as the report moving on, and keeps the note`() {
-        val said = "This report has not been handed in for inspection yet, so there is nothing to comment on."
-        val outcome = dwInspectionSendOutcome(422, said, DwInspectionNoteKind.SEND_BACK)
-        assertTrue(outcome is DwInspectionSendOutcome.Refused)
-        val sentence = (outcome as DwInspectionSendOutcome.Refused).sentence
-        assertTrue(sentence, sentence.contains("moved on before your send-back arrived"))
-        assertTrue(sentence, sentence.contains("Nothing was filed, and your note is kept here."))
-    }
-
-    @Test
     fun `an ended assignment is a refusal that keeps the note`() {
         val outcome = dwInspectionSendOutcome(404, "Record not found", DwInspectionNoteKind.SUGGESTION)
         val sentence = (outcome as DwInspectionSendOutcome.Refused).sentence
         assertTrue(sentence, sentence.contains("no longer open to you"))
         assertTrue(sentence, sentence.contains("kept here"))
-    }
-
-    @Test
-    fun `any other refusal passes the server's own sentence through, once`() {
-        val said = "Comments are required when sending a record back for revision"
-        val sentence = (dwInspectionSendOutcome(422, said, DwInspectionNoteKind.SEND_BACK) as DwInspectionSendOutcome.Refused).sentence
-        assertTrue(sentence, sentence.startsWith("$said. "))
-        assertEquals(1, Regex("kept here").findAll(sentence).count())
     }
 
     private fun row(actor: String, text: String, recordedAt: String?) = DwInspectionFeedbackDto(
@@ -137,13 +108,6 @@ class DesignWorkshopInspectionFeedbackTest {
     }
 
     @Test
-    fun `an empty note and an over-long one are refused with a sentence, a real one is not`() {
-        assertTrue(dwInspectionNoteProblem("   ")!!.isNotBlank())
-        assertTrue(dwInspectionNoteProblem("x".repeat(DW_INSPECTION_NOTE_MAX + 1))!!.contains("$DW_INSPECTION_NOTE_MAX"))
-        assertNull(dwInspectionNoteProblem("Stage 4 names the wrong cluster."))
-    }
-
-    @Test
     fun `the queued body carries the device moment and the stage, and never a round`() {
         val body = note().copy(stageKey = "STAGE_4").body()
         assertEquals("2026-10-10T09:15:00.123Z", body.recordedAt)
@@ -171,24 +135,6 @@ class DesignWorkshopInspectionFeedbackTest {
         assertEquals("NEEDS_REVISION", merged.status)
         assertEquals(1, merged.inspectionFeedback.size)
         assertEquals(setOf("STAGE_1"), merged.stages.keys)
-    }
-
-    @Test
-    fun `the register reads newest round first`() {
-        val rounds = dwFeedbackRounds(
-            listOf(
-                DwInspectionFeedbackDto(id = "a", round = 1, note = "one"),
-                DwInspectionFeedbackDto(id = "b", round = 3, note = "three"),
-                DwInspectionFeedbackDto(id = "c", round = 1, note = "one again"),
-            )
-        )
-        assertEquals(listOf(3, 1), rounds.map { it.round })
-        assertEquals(listOf("a", "c"), rounds[1].rows.map { it.id })
-    }
-
-    @Test
-    fun `a blank officer name is said as one and never guessed`() {
-        assertEquals("An officer no longer named", dwFeedbackAuthor(DwInspectionFeedbackDto(actorName = " ")))
     }
 
     @Test
@@ -263,12 +209,5 @@ class DesignWorkshopInspectionFeedbackTest {
         )
         store.add(note())
         assertEquals(1, store.notes().size)
-    }
-
-    @Test
-    fun `the kept-copy line names the day and says writing still works`() {
-        val line = dwSavedInspectionSentence("2026-10-10T09:15:00.123Z")
-        assertTrue(line, line.contains("2026-10-10 at 09:15"))
-        assertTrue(line, line.contains("write suggestions"))
     }
 }

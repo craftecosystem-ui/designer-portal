@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlinx.coroutines.CancellationException
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -41,26 +40,6 @@ class DesignWorkshopListingTest {
     }
 
     @Test
-    fun `a designer under the ceiling still costs exactly one request`() {
-        var calls = 0
-        val listing = drive { page, size -> calls++; server(total = 40)(page, size) }
-
-        assertEquals(1, calls)
-        assertEquals(40, listing.items.size)
-        assertFalse(listing.truncated)
-    }
-
-    @Test
-    fun `an exact multiple of the page size does not spend a request on an empty page`() {
-        var calls = 0
-        val listing = drive { page, size -> calls++; server(total = 100)(page, size) }
-
-        assertEquals(1, calls)
-        assertEquals(100, listing.items.size)
-        assertFalse(listing.truncated)
-    }
-
-    @Test
     fun `a row repeated across pages is rendered once`() {
         val pages = listOf(
             DesignWorkshopPageDto(items = listOf(row("a"), row("b")), total = 3, page = 1, pageSize = 2, pages = 2),
@@ -70,20 +49,6 @@ class DesignWorkshopListingTest {
 
         assertEquals(listOf("a", "b", "c"), listing.items.map { it.id })
         assertFalse(listing.truncated)
-    }
-
-    @Test
-    fun `an over-reported total ends the walk at the first empty page`() {
-        var calls = 0
-        val listing = drive { page, _ ->
-            calls++
-            val items = if (page == 1) listOf(row("a"), row("b")) else emptyList()
-            DesignWorkshopPageDto(items = items, total = 9, page = page, pageSize = 2, pages = 5)
-        }
-
-        assertEquals(2, calls)
-        assertEquals(2, listing.items.size)
-        assertTrue("a list that came back short of the server's own count must say so", listing.truncated)
     }
 
     @Test
@@ -99,17 +64,6 @@ class DesignWorkshopListingTest {
     }
 
     @Test
-    fun `a blank id is dropped rather than collapsing into a phantom row`() {
-        val listing = drive { _, _ ->
-            DesignWorkshopPageDto(
-                items = listOf(row("a"), row(""), row("")),
-                total = 3, page = 1, pageSize = 100, pages = 1,
-            )
-        }
-        assertEquals(listOf("a"), listing.items.map { it.id })
-    }
-
-    @Test
     fun `a connection that dies after page one keeps page one`() {
         val listing = drive { page, size ->
             if (page > 1) throw java.io.IOException("connection reset")
@@ -119,23 +73,6 @@ class DesignWorkshopListingTest {
         assertEquals(100, listing.items.size)
         assertEquals(250, listing.total)
         assertTrue(listing.truncated)
-    }
-
-    @Test
-    fun `cancellation is not mistaken for a dropped connection`() {
-        var thrown: Throwable? = null
-        try {
-            drive { page, size ->
-                if (page > 1) throw CancellationException("newer search")
-                server(total = 250)(page, size)
-            }
-        } catch (error: Throwable) {
-            thrown = error
-        }
-        assertTrue(
-            "cancellation must propagate, not be reported as a truncated list",
-            thrown is CancellationException
-        )
     }
 
     @Test

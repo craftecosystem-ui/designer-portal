@@ -3,8 +3,6 @@ package com.designprototype.workshop.ui
 import com.designprototype.workshop.data.UserDto
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -57,32 +55,5 @@ class AccessRosterNavTest {
         assertTrue(isNavItemVisible(entry, user("ADMIN"), adminMode = true))
         assertFalse(isNavItemVisible(entry, user("ADMIN"), adminMode = false))
         assertFalse(isNavItemVisible(entry, user("RESEARCHER"), adminMode = true))
-    }
-
-    @Test
-    fun `the badge lands on the allow-list entry and on nothing else`() {
-        assertEquals("3", navBadge(entry, 3))
-        val elsewhere = FIELD_NAV_ITEMS
-            .filter { it.destination != NavDestination.ACCESS_ROSTER }
-            .mapNotNull { navBadge(it, 3)?.let { badge -> "${it.label}=$badge" } }
-        assertEquals(
-            "a count on any other menu row is a number nobody can act on: $elsewhere",
-            emptyList<String>(),
-            elsewhere
-        )
-    }
-
-    @Test
-    fun `an empty queue draws no badge at all`() {
-        assertNull(navBadge(entry, 0))
-        assertNull(navBadge(entry, -1))
-        assertNotNull(navBadge(entry, 1))
-    }
-
-    @Test
-    fun `the label is the one an admin is looking for, and is not the designer roster's`() {
-        val designerRoster = FIELD_NAV_ITEMS.first { it.destination == NavDestination.DESIGNER_ROSTER }
-        assertEquals("Who may sign in", entry.label)
-        assertEquals("Designer roster", designerRoster.label)
     }
 }

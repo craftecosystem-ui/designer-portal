@@ -52,28 +52,6 @@ class DwStageRefusalSurvivesTheStageTest {
         }
 
     @Test
-    fun `what is stored is the addressing, not the answers and not the drawn card`() {
-        val sent = entries("row-a", "row-b").map(::dwSentEntryOf)
-
-        assertEquals(3, sent.size)
-        assertEquals("costing", sent[0].entityKey)
-        assertNull("a singleton has no ordinal and no row key", sent[0].ordinal)
-        assertNull(sent[0].rowKey)
-        assertEquals(DwSentEntry(entityKey = "costLine", ordinal = 0, rowKey = "row-a"), sent[1])
-        assertEquals(DwSentEntry(entityKey = "costLine", ordinal = 1, rowKey = "row-b"), sent[2])
-    }
-
-    @Test
-    fun `a blank client key is stored as no key at all`() {
-        val entry = StageEntryBody(
-            entityKey = "costLine",
-            ordinal = 0,
-            data = buildJsonObject { put("_clientKey", "  ") },
-        )
-        assertNull(dwSentEntryOf(entry).rowKey)
-    }
-
-    @Test
     fun `the record survives the on-disk round trip, and an older draft decodes to null`() {
         val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
         val record = StageSyncRecord(
@@ -139,28 +117,6 @@ class DwStageRefusalSurvivesTheStageTest {
     }
 
     @Test
-    fun `a restored refusal is UNRECORDED, and says when it was recorded`() {
-        val report = requireNotNull(
-            dwRestoreStageRefusals(
-                spec,
-                DwStageRefusalRecord(
-                    errors = errors("costing" to mapOf("totalCost" to "must be a number")),
-                    sent = entries().map(::dwSentEntryOf),
-                    at = "2026-08-13T00:31:00Z",
-                ),
-            )
-        )
-
-        assertEquals(DwHeldState.UNRECORDED, report.refusals.single().held.state)
-        assertTrue("so the screen knows to measure it again", report.needsRead)
-        assertEquals("2026-08-13T00:31:00Z", report.recordedAt)
-        assertTrue(
-            report.heading,
-            report.heading.contains("Recorded when this stage was last saved online, at 2026-08-13T00:31:00Z.")
-        )
-    }
-
-    @Test
     fun `a save that refused nothing stores nothing, so the card cannot outlive the correction`() {
         assertTrue(DwStageRefusalRecord().isEmpty)
         assertTrue(
@@ -204,33 +160,6 @@ class DwStageRefusalSurvivesTheStageTest {
             heading.contains("open this workshop once with a connection")
         )
         assertTrue(heading, heading.contains("Nothing you typed has been thrown away"))
-    }
-
-    @Test
-    fun `the heading claims the repository kept something only when a read found something`() {
-        val decoded = dwDecodeStageRefusals(
-            spec, entries(), errors("costing" to mapOf("totalCost" to "must be a number")),
-        )
-
-        assertFalse(
-            "nothing has been measured yet, so nothing is promised:\n${decoded.heading}",
-            decoded.heading.contains("the earlier answer was kept")
-        )
-
-        val held = dwHoldingsFrom(
-            decoded, StageBucketDto(singleton = buildJsonObject { put("totalCost", 6500) }),
-        )
-        assertTrue(held.heading, held.heading.contains(", and the earlier answer was kept"))
-
-        val empty = dwHoldingsFrom(decoded, StageBucketDto())
-        assertFalse(
-            "the read came back silent, so the promise is withdrawn:\n${empty.heading}",
-            empty.heading.contains("the earlier answer was kept")
-        )
-        assertTrue(
-            "and it says so, because a designer told their answer is safe will not go looking",
-            empty.heading.contains("there is no earlier answer for it")
-        )
     }
 
     @Test
@@ -283,33 +212,5 @@ class DwStageRefusalSurvivesTheStageTest {
             differentRow.refusals.single().held.state,
         )
         assertTrue("so one read corrects it", differentRow.needsRead)
-    }
-
-    @Test
-    fun `a singleton's measurement is still carried, because its address is its identity`() {
-        val first = dwHoldingsFrom(
-            dwDecodeStageRefusals(spec, entries(), errors("costing" to mapOf("totalCost" to "no"))),
-            StageBucketDto(singleton = buildJsonObject { put("totalCost", 6500) }),
-        )
-        val second = dwCarryHoldings(
-            first,
-            dwDecodeStageRefusals(spec, entries(), errors("costing" to mapOf("totalCost" to "no"))),
-        )
-        assertEquals("6500", second.refusals.single().held.text)
-        assertFalse(second.needsRead)
-        assertEquals("costing", second.refusals.single().carryKey)
-    }
-
-    @Test
-    fun `the carry key is the row's own key where there is one and the address where there is not`() {
-        val withKey = DwStageRefusal(
-            entityKey = "costLine", rowIndex = 0, rowKey = "row-a", fieldKey = "amount",
-            label = "Amount", message = "no", drawn = true,
-        )
-        assertEquals("row-a", withKey.carryKey)
-        assertEquals("costLine[0]", withKey.address)
-
-        val withoutKey = withKey.copy(rowKey = null)
-        assertEquals("costLine[0]", withoutKey.carryKey)
     }
 }

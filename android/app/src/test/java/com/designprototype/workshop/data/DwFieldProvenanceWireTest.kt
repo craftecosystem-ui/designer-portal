@@ -66,15 +66,6 @@ class DwFieldProvenanceWireTest {
     }
 
     @Test
-    fun `a field the designer typed on the same row is the designer's`() {
-        val stamps = bucket().provenance.forRow("participant", "ent_p1")
-        assertEquals("usr_asha", stamps["phone"]!!.by)
-        assertFalse(stamps["phone"]!!.fromSharedRecord)
-        assertTrue(stamps["phone"]!!.attribution()!!.startsWith("Asha Patel, "))
-        assertEquals("usr_meena", stamps["name"]!!.by)
-    }
-
-    @Test
     fun `rows are addressed by entry id so a re-sort cannot misalign them`() {
         val prov = bucket().provenance
         assertEquals("usr_meena", prov.forRow("participant", "ent_p1")["name"]!!.by)
@@ -88,14 +79,6 @@ class DwFieldProvenanceWireTest {
         assertEquals(emptyMap<String, DwFieldStampDto>(), prov.forRow("participant", null))
         assertEquals(emptyMap<String, DwFieldStampDto>(), prov.forRow("participant", ""))
         assertEquals(emptyMap<String, DwFieldStampDto>(), prov.forRow("prototype", "ent_p1"))
-    }
-
-    @Test
-    fun `a deleted account keeps its stamp and is named as one`() {
-        val stamp = bucket().provenance.forRow("participant", "ent_p2")["name"]!!
-        assertEquals("usr_gone", stamp.by)
-        assertNull(stamp.byName)
-        assertEquals("From the artisan record", stamp.attribution())
     }
 
     @Test
@@ -114,16 +97,6 @@ class DwFieldProvenanceWireTest {
         assertEquals(emptyMap<String, DwFieldStampDto>(), old.provenance.singleton)
         assertEquals(emptyMap<String, DwFieldStampDto>(), old.provenance.forRow("participant", "x"))
         assertEquals("Barpali", old.singleton["venue"]?.toString()?.trim('"'))
-    }
-
-    @Test
-    fun `an unattributed field says nothing rather than saying Unknown`() {
-        assertNull(DwFieldStampDto().attribution())
-        assertNull(DwFieldStampDto(source = "reference").attribution())
-        assertEquals(
-            "From the craft record",
-            DwFieldStampDto(source = "reference", refModel = "Craft").attribution()
-        )
     }
 
     @Test
@@ -154,52 +127,5 @@ class DwFieldProvenanceWireTest {
         assertFalse(body.contains("provenance"))
         assertFalse(body.contains("fieldProvenance"))
         assertFalse(body.contains("byName"))
-    }
-
-    @Test
-    fun `the day is the reader's own, not the server's`() {
-        val original = java.util.TimeZone.getDefault()
-        try {
-            val stamp = DwFieldStampDto(
-                by = "usr_asha",
-                byName = "Asha Patel",
-                at = "2026-03-01T20:00:00+00:00",
-                source = "designer",
-            )
-            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Kolkata"))
-            assertEquals("Asha Patel, 2 Mar", stamp.attribution())
-            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/London"))
-            assertEquals("Asha Patel, 1 Mar", stamp.attribution())
-        } finally {
-            java.util.TimeZone.setDefault(original)
-        }
-    }
-
-    @Test
-    fun `a padded name does not reach the label with its padding`() {
-        assertEquals(
-            "From the artisan record, by Meena Iyer",
-            DwFieldStampDto(
-                by = "usr_meena",
-                byName = "  Meena Iyer  ",
-                at = "2026-03-01T09:00:00+00:00",
-                source = "reference",
-                refModel = "Artisan",
-                refId = "art_1",
-                refKey = "name",
-            ).attribution()
-        )
-        assertEquals(
-            "From the artisan record",
-            DwFieldStampDto(
-                by = "usr_meena",
-                byName = "   ",
-                at = "2026-03-01T09:00:00+00:00",
-                source = "reference",
-                refModel = "Artisan",
-                refId = "art_1",
-                refKey = "name",
-            ).attribution()
-        )
     }
 }

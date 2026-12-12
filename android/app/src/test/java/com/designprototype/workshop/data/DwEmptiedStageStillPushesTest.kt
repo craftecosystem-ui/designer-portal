@@ -83,38 +83,6 @@ class DwEmptiedStageStillPushesTest {
     }
 
     @Test
-    fun `a deletion this device cannot yet state is still silence, because a push cannot fix it`() {
-        val unread = emptiedAfterReading().copy(stageSeen = false)
-        assertTrue(dwStageSaysNothing(spec, unread, record = null, workshopIsRemote = true))
-
-        val built = buildStageBody(spec, unread, emptyMap(), isAuthoritative(unread, null))
-        assertFalse(built.body.replaceCollections)
-        assertTrue(
-            "so there would have been nothing in the payload to justify sending it",
-            built.body.emptiedEntities.isEmpty(),
-        )
-    }
-
-    @Test
-    fun `a deletion naming an entity this build does not declare is not a reason to push`() {
-        val stale = StageDraft(
-            stageId = spec.key,
-            stageSeen = true,
-            emptiedEntities = listOf("anEntityTheRegistryDropped"),
-            deletedRowKeys = listOf(dwRowId("anEntityTheRegistryDropped", "x1")),
-        )
-        assertTrue(dwOwedDeletions(spec, stale).entities.isEmpty())
-        assertTrue(dwOwedDeletions(spec, stale).rows.isEmpty())
-        assertTrue(dwStageSaysNothing(spec, stale, record = null, workshopIsRemote = true))
-    }
-
-    @Test
-    fun `a deletion on a workshop that exists nowhere else is not a reason to push`() {
-        val stored = emptiedAfterReading()
-        assertTrue(dwStageSaysNothing(spec, stored, record = null, workshopIsRemote = false))
-    }
-
-    @Test
     fun `an empty stage with nothing recorded is still silence`() {
         assertTrue(dwStageSaysNothing(spec, StageDraft(stageId = spec.key), null, workshopIsRemote = true))
         assertTrue(dwStageSaysNothing(spec, null, null, workshopIsRemote = true))

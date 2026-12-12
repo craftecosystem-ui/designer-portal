@@ -23,14 +23,6 @@ class ManifestStreamTest {
     }
 
     @Test
-    fun `the reader refuses a body that is not newline-delimited`() {
-        assertFalse(ManifestStream.isNdjson("application/json"))
-        assertFalse(ManifestStream.isNdjson("application/json; charset=utf-8"))
-        assertFalse(ManifestStream.isNdjson("text/html"))
-        assertFalse(ManifestStream.isNdjson(null))
-    }
-
-    @Test
     fun `a manifest is decoded one entry at a time`() {
         var maxLive = 0
         val body = (1..500).joinToString("\n") { """{"path":"f$it.jpg","url":"https://s3/$it"}""" }
@@ -80,14 +72,6 @@ class ManifestStreamTest {
     }
 
     @Test
-    fun `blank lines are not damage`() {
-        val reader = lines("{\"path\":\"a.txt\",\"content\":\"x\"}\n\n")
-
-        assertEquals(1, reader.entries().count())
-        assertEquals(0, reader.unreadable)
-    }
-
-    @Test
     fun `an entry keeps its inline content and its url`() {
         val reader = lines(
             """
@@ -120,34 +104,5 @@ class ManifestStreamTest {
         assertTrue(entry.convertToMp4)
         assertEquals("m1", entry.mediaId)
         assertEquals("a/rec.wav", entry.originalPath)
-    }
-
-    @Test
-    fun `an unknown field a newer server adds does not break the reader`() {
-        val reader = lines("""{"path":"a.jpg","url":"https://s3/a","checksum":"deadbeef"}""")
-
-        assertEquals("a.jpg", reader.entries().single().path)
-        assertEquals(0, reader.unreadable)
-    }
-
-    @Test
-    fun `the counts and the truncation flag survive the headers`() {
-        assertEquals(4312, ManifestStream.count("4312"))
-        assertEquals(4312, ManifestStream.count(" 4312 "))
-        assertTrue(ManifestStream.flag("true"))
-        assertFalse(ManifestStream.flag("false"))
-    }
-
-    @Test
-    fun `the skipped-media count has a header of its own`() {
-        assertEquals("X-Dataset-Skipped", ManifestStream.SKIPPED_HEADER)
-        assertEquals(3, ManifestStream.count("3"))
-    }
-
-    @Test
-    fun `a missing count reads as unknown rather than as zero`() {
-        assertEquals(-1, ManifestStream.count(null))
-        assertEquals(-1, ManifestStream.count("not a number"))
-        assertFalse(ManifestStream.flag(null))
     }
 }

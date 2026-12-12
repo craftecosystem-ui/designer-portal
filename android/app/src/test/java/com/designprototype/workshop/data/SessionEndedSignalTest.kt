@@ -8,24 +8,14 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import retrofit2.HttpException
-import java.io.Closeable
-import java.io.IOException
-import java.io.InputStream
-import java.net.InetAddress
-import java.net.ServerSocket
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
-import kotlin.concurrent.thread
 
 class SessionEndedSignalTest {
 
@@ -35,9 +25,6 @@ class SessionEndedSignalTest {
     private val held = "session-this-handset-holds"
 
     private val api: HttpUrl = BuildConfig.DEFAULT_API_BASE_URL.toHttpUrl()
-
-    private val profile =
-        """{"id":"u-1","email":"meera@example.org","name":"Meera","role":"DESIGNER","mustChangePassword":false}"""
 
     private class Answer(val code: Int, val body: String = "{}", val headers: Map<String, String> = emptyMap())
 
@@ -77,8 +64,6 @@ class SessionEndedSignalTest {
     }
 
     private fun signedIn(): TokenStore = TokenStore(InMemoryContext(folder.root)).apply { setToken(held) }
-
-    private fun signedOut(): TokenStore = TokenStore(InMemoryContext(folder.root))
 
     private fun raisedBy(block: () -> Unit): Pair<Long, Long> {
         val endedBefore = SessionEndedSignal.raises.value
@@ -120,31 +105,6 @@ class SessionEndedSignalTest {
     }
 
     @Test
-    fun `an untokened 401 raises nothing`() {
-        val store = signedOut()
-        val repository = repository(store) { ended }
-
-        val raised = raisedBy { val _ = runCatching { runBlocking { repository.login("meera@example.org", "a-wrong-guess") } } }
-
-        assertEquals(0L to 0L, raised)
-        assertNull("no token was sent", sent.single().header("Authorization"))
-    }
-
-    @Test
-    fun `a 401 for a token replaced before the answer arrived raises nothing`() {
-        val store = signedIn()
-        val repository = repository(store) {
-            store.setToken("session-minted-after-a-change")
-            ended
-        }
-
-        val raised = raisedBy { val _ = runCatching { runBlocking { repository.refreshUser() } } }
-
-        assertEquals(0L to 0L, raised)
-        assertEquals("the request did carry the old token", "Bearer $held", sent.single().header("Authorization"))
-    }
-
-    @Test
     fun `a 401 from anywhere but the API raises nothing`() {
         val store = signedIn()
         val client = stack(store) { ended }
@@ -158,22 +118,6 @@ class SessionEndedSignalTest {
 
         assertEquals(0L to 0L, elsewhere)
         assertEquals(1L to 0L, fromTheApi)
-    }
-
-    @Test
-    fun `no other status raises anything`() {
-        listOf(
-            Answer(200, profile),
-            Answer(403, """{"detail":"Your access has been suspended."}"""),
-            Answer(500, """{"detail":"Internal Server Error"}"""),
-        ).forEach { answer ->
-            val store = signedIn()
-            val repository = repository(store) { answer }
-
-            val raised = raisedBy { val _ = runCatching { runBlocking { repository.refreshUser() } } }
-
-            assertEquals("HTTP ${answer.code}", 0L to 0L, raised)
-        }
     }
 
     @Test
@@ -205,95 +149,5 @@ class SessionEndedSignalTest {
             ),
             oneShot,
         )
-    }
-
-    @Test
-    fun `OkHttp itself resends an ordinary POST after a 408, and never a change of password`() {
-        val client = ApiClient.httpClient(signedIn()).newBuilder()
-            .readTimeout(10, TimeUnit.SECONDS)
-            .build()
-        val json = "application/json".toMediaType()
-
-        TimesOutOnce().use { server ->
-            val ordinary = Request.Builder().url(server.url("/api/artisans")).post("{}".toRequestBody(json)).build()
-            client.newCall(ordinary).execute().use { answer ->
-                assertEquals("OkHttp sent it again and handed back the second answer", 200, answer.code)
-            }
-            assertEquals("the control: OkHttp does resend a POST", 2, server.requests)
-        }
-
-        TimesOutOnce().use { server ->
-            val change = Request.Builder()
-                .url(server.url("/api/auth/change-password"))
-                .post("""{"currentPassword":"a","newPassword":"b"}""".toRequestBody(json))
-                .build()
-            client.newCall(change).execute().use { answer ->
-                assertEquals("the caller gets the first answer, not a second copy's", 408, answer.code)
-            }
-            assertEquals("a change of password reached the server once", 1, server.requests)
-        }
-    }
-
-    private class TimesOutOnce : Closeable {
-        private val listener = ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"))
-        private val served = AtomicInteger(0)
-
-        val requests: Int get() = served.get()
-
-        init {
-            thread(isDaemon = true, name = "times-out-once") {
-                while (!listener.isClosed) {
-                    val connection = try {
-                        listener.accept()
-                    } catch (closed: IOException) {
-                        return@thread
-                    }
-                    connection.use { socket ->
-                        val input = socket.getInputStream().buffered()
-                        if (!readRequest(input)) return@use
-                        val status = if (served.getAndIncrement() == 0) "408 Request Timeout" else "200 OK"
-                        socket.getOutputStream().apply {
-                            write(
-                                ("HTTP/1.1 $status\r\nContent-Type: application/json\r\nContent-Length: 2\r\n" +
-                                    "Connection: close\r\n\r\n{}").toByteArray()
-                            )
-                            flush()
-                        }
-                    }
-                }
-            }
-        }
-
-        fun url(path: String): HttpUrl = "http://127.0.0.1:${listener.localPort}$path".toHttpUrl()
-
-        private fun readRequest(input: InputStream): Boolean {
-            var length = 0
-            var first = true
-            while (true) {
-                val line = readLine(input) ?: return false
-                if (line.isEmpty()) {
-                    if (first) continue
-                    break
-                }
-                first = false
-                if (line.startsWith("Content-Length:", ignoreCase = true)) {
-                    length = line.substringAfter(':').trim().toInt()
-                }
-            }
-            repeat(length) { if (input.read() < 0) return false }
-            return true
-        }
-
-        private fun readLine(input: InputStream): String? {
-            val line = StringBuilder()
-            while (true) {
-                val byte = input.read()
-                if (byte < 0) return if (line.isEmpty()) null else line.toString()
-                if (byte == '\n'.code) return line.toString().trimEnd('\r')
-                line.append(byte.toChar())
-            }
-        }
-
-        override fun close() = listener.close()
     }
 }

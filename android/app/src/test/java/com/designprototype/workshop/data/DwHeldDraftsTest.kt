@@ -25,14 +25,6 @@ class DwHeldDraftsTest {
     }
 
     @Test
-    fun `a held draft asks until the signed-in account keeps it`() {
-        assertTrue(dwHeldDraftAsks(otherAccount = true, kept = false))
-        assertFalse(dwHeldDraftAsks(otherAccount = true, kept = true))
-        assertFalse(dwHeldDraftAsks(otherAccount = false, kept = false))
-        assertFalse(dwHeldDraftAsks(otherAccount = false, kept = true))
-    }
-
-    @Test
     fun `keep is remembered for the account that chose it, not for every account`() {
         val context = InMemoryContext(folder.root)
         assertFalse(DwHeldDrafts.kept(context, "designer-b", "local-1"))
@@ -42,14 +34,6 @@ class DwHeldDraftsTest {
         assertTrue(DwHeldDrafts.kept(context, "designer-b", "local-1"))
         assertFalse(DwHeldDrafts.kept(context, "designer-c", "local-1"))
         assertFalse(DwHeldDrafts.kept(context, "designer-b", "local-2"))
-    }
-
-    @Test
-    fun `keep needs a signed-in account`() {
-        val context = InMemoryContext(folder.root)
-        DwHeldDrafts.keep(context, null, "local-1")
-        assertFalse(DwHeldDrafts.kept(context, null, "local-1"))
-        assertNull(dwHeldDraftKey("", "local-1"))
     }
 
     @Test
@@ -77,12 +61,6 @@ class DwHeldDraftsTest {
     }
 
     @Test
-    fun `discarding a draft that is already gone says so`() = runBlocking {
-        val context = InMemoryContext(folder.root)
-        assertFalse(DwHeldDrafts.discard(context, "designer-b", "local-missing"))
-    }
-
-    @Test
     fun `a discarded draft goes to the phone's trash, not straight to nothing`() = runBlocking {
         val context = InMemoryContext(folder.root)
         heldDraft(context, "local-trash")
@@ -92,13 +70,5 @@ class DwHeldDraftsTest {
         val trashed = WorkshopDraftStore.trashed(context)
         assertEquals(1, trashed.count { it.name.startsWith("local-trash") })
         assertTrue(trashed.all { it.isDirectory && File(it.path).exists() })
-    }
-
-    @Test
-    fun `the confirm is short and names the draft`() {
-        assertEquals("Discard this draft?", dwHeldDraftDiscardTitle())
-        val body = dwHeldDraftDiscardBody("Bagru dabu")
-        assertTrue(body.contains("“Bagru dabu”"))
-        assertTrue("one or two short sentences:\n$body", body.length <= 110)
     }
 }

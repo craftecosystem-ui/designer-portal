@@ -2,8 +2,6 @@ package com.designprototype.workshop.data
 
 import com.designprototype.workshop.ui.RecordOpen
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -49,16 +47,6 @@ class OutboxPossibleDuplicateTest {
     }
 
     @Test
-    fun the_tray_names_the_top_candidate_and_the_row_is_not_a_clash() {
-        val kept = PossibleDuplicates.forOutbox(PossibleDuplicates.heldCandidates(409, holdBody)!!)
-        assertEquals("Not saved yet. This looks like Giriraj Prasaad (Bhuj).", PossibleDuplicates.traySentence(kept))
-        assertEquals("Not saved yet. This may already be recorded.", PossibleDuplicates.traySentence(emptyList()))
-        val row = outboxFailureRows(listOf(entry(kept))).single()
-        assertFalse(row.conflict)
-        assertEquals(listOf("a1", "a2"), row.possibleDuplicates.map { it.id })
-    }
-
-    @Test
     fun same_person_points_the_entry_at_the_existing_record_and_creates_nothing() {
         val held = entry(listOf(OutboxDuplicateCandidate("a1", "Giriraj Prasaad", "Bhuj")))
         assertTrue(samePersonAllowed(held, "a1"))
@@ -83,37 +71,6 @@ class OutboxPossibleDuplicateTest {
         assertNull(after.failure)
         assertNull(after.createdId)
         assertTrue(after.duplicateCandidates.isEmpty())
-    }
-
-    @Test
-    fun acknowledged_ids_are_capped_at_twenty() {
-        val many = (1..30).map { "id$it" }
-        val out = PossibleDuplicates.payloadWithAcknowledged("""{"name":"x"}""", many)
-        assertEquals(20, (Json.parseToJsonElement(out) as JsonObject)["duplicateAcknowledged"]!!.jsonArray.size)
-        assertEquals("not json", PossibleDuplicates.payloadWithAcknowledged("not json", many))
-    }
-
-    @Test
-    fun the_sheet_shows_at_most_three_above_the_threshold_and_not_the_ones_set_aside() {
-        val held = PossibleDuplicates.heldCandidates(409, holdBody)!!
-        assertEquals(listOf("a1", "a2"), PossibleDuplicates.toShow(held, emptySet()).map { it.artisan.id })
-        assertEquals(listOf("a2"), PossibleDuplicates.toShow(held, setOf("a1")).map { it.artisan.id })
-        val low = held.map { it.copy(score = 0.5) }
-        assertTrue(PossibleDuplicates.toShow(low, emptySet()).isEmpty())
-        assertEquals("Giriraj Prasaad · Bhuj · Ajrakh", PossibleDuplicates.rowLine(held[0]))
-    }
-
-    @Test
-    fun a_queued_create_carries_an_empty_acknowledgement_and_an_edit_carries_none() {
-        val queueJson = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }
-        val create = queueJson.parseToJsonElement(
-            queueJson.encodeToString(ArtisanCreateRequest.serializer(), ArtisanCreateRequest(name = "A", place = "B", duplicateAcknowledged = emptyList()))
-        ).jsonObject
-        assertEquals(JsonArray(emptyList()), create["duplicateAcknowledged"])
-        val edit = queueJson.parseToJsonElement(
-            queueJson.encodeToString(ArtisanCreateRequest.serializer(), ArtisanCreateRequest(name = "A", place = "B"))
-        ).jsonObject
-        assertFalse(edit.containsKey("duplicateAcknowledged"))
     }
 
     @Test

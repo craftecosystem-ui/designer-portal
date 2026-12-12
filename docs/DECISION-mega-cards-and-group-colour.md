@@ -214,7 +214,7 @@ a change to the tile's padding, radius, ground or shadow that is not mirrored fa
 
 ### ⚠ It may still never become a tile
 
-`android/app/src/test/java/com/designprototype/workshop/DashboardTileParityTest.kt` asserts
+`DashboardTileParityTest.kt` (deleted on 2026-12-13 with the Android test prune; it is in git history at ff4bccd8) asserted
 `WEB_ONLY == emptyList()` in **both** directions —
 every web tile label must also be an Android card label — and the handset has no `EntryMode` for
 `/questionnaires`. A tile here would go red on `main` rather than on the change that added it,
@@ -284,5 +284,5 @@ one stated exception. Every row below is executable.
 | "My questionnaires" is a grid child at `DashboardCard`'s exact shell, and still not a tile | The same file, §6's four tests — the shell string is compared against the real one, so an unmirrored change to the tile fails |
 | An empty group still renders nothing | The same file, "an empty group still renders nothing at all" |
 | The `tiles` array is untouched and the three parsers still find it | The same file, §5; plus `frontend/e2e/dashboard-tile-parity-unit.spec.ts` |
-| Android's groups match the web's, tile for tile | `android/app/src/test/java/com/designprototype/workshop/DashboardTileParityTest.kt` |
+| Android's groups match the web's, tile for tile | `DashboardTileParityTest.kt`, deleted on 2026-12-13 with the Android test prune; it is in git history at ff4bccd8 |
 | The ministry surface is still web-only | [DECISION-ministry-surfaces-web-only.md](DECISION-ministry-surfaces-web-only.md) §3, which this ruling does not touch |

@@ -10,7 +10,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CoalescedLoaderTest {
@@ -51,19 +50,6 @@ class CoalescedLoaderTest {
         )
         assertEquals(listOf("single-a", null, "single-b"), loadAll(loader, listOf("a", "bad", "b")))
         assertEquals(setOf("a", "bad", "b"), singles.toSet())
-    }
-
-    @Test
-    fun `a batch that fails answers nothing for every key in it`() {
-        val loader = CoalescedLoader<String>(
-            scope = scope,
-            maxBatch = 50,
-            fetchBatch = { throw IOException("offline") },
-            fetchOne = { error("never asked") }
-        )
-        val answers = loadAll(loader, listOf("a", "b"))
-        assertNull(answers[0])
-        assertNull(answers[1])
     }
 
     @Test

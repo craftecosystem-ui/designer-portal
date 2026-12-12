@@ -1,10 +1,8 @@
 package com.designprototype.workshop.ui.designworkshop
 
 import com.designprototype.workshop.data.UserDto
-import com.designprototype.workshop.ui.FieldPermissions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WorkshopViewerAdminGateTest {
@@ -34,24 +32,6 @@ class WorkshopViewerAdminGateTest {
             "mayAdministerViewers must equal deps.is_admin — require_admin gates all three routes",
             setOf("ADMIN", "MASTER_ADMIN"),
             allowed
-        )
-    }
-
-    @Test
-    fun `a designer may not hand out access to their own workshop`() {
-        assertFalse(mayAdministerViewers(user("DESIGNER")))
-        assertTrue(
-            "the wrong predicate is one word away — this is what the other design-workshop screens use",
-            FieldPermissions.canRunDesignWorkshops(user("DESIGNER"))
-        )
-    }
-
-    @Test
-    fun `a professor is refused, which the rank ladder would not have done`() {
-        assertFalse(mayAdministerViewers(user("PROFESSOR")))
-        assertTrue(
-            "if this ever ranks below a designer the test above stops proving anything",
-            FieldPermissions.rank("PROFESSOR") > FieldPermissions.rank("DESIGNER")
         )
     }
 

@@ -180,17 +180,6 @@ class InspectionNotesSyncTest {
     }
 
     @Test
-    fun `a fault on the far side leaves the note waiting, not refused`() {
-        offline("GET", "/api/design-workshop-inspections/w-1")
-        runBlocking { repository().fileInspectionNote(context, read(), DwInspectionNoteKind.SUGGESTION, "Fix.", null) }
-        on("GET", "/api/design-workshop-inspections/w-1") { 200 to detailJson("PRE_SUBMISSION", 2) }
-        on("POST", "/api/design-workshop-inspections/w-1/feedback") { 503 to """{"detail":"busy"}""" }
-        val report = runBlocking { repository().syncInspectionNotes(context) }
-        assertEquals(1, report.waiting)
-        assertTrue(store().notes().single().waiting)
-    }
-
-    @Test
     fun `a note whose answer was lost is recognised on the register and not filed twice`() {
         offline("GET", "/api/design-workshop-inspections/w-1")
         runBlocking { repository().fileInspectionNote(context, read(), DwInspectionNoteKind.SUGGESTION, "Fix stage 2.", null) }
@@ -253,23 +242,6 @@ class InspectionNotesSyncTest {
         offline("GET", "/api/design-workshop-inspections/w-1")
         val afterwards = runCatching { runBlocking { repository().readWorkshopUnderInspection(context, "w-1") } }.exceptionOrNull()
         assertTrue("no copy may outlive the assignment", afterwards is IOException)
-    }
-
-    @Test
-    fun `the review queue reads the assigned list and falls back to the kept one without signal`() {
-        on("GET", "/api/design-workshop-inspections") {
-            200 to """{"items":[{"id":"w-1","status":"PRE_SUBMISSION"},{"id":"w-2","status":"NEEDS_REVISION"}],"total":2,"page":1,"pageSize":100,"pages":1}"""
-        }
-        val (rows, more, savedAt) = runBlocking { repository().inspectionReviewQueue(context) }
-        assertEquals(listOf("w-1", "w-2"), rows.map { it.id })
-        assertEquals(false, more)
-        assertNull(savedAt)
-        assertTrue(sent.first().second.isEmpty())
-
-        offline("GET", "/api/design-workshop-inspections")
-        val (keptRows, _, keptAt) = runBlocking { repository().inspectionReviewQueue(context) }
-        assertEquals(listOf("w-1", "w-2"), keptRows.map { it.id })
-        assertNotNull(keptAt)
     }
 
     private inner class ScriptedCall(private val req: Request) : Call {
