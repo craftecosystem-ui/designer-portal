@@ -2,6 +2,7 @@ package com.designprototype.workshop.ui
 
 import com.designprototype.workshop.data.UserDto
 import com.designprototype.workshop.data.accountHasPassword
+import com.designprototype.workshop.data.attempt
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -45,9 +46,9 @@ private val DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 
 private fun parseInstant(value: String?): Instant? =
     value?.takeIf { it.isNotBlank() }?.let { text ->
-        runCatching { Instant.parse(text) }.getOrNull()
-            ?: runCatching { java.time.OffsetDateTime.parse(text).toInstant() }.getOrNull()
-            ?: runCatching { java.time.LocalDateTime.parse(text).atZone(java.time.ZoneOffset.UTC).toInstant() }.getOrNull()
+        attempt { Instant.parse(text) }.getOrNull()
+            ?: attempt { java.time.OffsetDateTime.parse(text).toInstant() }.getOrNull()
+            ?: attempt { java.time.LocalDateTime.parse(text).atZone(java.time.ZoneOffset.UTC).toInstant() }.getOrNull()
     }
 
 private fun readableDate(value: String?, zone: ZoneId): String? =

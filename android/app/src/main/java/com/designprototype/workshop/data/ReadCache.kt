@@ -44,7 +44,7 @@ object ReadCache {
         serializer: KSerializer<T>,
         fetch: suspend () -> T,
     ): CachedRead<T> {
-        val owner = runCatching { TokenStore(context).getUser()?.id }.getOrNull()
+        val owner = attempt { TokenStore(context).getUser()?.id }.getOrNull()
         return read(root(context), owner, key, serializer, fetch)
     }
 
@@ -64,7 +64,7 @@ object ReadCache {
             val cached = withContext(Dispatchers.IO) { load(root, ownerUserId, key, serializer) } ?: throw e
             return CachedRead(cached.first, cachedAt = cached.second)
         }
-        withContext(Dispatchers.IO) { runCatching { store(root, ownerUserId, key, serializer, live) } }
+        withContext(Dispatchers.IO) { attempt { store(root, ownerUserId, key, serializer, live) } }
         return CachedRead(live)
     }
 
@@ -88,7 +88,7 @@ object ReadCache {
                     if (!temp.renameTo(target)) throw IOException("Unable to replace ${target.name}")
                 }
             } catch (e: Throwable) {
-                val _ = runCatching { temp.delete() }
+                val _ = attempt { temp.delete() }
                 throw e
             }
         }
@@ -98,15 +98,15 @@ object ReadCache {
         synchronized(lock) {
             val file = fileFor(root, ownerUserId, key)
             if (!file.isFile) return@synchronized null
-            runCatching {
+            attempt {
                 val stored = json.decodeFromString(ReadCacheFile.serializer(), file.readText())
-                if (stored.schema > 1) return@runCatching null
+                if (stored.schema > 1) return@attempt null
                 json.decodeFromJsonElement(serializer, stored.payload) to stored.fetchedAt
             }.getOrNull()
         }
 
     suspend fun evictAll(context: Context) = withContext(Dispatchers.IO) {
-        synchronized(lock) { val _ = runCatching { root(context).deleteRecursively() } }
+        synchronized(lock) { val _ = attempt { root(context).deleteRecursively() } }
         Unit
     }
 }
@@ -119,7 +119,7 @@ internal fun readCacheMayServe(error: Throwable): Boolean = when (error) {
 
 fun readCacheNotice(cachedAt: String?): String {
     val stamp = cachedAt?.let { iso ->
-        runCatching {
+        attempt {
             val zoned = Instant.parse(iso).atZone(java.time.ZoneId.systemDefault())
             java.time.format.DateTimeFormatter.ofPattern("d MMM, HH:mm").format(zoned)
         }.getOrNull()

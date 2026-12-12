@@ -1,5 +1,7 @@
 package com.designprototype.workshop.transcript.data
 
+import com.designprototype.workshop.data.attempt
+
 object TranscriptKaraoke {
 
     const val LINGER_MS = 600L
@@ -61,5 +63,5 @@ object TranscriptKaraoke {
     }
 
     private fun codePointToIndex(text: String, codePoints: Int): Int? =
-        runCatching { text.offsetByCodePoints(0, codePoints) }.getOrNull()
+        attempt { text.offsetByCodePoints(0, codePoints) }.getOrNull()
 }

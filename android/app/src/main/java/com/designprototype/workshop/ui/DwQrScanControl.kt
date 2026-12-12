@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.data.DwQrReadResult
 import com.designprototype.workshop.data.DwQrSource
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.dwReadQrPicture
 import com.designprototype.workshop.ui.designworkshop.dwCaptureUri
 import com.designprototype.workshop.ui.designworkshop.hasPermission
@@ -44,7 +45,7 @@ private fun qrScratchDir(context: Context): File =
     File(context.filesDir, "qr-scratch").apply { mkdirs() }
 
 private fun sweepQrScratch(context: Context) {
-    val _ = runCatching { qrScratchDir(context).listFiles()?.forEach { it.delete() } }
+    val _ = attempt { qrScratchDir(context).listFiles()?.forEach { it.delete() } }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -69,7 +70,7 @@ fun DwQrScanControl(
     }
 
     fun discardPhoto() {
-        pending?.let { file -> val _ = runCatching { file.delete() } }
+        pending?.let { file -> val _ = attempt { file.delete() } }
         pending = null
     }
 

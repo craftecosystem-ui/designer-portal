@@ -21,7 +21,7 @@ suspend fun dwReadAllReferencePages(
     var truncated = first.truncated
     var offset = first.options.size
     while (truncated && byId.size < cap) {
-        val page = runCatching { fetch(offset, pageSize) }.getOrNull() ?: break
+        val page = attempt { fetch(offset, pageSize) }.getOrNull() ?: break
         val before = byId.size
         page.options.forEach { byId.putIfAbsent(it.id, it) }
         if (byId.size == before) break

@@ -38,7 +38,7 @@ private val SINGLE_LINE_COLUMNS = setOf("addressLine")
 internal fun designerPrefillPlain(stored: String): String {
     val trimmed = stored.trim()
     if (!trimmed.startsWith("{") || !trimmed.contains("\"blocks\"")) return stored
-    val parsed = runCatching { Json.parseToJsonElement(trimmed) }.getOrNull()
+    val parsed = attempt { Json.parseToJsonElement(trimmed) }.getOrNull()
     return if (parsed is JsonObject && parsed["blocks"] != null) toPlain(parsed) else stored
 }
 
@@ -167,7 +167,7 @@ object DesignerPrefillCache {
     }
 
     private fun writeAtomically(target: File, text: String) {
-        val _ = runCatching {
+        val _ = attempt {
             target.parentFile?.mkdirs()
             val temp = File(target.parentFile, "${target.name}.tmp")
             temp.writeText(text)
@@ -190,7 +190,7 @@ object DesignerPrefillCache {
         if (userId.isBlank()) return null
         val file = File(context.filesDir, OWN_FILE)
         if (!file.isFile) return null
-        val stored = runCatching { json.decodeFromString(StoredOwnProfile.serializer(), file.readText()) }.getOrNull()
+        val stored = attempt { json.decodeFromString(StoredOwnProfile.serializer(), file.readText()) }.getOrNull()
         return stored?.takeIf { it.userId == userId }?.profile
     }
 
@@ -206,7 +206,7 @@ object DesignerPrefillCache {
         if (serverId.isBlank()) return null
         val file = workshopFile(context, serverId)
         if (!file.isFile) return null
-        return runCatching { Json.parseToJsonElement(file.readText()) as? JsonObject }.getOrNull()
+        return attempt { Json.parseToJsonElement(file.readText()) as? JsonObject }.getOrNull()
     }
 }
 

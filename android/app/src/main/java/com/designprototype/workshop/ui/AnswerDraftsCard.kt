@@ -34,6 +34,7 @@ import com.designprototype.workshop.data.AnswerDrafts
 import com.designprototype.workshop.data.AnswerDraftsClient
 import com.designprototype.workshop.data.DismissSectionRequest
 import com.designprototype.workshop.data.DraftSectionRequest
+import com.designprototype.workshop.data.attempt
 import kotlinx.coroutines.launch
 
 @Composable
@@ -54,7 +55,7 @@ fun AnswerDraftsCard(
     var note by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(interviewId) {
         if (client.enabled()) {
-            list = runCatching { client.list(interviewId) }.getOrNull()
+            list = attempt { client.list(interviewId) }.getOrNull()
             source = list?.transcripts?.firstOrNull()?.id
         }
     }
@@ -68,7 +69,7 @@ fun AnswerDraftsCard(
         busy = true
         note = null
         scope.launch {
-            runCatching { action() }.onFailure { note = AnswerDrafts.FAILED }
+            attempt { action() }.onFailure { note = AnswerDrafts.FAILED }
             busy = false
         }
     }

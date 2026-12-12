@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.designprototype.workshop.data.LocationRequest
+import com.designprototype.workshop.data.attempt
 import kotlinx.coroutines.delay
 
 private const val SATELLITE_FIX_LIMIT_METRES = 1000.0
@@ -97,8 +98,8 @@ private fun locationServicesOn(manager: LocationManager): Boolean =
         manager.isLocationEnabled
     } else {
         @Suppress("DEPRECATION")
-        (runCatching { manager.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false) ||
-            runCatching { manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) }.getOrDefault(false))
+        (attempt { manager.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false) ||
+            attempt { manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) }.getOrDefault(false))
     }
 
 private fun freshCachedFix(context: Context, manager: LocationManager): Location? {
@@ -304,7 +305,7 @@ fun LocationCaptureCard(
                     Unit
                 }
             }
-            onDispose { val _ = runCatching { locationManager.removeUpdates(listener) } }
+            onDispose { val _ = attempt { locationManager.removeUpdates(listener) } }
         }
     }
 
@@ -524,7 +525,7 @@ fun LocationCaptureCard(
 }
 
 private fun Context.openAppSettings() {
-    val _ = runCatching {
+    val _ = attempt {
         startActivity(
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -533,7 +534,7 @@ private fun Context.openAppSettings() {
 }
 
 private fun Context.openLocationSettings() {
-    val _ = runCatching {
+    val _ = attempt {
         startActivity(
             Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )

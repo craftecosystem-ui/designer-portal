@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.ActionRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -300,7 +301,7 @@ internal fun DwReferenceSelectField(
                 val target = bridge?.workshopId
                 if (chosen.isNotBlank() && known == null && target != null) {
                     craftScope.launch {
-                        val described = runCatching {
+                        val described = attempt {
                             bridge.repository.designWorkshopReferenceById(
                                 workshopId = target,
                                 model = field.refModel,
@@ -1030,7 +1031,7 @@ internal fun hydrationPatch(
 
 private fun friendlyAge(iso: String): String? {
     if (iso.isBlank()) return null
-    val instant = runCatching { Instant.parse(iso) }.getOrNull() ?: return null
+    val instant = attempt { Instant.parse(iso) }.getOrNull() ?: return null
     val then = instant.atZone(ZoneId.systemDefault()).toLocalDate()
     val today = java.time.LocalDate.now()
     val days = java.time.temporal.ChronoUnit.DAYS.between(then, today)

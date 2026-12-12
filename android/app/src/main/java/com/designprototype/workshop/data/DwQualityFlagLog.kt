@@ -19,7 +19,7 @@ object DwQualityFlagLog {
 
     fun read(context: Context, workshopId: String): List<DwPhotoGate.CapturedFinding> {
         if (workshopId.isBlank()) return emptyList()
-        return runCatching {
+        return attempt {
             val raw = context
                 .getSharedPreferences(STORE, Context.MODE_PRIVATE)
                 .getString(workshopId, null)
@@ -39,7 +39,7 @@ object DwQualityFlagLog {
         for (entry in read(context, workshopId)) byKey["${entry.mediaId}:${entry.flag}"] = entry
         for (entry in findings) byKey["${entry.mediaId}:${entry.flag}"] = entry
         val next = byKey.values.toList().takeLast(MAX_LOGGED_FINDINGS)
-        val _ = runCatching {
+        val _ = attempt {
             context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
                 .edit()
                 .putString(workshopId, encode(next))
@@ -50,7 +50,7 @@ object DwQualityFlagLog {
 
     fun clear(context: Context, workshopId: String) {
         if (workshopId.isBlank()) return
-        val _ = runCatching {
+        val _ = attempt {
             context.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit().remove(workshopId).apply()
         }
     }
@@ -87,5 +87,5 @@ object DwQualityFlagLog {
     }
 
     private fun JsonObject.text(key: String): String? =
-        runCatching { this[key]?.jsonPrimitive?.content }.getOrNull()
+        attempt { this[key]?.jsonPrimitive?.content }.getOrNull()
 }
