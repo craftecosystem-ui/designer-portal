@@ -667,12 +667,10 @@ async def _transcribe_one_dictation(
             spoken_language=spoken_languages.normalise(languageHint),
         )
     except BaseException:
-        if counted is not None:
-            await dictation_cap.refund(current_user.id, allowance.day)
+        await dictation_cap.refund(current_user.id, allowance.day)
         raise
     if str(result.get("status") or "").upper() == "UNAVAILABLE":
-        if counted is not None:
-            await dictation_cap.refund(current_user.id, allowance.day)
+        await dictation_cap.refund(current_user.id, allowance.day)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(result.get("message") or "Transcription is not configured."),
@@ -692,7 +690,7 @@ async def _transcribe_one_dictation(
             dictation_cap.Allowance(
                 day=allowance.day,
                 limit=allowance.limit,
-                used=allowance.used if counted is None else counted,
+                used=counted,
             )
         ),
     }
