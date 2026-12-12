@@ -73,6 +73,7 @@ import com.designprototype.workshop.data.UnifiedSearchGroupDto
 import com.designprototype.workshop.data.UnifiedSearchItemDto
 import com.designprototype.workshop.data.UnifiedSearchResponse
 import com.designprototype.workshop.data.WorkshopRepository
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.explorer.data.ExplorerSort
 import com.designprototype.workshop.explorer.data.ExplorerSortMemory
 import com.designprototype.workshop.explorer.data.ExplorerSorts
@@ -185,7 +186,7 @@ internal object DataSearchRules {
     fun ranges(item: UnifiedSearchItemDto, text: String): List<IntRange> =
         item.highlights.mapNotNull { pair -> if (pair.size >= 2 && pair[1] > pair[0]) pair[0] until minOf(pair[1], text.length) else null }
 
-    fun date(raw: String?): String? = raw?.let { runCatching { OffsetDateTime.parse(it).format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)) }.getOrNull() }
+    fun date(raw: String?): String? = raw?.let { attempt { OffsetDateTime.parse(it).format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)) }.getOrNull() }
 
     fun localTotal(r: UnifiedSearchResponse) = r.groups.sumOf { it.localTotal.takeIf { n -> n > 0 } ?: it.items.count { i -> i.local } }
 
@@ -253,7 +254,7 @@ internal fun DataUnifiedSearch(
     var blocked by rememberSaveable { mutableStateOf(false) }
     var countdown by remember { mutableStateOf<Int?>(null) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { if (initial.isBlank()) { val _ = runCatching { focus.requestFocus() } } }
+    LaunchedEffect(Unit) { if (initial.isBlank()) { val _ = attempt { focus.requestFocus() } } }
     val context = LocalContext.current
     val sortMemory = remember { ExplorerSortMemory(context, ExplorerPortal.userId(context)) }
     var sortVersion by remember { mutableStateOf(0) }

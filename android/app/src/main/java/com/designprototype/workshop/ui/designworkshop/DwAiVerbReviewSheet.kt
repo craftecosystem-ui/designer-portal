@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.AppToggle
 import com.designprototype.workshop.ui.ActionRow
 import androidx.compose.foundation.horizontalScroll
@@ -156,7 +157,7 @@ internal fun DwAiVerbReviewSheet(
                             problem = null
                             savedTo = null
                             scope.launch {
-                                runCatching {
+                                attempt {
                                     repository.downloadDesignWorkshopSubtitles(
                                         context = context,
                                         workshopId = serverWorkshopId,
@@ -205,7 +206,7 @@ internal fun DwAiVerbReviewSheet(
                     busy = "ACCEPT"
                     problem = null
                     scope.launch {
-                        runCatching {
+                        attempt {
                             repository.acceptDesignWorkshopAiLayer(serverWorkshopId, layer.id)
                         }.onSuccess { onAccepted() }
                             .onFailure { problem = dwAiVerbProblem(it) }
@@ -236,7 +237,7 @@ internal fun DwAiVerbReviewSheet(
                             busy = "DECLINE"
                             problem = null
                             scope.launch {
-                                runCatching {
+                                attempt {
                                     repository.declineDesignWorkshopAiLayer(serverWorkshopId, layer.id)
                                 }.onSuccess { onDeclined() }
                                     .onFailure { problem = dwAiVerbProblem(it) }

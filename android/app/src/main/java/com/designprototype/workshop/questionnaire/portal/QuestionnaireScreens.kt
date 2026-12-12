@@ -1,5 +1,6 @@
 package com.designprototype.workshop.questionnaire.portal
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.LocationFieldsSection
 import com.designprototype.workshop.ui.LocationSubject
 import com.designprototype.workshop.questionnaire.ui.SessionLocationCard
@@ -70,7 +71,7 @@ fun DesignerQuestionnaireHome(
     val context = LocalContext.current
     val v2 = remember { QuestionnaireV2.get(context) }
     val config by v2.config.collectAsState()
-    LaunchedEffect(Unit) { val _ = runCatching { v2.refreshConfig() } }
+    LaunchedEffect(Unit) { val _ = attempt { v2.refreshConfig() } }
     val contentAdmin = FieldPermissions.isContentAdmin(user)
     if (config?.v2Enabled != true) {
         androidx.compose.foundation.layout.Column(modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {

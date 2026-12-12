@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.designprototype.workshop.data.attempt
 
 object OtpCode {
     const val LENGTH = 6
@@ -90,7 +91,7 @@ fun OtpCodeField(
             offsets.forEachIndexed { i, x -> x at (i * 360 / (offsets.size - 1)) }
         })
     }
-    LaunchedEffect(Unit) { if (autoFocus) { val _ = runCatching { focus.requestFocus() } } }
+    LaunchedEffect(Unit) { if (autoFocus) { val _ = attempt { focus.requestFocus() } } }
 
     val red = MaterialTheme.colorScheme.error
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {

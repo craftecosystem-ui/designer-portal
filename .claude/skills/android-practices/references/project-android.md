@@ -55,6 +55,7 @@ The shared trees are edited here and copied to documentation-portal by `scripts/
 | The session token, sealed with the Keystore | `data/TokenStore.kt` |
 | Sealing regulated identity data | `data/AadhaarAtRest.kt` |
 | The app-wide coroutine scope | `data/AppScope.kt` |
+| Capturing a failure without swallowing cancellation | `data/Attempt.kt` |
 | The offline outbox and connectivity | `data/Offline.kt` |
 | Whether the server answers | `data/ServerReachability.kt` |
 | Offline read cache | `data/ReadCache.kt` |
@@ -138,6 +139,7 @@ Known gaps. New code follows the rule; it does not copy the gap.
 | One background mechanism | sync is `JobScheduler` here and WorkManager in documentation-portal |
 | One atomic-write helper | here it lives in the shared tree (`questionnaire/data/AtomicFiles.kt`); `data/Offline.kt` has its own move |
 | Lint gates | `:app:lintDebug` is advisory |
+| Capture failures with `attempt { }` | the shared `explorer/` tree still uses `runCatching`; it is edited in its own lane |
 | Release build tested | the instrumented suite runs the debug build only; no CI job launches the shrunk release on a device |
 
 ## How this file is kept true

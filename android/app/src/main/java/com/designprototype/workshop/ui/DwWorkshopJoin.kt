@@ -5,6 +5,7 @@ import android.os.SystemClock
 import com.designprototype.workshop.data.ApiClient
 import com.designprototype.workshop.data.ConnectivityObserver
 import com.designprototype.workshop.data.TokenStore
+import com.designprototype.workshop.data.attempt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -53,7 +54,7 @@ data class DwScannedWorkshopTitle(
 suspend fun dwScannedWorkshopTitle(context: Context, code: String): String? =
     withContext(Dispatchers.IO) {
         if (!ConnectivityObserver.isOnline(context)) return@withContext null
-        runCatching {
+        attempt {
             ApiClient.retrofit(TokenStore(context)).create(DwWorkshopJoinApi::class.java).scannedWorkshopTitle(code)
         }.getOrNull()?.title?.trim()?.ifEmpty { null }
     }
@@ -152,14 +153,14 @@ object DwInductionQueue {
         mutex.withLock { read(context) }
     }
 
-    private fun read(context: Context): List<DwPendingInduction> = runCatching {
+    private fun read(context: Context): List<DwPendingInduction> = attempt {
         val target = file(context)
         if (!target.exists()) return emptyList()
         json.decodeFromString(DW_INDUCTION_LIST, target.readText())
     }.getOrElse { emptyList() }
 
     private fun write(context: Context, rows: List<DwPendingInduction>) {
-        val _ = runCatching {
+        val _ = attempt {
             val target = file(context)
             if (rows.isEmpty()) {
                 target.delete()
@@ -182,7 +183,7 @@ object DwInductionQueue {
             val row = DwPendingInduction(
                 workshopId = workshopId,
                 code = code,
-                scannedAtDeviceUtc = runCatching { Instant.ofEpochMilli(wall).toString() }
+                scannedAtDeviceUtc = attempt { Instant.ofEpochMilli(wall).toString() }
                     .getOrElse { "unknown" },
                 scannedAtElapsedMs = elapsed,
                 bootWallClockMs = wall - elapsed,
@@ -283,7 +284,7 @@ data class DwBootMark(
             withContext(Dispatchers.IO) {
                 mutex.withLock {
                     val file = File(context.filesDir, FILE_NAME)
-                    val stored = runCatching {
+                    val stored = attempt {
                         if (!file.exists()) null else DW_BOOT_JSON.decodeFromString(serializer(), file.readText())
                     }.getOrNull()
                     val advanced = advance(
@@ -292,7 +293,7 @@ data class DwBootMark(
                         wallNowMs = wallNowMs,
                         mint = { java.util.UUID.randomUUID().toString() },
                     )
-                    val _ = runCatching {
+                    val _ = attempt {
                         file.writeText(DW_BOOT_JSON.encodeToString(serializer(), advanced.first))
                     }
                     advanced
@@ -326,7 +327,7 @@ fun dwJoinQueuedMessage(): String =
 suspend fun dwSendJoinAsk(context: Context, pending: DwPendingInduction): DwJoinOutcome =
     withContext(Dispatchers.IO) {
         if (!ConnectivityObserver.isOnline(context)) return@withContext DwJoinOutcome.Queued(dwJoinQueuedMessage())
-        val api = runCatching {
+        val api = attempt {
             ApiClient.retrofit(TokenStore(context)).create(DwWorkshopJoinApi::class.java)
         }.getOrNull() ?: return@withContext DwJoinOutcome.Queued(dwJoinQueuedMessage())
 
@@ -368,7 +369,7 @@ suspend fun dwSendJoinAsk(context: Context, pending: DwPendingInduction): DwJoin
 private const val DW_INDUCTION_NOTE_THRESHOLD_MS = 10_000L
 
 private fun dwJoinBodyRefusal(error: HttpException): String? {
-    return runCatching {
+    return attempt {
         val raw = error.response()?.errorBody()?.string()?.takeIf { it.isNotBlank() }
         val element = raw?.let { ApiClient.json.parseToJsonElement(it) }
         val detail = (element as? JsonObject)?.get("detail")

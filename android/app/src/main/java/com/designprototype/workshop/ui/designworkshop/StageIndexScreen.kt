@@ -115,6 +115,7 @@ import com.designprototype.workshop.ui.field
 import java.time.Instant
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
+import com.designprototype.workshop.data.attempt
 
 @Composable
 fun StageIndexScreen(
@@ -157,7 +158,7 @@ fun StageIndexScreen(
 
     LaunchedEffect(workshopId) {
         loading = true
-        runCatching {
+        attempt {
             val schema = repository.designWorkshopSchema(appContext)
             val draft = WorkshopDraftStore.load(appContext, workshopId)
             var definition = DwCustomSectionStore.load(appContext, workshopId)
@@ -171,7 +172,7 @@ fun StageIndexScreen(
             onServer = remoteId != null
             serverWorkshopId = remoteId
             val remote = remoteId?.let {
-                runCatching { repository.designWorkshop(it) }.getOrNull()
+                attempt { repository.designWorkshop(it) }.getOrNull()
             }
             if (remote != null) {
                 frozenNote = dwFrozenSentence(remote.status, remote.handedOnAt)
@@ -183,7 +184,7 @@ fun StageIndexScreen(
             }
             if (remoteId != null) {
                 val seeded = definition?.customSchemaVersion
-                definition = runCatching {
+                definition = attempt {
                     repository.dwCustomDefinition(appContext, workshopId, remoteId)
                 }.getOrNull() ?: definition
                 if (definition?.customSchemaVersion != seeded) {
@@ -475,12 +476,12 @@ private suspend fun dwRecordDictationConsent(
         recordedByName = actor?.name,
         synced = false,
     )
-    val draft = runCatching {
+    val draft = attempt {
         WorkshopDraftStore.update(context, workshopId) { it.copy(consent = recorded) }
     }.getOrNull()
     val remoteId = draft?.remoteId ?: workshopId.takeUnless { isLocalOnlyWorkshop(it) }
     if (remoteId == null) return DwConsentWriteResult(recorded, storedOnDevice = draft != null)
-    val failure = runCatching {
+    val failure = attempt {
         repository.designWorkshopRecordDictationConsent(
             workshopId = remoteId,
             decision = decision,
@@ -495,7 +496,7 @@ private suspend fun dwRecordDictationConsent(
         )
     }
     val acknowledged = recorded.copy(synced = true)
-    val _ = runCatching {
+    val _ = attempt {
         WorkshopDraftStore.updateBookkeeping(context, workshopId) { it.copy(consent = acknowledged) }
     }
     return DwConsentWriteResult(acknowledged, storedOnDevice = draft != null)
@@ -551,7 +552,7 @@ private suspend fun dwLearnFromServer(
         recordedByName = remote.dictationConsentByName,
         synced = true,
     )
-    val _ = runCatching {
+    val _ = attempt {
         WorkshopDraftStore.updateBookkeeping(context, workshopId) { it.copy(consent = learned) }
     }
     return learned
@@ -565,7 +566,7 @@ private suspend fun dwPushUnsent(
     remoteId: String?,
 ): DraftConsent {
     if (remoteId == null) return onDevice
-    val pushed = runCatching {
+    val pushed = attempt {
         repository.designWorkshopRecordDictationConsent(
             workshopId = remoteId,
             decision = dwTier3ConsentOf(onDevice.decision),
@@ -581,7 +582,7 @@ private suspend fun dwMarkSynced(
     onDevice: DraftConsent,
 ): DraftConsent {
     val acknowledged = onDevice.copy(synced = true)
-    val _ = runCatching {
+    val _ = attempt {
         WorkshopDraftStore.updateBookkeeping(context, workshopId) { it.copy(consent = acknowledged) }
     }
     return acknowledged
