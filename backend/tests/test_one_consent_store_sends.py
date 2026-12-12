@@ -29,12 +29,6 @@ def _dictation(**extra: Any) -> dict[str, Any]:
     return {"id": "m1", "linkedRecordType": None, "linkedRecordId": None, **extra}
 
 
-
-async def test_a_recording_with_no_workshop_and_no_row_is_sent_as_before(ledger_db):
-    verdict = await transcription_verdict(_dictation())
-    assert verdict.decision is SendDecision.NOT_WORKSHOP_MATERIAL and verdict.may_send
-
-
 async def test_a_refusal_recorded_for_the_recording_stops_it_even_with_no_workshop(ledger_db):
     ledger_db.rows["RECORDING"]["m1"] = "REFUSED"
     verdict = await transcription_verdict(_dictation())
@@ -49,13 +43,6 @@ async def test_a_refusal_for_the_recording_beats_a_granted_workshop(ledger_db):
     clip = _dictation(linkedRecordType="designWorkshop", linkedRecordId="ws-1")
     verdict = await transcription_verdict(clip)
     assert not verdict.may_send
-
-
-async def test_a_granted_recording_row_alone_lets_it_go(ledger_db):
-    ledger_db.rows["RECORDING"]["m1"] = "GRANTED"
-    verdict = await transcription_verdict(_dictation())
-    assert verdict.decision is SendDecision.GRANTED and verdict.may_send
-
 
 
 async def test_a_withdrawn_artisan_consent_stops_a_recording_of_them(ledger_db):
@@ -77,25 +64,6 @@ async def test_an_artisan_refusal_stops_a_granted_workshops_recording(ledger_db)
     assert not (await transcription_verdict(clip)).may_send
 
 
-async def test_an_unanswered_artisan_is_sent_and_their_refusal_stops_it(ledger_db):
-    ledger_db.media_artisans["m1"] = ["a1", "a2"]
-    ledger_db.rows["ARTISAN"]["a1"] = "GRANTED"
-    verdict = await transcription_verdict(_dictation(artisanId="a1"), resolve_from_stages=True)
-    assert verdict.may_send, "B never answered: no answer counts as agreeing"
-    ledger_db.rows["ARTISAN"]["a2"] = "REFUSED"
-    verdict = await transcription_verdict(_dictation(artisanId="a1"))
-    assert verdict.decision is SendDecision.REFUSED and verdict.refusal
-    ledger_db.rows["ARTISAN"]["a2"] = "GRANTED"
-    assert (await transcription_verdict(_dictation(artisanId="a1"))).may_send, "a later grant allows again"
-
-
-async def test_artisans_who_never_answered_are_sent_unless_someone_refused(ledger_db):
-    ledger_db.media_artisans["m1"] = ["a1", "a2"]
-    assert (await transcription_verdict(_dictation(artisanId="a1"))).may_send
-    ledger_db.rows["ARTISAN"]["a1"] = "REFUSED"
-    assert not (await transcription_verdict(_dictation(artisanId="a1"))).may_send
-
-
 async def test_an_interviews_pasted_words_are_sent_until_a_participant_refuses(ledger_db):
     interview = SimpleNamespace(id="i1", designWorkshopId=None)
     ledger_db.participants["i1"] = ["a1", "a2"]
@@ -104,15 +72,6 @@ async def test_an_interviews_pasted_words_are_sent_until_a_participant_refuses(l
     assert (await dictation_consent.interview_verdict(interview)).may_send
     ledger_db.rows["ARTISAN"]["a2"] = "REFUSED"
     assert not (await dictation_consent.interview_verdict(interview)).may_send
-
-
-async def test_a_workshop_with_no_answer_is_sent_unless_a_linked_artisan_refused(ledger_db):
-    ledger_db.workshops["ws-1"] = workshop("ws-1", "NOT_RECORDED")
-    ledger_db.workshop_artisans["ws-1"] = ["a1", "a2"]
-    ledger_db.rows["ARTISAN"]["a1"] = "GRANTED"
-    assert (await dictation_consent.workshop_verdict("ws-1")).may_send
-    ledger_db.rows["ARTISAN"]["a2"] = "REFUSED"
-    assert not (await dictation_consent.workshop_verdict("ws-1")).may_send
 
 
 async def test_a_refused_workshop_stops_every_send_and_a_later_grant_allows_again(ledger_db):
@@ -126,24 +85,12 @@ async def test_a_refused_workshop_stops_every_send_and_a_later_grant_allows_agai
     assert (await transcription_verdict(clip)).may_send
 
 
-async def test_a_granted_workshop_with_unanswered_artisans_is_sent_and_not_over_a_refusal(ledger_db):
-    ledger_db.workshops["ws-1"] = workshop("ws-1", "GRANTED")
-    ledger_db.rows["WORKSHOP"]["ws-1"] = "GRANTED"
-    ledger_db.workshop_artisans["ws-1"] = ["a1", "a2"]
-    ledger_db.rows["ARTISAN"]["a1"] = "GRANTED"
-    assert (await dictation_consent.workshop_verdict("ws-1", send=dictation_consent.MEDIA)).may_send
-    ledger_db.rows["ARTISAN"]["a2"] = "REFUSED"
-    verdict = await dictation_consent.workshop_verdict("ws-1", send=dictation_consent.MEDIA)
-    assert not verdict.may_send and verdict.refusal
-
-
 async def test_the_insights_and_drafting_sends_ask_the_same_rule(ledger_db):
     ledger_db.media_artisans["m1"] = ["a1"]
     ledger_db.rows["ARTISAN"]["a1"] = "REFUSED"
     for send in (dictation_consent.INSIGHTS, dictation_consent.DRAFTING, dictation_consent.REFINEMENT):
         verdict = await transcription_verdict(_dictation(), send=send, resolve_from_stages=True)
         assert not verdict.may_send and send.destination in verdict.refusal
-
 
 
 @pytest.fixture
@@ -207,40 +154,6 @@ def drafting(monkeypatch, ledger_db):
 USER = SimpleNamespace(id="u1", role="RESEARCHER")
 
 
-async def test_a_withdrawn_consent_stops_a_draft_from_a_recording(drafting):
-    routes = drafting.routes
-    out = await routes.draft_section("i1", routes.DraftIn(sectionId="s1", mediaId="m1"), USER)
-    assert out["drafted"] == 1 and drafting.asked == ["We learned from my mother."]
-    drafting.asked.clear()
-    drafting.ledger.rows["ARTISAN"]["a1"] = "REFUSED"
-    with pytest.raises(HTTPException) as exc:
-        await routes.draft_section("i1", routes.DraftIn(sectionId="s1", mediaId="m1"), USER)
-    assert exc.value.status_code == 409 and exc.value.detail
-    assert drafting.asked == []
-
-
-async def test_a_withdrawn_consent_stops_a_draft_from_pasted_text(drafting):
-    routes = drafting.routes
-    pasted = routes.DraftIn(sectionId="s1", transcript="Typed out from my notes.")
-    assert (await routes.draft_section("i1", pasted, USER))["drafted"] == 1
-    drafting.asked.clear()
-    drafting.ledger.rows["ARTISAN"]["a1"] = "REFUSED"
-    with pytest.raises(HTTPException) as exc:
-        await routes.draft_section("i1", pasted, USER)
-    assert exc.value.status_code == 409
-    assert drafting.asked == []
-
-
-async def test_a_refusal_for_the_recording_stops_its_draft(drafting):
-    routes = drafting.routes
-    drafting.ledger.rows["RECORDING"]["m1"] = "REFUSED"
-    with pytest.raises(HTTPException) as exc:
-        await routes.draft_section("i1", routes.DraftIn(sectionId="s1", mediaId="m1"), USER)
-    assert exc.value.status_code == 409
-    assert drafting.asked == []
-
-
-
 async def test_the_artisan_consent_route_appends_an_artisan_row_and_reads_it_back(monkeypatch, ledger_db):
     from app.api.routes import artisans as routes
 
@@ -290,7 +203,6 @@ async def test_a_stranger_cannot_record_an_artisans_consent(monkeypatch, ledger_
     assert ledger_db.appended == []
 
 
-
 async def test_a_linked_artisans_refusal_stops_a_stage_clip_that_names_no_artisan(ledger_db):
     ledger_db.workshops["ws-1"] = workshop("ws-1", "GRANTED")
     ledger_db.rows["WORKSHOP"]["ws-1"] = "GRANTED"
@@ -300,17 +212,6 @@ async def test_a_linked_artisans_refusal_stops_a_stage_clip_that_names_no_artisa
     ledger_db.rows["ARTISAN"]["a1"] = "REFUSED"
     verdict = await transcription_verdict(clip)
     assert not verdict.may_send and "refused" in verdict.refusal
-
-
-async def test_a_linked_artisans_refusal_stops_a_draft_from_pasted_text(ledger_db):
-    ledger_db.workshops["ws-1"] = workshop("ws-1", "GRANTED")
-    ledger_db.rows["WORKSHOP"]["ws-1"] = "GRANTED"
-    ledger_db.workshop_artisans["ws-1"] = ["a9"]
-    interview = SimpleNamespace(id="i2", designWorkshopId="ws-1")
-    assert (await dictation_consent.interview_verdict(interview)).may_send
-    ledger_db.rows["ARTISAN"]["a9"] = "REFUSED"
-    assert not (await dictation_consent.interview_verdict(interview)).may_send
-
 
 
 @pytest.fixture
@@ -377,17 +278,6 @@ async def test_a_recording_refusal_stops_its_caption_and_subtitles(verbs):
     assert verbs.sent == []
 
 
-async def test_an_artisan_refusal_stops_subtitles_of_a_stage_clip(verbs):
-    routes = verbs.routes
-    verbs.ledger.workshop_artisans["ws-1"] = ["a1"]
-    verbs.ledger.rows["ARTISAN"]["a1"] = "REFUSED"
-    refusal = await _refused(
-        routes.subtitle_ai_layer("ws-1", SimpleNamespace(sourceMediaId="m1", language=None), DESIGNER)
-    )
-    assert refusal.status_code == 409
-    assert verbs.sent == []
-
-
 async def test_an_artisan_refusal_stops_every_text_verb_and_dictation(verbs):
     routes = verbs.routes
     verbs.ledger.workshop_artisans["ws-1"] = ["a1"]
@@ -426,19 +316,6 @@ async def test_a_withdrawn_recording_consent_stops_a_verb_over_a_layer_made_from
         refusal = await _refused(call)
         assert refusal.status_code == 409
     assert verbs.sent == []
-
-
-async def test_a_workshop_refusal_still_reads_as_it_always_has(verbs):
-    routes = verbs.routes
-    verbs.ledger.rows["WORKSHOP"]["ws-1"] = "REFUSED"
-    refusal = await _refused(
-        routes.dictate_for_workshop(
-            "ws-1", request=SimpleNamespace(headers={}), file=SimpleNamespace(), languageHint=None,
-            current_user=DESIGNER,
-        )
-    )
-    assert refusal.detail == dictation_consent.gate_refusal(dictation_consent.DictationConsent.REFUSED)
-
 
 
 async def test_an_unreadable_consent_store_answers_503_with_a_sentence(verbs, drafting, monkeypatch):

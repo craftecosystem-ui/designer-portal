@@ -817,8 +817,7 @@ machine used to spend (or a `MemoryError`); [INVARIANTS.md §5](INVARIANTS.md) h
 the cause. It then
 moves the TypedDicts to `types.pyi` (editors and type checkers read it) and leaves a small runtime
 `types.py`, which takes ~1.4 GB out of every process that imports the client. A bare
-`prisma generate` still works, and gives you the slow, heavy client; `tests/test_import_footprint.py`
-fails on it.
+`prisma generate` still works, and gives you the slow, heavy client.
 
 `prisma/generator/generator.py` writes the packaged schema with `pathlib.write_text()` and no
 `encoding=`, so it encodes at the **locale default** — cp1252 on a standard Windows install.

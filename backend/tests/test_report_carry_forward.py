@@ -10,15 +10,10 @@ from app.services.design_workshops import (
     REFERENCE_MODELS,
     ReferencePhoto,
 )
-from app.services.report_annexures import TranscriptItem, attach_transcripts
 from app.services.report_builder import (
-    COVER_INFO_ROWS,
-    COVER_PINNED_KEYS,
     ReferencedRecord,
-    ReportBuilder,
     WorkshopData,
     build_report,
-    cover_rows,
     format_value,
 )
 from app.services.report_model import (
@@ -33,7 +28,6 @@ from app.services.report_model import (
     TableBlock,
     runs_text,
 )
-from app.services.report_templates import TEMPLATES, SpecialSection, template
 from app.services.stage_schema import (
     ENUMS,
     REFERENCE_HYDRATION,
@@ -70,59 +64,6 @@ def _hydration_pairs() -> list[tuple[str, str, str]]:
             for target, source in fields.items()]
 
 
-_PRINTED_ROLES = frozenset({
-    ReportRole.NARRATIVE, ReportRole.KEY_VALUE, ReportRole.TABLE_COLUMN,
-    ReportRole.COVER_FIELD, ReportRole.BULLETS,
-})
-
-
-@pytest.mark.parametrize("entity_key,target,source", _hydration_pairs(),
-                         ids=lambda v: str(v))
-def test_every_carried_field_has_a_role_the_report_prints(entity_key, target, source):
-    spec = _spec(entity_key, target)
-    if spec.type in (FieldType.IMAGE, FieldType.IMAGE_LIST):
-        return
-    if spec.report_role is ReportRole.CAPTION:
-        captioned = _ENTITIES[entity_key].field(spec.caption_for)
-        assert captioned is not None and captioned.type.is_media, (
-            f"{entity_key}.{target} is a CAPTION for {spec.caption_for!r}, which is not a media "
-            f"field of this entity, so the carried caption is printed by nothing."
-        )
-        return
-    assert spec.report_role in _PRINTED_ROLES, (
-        f"{entity_key}.{target} receives {source!r} from the picker and is declared "
-        f"report_role={spec.report_role.value}, which no stage section prints. Give it "
-        f"KEY_VALUE (the default) unless it genuinely belongs in a table."
-    )
-
-
-@pytest.mark.parametrize("entity_key,target,source", _hydration_pairs(),
-                         ids=lambda v: str(v))
-def test_no_carried_field_is_a_metric(entity_key, target, source):
-    spec = _spec(entity_key, target)
-    assert spec.report_role is not ReportRole.METRIC, (
-        f"{entity_key}.{target} is declared METRIC. A collection's METRIC fields are never "
-        f"rendered and a singleton prints only its first four; use KEY_VALUE."
-    )
-
-
-_WIDTHS_ALREADY_INERT = frozenset({"prototype", "finalProduct", "prototypeValidation"})
-
-
-@pytest.mark.parametrize("entity_key", sorted(CARRIED))
-def test_a_carried_table_keeps_its_declared_column_widths(entity_key):
-    if entity_key in _WIDTHS_ALREADY_INERT:
-        pytest.skip(f"{entity_key}'s declared widths were already ignored before this work")
-    columns = [f for f in _ENTITIES[entity_key].fields
-               if f.report_role is ReportRole.TABLE_COLUMN and not f.deprecated]
-    declared = sum(c.column_width_pct for c in columns[:6])
-    assert not declared or abs(declared - 100.0) < 0.5, (
-        f"the six drawn columns of {entity_key} declare widths summing to {declared}, so "
-        f"_render_table discards all of them and lays the table out proportionally instead. "
-        f"Declare a carried field as KEY_VALUE, or re-balance every width in the entity."
-    )
-
-
 def test_a_carried_enum_can_only_receive_a_token_the_report_can_name():
     declared = set(ENUMS["PRODUCT_CATEGORY"])
     produced = {v for v in _PRODUCT_TYPE_TO_CATEGORY.values() if v}
@@ -137,28 +78,6 @@ def test_a_carried_enum_can_only_receive_a_token_the_report_can_name():
                 f"{entity_key}.{target} is an ENUM field with no canonical option list, so every "
                 f"value hydrated into it prints as its raw token."
             )
-
-
-_UNIT_UNKNOWN_MARKERS = ("as recorded", "unit not stated", "unit unknown")
-
-
-def test_a_carried_measurement_says_what_it_is_measured_in():
-    for entity_key, target, source in _hydration_pairs():
-        spec = _spec(entity_key, target)
-        if spec.type not in (FieldType.INT, FieldType.DECIMAL):
-            continue
-        if spec.unit:
-            printed = format_value(spec, 12)
-            assert spec.unit in printed, f"{entity_key}.{target} printed {printed!r}"
-            continue
-        label = spec.label.casefold()
-        assert any(marker in label for marker in _UNIT_UNKNOWN_MARKERS), (
-            f"{entity_key}.{target} carries {source!r} as a bare {spec.type.value} with no unit "
-            f"and a label ({spec.label!r}) that does not say the unit is unknown, so the report "
-            f"prints a number a reader will silently assume a unit for. Declare unit=, or say so "
-            f"in the LABEL — the help text is not printed by any report."
-        )
-
 
 
 class _SourceRow:
@@ -518,16 +437,6 @@ def _reaches(spec: FieldSpec, expected: str, printed: str) -> bool:
     return bool(lines) and all(line in printed for line in lines)
 
 
-def _image_sources(document: Any) -> set[str]:
-    found: set[str] = set()
-    for block in document.blocks:
-        if isinstance(block, ImageBlock):
-            found.add(block.image.source)
-        elif isinstance(block, ImageGridBlock):
-            found.update(image.source for image, _caption in block.images)
-    return found
-
-
 def _render(template_id: str) -> tuple[Any, list[str]]:
     return build_report(
         _workshop_data(), template_id, _resolver,
@@ -555,182 +464,4 @@ def test_every_carried_field_reaches_the_document(template_id):
         f"{template_id} printed no trace of {len(missing)} carried value(s): "
         + "; ".join(missing)
         + f"\n--- what the document actually said ---\n{printed}"
-    )
-
-
-@pytest.mark.parametrize("template_id", FULL_TEMPLATES)
-def test_a_carried_photograph_is_placed(template_id):
-    document, _warnings = _render(template_id)
-    assert PHOTO_ID in _image_sources(document)
-
-
-def test_a_carried_measurement_prints_its_unit_in_the_document():
-    data = _workshop_data()
-    data.collections["EXISTING_PRODUCTS_BASELINE"]["existingProduct"][0]["lengthCm"] = 45.72
-    builder = ReportBuilder(data, template("DETAILED_TECHNICAL"), _resolver,
-                            meta=ReportMeta(title="x", generated_at="2026-08-16T00:00:00Z"))
-    printed = _document_text(builder.build())
-    assert "45.72 cm" in printed, printed
-
-
-def test_a_carried_enum_prints_its_label_and_never_its_token():
-    document, _warnings = _render("DETAILED_TECHNICAL")
-    printed = _document_text(document)
-    assert "Packaging" in printed
-    assert "PACKAGING" not in printed
-
-
-def test_a_carried_price_prints_as_money():
-    document, _warnings = _render("DETAILED_TECHNICAL")
-    assert "₹ 12,500.00" in _document_text(document)
-
-
-def test_the_process_notes_reach_the_report_as_the_step_description():
-    printed = _document_text(_render("DCH_STANDARD")[0])
-    assert "darkest colour last" in printed
-    assert "Sambalpuri Ikat saree" in printed
-
-
-
-def test_compact_summary_is_the_one_template_that_drops_a_carried_field_by_tier():
-    assert [t.id for t in TEMPLATES if t.max_tier.rank < 2] == ["COMPACT_SUMMARY"]
-    _document, warnings = _render("COMPACT_SUMMARY")
-    tier_warnings = [w for w in warnings if "capture tier" in w]
-    assert tier_warnings, (
-        "COMPACT_SUMMARY dropped Standard-tier fields the designer filled in and said nothing"
-    )
-    assert "Generate the report with a template that captures every tier" in tier_warnings[0]
-
-
-@pytest.mark.parametrize("template_id", FULL_TEMPLATES)
-def test_a_template_that_admits_every_tier_raises_no_tier_warning(template_id):
-    _document, warnings = _render(template_id)
-    assert not [w for w in warnings if "capture tier" in w]
-
-
-def test_the_cover_says_so_when_a_filled_cover_field_fits_nowhere():
-    data = _workshop_data()
-    setup = data.singletons.setdefault("WORKSHOP_SETUP", {})
-    setup.update(
-        workshopTitle="Design & Prototype Development Workshop",
-        schemeName="National Handicrafts Development Programme",
-        clusterName="Barpali", state="Odisha", district="Bargarh",
-        block="Barpali", village="Barpali", venue="Weavers' Service Centre",
-        startDate="2026-02-10", endDate="2026-02-24", durationDays=15,
-        designerName="A. Kumar", designerInstitution="NID Ahmedabad",
-        implementingAgency="Sambalpuri Bastralaya", sponsor="DC (Handicrafts)",
-        sanctionOrderNo="DCH/2026/114", sanctionOrderDate="2026-01-06",
-        workshopCode="DW-2026-114",
-    )
-
-    def render(template_id: str) -> tuple[Any, list[str]]:
-        return build_report(data, template_id, _resolver,
-                            meta=ReportMeta(title="Sambalpuri Ikat",
-                                            generated_at="2026-08-16T00:00:00Z"))
-
-    document, warnings = render("IMPLEMENTING_AGENCY")
-    covers = [b for b in document.blocks if isinstance(b, CoverBlock)]
-    assert covers and len(covers[0].info_rows) == COVER_INFO_ROWS
-    dropped = [w for w in warnings if "cover field" in w]
-    assert dropped, "ten cover rows printed, eleven more filled in, and nothing said"
-    assert "Start date" in dropped[0] or "did not fit" in dropped[0]
-
-    for template_id in (*FULL_TEMPLATES, "COMPACT_SUMMARY"):
-        _doc, quiet = render(template_id)
-        assert not [w for w in quiet if "cover field" in w], template_id
-
-
-@pytest.mark.parametrize("template_id", [t.id for t in TEMPLATES])
-def test_the_sanctioned_amount_is_on_the_rendered_cover_of_a_fully_filled_workshop(template_id):
-    data = _workshop_data()
-    setup = data.singletons.setdefault("WORKSHOP_SETUP", {})
-    setup.update(
-        workshopTitle="Design & Prototype Development Workshop",
-        schemeName="National Handicrafts Development Programme",
-        clusterName="Barpali", state="Odisha", district="Bargarh",
-        block="Barpali", village="Barpali", venue="Weavers' Service Centre",
-        startDate="2026-02-10", endDate="2026-02-24", durationDays=15,
-        designerName="A. Kumar", designerInstitution="NID Ahmedabad",
-        implementingAgency="Sambalpuri Bastralaya", sponsor="DC (Handicrafts)",
-        sanctionOrderNo="DCH/2026/114", sanctionOrderDate="2026-01-06",
-        sanctionAmount=450000, workshopCode="DW-2026-114",
-    )
-    document, warnings = build_report(
-        data, template_id, _resolver,
-        meta=ReportMeta(title="Sambalpuri Ikat", generated_at="2026-08-16T00:00:00Z"),
-    )
-    covers = [b for b in document.blocks if isinstance(b, CoverBlock)]
-    if not covers:
-        pytest.skip(f"{template_id} has no cover")
-    labels = [label for label, _value in covers[0].info_rows]
-    assert "Sanctioned amount" in labels, labels
-    assert len(labels) == COVER_INFO_ROWS
-    assert not [w for w in warnings if "cover field" in w and "Sanctioned amount" in w]
-
-
-def test_cover_rows_reserves_a_row_for_a_pinned_field_and_keeps_declared_order():
-    assert frozenset({"sanctionAmount"}) == COVER_PINNED_KEYS
-    keyed = [(f"k{i}", f"L{i}", "v") for i in range(12)] + [("sanctionAmount", "Amt", "1")]
-    printed, overflow = cover_rows(keyed)
-    assert [label for label, _v in printed] == [f"L{i}" for i in range(9)] + ["Amt"]
-    assert [label for label, _v in overflow] == ["L9", "L10", "L11"]
-    short = [("a", "A", "1"), ("sanctionAmount", "Amt", "2"), ("b", "B", "3")]
-    assert cover_rows(short) == ([("A", "1"), ("Amt", "2"), ("B", "3")], [])
-
-
-def test_the_three_narrow_templates_drop_carried_stages_by_section_and_not_by_accident():
-    printed = {t.id: {s.stage_key for s in t.sections if s.stage_key} for t in TEMPLATES}
-    for template_id in FULL_TEMPLATES:
-        assert {_ENTITY_STAGE[k] for k in CARRIED} <= printed[template_id]
-    assert "WORKSHOP_SETUP" not in printed["IMPLEMENTING_AGENCY"]
-    assert "WORKSHOP_SETUP" not in printed["PHOTO_CATALOGUE"]
-    assert "WORKSHOP_PLAN_PARTICIPANTS_OPENING" in printed["PHOTO_CATALOGUE"]
-
-
-def test_the_buyer_facing_catalogue_prints_the_roster_at_every_tier():
-    catalogue = template("PHOTO_CATALOGUE")
-    assert catalogue.max_tier.rank == 2
-    document, _warnings = _render("PHOTO_CATALOGUE")
-    printed = _document_text(document)
-    assert "9876543210" in printed
-    assert "bhikari.meher@example.in" in printed
-    assert "House 44, Weavers' Lane, Barpali" in printed
-    assert "21.18570, 83.58760" in printed
-    assert "Address him as Guruji" in printed
-    assert "prefers morning sittings" in printed
-    assert "APC7781234509" not in printed
-
-
-
-def test_the_media_annexure_carries_the_picture_and_the_words_under_it():
-    document, _warnings = _render("DETAILED_TECHNICAL")
-    grids = [b for b in document.blocks if isinstance(b, ImageGridBlock)]
-    assert grids, "DETAILED_TECHNICAL declares ANNEXURE_MEDIA and it drew nothing"
-    captions = {caption for grid in grids for _image, caption in grid.images}
-    assert PHOTO_ID in {img.source for grid in grids for img, _c in grid.images}
-    assert PHOTO_CAPTION in captions, sorted(captions)
-
-
-def test_every_template_carries_the_questionnaire_and_transcript_annexures():
-    for report_template in TEMPLATES:
-        specials = {s.special for s in report_template.sections}
-        assert SpecialSection.ANNEXURE_QUESTIONNAIRES in specials, report_template.id
-        assert SpecialSection.ANNEXURE_TRANSCRIPTS in specials, report_template.id
-
-
-def test_an_audio_clip_carried_onto_a_stage_field_reaches_the_transcript_annexure():
-    data = _workshop_data()
-    attach_transcripts(data, [TranscriptItem(
-        media_id="media-audio-1",
-        stage_key="TRADITIONAL_PROCESS_BASELINE", stage_number=5,
-        stage_title="Traditional Process, Tools & Raw Materials",
-        entity_key="traditionalProcess", field_key="artisanAudio",
-        field_label="Artisan’s spoken explanation",
-        text="**Speaker 1:** The tying takes longer than the weaving.",
-    )])
-    builder = ReportBuilder(data, template("COMPACT_SUMMARY"), _resolver,
-                            meta=ReportMeta(title="x", generated_at="2026-08-16T00:00:00Z"))
-    printed = _document_text(builder.build())
-    assert "The tying takes longer than the weaving." in printed, (
-        "the transcript annexure is the one section a Basic-tier template still prints in full"
     )

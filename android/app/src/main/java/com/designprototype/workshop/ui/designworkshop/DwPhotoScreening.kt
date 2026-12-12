@@ -31,6 +31,7 @@ import com.designprototype.workshop.data.AttachedImage
 import com.designprototype.workshop.data.DwImageDecode
 import com.designprototype.workshop.data.DwPhotoGate
 import com.designprototype.workshop.data.ImageMeasurement
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.Text
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -124,7 +125,7 @@ class DwScreeningStore(private val scope: CoroutineScope) {
                     )
                 } else {
                     refusal = DwPhotoGate.RefusedPhoto(candidate.displayName, verdict.faults)
-                    candidate.staging?.let { file -> val _ = runCatching { file.delete() } }
+                    candidate.staging?.let { file -> val _ = attempt { file.delete() } }
                 }
 
                 withContext(Dispatchers.Main) { settle(slot, refusal) }

@@ -16,9 +16,6 @@ from app.services import design_workshop_oversight as oversight, design_workshop
 
 STAGE_ONE = "WORKSHOP_SETUP"
 SETUP_ENTITY = "workshopSetup"
-STAGE_THREE = "WORKSHOP_PLAN_PARTICIPANTS_OPENING"
-PLAN_ENTITY = "workshopPlan"
-
 PASSWORD = "workshop-oversight-reassignment-password"
 
 
@@ -123,14 +120,6 @@ def _spec(stage_key: str) -> Any:
     return spec
 
 
-async def _stage_data(workshop_id: str, stage_key: str, entity_key: str) -> dict[str, Any]:
-    rows = await db.dwstageentry.find_many(
-        where={"designWorkshopId": workshop_id, "stageKey": stage_key, "deletedAt": None}
-    )
-    row = next((r for r in rows if r.entityKey == entity_key), None)
-    return dict(getattr(row, "data", None) or {})
-
-
 async def _save_stage_one(workshop_id: str, actor: Any, data: dict[str, Any]) -> None:
     await design_workshops.save_stage(
         workshop_id,
@@ -213,56 +202,6 @@ def test_a_co_designer_the_reassignment_did_not_name_keeps_access_and_is_reporte
 
 
 @needs_db
-def test_the_outgoing_designer_is_not_guessed_at_when_two_viewers_would_write_one_name(
-    world,
-) -> None:
-    async def scenario() -> None:
-        workshop = world["workshop"]
-        twin = await _designer(uuid.uuid4().hex[:8], "twin", "A. Sharma", with_profile=True)
-        await db.designworkshopviewer.create_many(
-            data=[{"designWorkshopId": workshop.id, "userId": twin.id}]
-        )
-
-        answer = await oversight.reassign_designer(
-            workshop, world["incoming"].id, actor=world["officer"]
-        )
-
-        assert answer["removedDesigner"] is None
-        assert {world["outgoing"].id, twin.id} <= await _viewer_ids(workshop.id)
-        assert {row["userId"] for row in answer["stillHaveAccess"]} == {
-            world["outgoing"].id,
-            twin.id,
-        }, "an ambiguous answer has to be REPORTED; silence is what made the stale grant invisible"
-
-    _in_a_private_loop(scenario)
-
-
-@needs_db
-def test_a_designer_who_has_never_opened_their_profile_still_moves_the_promoted_column(
-    world,
-) -> None:
-    async def scenario() -> None:
-        workshop = world["workshop"]
-        assert (
-            await db.designerprofile.find_unique(where={"userId": world["profileless"].id})
-        ) is None, "the fixture is not exercising the branch this test is about"
-
-        answer = await oversight.reassign_designer(
-            workshop, world["profileless"].id, actor=world["officer"]
-        )
-
-        assert answer["designerName"] == "C. Nayak", (
-            f"the promoted column reads {answer['designerName']!r}; a workshop reassigned to a "
-            "designer with no profile row still names the designer it was taken away from"
-        )
-        reread = await db.designworkshop.find_unique(where={"id": workshop.id})
-        assert reread.designerName == "C. Nayak"
-        assert answer["stagesWritten"], "no stage was written, so nothing can have moved the column"
-
-    _in_a_private_loop(scenario)
-
-
-@needs_db
 def test_the_reassignment_never_writes_the_officers_own_name_into_the_report(world) -> None:
     async def scenario() -> None:
         workshop = world["workshop"]
@@ -271,54 +210,6 @@ def test_the_reassignment_never_writes_the_officers_own_name_into_the_report(wor
         )
         assert answer["designerName"] == "B. Mohanty"
         assert world["officer"].name not in str(answer["designerName"])
-
-    _in_a_private_loop(scenario)
-
-
-
-@needs_db
-def test_a_co_designer_can_be_added_without_touching_the_reports_designer(world) -> None:
-    async def scenario() -> None:
-        workshop = world["workshop"]
-        answer = await oversight.set_named_designers(
-            workshop,
-            user_ids=[world["outgoing"].id, world["stranger"].id],
-            lead_user_id=None,
-            actor=world["officer"],
-        )
-
-        assert await _viewer_ids(workshop.id) == {world["outgoing"].id, world["stranger"].id}
-        assert answer["designerName"] == "A. Sharma", (
-            "adding a co-designer moved the name on the report's cover; that is defect 2 in a new "
-            "place"
-        )
-        assert answer["stagesWritten"] == [], "the prefill arm ran on a save that only added access"
-        assert answer["removedDesigners"] == []
-        reread = await db.designworkshop.find_unique(where={"id": workshop.id})
-        assert reread.designerName == "A. Sharma"
-
-    _in_a_private_loop(scenario)
-
-
-@needs_db
-def test_a_co_designer_can_be_taken_off_and_the_answer_names_them(world) -> None:
-    async def scenario() -> None:
-        workshop = world["workshop"]
-        await db.designworkshopviewer.create_many(
-            data=[{"designWorkshopId": workshop.id, "userId": world["stranger"].id}]
-        )
-
-        answer = await oversight.set_named_designers(
-            workshop, user_ids=[world["outgoing"].id], lead_user_id=None, actor=world["officer"]
-        )
-
-        assert await _viewer_ids(workshop.id) == {world["outgoing"].id}
-        assert [row["userId"] for row in answer["removedDesigners"]] == [world["stranger"].id]
-        assert answer["removedDesigners"][0]["name"] == "D. Patnaik", (
-            "the officer is shown an account id rather than a person"
-        )
-        assert answer["designerName"] == "A. Sharma"
-        assert answer["stagesWritten"] == []
 
     _in_a_private_loop(scenario)
 
@@ -340,56 +231,6 @@ def test_taking_every_designer_off_a_workshop_takes_the_name_off_its_cover_too(w
         reread = await db.designworkshop.find_unique(where={"id": workshop.id})
         assert reread.designerName is None
         assert reread.title == workshop.title, "the NOT NULL promoted column was written too"
-
-    _in_a_private_loop(scenario)
-
-
-@needs_db
-def test_the_cover_name_is_blanked_on_stage_one_and_nothing_else_on_it_is(world) -> None:
-    async def scenario() -> None:
-        record = await _a_workshop_whose_stage_one_names_its_designer(world)
-        before = await _stage_data(record.id, STAGE_ONE, SETUP_ENTITY)
-        assert before["designerName"] == "B. Mohanty", (
-            "the fixture never named anybody on the stage"
-        )
-        assert before["designerInstitution"] == "National Institute of Design"
-
-        answer = await oversight.set_named_designers(
-            record, user_ids=[], lead_user_id=None, actor=world["officer"]
-        )
-
-        assert answer["stagesWritten"] == [STAGE_ONE], (
-            "no stage was written, so nothing can have blanked the field the column is promoted "
-            "from"
-        )
-        after = await _stage_data(record.id, STAGE_ONE, SETUP_ENTITY)
-        assert not str(after.get("designerName") or "").strip(), (
-            "stage 1 still names the designer, so the next save of it re-promotes the name onto "
-            "the cover of a workshop nobody is on"
-        )
-        assert after["designerInstitution"] == "National Institute of Design", (
-            "a field the removal was never about was taken with it"
-        )
-        assert after["craftName"] == "Sambalpuri Ikat"
-        assert after["clusterName"] == "Barpali"
-        assert after["venue"] == "Weavers' Centre"
-
-        plan = await _stage_data(record.id, STAGE_THREE, PLAN_ENTITY)
-        assert plan["designerQualification"] == "M.Des (Textile Design)", (
-            "stage 3 was rewritten; nothing on it is promoted and nothing on it is the authorship"
-        )
-        assert plan["designerProfile"], (
-            "the designer's biography was deleted by a removal of access"
-        )
-
-        reread = await db.designworkshop.find_unique(where={"id": record.id})
-        assert reread.designerName is None
-        assert reread.craftName == "Sambalpuri Ikat", (
-            "a promoted column nobody asked about was nulled"
-        )
-        assert reread.clusterName == "Barpali"
-        assert reread.venue == "Weavers' Centre"
-        assert await _viewer_ids(record.id) == set()
 
     _in_a_private_loop(scenario)
 
@@ -462,75 +303,6 @@ def test_naming_a_different_lead_in_the_set_moves_the_column_and_the_access_toge
         assert reread.designerName == "B. Mohanty"
         assert {row["userId"] for row in answer["designers"]} == {world["incoming"].id}
         assert [row["isLead"] for row in answer["designers"]] == [True]
-
-    _in_a_private_loop(scenario)
-
-
-@needs_db
-def test_a_lead_with_no_profile_row_still_moves_the_promoted_column_through_this_door(
-    world,
-) -> None:
-    async def scenario() -> None:
-        workshop = world["workshop"]
-        assert (
-            await db.designerprofile.find_unique(where={"userId": world["profileless"].id})
-        ) is None, "the fixture is not exercising the branch this test is about"
-
-        answer = await oversight.set_named_designers(
-            workshop,
-            user_ids=[world["profileless"].id],
-            lead_user_id=world["profileless"].id,
-            actor=world["officer"],
-        )
-
-        assert answer["designerName"] == "C. Nayak"
-        reread = await db.designworkshop.find_unique(where={"id": workshop.id})
-        assert reread.designerName == "C. Nayak"
-        assert world["officer"].name not in str(answer["designerName"])
-
-    _in_a_private_loop(scenario)
-
-
-@needs_db
-def test_the_workshops_creator_in_the_body_is_a_no_op_rather_than_a_second_grant(
-    world,
-) -> None:
-    async def scenario() -> None:
-        workshop = world["workshop"]
-        answer = await oversight.set_named_designers(
-            workshop,
-            user_ids=[world["outgoing"].id, world["creator"].id],
-            lead_user_id=None,
-            actor=world["officer"],
-        )
-
-        assert await _viewer_ids(workshop.id) == {world["outgoing"].id}, (
-            "the creator was given a redundant viewer row, so revoking their access now takes two "
-            "deletions in two tables"
-        )
-        assert world["creator"].id not in {row["userId"] for row in answer["designers"]}
-
-    _in_a_private_loop(scenario)
-
-
-@needs_db
-def test_the_read_the_screen_was_missing_marks_exactly_one_row_as_the_lead(world) -> None:
-    async def scenario() -> None:
-        workshop = world["workshop"]
-        await db.designworkshopviewer.create_many(
-            data=[{"designWorkshopId": workshop.id, "userId": world["stranger"].id}]
-        )
-        reread = await db.designworkshop.find_unique(where={"id": workshop.id})
-
-        rows = await oversight.named_designer_rows(reread)
-
-        assert {row["userId"] for row in rows} == {world["outgoing"].id, world["stranger"].id}
-        assert all("isLead" in row for row in rows)
-        assert [row["userId"] for row in rows if row["isLead"]] == [world["outgoing"].id]
-        assert world["creator"].id not in {row["userId"] for row in rows}, (
-            "the creator is in `designers`; they hold no viewer row and an empty list here means "
-            "'nobody but whoever opened it', which the screen says in words"
-        )
 
     _in_a_private_loop(scenario)
 

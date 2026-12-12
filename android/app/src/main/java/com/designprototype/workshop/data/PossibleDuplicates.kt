@@ -28,12 +28,12 @@ object PossibleDuplicates {
 
     fun heldCandidates(code: Int, body: String?): List<DuplicateCandidateDto>? {
         if (code != 409 || body.isNullOrBlank()) return null
-        val root = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return null
+        val root = attempt { json.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return null
         val detail = root["detail"] as? JsonObject ?: return null
         if ((detail["code"] as? JsonPrimitive)?.content != HOLD_CODE) return null
         val list = detail["candidates"] as? JsonArray ?: return emptyList()
         return list.mapNotNull { element ->
-            runCatching { json.decodeFromJsonElement<DuplicateCandidateDto>(element) }.getOrNull()
+            attempt { json.decodeFromJsonElement<DuplicateCandidateDto>(element) }.getOrNull()
         }
     }
 
@@ -51,7 +51,7 @@ object PossibleDuplicates {
     }
 
     fun payloadWithAcknowledged(payload: String, ids: List<String>): String {
-        val root = runCatching { json.parseToJsonElement(payload) as? JsonObject }.getOrNull() ?: return payload
+        val root = attempt { json.parseToJsonElement(payload) as? JsonObject }.getOrNull() ?: return payload
         val before = (root["duplicateAcknowledged"] as? JsonArray)
             ?.mapNotNull { (it as? JsonPrimitive)?.content }
             .orEmpty()

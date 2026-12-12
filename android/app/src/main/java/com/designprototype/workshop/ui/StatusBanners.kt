@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -25,6 +26,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.designprototype.workshop.data.MemoryOnlySignIn
 import com.designprototype.workshop.data.OutboxBanner
 
 private val ChipInk = Color(0xFFF3E9DD)
@@ -47,6 +49,20 @@ fun OfflineNotice(text: String, modifier: Modifier = Modifier) {
     ) {
         Icon(Icons.Filled.CloudOff, contentDescription = null, tint = ChipInk, modifier = Modifier.size(18.dp))
         Text(text, color = ChipInk, style = MaterialTheme.typography.bodyMedium, lineHeight = 18.sp)
+    }
+}
+
+@Composable
+fun MemoryOnlySignInNotice(modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .statusChip()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(Icons.Filled.Lock, contentDescription = null, tint = ChipInk, modifier = Modifier.size(18.dp))
+        Text(MemoryOnlySignIn.SENTENCE, color = ChipInk, style = MaterialTheme.typography.bodyMedium, lineHeight = 18.sp)
     }
 }
 

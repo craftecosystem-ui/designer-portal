@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.plural
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -82,7 +83,7 @@ private fun MarketFindingsCard(
     var saved by remember(workshopId) { mutableStateOf<DwMarketFindings?>(null) }
 
     LaunchedEffect(workshopId) {
-        val draft = runCatching { WorkshopDraftStore.load(appContext, workshopId) }.getOrNull()
+        val draft = attempt { WorkshopDraftStore.load(appContext, workshopId) }.getOrNull()
         val local = draft?.stages?.get(STAGE_MARKET_SURVEY)
         val fromDraft = SurveyRows(
             responses = local?.rowsFor("surveyResponse").orEmpty().map { it.values },
@@ -95,7 +96,7 @@ private fun MarketFindingsCard(
         }
         val remoteId = draft?.remoteId ?: workshopId.takeUnless { isLocalOnlyWorkshop(it) }
         if (remoteId != null) {
-            val bucket = runCatching {
+            val bucket = attempt {
                 repository.designWorkshopStage(remoteId, STAGE_MARKET_SURVEY)
             }.getOrNull()
             if (bucket != null) {
@@ -267,7 +268,7 @@ private fun CostFindingsCard(
 
     var labels by remember(workshopId) { mutableStateOf<Map<String, String>>(emptyMap()) }
     LaunchedEffect(workshopId) {
-        val draft = runCatching { WorkshopDraftStore.load(appContext, workshopId) }.getOrNull()
+        val draft = attempt { WorkshopDraftStore.load(appContext, workshopId) }.getOrNull()
         val products = draft?.stages?.get(STAGE_FINAL_PRODUCTS)?.rowsFor("finalProduct").orEmpty()
         val resolved = LinkedHashMap<String, String>()
         for (row in products) {

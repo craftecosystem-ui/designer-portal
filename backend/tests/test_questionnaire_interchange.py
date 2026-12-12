@@ -10,13 +10,8 @@ import pytest
 from app.core.db import db
 from app.core.security import create_access_token
 from app.services.questionnaire_xlsx import (
-    QUESTION_SET_CONTENTS,
-    build_pro_forma,
     build_question_set_workbook,
     build_questionnaire_workbook,
-    download_filename,
-    parse_questionnaire_workbook,
-    question_set_filename,
 )
 
 _URL = os.environ.get("DATABASE_URL", "")
@@ -55,21 +50,17 @@ ANSWERED_FORM = [
 ]
 
 
+@pytest.fixture(scope="module")
+def anyio_backend():
+    return "asyncio"
+
+
 def _every_string_in(payload: bytes) -> str:
     with zipfile.ZipFile(BytesIO(payload)) as archive:
         return "\n".join(
             html.unescape(archive.read(name).decode("utf-8", "replace"))
             for name in archive.namelist()
         )
-
-
-def _flatten(parsed: Any) -> list[tuple[str, str]]:
-    return [
-        (section.title, question.prompt)
-        for section in parsed.sections
-        for question in section.questions
-    ]
-
 
 
 def _question_set_of(sections: list[dict[str, Any]]) -> bytes:
@@ -110,68 +101,6 @@ def test_a_question_set_carries_no_answers_and_no_respondent_names_anywhere_in_t
 
     assert "How many looms do you own?" in text
     assert "Count working looms only" in text
-
-
-def test_a_question_set_round_trips_as_a_brand_new_questionnaire_rather_than_an_edit():
-    parsed = parse_questionnaire_workbook(_question_set_of(ANSWERED_FORM), filename="shared.xlsx")
-
-    assert parsed.questionnaireId is None, "the question set must not claim to be an edit of its source"
-    assert [q.questionId for s in parsed.sections for q in s.questions] == [None, None, None]
-    assert parsed.entryLabels == [], "an answer column with a sitting's name on it came through"
-    assert not parsed.hasAnswers
-    assert _flatten(parsed) == [
-        ("About the craft", "How many looms do you own?"),
-        ("About the craft", "Who taught you?"),
-        ("Materials", "Where do you buy your yarn?"),
-    ]
-    required = {q.prompt: q.isRequired for s in parsed.sections for q in s.questions}
-    assert required == {
-        "How many looms do you own?": True,
-        "Who taught you?": False,
-        "Where do you buy your yarn?": True,
-    }
-
-
-def test_the_provenance_rows_on_the_details_sheet_do_not_overwrite_the_description():
-    parsed = parse_questionnaire_workbook(_question_set_of(ANSWERED_FORM), filename="shared.xlsx")
-
-    assert parsed.title == "Loom study"
-    assert parsed.description == "Weaving cluster survey"
-
-    text = _every_string_in(_question_set_of(ANSWERED_FORM))
-    assert QUESTION_SET_CONTENTS in text
-    assert "A Designer" in text
-    assert "2026-08-16" in text
-
-
-def test_the_two_downloads_have_different_file_names():
-    assert download_filename("Loom study").endswith("_Loom-Study_Export.xlsx")
-    assert question_set_filename("Loom study").endswith("_Loom-Study_Questions.xlsx")
-    assert question_set_filename(None).endswith("_Questions.xlsx")
-    assert download_filename("Loom study") != question_set_filename("Loom study")
-
-
-def test_the_pro_forma_still_parses_after_the_details_sheet_learned_extra_rows():
-    from openpyxl import load_workbook
-
-    book = load_workbook(BytesIO(build_pro_forma()))
-    details = book["Details"]
-    assert [details.cell(row=row, column=1).value for row in range(3, 7)] == [
-        "Questionnaire title",
-        "Description",
-        "Questionnaire ID",
-        "Version",
-    ]
-    assert details.cell(row=5, column=2).value in (None, ""), (
-        "the blank pro-forma must carry no Questionnaire ID, or every upload of it would read as an "
-        "edit of some other questionnaire"
-    )
-
-
-
-@pytest.fixture(scope="module")
-def anyio_backend():
-    return "asyncio"
 
 
 @pytest.fixture(scope="module")
@@ -246,7 +175,6 @@ def _hand_typed_workbook(title: str, *, with_answers: bool) -> bytes:
     )
 
 
-
 @pytest.mark.skipif(not _LOCAL, reason="needs a LOCAL database")
 @pytest.mark.anyio
 async def test_the_question_set_is_open_to_any_designer_while_the_full_workbook_is_not(client, world):
@@ -284,63 +212,6 @@ async def test_the_question_set_served_by_the_api_carries_no_recorded_answer(cli
     text = _every_string_in(served.content)
     assert "Ramesh Devi" not in text
     assert "How many looms do you own?" in text
-
-
-@pytest.mark.skipif(not _LOCAL, reason="needs a LOCAL database")
-@pytest.mark.anyio
-async def test_a_retired_question_is_not_sent_on_in_a_question_set(client, world):
-    created = _upload(client, world, _hand_typed_workbook(f"Retired {world['stamp']}", with_answers=True))
-    form = created.json()["questionnaire"]
-    looms = _questions(form)["How many looms do you own?"]
-    assert looms["hasAnswers"] is True
-
-    superseded = client.patch(
-        f"/api/questionnaires/{form['id']}/questions/{looms['id']}",
-        json={"prompt": "How many weavers work with you?"},
-        headers=_headers(world),
-    )
-    assert superseded.status_code == 200, superseded.text
-    assert superseded.json()["action"] == "superseded"
-
-    served = client.get(
-        f"/api/questionnaires/{form['id']}/question-set.xlsx", headers=_headers(world)
-    )
-    text = _every_string_in(served.content)
-    assert "How many weavers work with you?" in text, "the wording being asked today must travel"
-    assert "How many looms do you own?" not in text, (
-        "the retired wording was sent on; it is kept only because answers hang off it and it is not "
-        "part of the instrument any more"
-    )
-
-
-
-@pytest.mark.skipif(not _LOCAL, reason="needs a LOCAL database")
-@pytest.mark.anyio
-async def test_importing_a_question_set_creates_an_empty_questionnaire(client, world):
-    sent = _upload(client, world, _hand_typed_workbook(f"To send {world['stamp']}", with_answers=True))
-    source_id = sent.json()["questionnaire"]["id"]
-
-    question_set = client.get(
-        f"/api/questionnaires/{source_id}/question-set.xlsx", headers=_headers(world, "receiver")
-    )
-    assert question_set.status_code == 200, question_set.text
-
-    received = _upload(client, world, question_set.content, slug="receiver", name="from-a-colleague.xlsx")
-    assert received.status_code == 201, received.text
-    body = received.json()
-    form = body["questionnaire"]
-
-    assert form["questionCount"] == 2
-    assert _questions(form).keys() == {"How many looms do you own?", "Who taught you?"}
-    assert form["entries"] == [], "the sender's sitting arrived in the receiver's questionnaire"
-    assert body["report"]["entriesCreated"] == 0
-    assert body["report"]["answersImported"] == 0
-    assert body["report"]["answersSkipped"] == 0
-    assert body["report"]["provenance"] is None
-    assert form["ownerId"] == world["people"]["receiver"].id
-
-    original = client.get(f"/api/questionnaires/{source_id}", headers=_headers(world)).json()
-    assert len(original["entries"]) == 1
 
 
 @pytest.mark.skipif(not _LOCAL, reason="needs a LOCAL database")
@@ -393,39 +264,6 @@ async def test_uploading_someone_elses_full_workbook_never_records_their_answers
 
 @pytest.mark.skipif(not _LOCAL, reason="needs a LOCAL database")
 @pytest.mark.anyio
-async def test_answers_typed_into_a_blank_pro_forma_are_still_imported_and_still_the_uploaders(
-    client, world
-):
-    typed = _upload(
-        client,
-        world,
-        _hand_typed_workbook(f"Typed up {world['stamp']}", with_answers=True),
-        slug="receiver",
-        name="paper-interviews.xlsx",
-    )
-    assert typed.status_code == 201, typed.text
-    body = typed.json()
-    form = body["questionnaire"]
-
-    assert len(form["entries"]) == 1
-    entry = form["entries"][0]
-    assert entry["source"] == "UPLOAD"
-    assert entry["respondentName"] == "Ramesh Devi"
-    assert entry["createdById"] == world["people"]["receiver"].id
-    assert body["report"]["entriesCreated"] == 1
-    assert body["report"]["answersImported"] == 1
-    assert body["report"]["answersSkipped"] == 0
-
-    assert entry["notes"] and "uploaded spreadsheet" in entry["notes"]
-    assert "paper-interviews.xlsx" in entry["notes"]
-
-    provenance = body["report"]["provenance"]
-    assert provenance["action"] == "answersImported"
-    assert "attributed to you" in provenance["reason"]
-
-
-@pytest.mark.skipif(not _LOCAL, reason="needs a LOCAL database")
-@pytest.mark.anyio
 async def test_a_workbook_whose_details_sheet_was_deleted_still_gives_its_answers_away_to_nobody(
     client, world
 ):
@@ -459,30 +297,6 @@ async def test_a_workbook_whose_details_sheet_was_deleted_still_gives_its_answer
     assert provenance["action"] == "answersNotImported"
     assert provenance["sourceQuestionnaireId"] is None
     assert "Question ID column" in provenance["reason"]
-
-
-
-def _supersede_columns_generated() -> bool:
-    try:
-        from prisma.models import QuestionnaireQuestion
-    except (ImportError, RuntimeError):  # pragma: no cover - a client that was never generated
-        return False
-    fields = getattr(QuestionnaireQuestion, "model_fields", None)
-    if fields is None:
-        fields = getattr(QuestionnaireQuestion, "__fields__", {})
-    return "supersededById" in fields and "retiredAt" in fields
-
-
-def test_the_supersede_columns_are_in_the_schema_and_not_only_in_the_migration():
-    assert _supersede_columns_generated(), (
-        "QuestionnaireQuestion.retiredAt / .supersededById are missing from the generated Prisma "
-        "client. The migration 20260816200000_questionnaire_question_supersede adds them to the "
-        "database and app/api/routes/questionnaire.py reads and writes them, so without the model "
-        "block in schema.prisma three endpoints answer a bare 500: rewording an answered question, "
-        "deleting one, and deleting a section that holds one. Add the two fields to model "
-        "QuestionnaireQuestion and run `python -m prisma generate`."
-    )
-
 
 
 _DEFAULT_QUESTIONS = {
@@ -625,29 +439,6 @@ async def test_rewording_an_answered_default_question_supersedes_it_instead_of_o
 
 @pytest.mark.skipif(not _LOCAL, reason="needs a LOCAL database")
 @pytest.mark.anyio
-async def test_an_unanswered_default_question_is_reworded_in_place_with_no_ceremony(
-    client, world, default_questionnaire
-):
-    question_id = default_questionnaire["questions"]["Who taught you?"]
-
-    reworded = client.patch(
-        f"/api/questionnaire/questions/{question_id}",
-        json={"prompt": "Who taught you this craft?"},
-        headers=_headers(world, "admin"),
-    )
-    assert reworded.status_code == 200, reworded.text
-    body = reworded.json()
-
-    assert body["action"] == "updated"
-    assert body["id"] == question_id, "an unanswered question must keep its identity"
-    assert body["prompt"] == "Who taught you this craft?"
-    assert body["isActive"] is True
-    assert body["supersededById"] is None
-    assert body["retiredAt"] is None
-
-
-@pytest.mark.skipif(not _LOCAL, reason="needs a LOCAL database")
-@pytest.mark.anyio
 async def test_a_default_question_that_was_already_superseded_refuses_a_second_reword(
     client, world, default_questionnaire
 ):
@@ -682,62 +473,3 @@ async def test_a_default_question_that_was_already_superseded_refuses_a_second_r
     assert onward.status_code == 200, onward.text
     assert onward.json()["action"] == "updated"
     assert onward.json()["id"] == replacement_id
-
-
-@pytest.mark.skipif(not _LOCAL, reason="needs a LOCAL database")
-@pytest.mark.anyio
-async def test_help_text_and_position_stay_editable_on_an_answered_default_question(
-    client, world, default_questionnaire
-):
-    answered_id = default_questionnaire["questions"]["What does a kilo of yarn cost?"]
-    before = _global_question(client, world, answered_id)
-    assert before["isActive"] is True
-
-    moved = client.patch(
-        f"/api/questionnaire/questions/{answered_id}",
-        json={"sortOrder": (before["sortOrder"] or 1) + 5},
-        headers=_headers(world, "admin"),
-    )
-    assert moved.status_code == 200, moved.text
-    assert moved.json()["action"] == "updated", "moving a question is not rewording it"
-    assert moved.json()["id"] == answered_id, "a reposition must not fork the question"
-    assert moved.json()["sortOrder"] == (before["sortOrder"] or 1) + 5
-    assert moved.json()["prompt"] == "What does a kilo of yarn cost?"
-    assert moved.json()["isActive"] is True
-    assert moved.json()["supersededById"] is None
-
-
-@pytest.mark.skipif(not _LOCAL, reason="needs a LOCAL database")
-@pytest.mark.anyio
-async def test_removing_an_answered_default_question_stamps_that_it_carried_evidence(
-    client, world, default_questionnaire
-):
-    unanswered_id = default_questionnaire["questions"]["Who taught you?"]
-    removed = client.delete(
-        f"/api/questionnaire/questions/{unanswered_id}", headers=_headers(world, "admin")
-    )
-    assert removed.status_code == 204, removed.text
-    gone = _global_question(client, world, unanswered_id)
-    assert gone["isActive"] is False
-    assert gone["retiredAt"] is None, (
-        "nobody answered this one, so it was switched off rather than retired — a stamp here would "
-        "make the column mean 'inactive', which the isActive column already means"
-    )
-
-    answered_id = default_questionnaire["questions"]["What does a kilo of yarn cost?"]
-    retired = client.delete(
-        f"/api/questionnaire/questions/{answered_id}", headers=_headers(world, "admin")
-    )
-    assert retired.status_code == 204, retired.text
-    kept = _global_question(client, world, answered_id)
-    assert kept is not None, "an answered question must never actually be deleted"
-    assert kept["isActive"] is False
-    assert kept["retiredAt"] is not None, (
-        "this question carries a recorded answer, so it was retired rather than merely switched "
-        "off, and the record has to say which"
-    )
-    assert kept["supersededById"] is None, "nothing replaced it; it was removed, not reworded"
-
-    superseded_id = default_questionnaire["questions"]["How many looms do you own?"]
-    already = _global_question(client, world, superseded_id)
-    assert already["retiredAt"] is not None

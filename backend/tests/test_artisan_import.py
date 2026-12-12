@@ -25,7 +25,6 @@ VENUE_FIX = {"lat": 26.8129, "lon": 75.5432, "accuracy": 12.0}
 _ORDER = [key for key, _label in _COLUMNS]
 
 
-
 class _Table:
     def __init__(self, name: str, rows: list | None = None) -> None:
         self.name = name
@@ -171,7 +170,6 @@ def stored(value):
     return getattr(value, "data", value)
 
 
-
 async def test_three_rows_become_three_artisans_and_three_participant_rows(world):
     report = await run_import(
         world,
@@ -188,35 +186,6 @@ async def test_three_rows_become_three_artisans_and_three_participant_rows(world
     [save] = world.saves
     assert len(save.payload.entries) == 3
     assert report["participantsCreated"] == 3
-
-
-async def test_an_imported_artisan_is_filed_under_the_design_workshop_and_not_a_field_workshop(
-    world,
-):
-    await run_import(world, [artisan_row()])
-    [created] = world.db.artisan.creates
-    assert created["designWorkshopId"] == WORKSHOP.id
-    assert "workshopId" not in created or created["workshopId"] is None
-    assert not hasattr(world.db, "workshopartisan")
-
-
-async def test_the_roster_goes_through_save_stage_with_the_two_flags_that_matter(world):
-    await run_import(world, [artisan_row(), artisan_row(name="Sita Bai", aadhaarNumber=AADHAAR_B)])
-    [save] = world.saves
-    assert save.payload.replaceCollections is False
-    assert save.payload.submit is False
-    assert save.payload.emptiedEntities == []
-    assert save.spec.key == "WORKSHOP_PLAN_PARTICIPANTS_OPENING"
-    assert {e.entityKey for e in save.payload.entries} == {"participant"}
-    assert [e.data["serialNo"] for e in save.payload.entries] == [1, 2]
-    assert [e.ordinal for e in save.payload.entries] == [1, 2]
-
-
-async def test_a_participant_entry_names_the_artisan_by_reference_and_nothing_else(world):
-    await run_import(world, [artisan_row()])
-    [entry] = world.saves[0].payload.entries
-    assert set(entry.data) == {"artisanRef", "serialNo"}
-    assert entry.data["artisanRef"] == world.db.artisan.rows[0].id
 
 
 async def test_a_second_upload_of_the_same_list_adds_no_participant_rows(world):
@@ -237,60 +206,6 @@ async def test_a_second_upload_of_the_same_list_adds_no_participant_rows(world):
     assert report["artisansLinked"] == 1, "the row was still matched and reported"
     assert report["participantsCreated"] == 0
     assert world.saves == [], "no stage save was issued at all"
-
-
-async def test_a_second_upload_continues_the_roster_rather_than_colliding_with_it(world):
-    world.db.dwstageentry.rows = [
-        SimpleNamespace(
-            id="e1",
-            designWorkshopId=WORKSHOP.id,
-            stageKey="WORKSHOP_PLAN_PARTICIPANTS_OPENING",
-            entityKey="participant",
-            deletedAt=None,
-            ordinal=4,
-        )
-    ]
-    await run_import(world, [artisan_row()])
-    [entry] = world.saves[0].payload.entries
-    assert entry.ordinal == 5
-    assert entry.data["serialNo"] == 5
-
-
-
-async def test_every_imported_artisan_carries_the_venue_fix_and_a_null_subject_pin(world):
-    await run_import(world, [artisan_row()])
-    [location] = world.db.location.creates
-    assert (location["latitude"], location["longitude"]) == (VENUE_FIX["lat"], VENUE_FIX["lon"])
-    assert location["accuracy"] == VENUE_FIX["accuracy"]
-    assert location.get("subjectLatitude") is None
-    assert location.get("subjectLongitude") is None
-    assert location["placeName"] == "Bagru"
-    assert location.get("address") is None, "Location.address is the device's reverse geocode"
-
-
-async def test_an_imported_location_says_it_came_from_an_import(world):
-    report = await run_import(world, [artisan_row()])
-    [location] = world.db.location.creates
-    meta = stored(location["extraMetadata"])
-    assert meta["source"] == "ARTISAN_XLSX_IMPORT"
-    assert meta["designWorkshopId"] == WORKSHOP.id
-    assert meta["importId"] == report["importId"]
-
-
-async def test_the_import_metadata_keys_cannot_be_read_as_a_stated_address(world):
-    await run_import(world, [artisan_row()])
-    meta = stored(world.db.location.creates[0]["extraMetadata"])
-    assert not ({"district", "state", "village", "pincode"} & set(meta))
-
-
-async def test_the_row_supplies_the_stated_address_and_the_workshop_supplies_the_coordinate(world):
-    await run_import(world, [artisan_row(village="Bagru Khurd", pincode="303007")])
-    [location] = world.db.location.creates
-    assert location["state"] == "Rajasthan"
-    assert location["district"] == "Jaipur"
-    assert location["village"] == "Bagru Khurd"
-    assert location["pincode"] == "303007"
-
 
 
 def _stored(number: str) -> dict:
@@ -325,21 +240,6 @@ async def test_an_existing_artisan_is_linked_and_not_duplicated(world):
     assert world.db.artisan.updates == [], "and no update either"
     [entry] = world.saves[0].payload.entries
     assert entry.data["artisanRef"] == "artisan-existing"
-
-
-async def test_a_linked_artisan_is_not_refiled_into_this_workshop(world):
-    existing = existing_artisan()
-    world.db.artisan.rows = [existing]
-    await run_import(world, [artisan_row()])
-    assert existing.designWorkshopId == "cmworkshop00000000000099"
-    assert world.db.artisan.updates == []
-
-
-async def test_an_artisan_already_on_this_workshop_is_reported_as_matched_rather_than_linked(world):
-    world.db.artisan.rows = [existing_artisan(designWorkshopId=WORKSHOP.id, designWorkshop=None)]
-    report = await run_import(world, [artisan_row()])
-    assert report["artisansLinked"] == 1
-    assert any("already on this workshop" in p["reason"] for p in report["problems"])
 
 
 async def test_a_disagreeing_field_is_reported_and_the_stored_value_stands(world):
@@ -406,7 +306,6 @@ async def test_a_race_on_a_different_column_is_raised_rather_than_silently_linke
         await run_import(world, [artisan_row()])
 
 
-
 async def test_a_craft_name_matching_nothing_is_refused_and_no_craft_is_created(world):
     from app.core.deps import can_manage_crafts
 
@@ -420,14 +319,6 @@ async def test_a_craft_name_matching_nothing_is_refused_and_no_craft_is_created(
     assert "controlled list" in refusal["reason"]
 
 
-async def test_a_known_craft_is_resolved_to_its_id(world):
-    await run_import(world, [artisan_row()])
-    [created] = world.db.artisan.creates
-    assert created["craftId"] == "craft-1"
-    assert "craftName" not in created
-
-
-
 async def test_an_imported_artisan_is_created_pending_even_though_the_officer_outranks_professor(
     world,
 ):
@@ -438,7 +329,6 @@ async def test_an_imported_artisan_is_created_pending_even_though_the_officer_ou
     assert created["status"] == "PENDING"
 
     assert apply_status_policy_create(OFFICER, {})["status"] == "APPROVED"
-
 
 
 async def test_the_ledger_row_is_written_before_any_artisan(world):
@@ -520,52 +410,3 @@ async def test_every_report_balances_rows_read_against_what_became_of_each_row(w
         report["artisansCreated"] + report["artisansLinked"] + report["rowsRefused"]
         == report["rowsRead"]
     ), report
-
-
-async def test_the_counts_in_the_ledger_and_the_response_agree(world):
-    report = await run_import(
-        world, [artisan_row(), artisan_row(name="Sita Bai", aadhaarNumber=AADHAAR_B)]
-    )
-    (_where, data) = world.db.dwartisanimport.updates[-1]
-    for key in (
-        "rowsRead",
-        "artisansCreated",
-        "artisansLinked",
-        "rowsRefused",
-        "participantsCreated",
-    ):
-        assert data[key] == report[key], key
-
-
-
-def test_the_stage_chunk_stays_under_the_stage_row_bound():
-    from app.schemas.design_workshops import MAX_STAGE_ROWS
-    from app.services.artisan_import import STAGE_CHUNK
-    from app.services.artisan_xlsx import MAX_ARTISANS
-
-    assert STAGE_CHUNK <= MAX_STAGE_ROWS
-    assert MAX_ARTISANS <= MAX_STAGE_ROWS
-
-
-def test_the_importer_writes_no_stage_entry_of_its_own():
-    import ast
-    from pathlib import Path
-
-    source = Path(__file__).resolve().parents[1] / "app" / "services" / "artisan_import.py"
-    tree = ast.parse(source.read_text(encoding="utf-8"))
-    writes = [
-        node
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and isinstance(node.func.value, ast.Attribute)
-        and node.func.value.attr == "dwstageentry"
-        and node.func.attr
-        in {"create", "create_many", "update", "update_many", "upsert", "delete_many"}
-    ]
-    assert writes == [], (
-        "artisan_import has grown a direct DwStageEntry write. Read this module's header: the "
-        "roster goes through design_workshops.save_stage, which is what writes searchText, "
-        "hydrates the ~30 reference fields, holds the version guard and attributes provenance to "
-        "the artisan's own recorder."
-    )

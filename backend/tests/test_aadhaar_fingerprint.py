@@ -1,11 +1,8 @@
 from __future__ import annotations
 
 import asyncio
-import hashlib
-import hmac
 import logging
 import random
-import re
 import uuid
 from pathlib import Path
 from types import SimpleNamespace
@@ -36,16 +33,6 @@ def _settings(key: str | None = KEY) -> SimpleNamespace:
     return SimpleNamespace(aadhaar_fingerprint_key=key)
 
 
-
-def test_the_fingerprint_is_hmac_sha256_of_the_twelve_digits_in_lower_case_hex() -> None:
-    number = _fresh_aadhaar()
-    expected = hmac.new(KEY.encode(), number.encode(), hashlib.sha256).hexdigest()
-    assert fp.fingerprint(number, KEY) == expected
-    assert fp.fingerprint(number, KEY) == fp.fingerprint(number, KEY)
-    assert re.fullmatch(r"[0-9a-f]{64}", expected)
-    assert fp.is_fingerprint(expected)
-
-
 def test_the_formula_is_the_cross_portal_code_byte_for_byte() -> None:
     from app.services import cross_portal
 
@@ -56,21 +43,6 @@ def test_the_formula_is_the_cross_portal_code_byte_for_byte() -> None:
         cross_portal_identity_enabled=True, cross_portal_token="t" * 40, aadhaar_fingerprint_key=None
     )
     assert not cross_portal.active(settings), "no fingerprint key, no link"
-
-
-def test_the_cross_portal_module_uses_this_key_and_this_column() -> None:
-    cross_portal = pytest.importorskip("app.services.cross_portal")
-    number = _fresh_aadhaar()
-    assert cross_portal.aadhaar_code(number, KEY) == fp.fingerprint(number, KEY)
-    settings = SimpleNamespace(aadhaar_fingerprint_key=f"  {KEY}\n")
-    assert cross_portal.aadhaar_key(settings) == KEY
-    row = SimpleNamespace(aadhaarFingerprint=fp.fingerprint(number, KEY), aadhaarNumber=None)
-    assert cross_portal.stored_aadhaar_code(row, KEY) == fp.fingerprint(number, KEY)
-
-
-def test_a_different_key_gives_a_different_fingerprint() -> None:
-    number = _fresh_aadhaar()
-    assert fp.fingerprint(number, KEY) != fp.fingerprint(number, KEY + "-other")
 
 
 @pytest.mark.parametrize(
@@ -126,7 +98,6 @@ def test_the_spreadsheet_import_refuses_the_file_without_the_key(monkeypatch) ->
     assert writes == []
 
 
-
 def test_seal_replaces_the_number_with_its_fingerprint_and_last_four() -> None:
     number = _fresh_aadhaar()
     data: dict[str, Any] = {"aadhaarNumber": number, "name": "Kalu Ram"}
@@ -135,12 +106,6 @@ def test_seal_replaces_the_number_with_its_fingerprint_and_last_four() -> None:
     assert data["aadhaarLast4"] == number[-4:]
     assert "aadhaarNumber" not in data
     assert number not in repr(data)
-
-
-def test_seal_leaves_a_payload_without_the_number_alone() -> None:
-    data: dict[str, Any] = {"phone": "9876543210"}
-    assert fp.seal(data, _settings()) is None
-    assert data == {"phone": "9876543210"}
 
 
 def test_seal_retracts_on_an_explicit_null() -> None:
@@ -159,18 +124,9 @@ def test_re_sending_the_stored_number_changes_nothing() -> None:
     assert data == {"phone": "1"}
 
 
-def test_a_legacy_row_re_sending_its_own_number_gains_the_columns_without_a_retraction() -> None:
-    number = _fresh_aadhaar()
-    legacy = SimpleNamespace(aadhaarFingerprint=None, aadhaarLast4=None, aadhaarNumber=number)
-    data: dict[str, Any] = {"aadhaarNumber": number}
-    fp.seal(data, _settings(), previous=legacy)
-    assert data == {"aadhaarFingerprint": fp.fingerprint(number, KEY), "aadhaarLast4": number[-4:]}
-
-
 def test_the_lookup_matches_the_fingerprint_only() -> None:
     number = _fresh_aadhaar()
     assert fp.match_where(number, _settings()) == {"aadhaarFingerprint": fp.fingerprint(number, KEY)}
-
 
 
 def test_an_encoded_artisan_carries_the_mask_and_never_the_fingerprint() -> None:

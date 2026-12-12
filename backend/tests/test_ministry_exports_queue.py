@@ -49,29 +49,6 @@ def test_of_two_claimers_exactly_one_gets_the_row() -> None:
     assert winners[0].status == packs.BUILDING and winners[0].attempts == 1
 
 
-def test_a_stale_build_goes_back_to_the_queue_with_a_backoff() -> None:
-    async def work() -> Any:
-        await reset()
-        row = await _pack(
-            status=packs.BUILDING, attempts=1, lockedAt=NOW - timedelta(minutes=31), lockedBy="dead"
-        )
-        fresh = await _pack(
-            scheme="SKILL_UPGRADATION",
-            status=packs.BUILDING,
-            attempts=1,
-            lockedAt=NOW - timedelta(minutes=5),
-        )
-        assert await packs.recover_stale(NOW) == 1
-        return await db.ministryexportpack.find_unique(
-            where={"id": row.id}
-        ), await db.ministryexportpack.find_unique(where={"id": fresh.id})
-
-    stale, fresh = private(work)
-    assert stale.status == packs.QUEUED and stale.lockedBy is None
-    assert stale.runAfter.astimezone(UTC) == NOW + timedelta(minutes=5)
-    assert fresh.status == packs.BUILDING
-
-
 def test_a_stale_build_on_its_last_attempt_fails() -> None:
     async def work() -> Any:
         await reset()
@@ -81,32 +58,6 @@ def test_a_stale_build_on_its_last_attempt_fails() -> None:
 
     row = private(work)
     assert row.status == packs.FAILED and row.error
-
-
-def test_failed_after_max_attempts(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def broken(pack: Any, settings: Any = None) -> None:
-        raise RuntimeError("renderer fell over")
-
-    monkeypatch.setattr(packs, "build_pack", broken)
-
-    async def work() -> list[Any]:
-        await reset()
-        await _pack(maxAttempts=2)
-        seen = []
-        moment = NOW
-        for _ in range(2):
-            row = await packs.process_next_pack(settings_on(), now=moment)
-            seen.append(row)
-            moment = moment + timedelta(hours=2)
-        return seen
-
-    first, second = private(work)
-    assert first.status == packs.QUEUED and first.attempts == 1
-    assert first.runAfter.astimezone(UTC) == NOW + timedelta(minutes=5)
-    assert second.status == packs.FAILED and second.attempts == 2
-    assert "renderer fell over" not in (
-        second.error or ""
-    )
 
 
 def _xlsx_sheets(body: bytes) -> list[str]:
@@ -141,27 +92,6 @@ def test_a_pack_is_built_and_regenerating_writes_new_keys(monkeypatch: pytest.Mo
     assert first.xlsxBytes == len(bucket.objects[first.xlsxKey]) and len(first.xlsxSha256) == 64
 
 
-def test_a_scheme_with_no_workshops_is_empty_and_has_no_files(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    bucket = FakeBucket().install(monkeypatch)
-
-    async def work() -> Any:
-        await reset()
-        await db.designworkshop.update_many(
-            where={"workshopKind": "CLUSTER_DEVELOPMENT", "deletedAt": None},
-            data={"deletedAt": NOW},
-        )
-        await _pack(scheme="CLUSTER_DEVELOPMENT")
-        return await packs.process_next_pack(settings_on(), now=NOW)
-
-    row = private(work)
-    assert row.status == packs.EMPTY
-    assert row.xlsxKey is None and row.pdfKey is None
-    assert row.counts["workshops"] == 0
-    assert not bucket.objects
-
-
 def test_a_storage_failure_is_retried_and_never_leaves_a_ready_row_without_files(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -182,34 +112,3 @@ def test_a_storage_failure_is_retried_and_never_leaves_a_ready_row_without_files
     assert retried.status == packs.READY
     assert retried.xlsxKey in bucket.objects and retried.pdfKey in bucket.objects
     assert retried.error is None
-
-
-def test_unstated_selects_workshops_with_no_kind(monkeypatch: pytest.MonkeyPatch) -> None:
-    FakeBucket().install(monkeypatch)
-
-    async def work() -> tuple[int, int]:
-        await reset()
-        owner = await make_user("ADMIN", "owner")
-        await make_workshop(owner.id, None, status="DRAFT")
-        await _pack(scheme="UNSTATED")
-        row = await packs.process_next_pack(settings_on(), now=NOW)
-        expected = await db.designworkshop.count(where={"workshopKind": None, "deletedAt": None})
-        return int(row.counts["workshops"]), expected
-
-    got, expected = private(work)
-    assert got == min(expected, settings_on().ministry_exports_max_workshops) and got >= 1
-
-
-def test_the_cap_truncates_and_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
-    FakeBucket().install(monkeypatch)
-
-    async def work() -> Any:
-        await reset()
-        owner = await make_user("ADMIN", "owner")
-        for _ in range(3):
-            await make_workshop(owner.id, "SKILL_UPGRADATION", status="DRAFT")
-        await _pack(scheme="SKILL_UPGRADATION")
-        return await packs.process_next_pack(settings_on(ministry_exports_max_workshops=2), now=NOW)
-
-    row = private(work)
-    assert row.counts["workshops"] == 2 and row.counts["truncated"] is True

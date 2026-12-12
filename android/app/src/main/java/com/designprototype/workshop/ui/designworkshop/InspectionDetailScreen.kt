@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.FieldCircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
@@ -85,14 +86,14 @@ fun InspectionDetailScreen(
         loading = true
         loadError = null
         notOpen = false
-        schema = runCatching { StageSchemaStore.load(appContext) }.getOrNull()
-        runCatching { repository.readWorkshopUnderInspection(appContext, workshopId) }
+        schema = attempt { StageSchemaStore.load(appContext) }.getOrNull()
+        attempt { repository.readWorkshopUnderInspection(appContext, workshopId) }
             .onSuccess { read ->
                 detail = read.detail
                 savedAt = (read as? DwInspectionRead.Saved)?.savedAt
                 readCount++
                 if (read is DwInspectionRead.Live) {
-                    runCatching { repository.syncInspectionNotes(appContext, workshopId) }
+                    attempt { repository.syncInspectionNotes(appContext, workshopId) }
                         .getOrNull()?.refreshed?.get(workshopId)?.let { detail = it }
                     readCount++
                 }

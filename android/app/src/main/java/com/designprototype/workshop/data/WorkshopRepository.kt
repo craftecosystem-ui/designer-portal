@@ -133,7 +133,7 @@ fun Throwable.apiRefusal(fallback: String): ApiRefusal {
     val plain = message?.trim()?.takeIf { it.isNotEmpty() && !it.isBareReasonPhrase() } ?: fallback
     val http = this as? HttpException ?: return ApiRefusal(plain, schemaSkew = false)
     val bare = if (http.code() == 413) TOO_LARGE_SENTENCE else fallback
-    val raw = runCatching { http.response()?.errorBody()?.string() }.getOrNull()
+    val raw = attempt { http.response()?.errorBody()?.string() }.getOrNull()
     val body = errorBodyObject(raw) ?: return ApiRefusal(bare, schemaSkew = false)
     val detail = body["detail"]
     val skew = http.code() == 422 && (detail as? JsonArray)?.any { entry ->
@@ -154,13 +154,13 @@ private fun JsonElement.locFields(): List<String> =
     }.distinct()
 
 private fun HttpException.serverDetail(): String? =
-    serverRefusalSentence(errorBodyObject(runCatching { response()?.errorBody()?.string() }.getOrNull()))
+    serverRefusalSentence(errorBodyObject(attempt { response()?.errorBody()?.string() }.getOrNull()))
 
 private fun HttpException.dictationCapRefusal(): DwDictationCapRefused {
-    val raw = runCatching { response()?.errorBody()?.string() }.getOrNull()
+    val raw = attempt { response()?.errorBody()?.string() }.getOrNull()
     val body = raw
         ?.takeIf { it.isNotBlank() }
-        ?.let { runCatching { errorBodyJson.parseToJsonElement(it) }.getOrNull() } as? JsonObject
+        ?.let { attempt { errorBodyJson.parseToJsonElement(it) }.getOrNull() } as? JsonObject
     fun number(key: String): Int? = (body?.get(key) as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
     return DwDictationCapRefused(
         detail = body?.get("detail")?.let { detailMessage(it) },
@@ -341,7 +341,7 @@ class WorkshopRepository(
     ): SchemaResponse {
         val known = StageSchemaStore.peek()
         if (known != null && !forceRefresh) return known
-        runCatching { api.designWorkshopSchema() }
+        attempt { api.designWorkshopSchema() }
             .onSuccess { fetched ->
                 if (fetched.stages.isNotEmpty()) StageSchemaStore.store(context, fetched)
             }
@@ -349,10 +349,10 @@ class WorkshopRepository(
     }
 
     suspend fun designWorkshopTemplates(context: Context): List<ReportTemplateDto> =
-        runCatching { api.designWorkshopTemplates() }
+        attempt { api.designWorkshopTemplates() }
             .getOrNull()
             ?.takeIf { it.isNotEmpty() }
-            ?: runCatching { StageSchemaStore.load(context) }
+            ?: attempt { StageSchemaStore.load(context) }
                 .getOrNull()
                 ?.enums
                 ?.get("REPORT_TEMPLATE")
@@ -507,7 +507,7 @@ class WorkshopRepository(
                     offset = offset.takeIf { it > 0 },
                 )
             }
-        val pages = runCatching {
+        val pages = attempt {
             if (limit == null) {
                 dwReadAllReferencePages { offset, size -> page(offset, size) }
             } else {
@@ -542,7 +542,7 @@ class WorkshopRepository(
     ): DwReferenceResponseDto? {
         val target = workshopId?.takeUnless { it.isBlank() || isLocalOnlyWorkshop(it) } ?: return null
         if (model.isBlank() || search.isBlank()) return null
-        return runCatching {
+        return attempt {
             api.designWorkshopReferences(
                 id = target,
                 model = model,
@@ -617,7 +617,7 @@ class WorkshopRepository(
         val stored = DwDictationAllowanceStore.read(context, userId)
         if (!dwDictationAllowanceDue(stored, DwDictationAllowanceStore.fetchedAt(context, userId), dwDictationIstDay(), System.currentTimeMillis(), force)) return
         DwDictationAllowanceStore.markFetched(context, userId)
-        val dto = runCatching { api.designWorkshopDictationAllowance() }.getOrNull() ?: return
+        val dto = attempt { api.designWorkshopDictationAllowance() }.getOrNull() ?: return
         dwDictationAllowanceOf(dto, userId)?.let { DwDictationAllowanceStore.write(context, it) }
     }
 
@@ -755,10 +755,10 @@ class WorkshopRepository(
     }
 
     private fun HttpException.asVerbFailure(verb: DwAiVerb): Exception {
-        val raw = runCatching { response()?.errorBody()?.string() }.getOrNull()
+        val raw = attempt { response()?.errorBody()?.string() }.getOrNull()
         val body = raw
             ?.takeIf { it.isNotBlank() }
-            ?.let { runCatching { errorBodyJson.parseToJsonElement(it) }.getOrNull() } as? JsonObject
+            ?.let { attempt { errorBodyJson.parseToJsonElement(it) }.getOrNull() } as? JsonObject
         val detail = body?.get("detail")?.let { detailMessage(it) }
         val retryAfterSeconds =
             (body?.get("retryAfterSeconds") as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
@@ -851,12 +851,12 @@ class WorkshopRepository(
         api.designWorkshopTranscripts(dwVerbWorkshopId(workshopId))
 
     suspend fun designWorkshopMarketAnalysis(workshopId: String): DwMarketFindings? =
-        runCatching { DwMarketAnalysis.fromPayload(api.designWorkshopMarketAnalysis(workshopId)) }
+        attempt { DwMarketAnalysis.fromPayload(api.designWorkshopMarketAnalysis(workshopId)) }
             .getOrNull()
 
     suspend fun refreshAiVerbAllowance(context: Context) {
         val userId = cachedUser()?.id?.takeIf { it.isNotBlank() } ?: return
-        val dto = runCatching { api.designWorkshopAiVerbAllowance() }.getOrNull() ?: return
+        val dto = attempt { api.designWorkshopAiVerbAllowance() }.getOrNull() ?: return
         dwAiVerbAllowanceOf(dto, userId)?.let { DwAiVerbAllowanceStore.write(context, it) }
     }
 
@@ -1365,7 +1365,7 @@ class WorkshopRepository(
     ): Map<String, JsonElement> {
         if (!serverId.isNullOrBlank()) {
             if (isOnline(context)) {
-                val answer = runCatching { api.designWorkshopDesignerPrefill(serverId) }.getOrNull()
+                val answer = attempt { api.designWorkshopDesignerPrefill(serverId) }.getOrNull()
                 if (answer != null) {
                     DesignerPrefillCache.saveWorkshop(context, serverId, answer.values)
                     return answer.values
@@ -1454,7 +1454,7 @@ class WorkshopRepository(
 
     suspend fun deleteCustomQuestionnaire(id: String) = api.deleteCustomQuestionnaire(id)
 
-    suspend fun formBindings(id: String): FormBindingsDto? = runCatching { api.formBindings(id) }.getOrNull()
+    suspend fun formBindings(id: String): FormBindingsDto? = attempt { api.formBindings(id) }.getOrNull()
 
     suspend fun restoreCustomQuestionnaire(id: String) {
         api.restoreCustomQuestionnaire(id)
@@ -1487,7 +1487,7 @@ class WorkshopRepository(
         includeRetired: Boolean = false,
         acceptEitherCachedView: Boolean = false,
     ): QuestionnaireFormRead {
-        val live = runCatching { api.customQuestionnaire(id, includeRetired) }
+        val live = attempt { api.customQuestionnaire(id, includeRetired) }
         live.getOrNull()?.let { form ->
             DwQuestionnaireFormCache.put(context, form, includeRetired, cachedUser()?.id)
             return QuestionnaireFormRead(form = form, fromCache = false)
@@ -1538,7 +1538,7 @@ class WorkshopRepository(
         val savedTo = try {
             persistFileToDownloads(context, staging, name, QUESTIONNAIRE_BUNDLE_MIME)
         } finally {
-            val _ = runCatching { staging.delete() }
+            val _ = attempt { staging.delete() }
         }
         QuestionnaireHandoffFile(
             savedTo = savedTo,
@@ -1552,7 +1552,7 @@ class WorkshopRepository(
         context: Context,
         uri: Uri,
     ): Result<ReceivedQuestionnaire> = withContext(Dispatchers.IO) {
-        val bytes = runCatching {
+        val bytes = attempt {
             context.contentResolver.openInputStream(uri)?.use { input ->
                 val out = java.io.ByteArrayOutputStream()
                 val buffer = ByteArray(64 * 1024)
@@ -1593,7 +1593,7 @@ class WorkshopRepository(
         }
     }
 
-    private fun displayNameForUri(context: Context, uri: Uri): String? = runCatching {
+    private fun displayNameForUri(context: Context, uri: Uri): String? = attempt {
         context.contentResolver.query(
             uri,
             arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
@@ -1653,7 +1653,7 @@ class WorkshopRepository(
                 var sectionRemoteId = state.currentSectionRemoteId
                 if (sectionRemoteId == null) {
                     val alreadyThere = if (state.sectionCreateStarted) {
-                        runCatching { customQuestionnaire(remoteId, includeRetired = true) }
+                        attempt { customQuestionnaire(remoteId, includeRetired = true) }
                             .getOrNull()
                             ?.let { matchAdoptedSection(it, section, exactOnly = true) }
                     } else {
@@ -1745,7 +1745,7 @@ class WorkshopRepository(
         )
         val key = java.util.UUID.randomUUID().toString()
         if (isOnline(context)) {
-            val sent = runCatching { api.createCustomQuestionnaire(body, key) }
+            val sent = attempt { api.createCustomQuestionnaire(body, key) }
             sent.getOrNull()?.let { return it }
             val error = sent.exceptionOrNull()
             if (error != null && error !is CancellationException && !isConnectionFailure(error)) throw error
@@ -1773,7 +1773,7 @@ class WorkshopRepository(
     suspend fun pendingQuestionnaire(context: Context, tempId: String): CustomQuestionnaireDto? {
         val entry = OfflineOutbox.all(context).firstOrNull { it.type == OFFLINE_CUSTOM_QUESTIONNAIRE && it.tempId == tempId }
             ?: return null
-        val body = runCatching { offlineJson.decodeFromString<CustomQuestionnaireCreateBody>(entry.payloadJson) }.getOrNull()
+        val body = attempt { offlineJson.decodeFromString<CustomQuestionnaireCreateBody>(entry.payloadJson) }.getOrNull()
             ?: return null
         return CustomQuestionnaireDto(
             id = tempId,
@@ -1798,7 +1798,7 @@ class WorkshopRepository(
         val wanted = ids.flatMap { listOfNotNull(it, resolveTempId(it, map)) }.toSet()
         return OfflineOutbox.all(context)
             .filter { it.type == OFFLINE_QFORM_OP && it.createdId == null }
-            .mapNotNull { runCatching { offlineJson.decodeFromString<QFormOp>(it.payloadJson) }.getOrNull() }
+            .mapNotNull { attempt { offlineJson.decodeFromString<QFormOp>(it.payloadJson) }.getOrNull() }
             .filter { it.questionnaireId in wanted || resolveTempId(it.questionnaireId, map) in wanted }
     }
 
@@ -1921,7 +1921,7 @@ class WorkshopRepository(
         )
         val earlierRefused = behindOthers && OfflineOutbox.all(context).any { entry ->
             entry.type == OFFLINE_QFORM_OP && entry.createdId == null && entry.failure != null &&
-                runCatching { offlineJson.decodeFromString(QFormOp.serializer(), entry.payloadJson) }.getOrNull()
+                attempt { offlineJson.decodeFromString(QFormOp.serializer(), entry.payloadJson) }.getOrNull()
                     ?.let { it.questionnaireId == op.questionnaireId || resolveTempId(it.questionnaireId, map) == resolveTempId(op.questionnaireId, map) } == true
         }
         return queuedAuthoringMessage(online = online, waitsForParent = waitsForParent, earlierRefused = earlierRefused)
@@ -2296,10 +2296,10 @@ class WorkshopRepository(
     suspend fun logout(context: Context) {
         val signedOut = tokenStore.getUser()?.id
         tokenStore.clear()
-        val _ = runCatching { DwQuestionnaireFormCache.forgetAll(context) }
-        val _ = runCatching { NotificationSync.signOut(context, signedOut) }
-        val _ = runCatching { ReadCache.evictAll(context) }
-        val _ = runCatching { com.designprototype.workshop.explorer.data.ExplorerDownloads.forgetAll(context) }
+        val _ = attempt { DwQuestionnaireFormCache.forgetAll(context) }
+        val _ = attempt { NotificationSync.signOut(context, signedOut) }
+        val _ = attempt { ReadCache.evictAll(context) }
+        val _ = attempt { com.designprototype.workshop.explorer.data.ExplorerDownloads.forgetAll(context) }
     }
 
     suspend fun currentUser(): UserDto = api.me()
@@ -2322,7 +2322,7 @@ class WorkshopRepository(
         )
         if (!answer.isSuccessful) throw HttpException(answer)
         answer.headers()[SESSION_TOKEN_HEADER]?.takeIf { it.isNotBlank() }?.let { tokenStore.setToken(it) }
-        val profile = runCatching { refreshUser() }.getOrNull() ?: cachedUser()
+        val profile = attempt { refreshUser() }.getOrNull() ?: cachedUser()
         if (profile?.mustChangePassword == true) {
             tokenStore.setUser(profile.copy(mustChangePassword = false))
         }
@@ -2389,7 +2389,7 @@ class WorkshopRepository(
             throw refused
         }
         answer.headers()[SESSION_TOKEN_HEADER]?.takeIf { it.isNotBlank() }?.let { tokenStore.setToken(it) }
-        val profile = runCatching { refreshUser() }.getOrNull() ?: cachedUser()
+        val profile = attempt { refreshUser() }.getOrNull() ?: cachedUser()
         if (profile != null && profile.hasPassword != true) {
             tokenStore.setUser(profile.copy(hasPassword = true, mustChangePassword = false))
         }
@@ -2405,7 +2405,7 @@ class WorkshopRepository(
 
     suspend fun mailAvailable(): Boolean {
         knownMailAvailable?.let { return it }
-        val answer = runCatching { recoveryApi.mailStatus().available }.getOrNull() ?: return false
+        val answer = attempt { recoveryApi.mailStatus().available }.getOrNull() ?: return false
         knownMailAvailable = answer
         return answer
     }
@@ -2845,7 +2845,11 @@ class WorkshopRepository(
         }
     }
 
-    suspend fun allFeedback(): List<FeedbackDto> = api.allFeedback()
+    suspend fun feedbackPage(page: Int): FeedbackPage {
+        val response = api.feedbackPage(page = page)
+        if (!response.isSuccessful) throw HttpException(response)
+        return FeedbackPage(response.body().orEmpty(), feedbackTotalOf(response.headers()["X-Total-Count"]))
+    }
 
     suspend fun feedbackVocabulary(): FeedbackVocabularyDto = api.feedbackVocabulary()
 
@@ -2956,7 +2960,7 @@ class WorkshopRepository(
         expectedBytes: Long? = null,
     ): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
-        dir.listFiles()?.forEach { val _ = runCatching { it.delete() } }
+        dir.listFiles()?.forEach { val _ = attempt { it.delete() } }
         val out = File(dir, "design-workshop-v$versionCode.apk")
         val request = Request.Builder().url(url).get().build()
         storageClient.newCall(request).execute().use { response ->
@@ -3021,7 +3025,7 @@ class WorkshopRepository(
         }
 
     suspend fun refreshCraftCatalogueIfStale(context: Context) {
-        if (CraftCatalogueCache.isStale(context)) { val _ = runCatching { craftCatalogue(context) } }
+        if (CraftCatalogueCache.isStale(context)) { val _ = attempt { craftCatalogue(context) } }
     }
 
     suspend fun fullCraftCatalogue(): CraftCatalogue? {
@@ -3045,7 +3049,7 @@ class WorkshopRepository(
         withToolHead(toolId, api.assignToolArtisans(toolId, ToolArtisanAssignRequest(artisanIds)))
 
     private suspend fun withToolHead(toolId: String, linked: List<ArtisanDto>): List<ArtisanDto> =
-        toolArtisansHeadFirst(runCatching { api.tool(toolId) }.getOrNull(), linked)
+        toolArtisansHeadFirst(attempt { api.tool(toolId) }.getOrNull(), linked)
 
     suspend fun unassignToolArtisan(toolId: String, artisanId: String) = api.unassignToolArtisan(toolId, artisanId)
 
@@ -3068,7 +3072,7 @@ class WorkshopRepository(
         readEveryPage { page -> api.workshops(page = page, pageSize = 100, accessibleOnly = true) }
 
     suspend fun workshopSubmissionCheck(workshopId: String, fresh: Boolean = false): WorkshopSubmissionCheckDto? =
-        runCatching { api.workshopSubmissionCheck(workshopId, if (fresh) "no-cache" else null) }.getOrNull()
+        attempt { api.workshopSubmissionCheck(workshopId, if (fresh) "no-cache" else null) }.getOrNull()
 
     suspend fun unmappedRecords(): WorkshopMappingPlanDto = api.unmappedRecords()
 
@@ -3264,7 +3268,7 @@ class WorkshopRepository(
         val ndjson = response.isSuccessful && body != null &&
             ManifestStream.isNdjson(response.headers()["Content-Type"])
         if (!ndjson) {
-            val _ = runCatching { body?.close() }
+            val _ = attempt { body?.close() }
             val fallback = buffered()
             for (entry in fallback.files) onEntry(entry, fallback.total)
             return ManifestOutcome(
@@ -3331,7 +3335,7 @@ class WorkshopRepository(
                 deserializer = DatasetFileDto.serializer(),
                 spool = File(context.cacheDir, "$zipName.manifest")
             ) { f, announced ->
-                runCatching {
+                attempt {
                     zip.putNextEntry(ZipEntry(f.path))
                     when {
                         f.content != null -> zip.write(f.content.toByteArray(Charsets.UTF_8))
@@ -3340,7 +3344,7 @@ class WorkshopRepository(
                     zip.closeEntry()
                 }.onFailure {
                     failed++
-                    val _ = runCatching { zip.closeEntry() }
+                    val _ = attempt { zip.closeEntry() }
                 }
                 written++
                 onProgress(written, if (announced >= 0) announced else written)
@@ -3404,7 +3408,7 @@ class WorkshopRepository(
                 deserializer = DataManifestFileDto.serializer(),
                 spool = File(context.cacheDir, "$zipName.manifest")
             ) { f, announced ->
-                runCatching {
+                attempt {
                     zip.putNextEntry(ZipEntry(f.path))
                     when {
                         f.content != null -> zip.write(f.content.toByteArray(Charsets.UTF_8))
@@ -3415,7 +3419,7 @@ class WorkshopRepository(
                     zip.closeEntry()
                 }.onFailure {
                     failed++
-                    val _ = runCatching { zip.closeEntry() }
+                    val _ = attempt { zip.closeEntry() }
                 }
                 written++
                 onProgress(written, if (announced >= 0) announced else written)
@@ -3434,10 +3438,10 @@ class WorkshopRepository(
     }
 
     private suspend fun writeConvertedMedia(mediaId: String, sink: java.io.OutputStream): Boolean =
-        runCatching {
+        attempt {
             val response = api.downloadDataMedia(mediaId, "mp4")
             val body = response.body()
-            if (!response.isSuccessful || body == null) return@runCatching false
+            if (!response.isSuccessful || body == null) return@attempt false
             body.byteStream().use { it.copyTo(sink) }
             true
         }.getOrDefault(false)
@@ -3490,7 +3494,7 @@ class WorkshopRepository(
             values.clear()
             values.put(MediaStore.Downloads.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
-            val storedName = runCatching {
+            val storedName = attempt {
                 resolver.query(uri, arrayOf(MediaStore.Downloads.DISPLAY_NAME), null, null, null)
                     ?.use { cursor ->
                         if (!cursor.moveToFirst()) null
@@ -3518,7 +3522,7 @@ class WorkshopRepository(
     fun shareUriForSavedFile(context: Context, absolutePath: String): Uri? {
         val file = File(absolutePath)
         if (file.absolutePath.startsWith(context.filesDir.absolutePath)) {
-            return runCatching {
+            return attempt {
                 androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
             }.getOrNull()
         }
@@ -3528,7 +3532,7 @@ class WorkshopRepository(
     private fun mediaStoreDownloadUri(context: Context, location: String): Uri? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
         val name = location.substringAfterLast('/').takeIf { it.isNotBlank() } ?: return null
-        return runCatching {
+        return attempt {
             context.contentResolver.query(
                 MediaStore.Downloads.EXTERNAL_CONTENT_URI,
                 arrayOf(MediaStore.Downloads._ID),
@@ -4003,7 +4007,7 @@ class WorkshopRepository(
             return UploadTarget(done.objectKey, done.bucket, done.publicUrl, digest.hex())
         } catch (t: Throwable) {
             withContext(NonCancellable) {
-                runCatching {
+                attempt {
                     api.abortMultipart(MultipartAbortRequest(create.objectKey, create.uploadId))
                     StagedJournal.drop(create.objectKey)
                 }
@@ -4268,7 +4272,7 @@ class WorkshopRepository(
     }
 
     suspend fun repickOptions(field: String): RepickChoices = when (field) {
-        "designWorkshopId" -> runCatching {
+        "designWorkshopId" -> attempt {
             RepickChoices(
                 designWorkshops(page = 1, pageSize = REPICK_PAGE).items.map { workshop ->
                     RepickOption(
@@ -4294,7 +4298,7 @@ class WorkshopRepository(
             )
         }.getOrDefault(RepickChoices(emptyList(), listed = false))
 
-        "workshopId" -> runCatching {
+        "workshopId" -> attempt {
             RepickChoices(
                 workshopsIMaySubmitTo().map { workshop ->
                     RepickOption(
@@ -4397,7 +4401,7 @@ class WorkshopRepository(
         val media = mutableListOf<PendingMedia>()
         val unreadable = mutableListOf<String>()
         for ((position, spec) in items.withIndex()) {
-            val staged = runCatching {
+            val staged = attempt {
                 OfflineOutbox.stageMedia(
                     context = context,
                     uri = spec.uri,
@@ -4445,7 +4449,7 @@ class WorkshopRepository(
                 )
             )
         } catch (e: Throwable) {
-            media.forEach { val _ = runCatching { File(it.localPath).delete() } }
+            media.forEach { val _ = attempt { File(it.localPath).delete() } }
             throw e
         }
         OfflineQueueResult(entryId = entryId, queuedFiles = media.size, unreadableFiles = unreadable)
@@ -4457,12 +4461,12 @@ class WorkshopRepository(
     suspend fun syncOutbox(context: Context): Int {
         if (mustChangePasswordBlocks(cachedUser())) return 0
         if (sweptStagedObjects.compareAndSet(false, true)) {
-            AppScope.io.launch { val _ = runCatching { sweepStagedObjects(context) } }
-            AppScope.io.launch { val _ = runCatching { OfflineOutbox.reclaimOrphanMedia(context) } }
+            AppScope.io.launch { val _ = attempt { sweepStagedObjects(context) } }
+            AppScope.io.launch { val _ = attempt { OfflineOutbox.reclaimOrphanMedia(context) } }
         }
-        AppScope.io.launch { val _ = runCatching { refreshDictationAllowance(context) } }
-        AppScope.io.launch { val _ = runCatching { refreshAiVerbAllowance(context) } }
-        AppScope.io.launch { val _ = runCatching { syncInspectionNotes(context) } }
+        AppScope.io.launch { val _ = attempt { refreshDictationAllowance(context) } }
+        AppScope.io.launch { val _ = attempt { refreshAiVerbAllowance(context) } }
+        AppScope.io.launch { val _ = attempt { syncInspectionNotes(context) } }
         val synced = syncMutex.withLock {
             val queue = OfflineOutbox.all(context)
             OfflineOutbox.takeAlert()?.let { notifyUser(context, it) }
@@ -4537,12 +4541,12 @@ class WorkshopRepository(
             synced
         }
 
-        val _ = runCatching {
+        val _ = attempt {
             com.designprototype.workshop.questionnaire.data.QuestionnaireSync.run(
                 context, legacyDrain = {}, serverAnswering = { !ServerReachability.unreachable.value }
             )
         }
-        val _ = runCatching { WorkshopSyncEngine.syncAll(context, this) }
+        val _ = attempt { WorkshopSyncEngine.syncAll(context, this) }
         return synced
     }
 
@@ -4836,16 +4840,16 @@ class WorkshopRepository(
             "workshop" -> offlineJson.encodeToJsonElement(WorkshopDetailDto.serializer(), workshop(target))
             "process" -> offlineJson.encodeToJsonElement(ProcessDetailDto.serializer(), process(target))
             "questionnaire" -> {
-                val mine = runCatching {
+                val mine = attempt {
                     offlineJson.decodeFromString<QuestionnaireInterviewUpdateRequest>(entry.payloadJson)
                 }.getOrNull() ?: return null
-                val labels = runCatching { questionnaireQuestions() }.getOrDefault(emptyList())
+                val labels = attempt { questionnaireQuestions() }.getOrDefault(emptyList())
                     .associate { it.id to interviewQuestionLabel(it) }
                 return interviewCorrectionReview(mine, interview(target), labels, entry.changedKeys)
             }
             else -> return null
         } as JsonObject
-        val mine = runCatching { offlineJson.parseToJsonElement(entry.payloadJson) as JsonObject }.getOrNull()
+        val mine = attempt { offlineJson.parseToJsonElement(entry.payloadJson) as JsonObject }.getOrNull()
             ?: return null
         return staleCorrectionReview(mine, record, entry.changedKeys)
     }
@@ -4870,12 +4874,12 @@ class WorkshopRepository(
         val key = entry.idempotencyKey ?: return null
         if (error !is HttpException || error.code() != 422) return null
         if (peekErrorBody(error)?.contains("IDEMPOTENCY_KEY_REUSED") != true) return null
-        val answer = runCatching { api.idempotencyAnswer(key) }.getOrNull() ?: return null
+        val answer = attempt { api.idempotencyAnswer(key) }.getOrNull() ?: return null
         return createdFromStoredAnswer(answer.body)?.let { (id, steps) -> CreatedRecord(id, steps) }
     }
 
     private suspend fun emptyStaleReview(context: Context, entry: PendingEntry): StaleCorrectionReview? =
-        runCatching { reviewStaleCorrection(context, entry.id)?.takeIf { it.fields.isEmpty() } }.getOrNull()
+        attempt { reviewStaleCorrection(context, entry.id)?.takeIf { it.fields.isEmpty() } }.getOrNull()
 
     private suspend fun writeFromEntry(entry: PendingEntry): CreatedRecord {
         val target = entry.targetId
@@ -5164,7 +5168,7 @@ class WorkshopRepository(
 
     private suspend fun executeCancellable(call: Call): Response =
         suspendCancellableCoroutine { continuation ->
-            continuation.invokeOnCancellation { val _ = runCatching { call.cancel() } }
+            continuation.invokeOnCancellation { val _ = attempt { call.cancel() } }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
                     if (continuation.isActive) continuation.resumeWithException(e)
@@ -5241,7 +5245,7 @@ class WorkshopRepository(
 
     private class UploadSource(val size: Long, val open: () -> InputStream, val cleanup: () -> Unit)
 
-    private fun queryContentSize(context: Context, uri: Uri): Long = runCatching {
+    private fun queryContentSize(context: Context, uri: Uri): Long = attempt {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
             val index = cursor.getColumnIndex(OpenableColumns.SIZE)
             if (index >= 0 && cursor.moveToFirst() && !cursor.isNull(index)) cursor.getLong(index) else 0L
@@ -5261,7 +5265,7 @@ class WorkshopRepository(
             )
         }
         val temp = File.createTempFile("upload-", ".bin", context.cacheDir)
-        runCatching {
+        attempt {
             context.contentResolver.openInputStream(uri)?.use { input ->
                 FileOutputStream(temp).use { out -> input.copyTo(out, 64 * 1024) }
             } ?: throw IllegalStateException("Unable to open selected media")
@@ -5269,7 +5273,7 @@ class WorkshopRepository(
         return UploadSource(
             size = temp.length(),
             open = { FileInputStream(temp) },
-            cleanup = { val _ = runCatching { temp.delete() } }
+            cleanup = { val _ = attempt { temp.delete() } }
         )
     }
 
@@ -5329,7 +5333,7 @@ class WorkshopRepository(
     }
 
     suspend fun weeklyDigestPreference(): WeeklyDigestPreferenceDto? =
-        runCatching { api.weeklyDigestPreference() }.getOrNull()
+        attempt { api.weeklyDigestPreference() }.getOrNull()
 
     suspend fun saveWeeklyDigestPreference(enabled: Boolean): WeeklyDigestPreferenceDto =
         api.saveWeeklyDigestPreference(WeeklyDigestPreferenceBody(enabled))
@@ -5484,7 +5488,7 @@ private fun mediaFilename(
     )
 }
 
-private fun stampInstant(stamp: String): java.time.Instant? = runCatching {
+private fun stampInstant(stamp: String): java.time.Instant? = attempt {
     java.time.LocalDateTime.parse(stamp, java.time.format.DateTimeFormatter.ofPattern("ddMMyyyyHHmm"))
         .atZone(java.time.ZoneId.systemDefault())
         .toInstant()

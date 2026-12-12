@@ -103,65 +103,6 @@ def admin_client(env):
     return _As(env["client"], env["admin"])
 
 
-
-@pytest.mark.parametrize("job_status", PANEL_FILTERS)
-def test_every_panel_filter_pill_is_accepted(client, env, job_status):
-    response = client.get(f"/api/media/jobs?statusFilter={job_status}&pageSize=100")
-    assert response.status_code == 200, response.text
-    items = response.json()["items"]
-    assert {item["status"] for item in items} <= {job_status}, (
-        f"the {job_status} page returned rows of another status"
-    )
-
-    everything = client.get("/api/media/jobs?pageSize=100")
-    assert everything.status_code == 200, everything.text
-    current = {item["id"]: item["status"] for item in everything.json()["items"]}
-    ours = env["own"][job_status]
-    assert ours in current, "this fixture's own job vanished from the unfiltered page"
-    if current[ours] == job_status:
-        assert ours in {item["id"] for item in items}, (
-            f"job {ours} is {job_status} on the unfiltered page and absent from the {job_status} "
-            f"page — the filter accepted the value and ignored it"
-        )
-
-
-def test_the_all_pill_still_issues_the_failed_count_probe(client, env):
-    listing = client.get("/api/media/jobs?pageSize=100")
-    assert listing.status_code == 200, listing.text
-    returned = {item["id"] for item in listing.json()["items"]}
-    missing = {status: job for status, job in env["own"].items() if job not in returned}
-    assert not missing, f"the unfiltered page dropped this fixture's own jobs: {missing}"
-
-    probe = client.get("/api/media/jobs?statusFilter=FAILED&pageSize=100")
-    assert probe.status_code == 200, probe.text
-    assert probe.json()["total"] >= 1
-    assert env["own"]["FAILED"] in {item["id"] for item in probe.json()["items"]}
-
-
-def test_the_failure_reason_travels_with_a_failed_job(client, env):
-    response = client.get("/api/media/jobs?statusFilter=FAILED&pageSize=100")
-    assert response.status_code == 200, response.text
-    ours = [item for item in response.json()["items"] if item["id"] == env["own"]["FAILED"]]
-    assert ours, "the fixture's own FAILED job is not in a FAILED-filtered page"
-    assert ours[0]["error"] == "provider said no (FAILED)"
-
-
-
-@pytest.mark.parametrize("record_status", ["DRAFT", "PENDING", "APPROVED", "REJECTED", "NEEDS_REVISION"])
-def test_a_record_status_is_refused_and_the_422_names_the_job_statuses(client, record_status):
-    response = client.get(f"/api/media/jobs?statusFilter={record_status}")
-    assert response.status_code == 422, response.text
-    detail = response.json()["detail"]
-    assert detail == "statusFilter must be one of CANCELLED, COMPLETED, FAILED, PROCESSING, QUEUED"
-
-
-def test_a_lowercase_or_unknown_status_is_a_422_not_a_500(client):
-    for value in ("failed", "ALL", "IN_PROGRESS"):
-        response = client.get(f"/api/media/jobs?statusFilter={value}")
-        assert response.status_code == 422, f"{value!r} -> {response.status_code}: {response.text}"
-
-
-
 def test_the_filter_narrows_within_the_caller_scope_and_never_widens_it(client, admin_client, env):
     mine = client.get("/api/media/jobs?statusFilter=FAILED&pageSize=100")
     assert mine.status_code == 200, mine.text

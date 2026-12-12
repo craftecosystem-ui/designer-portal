@@ -70,6 +70,7 @@ import kotlinx.coroutines.withContext
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import com.designprototype.workshop.data.attempt
 
 private val CODE_ECC = DwQrEccLevel.Q
 
@@ -86,13 +87,13 @@ private sealed interface CodeRender {
 private fun renderRecordCode(recordType: DwWorkshopRecordType, id: String?): CodeRender =
     when (val encoded = encodeWorkshopCode(recordType, id)) {
         is DwEncodeResult.Refused -> CodeRender.Refused(encoded.message)
-        is DwEncodeResult.Ok -> runCatching {
+        is DwEncodeResult.Ok -> attempt {
             CodeRender.Ok(encoded.code, formatWorkshopCodeForPrint(encoded.code), DwQrEncode.encode(encoded.code, CODE_ECC))
         }.getOrElse { CodeRender.Refused(it.userMessage("This code could not be drawn.")) }
     }
 
 private fun renderCardToken(token: String, shortCode: String): CodeRender =
-    runCatching { CodeRender.Ok(token, shortCode, DwQrEncode.encode(token, CODE_ECC)) as CodeRender }
+    attempt { CodeRender.Ok(token, shortCode, DwQrEncode.encode(token, CODE_ECC)) as CodeRender }
         .getOrElse { CodeRender.Refused(it.userMessage("This code could not be drawn.")) }
 
 private data class SavedCode(val displayLocation: String, val shareUri: android.net.Uri?, val fileName: String)
@@ -223,7 +224,7 @@ fun RecordCodeSection(
         sharing = true
         problem = null
         scope.launch {
-            runCatching { writeCodePng(context, repository, entry) }
+            attempt { writeCodePng(context, repository, entry) }
                 .onSuccess { saved = it }
                 .onFailure { problem = it.userMessage("The code could not be saved as a picture.") }
             sharing = false

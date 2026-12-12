@@ -71,12 +71,18 @@ class TokenStoreSealingTest {
     }
 
     @Test
-    fun `a phone whose keystore refuses keeps the token as it always was`() {
+    fun `a phone whose keystore refuses never writes the token and holds it for this process only`() {
         val context = InMemoryContext(folder.root)
+        prefs(context).edit().putString("jwt", "older-build-token").commit()
         val store = TokenStore(context, FakeSealer(works = false))
+        assertEquals("older-build-token", store.getToken())
+        assertNull("the older build's plain copy is deleted", prefs(context).getString("jwt", null))
         store.setToken("kept-token")
-        assertEquals("kept-token", store.getToken())
-        assertEquals("kept-token", prefs(context).getString("jwt", null))
+        assertEquals("kept-token", TokenStore(context, FakeSealer(works = false)).getToken())
+        val values = prefs(context).all.values.map { it.toString() }
+        assertFalse("never on disk", values.any { it == "kept-token" || it == "older-build-token" })
+        store.clear()
+        assertNull(store.getToken())
     }
 
     @Test
