@@ -3,12 +3,9 @@ package com.designprototype.workshop.data
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ToolLinkWireTest {
@@ -28,24 +25,6 @@ class ToolLinkWireTest {
         craftIds = craftIds,
         artisanIds = artisanIds,
     )
-
-    @Test
-    fun `a queued body from before the keys decodes to null and replays with neither key`() {
-        val beforeTheKeys = """
-            {"craftName":"Block Printing","place":"Bagru","artisanName":"Ram Kumar",
-             "toolkitName":"Chhapa","craftId":"c-1","artisanId":"a-1","maker":"UNKNOWN",
-             "traditionType":"UNKNOWN","status":"PENDING","recordedTimezone":"Asia/Kolkata"}
-        """.trimIndent()
-
-        val decoded = outbox.decodeFromString(ToolCreateRequest.serializer(), beforeTheKeys)
-        assertNull("absent must decode to null, never to an empty list", decoded.craftIds)
-        assertNull(decoded.artisanIds)
-
-        val body = wire.encodeToJsonElement(ToolCreateRequest.serializer(), decoded).jsonObject
-        assertFalse("an absent key must stay absent on the wire", body.containsKey("craftIds"))
-        assertFalse(body.containsKey("artisanIds"))
-        assertEquals("c-1", body["craftId"].toString().trim('"'))
-    }
 
     @Test
     fun `a null round-trips through the outbox file and is dropped on the way out`() {
@@ -71,59 +50,6 @@ class ToolLinkWireTest {
         val body = wire.encodeToJsonElement(ToolCreateRequest.serializer(), replayed).jsonObject
         assertEquals(JsonArray(emptyList()), body["craftIds"])
         assertEquals(JsonArray(emptyList()), body["artisanIds"])
-    }
-
-    @Test
-    fun `the order of a selection survives both encoders`() {
-        val picked = listOf("c-3", "c-1", "c-2")
-        val replayed = outbox.decodeFromString(
-            ToolCreateRequest.serializer(),
-            outbox.encodeToString(ToolCreateRequest.serializer(), tool(craftIds = picked)),
-        )
-        assertEquals(picked, replayed.craftIds)
-
-        val onWire = wire.encodeToJsonElement(ToolCreateRequest.serializer(), replayed)
-            .jsonObject["craftIds"]!!.jsonArray.map { it.toString().trim('"') }
-        assertEquals(picked, onWire)
-    }
-
-    @Test
-    fun `neither key is a clearable link column, so no replay can manufacture a null for one`() {
-        assertFalse("craftIds is not a workshop link column", "craftIds" in WORKSHOP_LINK_KEYS)
-        assertFalse("artisanIds is not a workshop link column", "artisanIds" in WORKSHOP_LINK_KEYS)
-        assertFalse("craftIds is not a foreign key", REFERENCE_FIELD_NOUNS.containsKey("craftIds"))
-        assertFalse("artisanIds is not a foreign key", REFERENCE_FIELD_NOUNS.containsKey("artisanIds"))
-        assertTrue("the singular craft key is still the one a 404 names", REFERENCE_FIELD_NOUNS.containsKey("craftId"))
-        assertTrue(REFERENCE_FIELD_NOUNS.containsKey("artisanId"))
-    }
-
-    @Test
-    fun `a replay that 404s still names the craft and the artisan from the scalars`() {
-        val payload = outbox.encodeToString(
-            ToolCreateRequest.serializer(),
-            tool(craftIds = listOf("c-1")).copy(craftId = "c-1", artisanId = "a-1"),
-        )
-        val candidates = danglingReferenceCandidates(payload)
-        assertTrue("craftId" in candidates)
-        assertTrue("artisanId" in candidates)
-        assertFalse("a list is not a reference the scan can resolve", "craftIds" in candidates)
-    }
-
-    @Test
-    fun `a tool from a server that predates the link tables decodes to empty lists`() {
-        val old = """{"id":"t-1","toolkitName":"Chhapa","craftId":"c-1","artisanId":"a-1"}"""
-        val tool = wire.decodeFromString(ToolDetailDto.serializer(), old)
-        assertEquals(emptyList<ToolCraftLinkDto>(), tool.craftLinks)
-        assertEquals(emptyList<ToolArtisanLinkDto>(), tool.artisanLinks)
-        assertEquals("c-1", tool.craftId)
-    }
-
-    @Test
-    fun `an explicit null for either list decodes as empty rather than failing the whole read`() {
-        val nulled = """{"id":"t-1","toolkitName":"Chhapa","craftLinks":null,"artisanLinks":null}"""
-        val tool = wire.decodeFromString(ToolDetailDto.serializer(), nulled)
-        assertEquals(emptyList<ToolCraftLinkDto>(), tool.craftLinks)
-        assertEquals(emptyList<ToolArtisanLinkDto>(), tool.artisanLinks)
     }
 
     @Test

@@ -1,7 +1,7 @@
 # What the handset will actually admit to downloading
 
 Measured on the fleet's own phone by
-`android/app/src/androidTest/java/com/designprototype/workshop/DwLanguagePackProbeTest.kt`.
+`DwLanguagePackProbeTest.kt` (deleted on 2026-12-13 with the Android test prune; it is in git history at ff4bccd8).
 Raw logcat, not inference. The complaint that started it: **the language-pack list offers a download
 for Hindi and English and for none of the other seventeen.**
 
@@ -215,7 +215,7 @@ evidence and becomes an opinion with a timestamp.
 
 | Claim class | Kept true by |
 |---|---|
-| Both readings | **Nothing. They are dated transcripts.** Re-run `android/app/src/androidTest/java/com/designprototype/workshop/DwLanguagePackProbeTest.kt` on the SM-M325F — it needs a device, so it is not in CI and never will be. |
+| Both readings | **Nothing. They are dated transcripts.** Restore `DwLanguagePackProbeTest.kt` from git history (ff4bccd8) and re-run it on the SM-M325F — it needs a device, so it is not in CI and never will be. |
 | That the readings still describe *some* real handset's answer | They describe **one** handset (SM-M325F, Android 13, `en-GB`, Google TTS recognition service). Nothing here generalises to the fleet, and the fleet has Android 8 and 9 handsets that cannot be asked the question at all. |
 | The behaviour derived from the readings — `dwPackState`, `dwPackOffer`, `dwMayAsk`, `dwPackRowWorthShowing` | **`DwLanguagePackTest` in `android/app/src/test/java/com/designprototype/workshop/data/`**, against the two fixtures `galaxyM32BeforeTheDownloads` and `galaxyM32Today`, which are these readings turned into data. This is the mechanical half: change the logic and a fixture disagrees in `:app:testDebugUnitTest`, on any machine, with no phone. |
 | The "19 rows / 2 rows" table at the foot | The same tests. They were added on 2026-08-13 because the row filter had **no coverage at all** before that date — the section above says so, and it is the reason to distrust any similar count in this file that is not named as pinned. |

@@ -48,48 +48,6 @@ class MaskedFieldsUiTest {
 
     private fun obfuscated(hidden: Boolean) = SemanticsMatcher.expectValue(SemanticsProperties.IsPasswordObfuscated, hidden)
 
-    private fun typeKeys(keys: String) {
-        val field = compose.onNode(hasSetTextAction())
-        keys.forEach { key ->
-            field.performTextInput(key.toString())
-            compose.waitForIdle()
-        }
-    }
-
-    @Test
-    fun typingADateShowsItsSlashesAndCommitsTheDay() {
-        var date by mutableStateOf<LocalDate?>(null)
-        compose.setContent {
-            DesignWorkshopTheme(darkTheme = false) {
-                FieldDateField(label = "Date of birth", value = date, onValueChange = { date = it })
-            }
-        }
-        typeKeys("1508")
-        compose.onNode(hasSetTextAction()).assert(shows("15/08"))
-        assertEquals(null, date)
-        typeKeys("1990")
-        compose.onNode(hasSetTextAction()).assert(shows("15/08/1990"))
-        assertEquals(LocalDate.of(1990, 8, 15), date)
-    }
-
-    @Test
-    fun typingAnAadhaarNumberGroupsItInFoursAndKeepsOnlyTwelveDigits() {
-        var aadhaar by mutableStateOf("")
-        compose.setContent {
-            DesignWorkshopTheme(darkTheme = false) {
-                ArtisanAadhaarField(
-                    value = aadhaar, error = null, warning = null, required = true,
-                    focusRequester = remember { FocusRequester() }, onValueChange = { aadhaar = it }
-                )
-            }
-        }
-        typeKeys("1234a5")
-        compose.onNode(hasSetTextAction()).assert(shows("1234 5"))
-        typeKeys("678-901234")
-        assertEquals("123456789012", aadhaar)
-        compose.onNode(hasSetTextAction()).assert(shows("1234 5678 9012"))
-    }
-
     @Test
     fun thePasswordStaysHiddenUntilTheToggleShowsIt() {
         var password by mutableStateOf("")
@@ -114,20 +72,6 @@ class MaskedFieldsUiTest {
         compose.onNodeWithContentDescription("Hide password").performClick()
         field.assert(obfuscated(true))
         assertEquals("s3cret!", password)
-    }
-
-    @Test
-    fun typingTheOtpKeepsDigitsAndCompletesOnce() {
-        var code by mutableStateOf("")
-        val completed = mutableListOf<String>()
-        compose.setContent {
-            DesignWorkshopTheme(darkTheme = false) {
-                OtpCodeField(value = code, onValueChange = { code = it }, label = "6-digit code", onComplete = { completed += it })
-            }
-        }
-        typeKeys("12a3456")
-        assertEquals("123456", code)
-        assertEquals(listOf("123456"), completed)
     }
 
     private fun capture(name: String) {

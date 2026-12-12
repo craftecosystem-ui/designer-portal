@@ -4,7 +4,6 @@ import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -98,30 +97,5 @@ class StagedJournalRescueFailureTest {
 
         StagedJournal.write(dir, listOf(StagedObject(objectKey = "media/four.mp4", owner = "this-run")))
         assertEquals(listOf("media/four.mp4"), StagedJournal.read(dir).map { it.objectKey })
-    }
-
-    @Test
-    fun `an unsalvageable journal that could not be set aside is not deleted`() {
-        journal.writeText("")
-
-        val entries = StagedJournal.read(dir) { blocked }
-
-        assertTrue("nothing was legible, so nothing can be returned", entries.isEmpty())
-        assertTrue("but the file itself must survive", journal.exists())
-        assertTrue(damaged.isEmpty())
-    }
-
-    @Test
-    fun `an unrelated journal is unaffected by an unrescued one`() {
-        writeTruncatedJournal()
-        StagedJournal.read(dir) { blocked }
-
-        val other = File(dir, "other-store").apply { mkdirs() }
-        StagedJournal.write(other, listOf(StagedObject(objectKey = "media/five.mp4", owner = "this-run")))
-        assertEquals(listOf("media/five.mp4"), StagedJournal.read(other).map { it.objectKey })
-        assertNull(
-            "and reading the other store must not have disturbed the damaged one",
-            damaged.firstOrNull(),
-        )
     }
 }

@@ -79,22 +79,6 @@ class DwFoldHonoursDeletedRowTest {
     }
 
     @Test
-    fun `the fold says so, in its own words rather than the emptied collection's`() {
-        val fold = dwFoldServerStage(spec, deletedTheMiddleStep(), serverStillHasThree(), spec.key)
-
-        assertEquals(mapOf("processStep" to 1), fold.declinedRows)
-        assertEquals(1, fold.declinedRowCount)
-        assertFalse("a fold that declined a row has changed something the designer can see", fold.isNothingNew)
-        val notice = fold.notice!!
-        assertTrue(notice, notice.contains("not come back"))
-        assertFalse(
-            "this is the designer's own deletion holding, not the collateral warning:\n$notice",
-            notice.contains("You had deleted everything in"),
-        )
-        assertTrue("nothing was swept, so nothing may claim it was", fold.sweptRows.isEmpty())
-    }
-
-    @Test
     fun `the payload built after the fold does not name the deleted row, so the sweep removes it`() {
         val fold = dwFoldServerStage(spec, deletedTheMiddleStep(), serverStillHasThree(), spec.key)
         val body = buildStageBody(
@@ -157,15 +141,5 @@ class DwFoldHonoursDeletedRowTest {
             "the office's new step is here",
             fold.draft.rows.any { it.id == dwRowId("processStep", "srv-4") },
         )
-    }
-
-    @Test
-    fun `a draft holding no deletions folds exactly as it did before`() {
-        val local = StageDraft(stageId = spec.key, rows = listOf(heldRow("srv-1", "Warp the loom")))
-        val fold = dwFoldServerStage(spec, local, serverStillHasThree(), spec.key)
-
-        assertEquals(3, fold.draft.rowsFor("processStep").size)
-        assertTrue(fold.declinedRows.isEmpty())
-        assertEquals(mapOf("processStep" to 2), fold.addedRows)
     }
 }

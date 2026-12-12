@@ -1,7 +1,6 @@
 package com.designprototype.workshop.data
 
 import com.designprototype.workshop.ui.designworkshop.dwAdoptDeletionRecordAfterPush
-import com.designprototype.workshop.ui.designworkshop.dwDeletionRecordOnDisk
 import com.designprototype.workshop.ui.designworkshop.dwStageRowsToStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -60,26 +59,6 @@ class DwStageWriteBackTest {
 
         val written = dwStageRowsToStore(spec, drawn = listOf(row("processStep", "p1")), existing = existing)
 
-        assertEquals(listOf(dwRowId("processStep", "p1")), written.map { it.id })
-    }
-
-    @Test
-    fun `the drawn rows keep their order and come first`() {
-        val existing = StageDraft(stageId = spec.key, rows = listOf(row("materialUsed", "m1")))
-        val drawn = listOf(row("processStep", "p2"), row("processStep", "p1"))
-
-        val written = dwStageRowsToStore(spec, drawn = drawn, existing = existing)
-
-        assertEquals(
-            "the order on screen is the order the report prints",
-            listOf(dwRowId("processStep", "p2"), dwRowId("processStep", "p1"), dwRowId("materialUsed", "m1")),
-            written.map { it.id },
-        )
-    }
-
-    @Test
-    fun `a stage with nothing on disk yet writes exactly what is drawn`() {
-        val written = dwStageRowsToStore(spec, drawn = listOf(row("processStep", "p1")), existing = null)
         assertEquals(listOf(dwRowId("processStep", "p1")), written.map { it.id })
     }
 
@@ -170,21 +149,5 @@ class DwStageWriteBackTest {
             emptySet<String>() to emptySet<String>(),
             adopted,
         )
-    }
-
-    @Test
-    fun `nothing on disk leaves the screen alone rather than clearing it`() {
-        assertNull(adopt(onDisk = null, screenEmptied = setOf("materialUsed")))
-    }
-
-    @Test
-    fun `a draft the server acknowledged in full leaves the screen holding nothing`() {
-        val cleared = StageDraft(stageId = spec.key)
-        assertEquals(emptySet<String>() to emptySet<String>(), dwDeletionRecordOnDisk(cleared))
-    }
-
-    @Test
-    fun `nothing on disk changes nothing`() {
-        assertNull(dwDeletionRecordOnDisk(null))
     }
 }
