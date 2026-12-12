@@ -193,7 +193,7 @@ export function DesignWorkshopDraftBanner() {
   const troublePanel = trouble ? (
     <section
       aria-live="assertive"
-      className="mb-4 grid gap-2 rounded-lg border border-error-600/40 bg-error-50 p-4 text-ink-900"
+      className="mb-4 grid gap-2 rounded-lg border border-error-600/40 bg-error-100 p-4 text-ink-900 dark:bg-red-950/40"
     >
       <div className="flex items-start gap-2">
         <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-error-600" aria-hidden />
