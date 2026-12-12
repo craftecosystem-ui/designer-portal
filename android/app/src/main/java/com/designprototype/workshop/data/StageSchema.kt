@@ -743,14 +743,14 @@ private fun shortDay(iso: String): String {
     if (iso.isBlank()) return ""
     fun render(date: java.time.LocalDate): String =
         "${date.dayOfMonth} ${date.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())}"
-    return runCatching {
+    return attempt {
         render(
             java.time.OffsetDateTime.parse(iso)
                 .atZoneSameInstant(java.time.ZoneId.systemDefault())
                 .toLocalDate()
         )
     }.getOrElse {
-        runCatching { render(java.time.LocalDate.parse(iso.take(10))) }.getOrDefault("")
+        attempt { render(java.time.LocalDate.parse(iso.take(10))) }.getOrDefault("")
     }
 }
 
@@ -953,17 +953,17 @@ object StageSchemaStore {
     private fun readCacheFile(context: Context): SchemaResponse? {
         val file = File(context.filesDir, CACHE_FILE)
         if (!file.exists()) return null
-        return runCatching {
+        return attempt {
             json.decodeFromString(SchemaResponse.serializer(), file.readText())
         }.getOrNull()?.takeIf { it.stages.isNotEmpty() }
             ?: run {
-                val _ = runCatching { file.delete() }
+                val _ = attempt { file.delete() }
                 null
             }
     }
 
     private fun readAsset(context: Context): SchemaResponse {
-        val text = runCatching {
+        val text = attempt {
             context.assets.open(ASSET_FILE).bufferedReader().use { it.readText() }
         }.getOrElse {
             throw IOException(
@@ -986,7 +986,7 @@ object StageSchemaStore {
             }
             if (!temp.renameTo(target)) throw IOException("Unable to replace ${target.name}")
         } catch (e: Throwable) {
-            val _ = runCatching { temp.delete() }
+            val _ = attempt { temp.delete() }
             throw e
         }
     }

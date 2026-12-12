@@ -119,7 +119,7 @@ interface CrossPortalApi {
 class CrossPortalClient(private val api: CrossPortalApi) {
     suspend fun enabled(): Boolean = status().enabled
 
-    suspend fun status(): CrossPortalStatusDto = runCatching { api.status() }.getOrDefault(CrossPortalStatusDto())
+    suspend fun status(): CrossPortalStatusDto = attempt { api.status() }.getOrDefault(CrossPortalStatusDto())
 
     suspend fun lookup(aadhaar: String?, pehchan: String?): CrossPortalMatchDto? =
         api.lookup(

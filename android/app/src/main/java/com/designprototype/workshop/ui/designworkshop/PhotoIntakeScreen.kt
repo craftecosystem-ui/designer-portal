@@ -77,6 +77,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
+import com.designprototype.workshop.data.attempt
 
 @Composable
 fun PhotoIntakeScreen(
@@ -100,7 +101,7 @@ fun PhotoIntakeScreen(
 
     LaunchedEffect(workshopId) {
         loading = true
-        runCatching {
+        attempt {
             repository.designWorkshopSchema(appContext) to WorkshopDraftStore.load(appContext, workshopId)
         }.onSuccess { (loaded, local) ->
             schema = loaded
@@ -163,7 +164,7 @@ fun PhotoIntakeScreen(
         if (chosen.isEmpty()) return
         confirming = true
         scope.launch {
-            val outcome = runCatching {
+            val outcome = attempt {
                 dwConfirmIntake(appContext, workshopId, currentSchema, chosen, destinationsByKey)
             }
             confirming = false
@@ -526,7 +527,7 @@ internal fun dwIntakeDestinations(
 
 private suspend fun dwReadCaptureStamp(context: Context, uri: Uri): Pair<String?, String?> =
     withContext(Dispatchers.IO) {
-        runCatching {
+        attempt {
             context.contentResolver.openInputStream(uri)?.use { stream ->
                 val exif = ExifInterface(stream)
                 val takenAt = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
@@ -602,7 +603,7 @@ private suspend fun dwConfirmIntake(
                 continue
             }
         }
-        val imported = runCatching {
+        val imported = attempt {
             WorkshopDraftStore.importMedia(
                 context = context,
                 workshopId = workshopId,
@@ -620,7 +621,7 @@ private suspend fun dwConfirmIntake(
         val hash = imported.sha256?.takeIf { it.isNotBlank() }
         val twin = hash?.let { known[it] }
         val mediaId = if (twin != null && twin != imported.id) {
-            val _ = runCatching { WorkshopDraftStore.removeMedia(context, workshopId, imported.id) }
+            val _ = attempt { WorkshopDraftStore.removeMedia(context, workshopId, imported.id) }
             reused++
             twin
         } else {

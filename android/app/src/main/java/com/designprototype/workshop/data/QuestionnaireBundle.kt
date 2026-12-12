@@ -126,7 +126,7 @@ fun readQuestionnaireBundle(bytes: ByteArray?): QuestionnaireBundleRead {
             "That file is empty. Ask for it again."
         )
     }
-    val text = runCatching {
+    val text = attempt {
         GZIPInputStream(bytes.inputStream()).use { input ->
             val buffer = ByteArray(64 * 1024)
             val out = ByteArrayOutputStream(bytes.size * 3)
@@ -153,9 +153,9 @@ fun readQuestionnaireBundle(bytes: ByteArray?): QuestionnaireBundleRead {
             )
         }
     }
-    val element = runCatching { bundleJson.parseToJsonElement(text) as? kotlinx.serialization.json.JsonObject }.getOrNull()
+    val element = attempt { bundleJson.parseToJsonElement(text) as? kotlinx.serialization.json.JsonObject }.getOrNull()
     if (element != null && element.containsKey("v") && !element.containsKey("format")) return readV2(text, element)
-    val bundle = runCatching { bundleJson.decodeFromString<QuestionnaireBundle>(text) }.getOrNull()
+    val bundle = attempt { bundleJson.decodeFromString<QuestionnaireBundle>(text) }.getOrNull()
         ?: return QuestionnaireBundleRead.Refused(
             QuestionnaireBundleRefusal.NOT_A_QUESTIONNAIRE,
             "Not a questionnaire file. Ask for the .$QUESTIONNAIRE_BUNDLE_EXTENSION file."
@@ -314,10 +314,10 @@ fun readableStamp(
     locale: Locale = Locale.getDefault(),
 ): String? {
     val text = iso?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-    val moment = runCatching { OffsetDateTime.parse(text).toInstant() }.getOrNull()
-        ?: runCatching { Instant.parse(text) }.getOrNull()
+    val moment = attempt { OffsetDateTime.parse(text).toInstant() }.getOrNull()
+        ?: attempt { Instant.parse(text) }.getOrNull()
         ?: return text
-    return runCatching {
+    return attempt {
         DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a", locale).format(moment.atZone(zone))
     }.getOrNull() ?: text
 }
@@ -426,7 +426,7 @@ private fun readV2(text: String, element: kotlinx.serialization.json.JsonObject)
             "Update the app to open this, or ask for it as a spreadsheet."
         )
     }
-    val envelope = runCatching { bundleJson.decodeFromString<QuestionnaireBundleV2>(text) }.getOrNull()
+    val envelope = attempt { bundleJson.decodeFromString<QuestionnaireBundleV2>(text) }.getOrNull()
         ?: return QuestionnaireBundleRead.Refused(
             QuestionnaireBundleRefusal.NOT_A_QUESTIONNAIRE,
             "Not a questionnaire file. Ask for the .$QUESTIONNAIRE_BUNDLE_EXTENSION file."

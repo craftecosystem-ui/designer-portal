@@ -34,6 +34,7 @@ import com.designprototype.workshop.data.DwImageModelStore
 import com.designprototype.workshop.data.DwLearnedStep
 import com.designprototype.workshop.data.DwModelArtifactEndpointApi
 import com.designprototype.workshop.data.TokenStore
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.dwBytesLabel
 import com.designprototype.workshop.data.dwImageModelRoot
 import com.designprototype.workshop.data.dwLearnedDenoiseStep
@@ -182,7 +183,7 @@ internal object DwLearnedModelHub {
         }
         if (LearnedEdges.loaded) return
         val loaded = withContext(Dispatchers.IO) {
-            runCatching { LearnedEdges.load(store(app).fileFor(DW_IMAGE_MODEL_TEED).readBytes()) }.isSuccess
+            attempt { LearnedEdges.load(store(app).fileFor(DW_IMAGE_MODEL_TEED).readBytes()) }.isSuccess
         }
         if (!loaded) installedIds = installedIds - id
     }
@@ -226,7 +227,7 @@ internal object DwLearnedModelHub {
             val id = DW_IMAGE_MODEL_NAFNET.artifactId
             denoise ?: if (id in offeredIds && id in installedIds) {
                 withContext(Dispatchers.IO) {
-                    runCatching { OrtRunner.nafnet(store(app).fileFor(DW_IMAGE_MODEL_NAFNET).readBytes()) }.getOrNull()
+                    attempt { OrtRunner.nafnet(store(app).fileFor(DW_IMAGE_MODEL_NAFNET).readBytes()) }.getOrNull()
                 }.also { denoise = it }
             } else {
                 null
@@ -237,7 +238,7 @@ internal object DwLearnedModelHub {
     suspend fun probeDenoise(context: Context, width: Int, height: Int): DenoiseProbe? {
         val runner = openDenoise(context) ?: return null
         return withContext(Dispatchers.Default) {
-            runCatching { LearnedCleanPhoto.probe(width, height, runner) }.getOrNull()
+            attempt { LearnedCleanPhoto.probe(width, height, runner) }.getOrNull()
         }
     }
 

@@ -176,11 +176,11 @@ object DwTranscriptStore {
             mutex.withLock {
                 val file = fileFor(context, workshopId)
                 if (!file.exists()) return@withLock null
-                val text = runCatching { file.readText() }.getOrNull()
+                val text = attempt { file.readText() }.getOrNull()
                 if (text.isNullOrBlank()) return@withLock null
-                runCatching { json.decodeFromString(DwTranscriptCache.serializer(), text) }
+                attempt { json.decodeFromString(DwTranscriptCache.serializer(), text) }
                     .onSuccess { memory[workshopId] = it }
-                    .onFailure { val _ = runCatching { file.delete() } }
+                    .onFailure { val _ = attempt { file.delete() } }
                     .getOrNull()
             }
         }
@@ -194,11 +194,11 @@ object DwTranscriptStore {
             mutex.withLock {
                 val file = fileFor(context, workshopId)
                 val temp = File(file.parentFile, "${file.name}.tmp")
-                runCatching {
+                attempt {
                     temp.writeText(json.encodeToString(DwTranscriptCache.serializer(), owned))
                     if (file.exists()) file.delete()
                     temp.renameTo(file)
-                }.onFailure { val _ = runCatching { temp.delete() } }
+                }.onFailure { val _ = attempt { temp.delete() } }
             }
         }
         memory[workshopId] = owned
@@ -214,6 +214,6 @@ object DwTranscriptStore {
         ownerUserId: String?,
     ): DwTranscriptCache? {
         val cache = dwTranscriptCacheOf(workshopId, schema, stages, transcripts) ?: return null
-        return runCatching { store(context, cache, ownerUserId) }.getOrNull()
+        return attempt { store(context, cache, ownerUserId) }.getOrNull()
     }
 }

@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.questionnaire.data.QuestionnaireV2
 import kotlinx.coroutines.launch
 
@@ -30,8 +31,8 @@ fun HeldForAnotherAccountPrompt(signedInUserId: String?) {
     LaunchedEffect(signedInUserId) {
         held = 0
         if (signedInUserId.isNullOrBlank()) return@LaunchedEffect
-        val inductions = runCatching { DwInductionQueue.heldForAnotherAccount(app).size }.getOrDefault(0)
-        val consents = runCatching { QuestionnaireV2.get(app).consentsHeldForAnotherAccount() }.getOrDefault(0)
+        val inductions = attempt { DwInductionQueue.heldForAnotherAccount(app).size }.getOrDefault(0)
+        val consents = attempt { QuestionnaireV2.get(app).consentsHeldForAnotherAccount() }.getOrDefault(0)
         held = inductions + consents
     }
     if (held <= 0) return
@@ -45,8 +46,8 @@ fun HeldForAnotherAccountPrompt(signedInUserId: String?) {
                 onClick = {
                     held = 0
                     scope.launch {
-                        val _ = runCatching { DwInductionQueue.discardHeldForAnotherAccount(app) }
-                        val _ = runCatching { QuestionnaireV2.get(app).discardConsentsHeldForAnotherAccount() }
+                        val _ = attempt { DwInductionQueue.discardHeldForAnotherAccount(app) }
+                        val _ = attempt { QuestionnaireV2.get(app).discardConsentsHeldForAnotherAccount() }
                     }
                 }
             ) { Text("Discard") }

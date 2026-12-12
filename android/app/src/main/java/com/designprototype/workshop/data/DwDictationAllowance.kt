@@ -94,7 +94,7 @@ object DwDictationAllowanceStore {
     fun read(context: Context, userId: String?): DwDictationAllowance? {
         if (userId.isNullOrBlank()) return null
         val raw = preferences(context).getString(key(userId), null) ?: return null
-        val row = runCatching {
+        val row = attempt {
             json.decodeFromString(DwDictationAllowance.serializer(), raw)
         }.getOrNull()
         if (row == null || row.userId != userId) {
@@ -120,7 +120,7 @@ object DwDictationAllowanceStore {
     }
 
     fun fetchedAt(context: Context, userId: String): Long =
-        runCatching { preferences(context).getLong(FETCHED_PREFIX + userId, 0L) }.getOrDefault(0L)
+        attempt { preferences(context).getLong(FETCHED_PREFIX + userId, 0L) }.getOrDefault(0L)
 
     fun markFetched(context: Context, userId: String, nowMillis: Long = System.currentTimeMillis()) {
         preferences(context).edit().putLong(FETCHED_PREFIX + userId, nowMillis).apply()
