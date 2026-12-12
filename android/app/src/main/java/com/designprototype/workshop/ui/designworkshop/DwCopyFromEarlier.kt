@@ -18,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.data.DwCopySourceDto
 import com.designprototype.workshop.data.DwCopySourcesDto
 import com.designprototype.workshop.data.DwFieldStampDto

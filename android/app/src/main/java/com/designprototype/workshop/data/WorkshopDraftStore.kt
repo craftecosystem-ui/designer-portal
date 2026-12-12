@@ -160,9 +160,6 @@ object WorkshopDraftStore {
     fun workshopDir(context: Context, workshopId: String): File =
         File(rootDir(context), safeName(workshopId)).apply { mkdirs() }
 
-    private fun draftFile(context: Context, workshopId: String): File =
-        File(workshopDir(context, workshopId), "draft.json")
-
     private fun mediaDir(context: Context, workshopId: String): File =
         File(workshopDir(context, workshopId), "media").apply { mkdirs() }
 
