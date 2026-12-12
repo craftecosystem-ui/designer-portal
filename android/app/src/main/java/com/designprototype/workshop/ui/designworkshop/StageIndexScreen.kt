@@ -70,7 +70,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.designprototype.workshop.data.DW_CONSENT_NOT_YOURS_TO_RECORD
 import com.designprototype.workshop.data.DW_CONSENT_QUESTION
 import com.designprototype.workshop.data.DW_CONSENT_SWITCH_LABEL
