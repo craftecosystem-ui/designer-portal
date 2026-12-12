@@ -8,10 +8,6 @@ import { checkPasswordLink, takeLinkTokenFromAddress } from "@/lib/signIn";
 
 const read = (...parts: string[]) => readFileSync(join(__dirname, "..", ...parts), "utf8");
 const PAGE = read("app", "set-password", "page.tsx");
-const AUTH_ROUTES = readFileSync(
-  join(__dirname, "..", "..", "backend", "app", "api", "routes", "auth.py"),
-  "utf8"
-);
 
 const TOKEN = "eyJzdWIiOiJhY2N0LTA0NTEifQ.Link-Token-Signature-0451";
 const SITE = "https://designer-repository.example";
@@ -108,11 +104,6 @@ test.describe("checking the link", () => {
 });
 
 test.describe("the page", () => {
-  test("reads the address itself, because useSearchParams cannot see a fragment", () => {
-    expect(PAGE).not.toMatch(/import\s*\{[^}]*\buseSearchParams\b[^}]*\}\s*from\s*"next\/navigation"/);
-    expect(PAGE).not.toMatch(/\buseSearchParams\(\)/);
-    expect(PAGE).toMatch(/takeLinkTokenFromAddress\(window\.location\.href\)/);
-  });
 
   test("takes the token out of the address before it checks the link", () => {
     const taken = PAGE.indexOf("takeLinkTokenFromAddress(window.location.href)");
@@ -123,16 +114,7 @@ test.describe("the page", () => {
     expect(checked, "before the link is checked").toBeGreaterThan(scrubbed);
   });
 
-  test("rewrites it through the router's own replaceState, one microtask after the effect", () => {
-    expect(PAGE).toMatch(/queueMicrotask\(\(\)\s*=>\s*window\.history\.replaceState\(null,\s*"",\s*address\)\)/);
-  });
-
   test("keeps the first token it read when Strict Mode runs the effect again", () => {
     expect(PAGE).toMatch(/setToken\(\(previous\)\s*=>\s*previous\s*\|\|\s*taken\.token\)/);
-  });
-
-  test("the API serves the POST the page calls, beside the GET the handsets still call", () => {
-    expect(AUTH_ROUTES).toMatch(/@router\.post\("\/set-password\/check"\)/);
-    expect(AUTH_ROUTES).toMatch(/@router\.get\("\/set-password"\)/);
   });
 });

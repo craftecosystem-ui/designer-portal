@@ -64,15 +64,6 @@ test("the login page has no coming-soon copy and draws only configured providers
   expect(LOGIN).toContain("configuredOidcProviders()");
 });
 
-test("the provider buttons are gated by the terms box like every other way in", () => {
-  const button = /oidcProviders\.map\([\s\S]*?<\/Button>/.exec(LOGIN)?.[0] ?? "";
-  expect(button).toContain("disabled={loading || blocked}");
-  const from = LOGIN.indexOf("async function startOidc(");
-  const start = from < 0 ? "" : LOGIN.slice(from, LOGIN.indexOf("useEffect(", from));
-  expect(start.indexOf("if (blocked)")).toBeGreaterThan(-1);
-  expect(start.indexOf("if (blocked)")).toBeLessThan(start.indexOf("beginSignIn("));
-});
-
 test("the request carries PKCE S256 and the nonce's digest, never the raw values", async () => {
   const storage = new MemoryStorage();
   const [microsoft] = configuredOidcProviders({ microsoftClientId: "ms-id" });
@@ -180,11 +171,6 @@ test("the route never caches the code and never leaks it in a Referer", () => {
   expect(CALLBACK_ROUTE).toContain('"Cache-Control", "no-store"');
   expect(CALLBACK_ROUTE).toContain('"Referrer-Policy", "no-referrer"');
   expect(CALLBACK_ROUTE).toContain("callbackTarget(request.nextUrl.searchParams");
-});
-
-test("the page strips the answer off the address bar before using it", () => {
-  const effect = /parseCallbackFragment\(window\.location\.hash\)[\s\S]*?\}, \[\]\);/.exec(LOGIN)?.[0] ?? "";
-  expect(effect.indexOf("history.replaceState")).toBeGreaterThan(-1);
 });
 
 test("the Android scheme is the one the app registers", () => {

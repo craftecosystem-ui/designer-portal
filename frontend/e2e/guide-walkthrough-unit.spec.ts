@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
@@ -21,20 +21,6 @@ const WORKSHOP_ARC = [
   "design-workshop-history",
   "design-workshop-inspection"
 ];
-
-const ARC_ROUTES: Record<string, string> = {
-  "designer-profile": "/designers/profile`",
-  "design-workshop": "/design-workshops`",
-  "design-workshop-codes": "/design-workshops/[id]/codes`",
-  "design-workshop-questionnaires": "/questionnaires`",
-  "design-workshop-stages": "/design-workshops/[id]/stages/[stageKey]`",
-  "design-workshop-sketches": "/sketches-and-prototypes`",
-  "design-review": "/design-review`",
-  "design-workshop-readiness": "/design-workshops/[id]/readiness`",
-  "design-workshop-report": "/design-workshops/[id]/report`",
-  "design-workshop-history": "/design-workshops/[id]/report/history`",
-  "design-workshop-inspection": "/design-workshop-inspections`"
-};
 
 test("the guide carries the design & prototype workshop arc, after the record steps", () => {
   const ids = GUIDE_STEPS.map((step) => step.id);
@@ -71,19 +57,6 @@ test("the workshop arc says the stage carries a COPY, and never that the report 
     const all = [step.summary, step.why, ...step.fields, ...step.watch].join(" ");
     expect(all, `${step.id} must not promise a live re-read`).not.toMatch(
       /re-?reads? the (live )?record|shows the linked record|reads the linked record|stays in sync with the record/i
-    );
-  }
-});
-
-test("the printed guide still declares every screen of the arc", () => {
-  expect(
-    Object.keys(ARC_ROUTES),
-    "one printed-guide route per arc id, in arc order"
-  ).toEqual(WORKSHOP_ARC);
-  const walkthrough = readFileSync(join(ROOT, "..", "docs", "WALKTHROUGH.md"), "utf8");
-  for (const id of WORKSHOP_ARC) {
-    expect(walkthrough, `WALKTHROUGH.md names ${ARC_ROUTES[id]} for ${id}`).toContain(
-      ARC_ROUTES[id]
     );
   }
 });

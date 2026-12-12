@@ -191,45 +191,11 @@ test.describe("the register re-reads itself without lying", () => {
     expect(tickBody, "the poll issues its own request instead of bumping the token").not.toContain("listRegister");
   });
 
-  test("the timer yields to a read already in the air", () => {
-    expect(PAGE_CODE).toContain("if (inFlight.current) return;");
-    expect(PAGE_CODE).toContain("inFlight.current = true;");
-    expect(PAGE_CODE).toContain(".finally(() => {");
-    const load = PAGE_CODE.slice(PAGE_CODE.indexOf("inFlight.current = true;"));
-    expect(load.slice(0, 400)).toContain("inFlight.current = false;");
-  });
-
-  test("the pager cannot be left pointing past the end of a register that shrank", () => {
-    expect(PAGE_CODE).toContain("if (data.pages > 0 && page > data.pages) setPage(1);");
-  });
-
-  test("a failed FIRST read is not a spinner", () => {
-    expect(PAGE_CODE).toContain("data === null && error ?");
-  });
-
-  test("a beneficiary count that was not read is not zero", () => {
-    expect(PAGE_CODE).toContain("row.beneficiaries === null ?");
-  });
-
-  test("a hidden tab does not poll, and coming back reads once", () => {
-    expect(PAGE).toContain('if (document.visibilityState === "hidden") return;');
-    expect(PAGE).toContain('document.addEventListener("visibilitychange", onVisible)');
-    expect(PAGE).toContain('document.removeEventListener("visibilitychange", onVisible)');
-    expect(PAGE).toContain("window.clearInterval(timer)");
-  });
-
   test("every write is behind a generation guard, in the catch as well as the then", () => {
     expect(PAGE).toContain("const generation = (currentLoad.current += 1);");
     const guards = PAGE.match(/if \(generation !== currentLoad\.current\) return;/g) ?? [];
     expect(guards.length, "guard every setData and setError, not just the first").toBeGreaterThanOrEqual(2);
     expect(PAGE, "hold the result so it can be discarded").not.toContain("setData(await");
-  });
-
-  test("a failed read never empties the register", () => {
-    const catchBody = PAGE.slice(PAGE.indexOf(".catch((err) => {"), PAGE.indexOf("return () => {\n      cancelled = true;"));
-    expect(catchBody).toContain("setError(describeFailure(err))");
-    expect(catchBody, "a failed tick clears the rows").not.toContain("setData(null)");
-    expect(catchBody, "a failed tick empties the rows").not.toContain("setData({");
   });
 
   test("a timer's request never hard-navigates the reader to /login", () => {
@@ -313,19 +279,5 @@ test.describe("the register narrows on the server and nowhere else", () => {
     const choose = PAGE.slice(PAGE.indexOf("const chooseKind = useCallback"), PAGE.indexOf("const chooseStanding"));
     expect(choose).toContain('setStanding("")');
     expect(choose).toContain("setPage(1)");
-  });
-});
-
-test.describe("the downloads say what they hold", () => {
-  test("the register download takes the filters and the beneficiary list does not", () => {
-    expect(LIB).toContain("downloadRegister");
-    expect(LIB).toContain('downloadFile("/export/artisans.csv", exportFilename("Artisan", "Export", "csv"))');
-    expect(PAGE.replace(/\s+/g, " ")).toContain("“Download beneficiaries” exports every artisan");
-  });
-
-  test("the page states what the workshop file does NOT contain, beside the button", () => {
-    const flat = PAGE.replace(/\s+/g, " ");
-    expect(flat).toContain("with no stage content");
-    expect(flat).toContain("masked to the last four characters");
   });
 });

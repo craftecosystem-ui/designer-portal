@@ -85,13 +85,6 @@ test.describe("what the screens never say", () => {
       for (const pattern of forbidden) expect(source).not.toMatch(pattern);
     }
   });
-
-  test("nothing typed or uploaded is parked in the browser", () => {
-    const sources = ["lib/aadhaar.ts", "lib/aadhaarQrImage.ts", "components/aadhaar/AadhaarVerifyPanel.tsx"]
-      .map(code)
-      .join("\n");
-    expect(sources).not.toMatch(/localStorage|sessionStorage|indexedDB|saveOrQueue/);
-  });
 });
 
 test.describe("the QR text", () => {

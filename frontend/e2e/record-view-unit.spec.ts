@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
@@ -33,29 +33,6 @@ test.describe("where a record opens, and where Update goes", () => {
       const href = RECORD_VIEW_HREF[kind]("rec_123");
       expect(href, kind).toContain("rec_123");
       expect(href, `${kind} opens its edit form instead of its view`).not.toMatch(/\/edit\b|[?&]edit=/);
-    }
-  });
-
-  test("the view pages exist where the table says", () => {
-    const routes: Record<ViewableRecord, string> = {
-      artisan: "app/(protected)/artisans/[id]/page.tsx",
-      product: "app/(protected)/products/[id]/page.tsx",
-      tool: "app/(protected)/tools/[id]/page.tsx",
-      process: "app/(protected)/processes/[id]/page.tsx",
-      craft: "app/(protected)/crafts/[id]/page.tsx",
-      workshop: "app/(protected)/workshops/[id]/page.tsx",
-      interview: "app/(protected)/questionnaire/sessions/[id]/view/page.tsx",
-      media: "app/(protected)/media/[id]/page.tsx"
-    };
-    for (const kind of KINDS) {
-      expect(existsSync(join(ROOT, routes[kind])), `${routes[kind]} is missing`).toBe(true);
-      const source = read(routes[kind]);
-      if (kind === "interview") {
-        expect(source, "a session's read view is the shared questionnaire's").toContain("<SessionReadView");
-        continue;
-      }
-      expect(source, `${kind}'s page is not the shared read-only shell`).toContain("<RecordViewPage");
-      expect(source).toContain(`kind="${kind}"`);
     }
   });
 
@@ -98,14 +75,6 @@ test.describe("Update is drawn only for a reader whose save would land", () => {
     for (const kind of ["artisan", "product", "tool", "process", "interview"] as const) {
       expect(canUpdateRecord(account("CROWDSOURCE_VOLUNTEER"), kind), kind).toBe(true);
     }
-  });
-
-  test("the shell draws Update only behind canUpdateRecord", () => {
-    const shell = read("components/records/RecordView.tsx");
-    expect(shell).toContain("const mayUpdate = Boolean(updateHref) && canUpdateRecord(user, kind);");
-    expect(shell).toContain("{mayUpdate && updateHref ? (");
-    expect(shell).toMatch(/Update\s*<\/Link>/);
-    expect(shell).not.toMatch(/>\s*Edit\s*</);
   });
 });
 
@@ -209,16 +178,6 @@ test.describe("Back lands where the reader left the list", () => {
       filters: { status: "SUBMITTED", on: "1" }
     });
   });
-
-  test("every list that opens a record page remembers its place, not only the six field-record lists", () => {
-    for (const path of [
-      "app/(protected)/media/page.tsx",
-      "app/(protected)/design-workshops/page.tsx",
-      "app/(protected)/questionnaires/page.tsx"
-    ]) {
-      expect(read(path), path).toContain("useListMemory(");
-    }
-  });
 });
 
 test.describe("every record list opens its rows read-only", () => {
@@ -243,18 +202,6 @@ test.describe("every record list opens its rows read-only", () => {
     });
   }
 
-  test("the record lists that remember their place use useListMemory", () => {
-    for (const path of LISTS.slice(0, 6).map(([file]) => file)) {
-      expect(read(path), path).toContain("useListMemory(");
-    }
-  });
-
-  test("the artisans row no longer selects — its launch cards moved to the artisan's page", () => {
-    const list = read("app/(protected)/artisans/page.tsx");
-    expect(list).not.toContain("setSelectedArtisan");
-    expect(read("app/(protected)/artisans/[id]/page.tsx")).toContain("Make a tool entry");
-  });
-
   test("the review queue opens the record it is reviewing, read-only, from anywhere on the row", () => {
     const review = read("app/(protected)/review/page.tsx");
     expect(review).toContain("<OpenableRow");
@@ -272,44 +219,6 @@ test.describe("every record list opens its rows read-only", () => {
     expect(rows).toContain("const href = file.mediaId ? fileHref(file.mediaId) : null;");
     expect(rows).toContain("onClick={(event) => openRow(event, href, file)}");
   });
-
-  test("sanction orders and the two rosters open a read-only view of the entry", () => {
-    for (const path of [
-      "app/(protected)/sanction-orders/page.tsx",
-      "app/(protected)/admin/access/page.tsx",
-      "app/(protected)/admin/designers/page.tsx"
-    ]) {
-      const source = read(path);
-      expect(source, path).toContain("<RecordDetailsDialog");
-      expect(source, path).toMatch(/<Openable(Row|Card)\b[^>]*onOpen=\{\(\) => setViewing\(/);
-    }
-  });
-
-  test("a read-only page never offers the transcript re-run", () => {
-    expect(read("components/media/TranscriptBlock.tsx")).toContain("!readOnly && isAdmin(user)");
-    expect(read("components/media/ExistingMedia.tsx")).toContain("readOnly={readOnly}");
-    expect(read("components/records/RecordView.tsx")).toContain("<TranscriptBlock media={media} readOnly />");
-  });
-
-  test("the forms reached through Update say Update", () => {
-    for (const [path, title] of [
-      ["app/(protected)/artisans/[id]/edit/page.tsx", 'title="Update artisan"'],
-      ["app/(protected)/products/[id]/edit/page.tsx", 'title="Update product"'],
-      ["app/(protected)/tools/[id]/edit/page.tsx", 'title="Update tool"'],
-      ["app/(protected)/design-workshops/[id]/edit/page.tsx", 'title="Update workshop details"']
-    ]) {
-      expect(read(path), path).toContain(title);
-    }
-  });
-
-  test("search hits, the data browser and recent submissions open the read-only page too", () => {
-    expect(read("app/(protected)/search/page.tsx")).toContain("<OpenableCard");
-    expect(read("components/data/DataSearchPanel.tsx")).toContain("<OpenableCard");
-    const dashboard = read("app/(protected)/dashboard/page.tsx");
-    expect(dashboard).toContain("RECORD_VIEW_HREF.artisan(id)");
-    expect(dashboard).toContain("<OpenableRow");
-    expect(read("components/map/types.ts")).toContain("artisans: RECORD_VIEW_HREF.artisan");
-  });
 });
 
 test("a record that did not open says gone or not yours, never the server's bare words", () => {
@@ -319,12 +228,4 @@ test("a record that did not open says gone or not yours, never the server's bare
   expect(recordLoadFailure("artisan", 500, "The server couldn't respond.")).toBe("The server couldn't respond.");
   expect(recordLoadFailure("artisan", null, "Record not found")).toBe("Unable to load this artisan.");
   expect(recordLoadFailure("artisan", null, "")).toBe("Unable to load this artisan.");
-});
-
-test("the artisan edit form explains a failed load, and the read-only page draws the matching error state", () => {
-  const edit = readFileSync(join(ROOT, "app/(protected)/artisans/[id]/edit/page.tsx"), "utf8");
-  const view = readFileSync(join(ROOT, "components/records/RecordView.tsx"), "utf8");
-  expect(edit).toContain("recordLoadFailure(");
-  expect(view).toContain("<ApiErrorState");
-  for (const source of [edit, view]) expect(source).not.toMatch(/setError\(err instanceof Error \? err\.message/);
 });

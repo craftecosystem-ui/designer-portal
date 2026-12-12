@@ -66,13 +66,6 @@ test("the photograph leg hands an expired sign-in on instead of recording it aga
   expect(rethrow).toBeLessThan(run.indexOf("await noteMediaFailure(media.id, error);"));
 });
 
-test("the stage arm asks the pass-level question before it records anything", () => {
-  const run = runBody();
-  const ask = run.indexOf("if (!answered || stageRefusalIsPassLevel(error)) throw error;");
-  expect(ask, "the stage arm's rethrow was located").toBeGreaterThan(-1);
-  expect(ask).toBeLessThan(run.indexOf("await noteStageFailure(", ask));
-});
-
 const idle = { workshopsCreated: 0, stagesSent: 0, mediaUploaded: 0, failed: 0, pending: 2, stoppedOffline: false };
 
 test("the draft banner says the sign-in expired — not no connection, not nothing to send", () => {

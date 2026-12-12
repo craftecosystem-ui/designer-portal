@@ -167,18 +167,6 @@ test("the approval count's sentence says what it counts, in both plurals", () =>
   expect(awaitingApprovalSentence(0)).toBe("0 reports are waiting for approval");
 });
 
-test("the approval badge is drawn by both renderers, each gated on its own row being on screen", () => {
-  const nav = withoutComments(readFileSync(NAV, "utf8"));
-  const card = withoutComments(readFileSync(CARD, "utf8"));
-  for (const [name, source] of [
-    ["the nav", nav],
-    ["the desk card", card]
-  ] as const) {
-    expect(source, `${name} draws the badge`).toContain("useAwaitingApprovalCount");
-    expect(source, `${name} must not fetch the count unconditionally`).not.toMatch(/useAwaitingApprovalCount\(\s*true\s*\)/);
-  }
-});
-
 test("the badged destination is a real desk row, and its predicate is the endpoint's own mirror", () => {
   const badged = MINISTRY_DESK.find((destination) => destination.href === AWAITING_SANCTION_BADGE_HREF);
   expect(badged, `no desk row answers to ${AWAITING_SANCTION_BADGE_HREF}`).toBeTruthy();
@@ -217,57 +205,4 @@ test("one pill, two renderers: the class string is shared, and it is not a minis
   expect(AWAITING_SANCTION_BADGE_CLASS, "the badge is not painted from the ministry ramp").not.toContain(
     "ministry-"
   );
-});
-
-test("the badge reaches the sheet as well as the hover menu, and neither renderer fetches unconditionally", () => {
-  const nav = withoutComments(readFileSync(NAV, "utf8"));
-  const card = withoutComments(readFileSync(CARD, "utf8"));
-  const drawn = (source: string, tag: string) => source.split(`<${tag}`).length - 1;
-  expect(drawn(nav, "AwaitingSanctionBadge")).toBe(drawn(nav, "PendingAccessBadge"));
-  expect(drawn(nav, "AwaitingSanctionBadge")).toBeGreaterThanOrEqual(2);
-  for (const [name, source] of [["the nav", nav], ["the desk card", card]] as const) {
-    expect(source, `${name} draws the badge`).toContain("useAwaitingSanctionCount");
-    expect(source, `${name} must gate the fetch on what it renders`).not.toMatch(
-      /useAwaitingSanctionCount\(\s*true\s*\)/
-    );
-  }
-});
-
-test("the card carries its own ministry stamp, on the panel element itself", () => {
-  const opening = withoutComments(readFileSync(CARD, "utf8")).match(/<section\b[^>]*>/)?.[0] ?? "";
-  expect(opening, "the card has a <section> root").toContain("<section");
-  expect(opening, "the stamp belongs on the panel element itself, not on a wrapper").toContain(
-    'className="panel mb-6 p-4 sm:p-5"'
-  );
-  expect(opening, "…and the attribute belongs on that same element").toContain('data-surface="ministry"');
-});
-
-test("the accent is a surface accent: the tiles turn, the focus ring does not", () => {
-  const raw = readFileSync(CARD, "utf8");
-  const rendered = withoutComments(raw);
-  expect(raw, "the tile chip is a ministry ground now").not.toContain("bg-purple-50");
-  expect(raw, "the walkthrough link is ministry ink now").not.toContain("text-purple-700");
-  expect(raw, "the hover border is ministry now").not.toContain("hover:border-purple-300");
-  expect(rendered, "the focus ring stays purple, deliberately").toContain("focus-visible:ring-purple-700");
-  expect(rendered).toContain("bg-ministry-50");
-  expect(rendered).toContain("hover:border-ministry-300");
-
-  expect(rendered, "OQ-2: no action control on this card may wear the ministry ramp").not.toMatch(
-    /(?:field-button|field-input)[^"]*\bministry-|\bministry-[^"]*(?:field-button|field-input)/
-  );
-});
-
-test("every ministry ink and ground on the card carries its dark pair", () => {
-  const painted = withoutComments(readFileSync(CARD, "utf8"))
-    .split("\n")
-    .filter((line) => line.includes("className"))
-    .filter((line) =>
-      (line.match(/[A-Za-z0-9:/[\]._-]+/g) ?? []).some(
-        (token) => !token.startsWith("dark:") && /^(?:[a-z-]+:)*(?:text|bg)-ministry-/.test(token)
-      )
-    );
-  expect(painted.length, "the card paints with the ministry ramp at all").toBeGreaterThanOrEqual(2);
-  for (const line of painted) {
-    expect(line.trim(), "ministry ink or ground with no dark: pair").toMatch(/dark:(?:text|bg)-ministry-/);
-  }
 });

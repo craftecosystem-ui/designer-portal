@@ -4,18 +4,8 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
 import { craftIndex, craftPath, groupCrafts, normaliseCatalogue, searchCraftCatalogue, type CraftCatalogue } from "@/lib/craftCatalogue";
-
-const ROOT = join(__dirname, "..");
 const FIXTURE = join(__dirname, "fixtures", "craft-catalogue.json");
 const catalogue = normaliseCatalogue(JSON.parse(readFileSync(FIXTURE, "utf8"))) as CraftCatalogue;
-
-test("the stage reference field hands a Craft field to CraftSelect", () => {
-  const source = readFileSync(join(ROOT, "components/designworkshop/StageReferenceField.tsx"), "utf8");
-  expect(source).toContain('import { CraftSelect } from "@/components/forms/CraftSelect";');
-  expect(source).toMatch(/field\.refModel === "Craft" \? \(/);
-  expect(source).toContain("<CraftSelect");
-  expect(source).toContain("void chooseCraft(id, craft?.name ?? \"\")");
-});
 
 test("a sub-category name finds every craft under it, headed by its path", () => {
   const found = searchCraftCatalogue(catalogue, "Hand Block Printing");

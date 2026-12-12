@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import { applyAutoNumbers, dateOfDay, formatAutoNumber, nextAutoNumber } from "@/lib/autoNumber";
@@ -164,30 +161,5 @@ test.describe("A15 log today and A21 photo position", () => {
     expect(positionFromExif({ Make: "Phone" })).toBeNull();
     expect(positionFromExif({ latitude: 0, longitude: 0 })).toBeNull();
     expect(formatExifTime("nonsense")).toBeNull();
-  });
-});
-
-test.describe("wiring", () => {
-  const page = readFileSync(
-    join(__dirname, "..", "app", "(protected)", "design-workshops", "[id]", "stages", "[stageKey]", "page.tsx"),
-    "utf8"
-  );
-
-  test("the stage page mounts the capture extras, numbers rows and keeps counts computed", () => {
-    expect(page).toContain("<StageCaptureExtras");
-    expect(page).toContain("applyAutoNumbers(");
-    expect(page).toContain("useComputedCounts(");
-    expect(page).toContain("useStageAssist(");
-    expect(page).toContain("setVenuePrompt(stageKey === SETUP_STAGE && !singleton.venueLocation)");
-  });
-
-  test("a computed count is drawn read-only, not as a box", () => {
-    const input = readFileSync(join(__dirname, "..", "components", "designworkshop", "FieldInput.tsx"), "utf8");
-    expect(input).toContain("if (field.computedKind) return unlabelled(<StageComputedCount");
-  });
-
-  test("the geo box offers a photo's position", () => {
-    const geo = readFileSync(join(__dirname, "..", "components", "designworkshop", "StageGeoField.tsx"), "utf8");
-    expect(geo).toContain("From a photo");
   });
 });

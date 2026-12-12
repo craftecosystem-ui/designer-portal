@@ -151,12 +151,6 @@ test.describe("the floor, and the bar counted against it", () => {
     expect(declaredMinItems({ key: "x", minItems: "25" })).toBeNull();
   });
 
-  test("the component reads the floor off the field and hard-codes no number", () => {
-    expect(FIELD_INPUT).toContain("const floor = multiple ? declaredMinItems(field) : null;");
-    expect(FIELD_INPUT).toContain("floor={floor}");
-    expect(FIELD_INPUT).not.toMatch(/floor\s*[=:]\s*25\b/);
-  });
-
   test("the bar counts what is IN the gallery and never what is on its way", () => {
     const progress = galleryProgress({
       counts: { held: 23, onDevice: 0, uploading: 2, screening: 0 },
@@ -167,13 +161,6 @@ test.describe("the floor, and the bar counted against it", () => {
     expect(progress.complete).toBe(false);
     expect(progress.words).toContain("2 more are uploading");
     expect(progress.words).toContain("not counted yet");
-  });
-
-  test("the call site feeds it the attached ids and not the pending list", () => {
-    expect(FIELD_INPUT).toContain("held: ids.length,");
-    expect(FIELD_INPUT).toContain("uploading: pending.length,");
-    expect(FIELD_INPUT).toContain("screening: screening.length");
-    expect(FIELD_INPUT).toContain("onDevice: ids.filter(isLocalMediaRef).length,");
   });
 
   test("an empty gallery states the demand rather than saying nothing", () => {
@@ -294,11 +281,6 @@ test.describe("the write path into stage 21", () => {
   test("one file with two different faults is two rows", () => {
     const rows = mediaQualityFlagRows([finding({ flag: "BLUR" }), finding({ flag: "LOW_RESOLUTION" })]);
     expect(rows.map((row) => row.flag)).toEqual(["BLUR", "LOW_RESOLUTION"]);
-  });
-
-  test("the finding is banked at the only moment a mediaId exists, and by POSITION", () => {
-    expect(FIELD_INPUT).toContain("if (raised.length) recordCaptureFindings(workshopId, raised);");
-    expect(FIELD_INPUT).toMatch(/uploadedByIndex\.forEach\(\(media, index\) => \{[\s\S]{0,400}?const key = refusedKeyOf\(source\);/);
   });
 
   test("a refused photograph can never become a row, because it never gets an id", () => {

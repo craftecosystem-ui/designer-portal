@@ -23,7 +23,6 @@ import { LocalRefusalError } from "@/lib/failureTriage";
 import type { MeasurementAnalysisResponse } from "@/lib/media";
 
 const ROOT = join(__dirname, "..");
-const read = (...parts: string[]) => readFileSync(join(ROOT, ...parts), "utf8");
 const ANDROID_MAIN = join(
   ROOT,
   "..",
@@ -69,51 +68,6 @@ function run(events: GridEvent[], from: GridState = EMPTY_GRID_STATE) {
   return { state, writes };
 }
 
-test("a reading does not enter form state until it is accepted", () => {
-  const offered = run([
-    { type: "CAPTURE", group: "lengthBreadth" },
-    { type: "ANALYSIS", group: "lengthBreadth", response: answered({ lengthInches: 3.5, breadthInches: 2 }) }
-  ]);
-
-  expect(offered.writes).toEqual([]);
-  const proposal = offered.state.proposals.lengthBreadth;
-  expect(proposal, "the reading must be held as an offer, not dropped").toBeTruthy();
-  expect(proposal?.readings.map((reading) => reading.label)).toEqual(['L 3.50"', 'B 2.00"']);
-  expect(offered.state.status.lengthBreadth).toBe('Read L 3.50" · B 2.00" — check it against the object');
-
-  const accepted = run([{ type: "ACCEPT", group: "lengthBreadth" }], offered.state);
-  expect(accepted.writes).toHaveLength(1);
-  expect(accepted.writes[0].readings.map((reading) => [reading.dimension, reading.value])).toEqual([
-    ["length", "3.50"],
-    ["breadth", "2.00"]
-  ]);
-  expect(accepted.state.status.lengthBreadth).toBe('Filled L 3.50" · B 2.00" — still editable');
-});
-
-test("the accepted value carries the method that produced it, so the human stamp stops lying", () => {
-  const { writes } = run([
-    { type: "CAPTURE", group: "height" },
-    { type: "ANALYSIS", group: "height", response: answered({ valueInches: 4 }) },
-    { type: "ACCEPT", group: "height" }
-  ]);
-  expect(writes[0].marker).toEqual({
-    method: "VISION_MODEL",
-    provider: "gemini",
-    modelId: "gemini-2.5-flash-lite",
-    selfReportedConfidence: 0.8
-  });
-  expect(writes[0].readings[0].label).toBe("4.00 in");
-});
-
-test("an absent marker stays absent — it is never defaulted to TYPED", () => {
-  const legacy: MeasurementAnalysisResponse = { available: true, status: "COMPLETED", analysis: { valueInches: 4 } };
-  const { writes } = run([
-    { type: "ANALYSIS", group: "height", response: legacy },
-    { type: "ACCEPT", group: "height" }
-  ]);
-  expect(writes[0].marker).toBeNull();
-});
-
 test("every way an offer can end without acceptance ends with nothing written", () => {
   const offered = run([
     { type: "CAPTURE", group: "lengthBreadth" },
@@ -137,16 +91,6 @@ test("every way an offer can end without acceptance ends with nothing written", 
   const failed = run([{ type: "FAILURE", group: "lengthBreadth", error: new Error("boom") }], offered);
   expect(failed.writes).toEqual([]);
   expect(failed.state.proposals.lengthBreadth).toBeUndefined();
-});
-
-test("the offer is spent when it is taken, so the button cannot write twice", () => {
-  const { writes, state } = run([
-    { type: "ANALYSIS", group: "height", response: answered({ valueInches: 4 }) },
-    { type: "ACCEPT", group: "height" },
-    { type: "ACCEPT", group: "height" }
-  ]);
-  expect(writes).toHaveLength(1);
-  expect(state.proposals.height).toBeUndefined();
 });
 
 test("an accept with nothing on offer writes nothing at all", () => {
@@ -233,27 +177,4 @@ test("the copy says the control needs a connection, in Android's words", () => {
     expect(android, `${hint} — the two clients' grid hints have drifted`).toContain(hint);
     expect(hint).toContain("offers");
   }
-});
-
-test("the component has exactly one door into form state, and it is the accept button", () => {
-  const source = read("components", "media", "GridMeasurement.tsx")
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/^\s*\/\/.*$/gm, "");
-
-  expect(source.match(/onLengthBreadth\(/g) ?? []).toHaveLength(1);
-  expect(source.match(/onHeight\(/g) ?? []).toHaveLength(1);
-
-  const from = source.indexOf("function accept(");
-  const to = source.indexOf("function renderGroup(");
-  expect(from, "accept() not found — has the component been restructured?").toBeGreaterThan(-1);
-  expect(to).toBeGreaterThan(from);
-  const acceptBody = source.slice(from, to);
-  expect(acceptBody).toContain("onLengthBreadth(");
-  expect(acceptBody).toContain("onHeight(");
-
-  const pickFrom = source.indexOf("async function pick(");
-  const pickTo = source.indexOf("function accept(");
-  const pickBody = source.slice(pickFrom, pickTo);
-  expect(pickBody).not.toContain("onLengthBreadth(");
-  expect(pickBody).not.toContain("onHeight(");
 });

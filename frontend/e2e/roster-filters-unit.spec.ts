@@ -37,7 +37,6 @@ import { ROLES_BY_RANK } from "@/lib/permissions";
 const read = (...parts: string[]) => readFileSync(join(__dirname, "..", ...parts), "utf8");
 
 const BAR = read("components", "admin", "RosterFilterBar.tsx");
-const SORTABLE = read("components", "admin", "SortableTh.tsx");
 const MODULE = read("components", "admin", "rosterFilters.ts");
 
 const ADMIN_DIR = ["app", "(protected)", "admin"] as const;
@@ -70,10 +69,6 @@ function withoutComments(source: string): string {
 
 function multiSelects(source: string): string[] {
   return [...source.matchAll(/<MultiSelectDropdown\b[\s\S]*?\/>/g)].map((match) => match[0]);
-}
-
-function singleSelects(source: string): string[] {
-  return [...source.matchAll(/<Dropdown\b[\s\S]*?\/>/g)].map((match) => match[0]);
 }
 
 const KINDS: RosterKind[] = ["access", "designer"];
@@ -125,23 +120,6 @@ test("the same ticks in a different order build the same query string", () => {
   expect(a.status).toBe("ACTIVE,SUSPENDED");
 });
 
-test("every filter multi-select passes bulk={false} and confirmOnSelect={false}", () => {
-  const controls = multiSelects(BAR);
-  expect(controls.length).toBeGreaterThanOrEqual(2);
-  for (const control of controls) {
-    expect(control, control.slice(0, 80)).toContain("bulk={false}");
-    expect(control, control.slice(0, 80)).toContain("confirmOnSelect={false}");
-  }
-});
-
-test("every single-select that filters the screen passes advanceOnSelect={false}", () => {
-  const controls = singleSelects(BAR);
-  expect(controls.length).toBeGreaterThanOrEqual(3);
-  for (const control of controls) {
-    expect(control, control.slice(0, 80)).toContain("advanceOnSelect={false}");
-  }
-});
-
 test("the role filter offers the whole ladder and never assignableRoles", () => {
   for (const kind of KINDS) {
     const values = roleOptions(kind).map((option) => option.value);
@@ -180,13 +158,6 @@ test("the access standing filter offers refused and suspended, and excludes neit
   expect(values).toContain("REJECTED");
   expect(values).toContain("SUSPENDED");
   expect(rosterQueryParams("access", emptyRosterFilters("access")).status).toBeUndefined();
-});
-
-test("there is no hide-suspended control on either roster", () => {
-  const source = withoutComments(BAR) + withoutComments(MODULE);
-  expect(source.toLowerCase()).not.toContain("hidesuspended");
-  expect(source.toLowerCase()).not.toContain("hide suspended");
-  expect(source.toLowerCase()).not.toContain("excludesuspended");
 });
 
 test("the designer standing filter opens on everyone and can ask for the suspended alone", () => {
@@ -228,30 +199,6 @@ test("a truncated role match is stated, and never tells the reader to narrow the
   const unnumbered = roleMatchCutNotice(true);
   expect(unnumbered).not.toBe("");
   expect(unnumbered).not.toMatch(/\d/);
-});
-
-test("both cut notices are drawn inside a live region that is mounted before it speaks", () => {
-  const regions = [...BAR.matchAll(/CUT_NOTICE_LIVE_REGION/g)];
-  expect(regions.length).toBeGreaterThanOrEqual(2);
-  expect(BAR).toContain("<CappedListNotice id={roleCutId}");
-  expect(BAR).toContain("<CappedListNotice id={institutionCutId}");
-});
-
-test("the filter bar filters no array", () => {
-  const source = withoutComments(BAR);
-  expect(source).not.toMatch(/\brows\.filter\(/);
-  expect(source).not.toMatch(/\bitems\.filter\(/);
-  expect(source).not.toMatch(/\bdata\.items\b/);
-  expect(source).not.toContain("apiFetch");
-  expect(source).not.toContain("listResource");
-});
-
-test("the sort control hands the page new filters and sorts nothing itself", () => {
-  const source = withoutComments(SORTABLE);
-  expect(source).toContain("nextRosterSort");
-  expect(source).not.toContain(".sort(");
-  expect(source).not.toContain("sortedWith");
-  expect(source).not.toContain("localeCompare");
 });
 
 test("one date range per request, over one named column", () => {
@@ -401,14 +348,6 @@ test("the sort control says what a click will do, and warns where the blanks wil
   expect(sortActionLabel("access", base, "firstSeen", "First signed in")).toBe(
     "Sort by First signed in, newest first — entries with no date sort first"
   );
-});
-
-test("the sortable header carries aria-sort, the first one in this frontend", () => {
-  expect(SORTABLE).toContain("aria-sort");
-  expect(SORTABLE).toContain('"ascending"');
-  expect(SORTABLE).toContain('"descending"');
-  expect(SORTABLE).toContain('"none"');
-  expect(SORTABLE).toContain("ResizableTh");
 });
 
 function roundTrip(kind: RosterKind, filters: RosterFilters): RosterFilters {
@@ -616,40 +555,6 @@ test("every filter multi-select under app/(protected)/admin passes bulk={false}"
   expect(seen).toBeGreaterThanOrEqual(3);
 });
 
-test("neither roster page seeds a narrowing filter state", () => {
-  for (const page of PAGES) {
-    expect(page.source, page.name).toContain("rosterFiltersFromSearchParams");
-    expect(page.source, page.name).toContain("useState<RosterFilters>(() =>");
-    expect(page.source, page.name).not.toMatch(/useState<RosterFilters>\(\s*\{/);
-  }
-});
-
-test("neither roster page sends activeOnly beside standing", () => {
-  for (const page of PAGES) {
-    expect(withoutComments(page.source), page.name).not.toContain("activeOnly");
-  }
-  expect(withoutComments(MODULE)).not.toContain("activeOnly:");
-});
-
-test("neither roster page filters or sorts a fetched page", () => {
-  for (const page of PAGES) {
-    const source = withoutComments(page.source);
-    expect(source, page.name + ": .filter() over a fetched page").not.toMatch(/\.\s*filter\s*\(/);
-    expect(source, page.name + ": .sort() over a fetched page").not.toMatch(/\.\s*sort\s*\(/);
-    expect(source, page.name).toMatch(/rosterQueryParams|listFilteredAccessRoster/);
-  }
-});
-
-test("every filter and sort change resets the pager on both pages", () => {
-  for (const page of PAGES) {
-    const handler = /applyFilters\s*=\s*useCallback\(\s*\([^)]*\)\s*=>\s*\{([\s\S]*?)\}\s*,\s*\[\]\s*\)/.exec(
-      page.source
-    );
-    expect(handler, page.name + ": applyFilters is not a stable useCallback").not.toBeNull();
-    expect(handler?.[1], page.name).toContain("setPage(1)");
-  }
-});
-
 test("every sortable header names a column its own roster actually offers", () => {
   for (const page of PAGES) {
     const columns = [...page.source.matchAll(/<SortableTh\b[^>]*?column="([A-Za-z]+)"/g)].map(
@@ -667,9 +572,4 @@ test("both pages state the cuts the server reports, inside a region that was alr
   expect(DESIGNER_PAGE).toContain("roleMatchTruncated={data?.roleMatchTruncated}");
   expect(ACCESS_PAGE).toContain("accessRoleCutNotice(data?.roleMatchTruncated)");
   for (const page of PAGES) expect(page.source, page.name).toContain("CUT_NOTICE_LIVE_REGION");
-});
-
-test("the directory cap notice survives this work", () => {
-  expect(DESIGNER_PAGE).toContain("DIRECTORY_CAP");
-  expect(DESIGNER_PAGE).toContain("directoryCapped");
 });

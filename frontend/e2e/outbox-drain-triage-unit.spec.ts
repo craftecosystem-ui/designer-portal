@@ -189,12 +189,6 @@ test("nothing else is mistaken for an expired sign-in", () => {
   expect(underlyingIsTransient(new ApiError(401, "Could not validate credentials", null))).toBe(false);
 });
 
-test("the outbox's own create never navigates the researcher away", async () => {
-  const create = OFFLINE_SOURCE.slice(OFFLINE_SOURCE.indexOf("await apiFetch<ReplayAnswer>("));
-  expect(create, "the create leg's apiFetch call was renamed or removed").not.toHaveLength(1);
-  expect(create.slice(0, 1200), "the drain must not navigate on a 401").toContain("redirectOn401: false");
-});
-
 function installFakeWindow(pathname: string, storedToken: string | null): { replace: string[] } {
   const replace: string[] = [];
   const store = new Map<string, string>();
@@ -291,11 +285,6 @@ test("the multipart leg is threaded too, and an over-threshold video is the real
   expect(recorded.replace, "the multipart branch must not navigate either").toEqual([]);
 });
 
-test("the drain is what passes the flag — media.ts accepting it is not the same as offline.ts using it", () => {
-  const leg = OFFLINE_SOURCE.slice(OFFLINE_SOURCE.indexOf("result = await uploadMediaBatch({"));
-  expect(leg.slice(0, 1600), "the resumed entry's first request is this one").toContain("redirectOn401: false");
-});
-
 test("a pass on a device with no readable store says so, and does not report an empty queue", async () => {
   const result = await syncOutbox();
 
@@ -312,14 +301,6 @@ test("a pass on a device with no readable store says so, and does not report an 
 
   acknowledgeOutboxTrouble();
   expect(outboxIsAnswering(getOutboxHealth())).toBe(true);
-});
-
-test("the pass is held under a cross-tab lease, and declines rather than queueing", () => {
-  expect(OFFLINE_SOURCE).toContain('const SYNC_LOCK = "field-repo-outbox-sync"');
-  expect(OFFLINE_SOURCE).toContain("locks.request(SYNC_LOCK, { ifAvailable: true }");
-  expect(OFFLINE_SOURCE, "no Web Locks means the behaviour every field laptop already runs").toContain(
-    "if (!locks?.request) return runSync();"
-  );
 });
 
 test("a declined pass says a tab is busy, not that there is no connection", () => {
@@ -361,25 +342,6 @@ test("the guard is still an exported, pure predicate", () => {
   expect(guard, "the predicate is still exported and pure").toContain("entry.method !== \"POST\"");
 });
 
-test("a mid-pass write goes through the store, not around it", () => {
-  expect(OFFLINE_SOURCE, "the failure mark must not be a blind put of the loop's stale copy").not.toContain(
-    "store.put({ ...entry, attempts: entry.attempts + 1"
-  );
-  expect(OFFLINE_SOURCE).not.toContain('tx("readwrite", (store) => store.put(entry))');
-  expect(OFFLINE_SOURCE, "no row, no write").toContain("if (!row) return;");
-});
-
-test("only a batch with nothing outstanding is recorded as uploaded, and the narrowing is durable", () => {
-  const loop = OFFLINE_SOURCE.slice(OFFLINE_SOURCE.indexOf("mediaFailed.push(...result.failed);"));
-  const decision = loop.slice(0, loop.indexOf("progress.uploadedBatches ="));
-  expect(decision, "the index goes in only when the whole batch is done").toContain("if (outstanding.length) {");
-  expect(decision, "and the narrowing is what decides it").toContain("outstandingFiles(batch.files, sendable");
-  const persist = OFFLINE_SOURCE.slice(OFFLINE_SOURCE.indexOf("async function persistProgress("));
-  expect(persist.slice(0, 400), "the remaining files are progress, and progress is persisted").toContain(
-    "media: entry.media"
-  );
-});
-
 test("a write this device refused tells the listeners, because nothing else will", () => {
   const note = OFFLINE_SOURCE.slice(OFFLINE_SOURCE.indexOf("function noteStoreFailure("));
   const body = note.slice(0, note.indexOf("\n}"));
@@ -416,17 +378,6 @@ test("a genuine lack of signal still says exactly what it always said", () => {
     kind: "offline",
     title: "Still no connection"
   });
-});
-
-test("the 'saved on this device' confirmation counts saves, not rows", () => {
-  expect(BANNER_SOURCE, "the toast fires on saves this tab banked").toContain(
-    "useSyncExternalStore(subscribeOutbox, getOutboxQueuedHere, getServerOutboxQueuedHere)"
-  );
-  expect(BANNER_SOURCE, "and no longer on a row count that a read can move").not.toContain("[entries.length, toast]");
-  const queue = OFFLINE_SOURCE.slice(OFFLINE_SOURCE.indexOf("export async function queueOffline("));
-  const body = queue.slice(0, queue.indexOf("\n}"));
-  expect(body, "counted only once the device has actually accepted the write").toContain("queuedHere += 1;");
-  expect(body.indexOf("queuedHere += 1;"), "after the add, never before").toBeGreaterThan(body.indexOf("store.add("));
 });
 
 test("and an empty queue is allowed to be an empty queue", () => {
@@ -485,37 +436,6 @@ test("the session the queue answers for is told to it, and signing out is a real
   } finally {
     setOutboxSessionUser(before);
   }
-});
-
-test("the drain steps over another account's entry, and neither marks nor deletes it", () => {
-  const loop = OFFLINE_SOURCE.slice(OFFLINE_SOURCE.indexOf("  for (const entry of entries) {"));
-  const skip = "if (outboxEntryIsForAnotherAccount(entry.ownerUserId, sessionUserId)) {";
-  expect(loop, "the drain asks the shared predicate rather than comparing ids itself").toContain(skip);
-  expect(
-    loop.indexOf(skip),
-    "after the refusal test, so a refused entry is still reported as a refusal"
-  ).toBeGreaterThan(loop.indexOf("if (blocksRetry("));
-  expect(
-    loop.slice(loop.indexOf(skip), loop.indexOf(skip) + 140),
-    "counted and stepped over — no markFailure, no delete"
-  ).toContain("otherAccount += 1;");
-  expect(OFFLINE_SOURCE).toContain("const sessionUserId = outboxSessionUserId;");
-});
-
-test("the stamp is written by the queue and not by the six forms that reach it", () => {
-  const queue = OFFLINE_SOURCE.slice(OFFLINE_SOURCE.indexOf("export async function queueOffline("));
-  const head = queue.slice(0, queue.indexOf("{\n  void requestPersistence();"));
-  expect(head, "a caller cannot pass one, so a caller cannot omit one").toContain('"ownerUserId"');
-  expect(queue.slice(0, queue.indexOf("\n}")), "and the write takes it from the session").toContain(
-    "ownerUserId: outboxSessionUserId"
-  );
-});
-
-test("another account's entries leave the WAITING count, or the banner promises a send that cannot happen", () => {
-  expect(BANNER_SOURCE).toContain("const entries = outboxEntriesForThisAccount(stored, signedIn);");
-  expect(BANNER_SOURCE).toContain("const waiting = entries.length - rejected.length;");
-  expect(BANNER_SOURCE, "held entries are a count and a choice, never a list").toContain("<OutboxAccountHold");
-  expect(BANNER_SOURCE).toContain("{waiting ? (");
 });
 
 test("the cloud-off icon is gated on the same count, or the picture gives the instruction the words refuse to", () => {

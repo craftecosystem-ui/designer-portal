@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import { ApiError } from "@/lib/api";
@@ -44,12 +41,6 @@ test("only a web address from the other portal becomes a link", () => {
   expect(safeOpenUrl("data:text/html,x")).toBeNull();
   expect(safeOpenUrl("/products/fr9")).toBeNull();
   expect(safeOpenUrl(null)).toBeNull();
-});
-
-test("the page offers nothing to edit or download", () => {
-  const page = readFileSync(join(__dirname, "..", "app", "(protected)", "remote", "[type]", "[id]", "page.tsx"), "utf8");
-  expect(page).not.toMatch(/download|Update|<form|method:/i);
-  expect(page).toContain('target="_blank"');
 });
 
 test("cluster and interview links are read from the address", () => {

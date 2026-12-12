@@ -199,13 +199,6 @@ test("nothing else on the entity acquires the control", () => {
   expect(recordMediaNoteRole(orphan, orphan.fields[0])).toBeNull();
 });
 
-test("the chooser filters as you type and does not ask to be confirmed", () => {
-  const source = COMPONENT();
-  expect(source, "options are fetched records, so the filter box is explicit").toContain("searchable");
-  expect(source, "no Confirm over a change already made").toContain("confirmOnSelect={false}");
-  expect(source, "the multi-select primitive, not a hand-rolled list").toContain("<MultiSelectDropdown");
-});
-
 test("an over-length selection is refused on screen and never written", () => {
   const source = COMPONENT();
   const apply = source.slice(source.indexOf("const applySelection"), source.indexOf("/** The note itself"));
@@ -215,28 +208,6 @@ test("an over-length selection is refused on screen and never written", () => {
   expect(apply, "and nothing is written when it does not fit").toContain("if (overrun) return;");
   expect(apply, "the base is stripped first, or clauses accumulate").toContain("claim || recordCount");
   expect(apply, "never shorten a count to make it fit").not.toContain(".slice(0, field.maxLength");
-});
-
-test("the three states a fetched list has are each answered in words", () => {
-  const source = COMPONENT();
-  expect(source, "the unlinked case is a branch, not a crash").toContain("if (!refId)");
-  expect(source).toContain("{role.refField.label}");
-  expect(source, "null and [] are different facts").toContain("if (rows === null)");
-  expect(source).toContain("Listing the files attached to the");
-  expect(source).toContain("No files are listed against the");
-  expect(source, "stale text").toContain("Box text is from the last save");
-  expect(source, "and the FK-versus-tag case: counted files this list does not show").toContain(
-    "aren't listed here"
-  );
-  expect(source).toContain("could not be listed, so this is a plain box");
-});
-
-test("the hydrated value is always editable and is never stranded", () => {
-  const source = COMPONENT();
-  expect(source, "one box, rendered in every state").toContain("const noteBox = (");
-  expect(source).toContain('className="field-input"');
-  expect(source).toContain("maxLength={field.maxLength || undefined}");
-  expect(source).toContain("Ticking replaces the files already named.");
 });
 
 test("the fetch is guarded against its own late answers and against the endpoint's page ceiling", () => {

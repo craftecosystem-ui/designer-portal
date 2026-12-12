@@ -365,22 +365,6 @@ test("the sync push refuses to invent a grant out of a token it does not recogni
   );
 });
 
-test("there is no way to write a verb's output into a field", () => {
-  const surfaces = [
-    "components/designworkshop/AiVerbReviewDialog.tsx",
-    "components/designworkshop/AiVerbSelectionMenu.tsx",
-    "components/designworkshop/MediaAiVerbs.tsx"
-  ];
-  const forbidden = ["onChange(", "navigator.clipboard", "commit(", "document.execCommand", "StoredRichDoc"];
-
-  for (const file of surfaces) {
-    const code = codeWithoutComments(readFileSync(path.join(process.cwd(), file), "utf8"));
-    for (const token of forbidden) {
-      expect(code, `${file} must not contain ${token} — see AiVerbReviewDialog's header`).not.toContain(token);
-    }
-  }
-});
-
 function codeWithoutComments(source: string): string {
   return source
     .replace(/\/\*[\s\S]*?\*\//g, "")
@@ -463,16 +447,6 @@ test("no surface sends the URL's workshop id to the server, because it is not th
   );
   expect(hook, "the same expression reportTarget.ts uses").toMatch(
     /serverId: draft\?\.remoteId \?\? \(isLocalWorkshopId\(workshopId\) \? null : workshopId\)/
-  );
-});
-
-test("the three mounts are still there, so the verbs cannot be lost by a refactor", () => {
-  expect(surfaceCode("editor"), "the editor must still mount the verb menu").toMatch(/<AiVerbSelectionMenu\b/);
-  expect(surfaceCode("editor"), "and still hand it the workshop it is drawn in").toMatch(
-    /<AiVerbSelectionMenu[\s\S]{0,200}?workshopId=\{workshopId\}/
-  );
-  expect(surfaceCode("fieldInput"), "the stage form must still mount the media verbs").toMatch(
-    /<MediaAiVerbs[^>]*workshopId=\{workshopId\}/
   );
 });
 

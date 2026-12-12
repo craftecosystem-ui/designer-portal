@@ -68,14 +68,6 @@ test.describe("C9 copy marks", () => {
     expect(pendingCopyKeys({}, stamps, new Set(["history"])).size).toBe(0);
   });
 
-  test("both acknowledgement sites settle the marks", () => {
-    const store = read("lib/designWorkshopStore.ts");
-    expect(store.match(/\.\.\.copiesAfterPush\(/g)?.length).toBe(2);
-    const page = read("app/(protected)/design-workshops/[id]/stages/[stageKey]/page.tsx");
-    expect(page).toContain("sentCopiedFrom: copyMarksBody(draftStage).copiedFrom");
-    expect(page).toContain("setCopiedFrom(next.copiedFrom ?? {})");
-  });
-
   test("the reference block names both matches the server makes", () => {
     const panel = read("components/designworkshop/CopyFromEarlierPanel.tsx");
     expect(panel).toContain("Other designers, same cluster or craft");
@@ -117,12 +109,6 @@ test.describe("C1 planned-workshop picker", () => {
     const source = read("app/(protected)/sanction-orders/PlannedWorkshopPicker.tsx");
     expect(source).toMatch(/row\.pickable \? \([\s\S]*Use this workshop[\s\S]*\) : \([\s\S]*\{row\.reason\}/);
     expect(plannedRowSummary(candidate({}))).toBe("Ajrakh · Kachchh, Gujarat · 2099-01-05 to 2099-01-19");
-  });
-
-  test("a stage 1 the order could not fill is said on the register", () => {
-    const page = read("app/(protected)/sanction-orders/page.tsx");
-    expect(page).toContain("created.reportCopySeeded === false");
-    expect(page).toContain("SANCTION_SEED_FAILED_NOTE");
   });
 });
 

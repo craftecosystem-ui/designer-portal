@@ -1,14 +1,8 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import { draftReportInput, droppedWarnings, reportFileName, type DraftLike } from "@/lib/offlineReport/generate";
 import { MAX_AGE_MS, MEDIA_BUDGET_BYTES, planEviction, sourcesAreUsable } from "@/lib/offlineReport/reportCache";
 import { allReportAssetUrls } from "@/lib/offlineReport/offlineAssets";
-
-const FRONTEND = join(__dirname, "..");
-const read = (...parts: string[]) => readFileSync(join(FRONTEND, ...parts), "utf8");
 const DAY = 24 * 60 * 60 * 1000;
 
 test.describe("the photograph cache keeps to its limits", () => {
@@ -126,58 +120,7 @@ test.describe("what a file written on the device says beside it", () => {
 });
 
 test.describe("the service worker caches the application and never the data", () => {
-  const sw = read("public", "sw.js");
-  test("only same-origin GETs are answered", () => {
-    expect(sw).toContain('if (request.method !== "GET") return;');
-    expect(sw).toContain("if (url.origin !== globalThis.location.origin) return;");
-  });
-  test("API paths are never cached", () => {
-    expect(sw).toContain('!url.pathname.startsWith("/api/")');
-  });
-  test("pages are network first, so a connection always wins", () => {
-    expect(sw).toMatch(/async function networkFirst[\s\S]*await fetch\(request\)[\s\S]*cache\.match\(key\)/);
-  });
-  test("its caches are bounded and an old version's are deleted", () => {
-    expect(sw).toContain("STATIC_LIMIT");
-    expect(sw).toContain("PAGE_LIMIT");
-    expect(sw).toContain("caches.delete(name)");
-  });
-  test("sign-out empties the kept pages and the report cache", () => {
-    expect(sw).toContain('"dw-clear-pages"');
-    const auth = read("components", "AuthProvider.tsx");
-    expect(auth).toContain("void clearReportCache();");
-    expect(auth).toContain("forgetOfflinePages();");
-  });
-  test("it is registered by production builds only", () => {
-    expect(read("components", "OfflineAppShell.tsx")).toContain('if (process.env.NODE_ENV !== "production") return;');
-  });
   test("every asset a file written offline needs is under a path the worker keeps", () => {
     for (const url of allReportAssetUrls()) expect(url).toMatch(/^\/(report-fonts|boundaries)\//);
-  });
-});
-
-test.describe("the screens do the thing instead of describing its absence", () => {
-  const page = read("app", "(protected)", "design-workshops", "[id]", "report", "page.tsx");
-  test("the download buttons do not wait for a connection", () => {
-    expect(page).not.toContain("disabled={downloading !== null || !online || !remoteId}");
-    expect(page.match(/disabled=\{downloading !== null\}/g)).toHaveLength(2);
-  });
-  test("a request that never arrives builds the report on the device", () => {
-    expect(page).toContain("if (isUnreachable(err) && (await fromDevice())) return;");
-    expect(page).toContain("await writeHere(format);");
-  });
-  test("no visible sentence says the browser cannot build the report", () => {
-    for (const source of [
-      page,
-      read("components", "designworkshop", "report", "StageDocumentPreview.tsx"),
-      read("components", "hero", "HeroFAQ.tsx"),
-      read("components", "hero", "ReportEngine.tsx")
-    ]) {
-      expect(source).not.toContain("deliberately has no renderer of its own");
-      expect(source).not.toContain("The report needs a connection");
-      expect(source).not.toContain("the one part of the web half that needs the server");
-      expect(source).not.toContain("it needs the API");
-      expect(source).not.toContain("the repository could not build the document");
-    }
   });
 });

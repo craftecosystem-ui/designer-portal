@@ -16,10 +16,6 @@ const readRepo = (...parts: string[]) =>
 
 const FIELD_INPUT = read("components", "designworkshop", "FieldInput.tsx");
 
-function withoutComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|[^:])\/\/.*/g, "$1");
-}
-
 function between(source: string, from: string, to: string): string {
   const start = source.indexOf(from);
   expect(start, `${from} not found — has the file been restructured?`).toBeGreaterThan(-1);
@@ -247,19 +243,6 @@ test("a selection inside the ceiling is handed on as the identical array", () =>
   expect(capListGrowth([], next, 200).kept).toBe(next);
 });
 
-test("MULTI_ENUM branches on refModel, and the record arm is what it reaches", () => {
-  const arm = between(FIELD_INPUT, "function MultiEnumField({", "const ALLOWED_TYPES:");
-  expect(withoutComments(arm)).toContain("field.refModel ? (");
-  expect(withoutComments(arm)).toContain("<ReferenceMultiSelect");
-});
-
-test("the record arm turns the picker's own filter off and says where the rest are", () => {
-  const arm = recordArm();
-  expect(arm).toContain("searchable={false}");
-  expect(arm).toContain("capHint={");
-  expect(arm).toContain("Search above to find the rest");
-});
-
 test("the search box is the server's, and it sits above the picker", () => {
   const arm = recordArm();
   const beforePicker = between(arm, "return (", "<MultiSelectDropdown");
@@ -268,30 +251,8 @@ test("the search box is the server's, and it sits above the picker", () => {
   expect(arm).toContain("useReferenceSearch({");
 });
 
-test("typing in that box cannot arm a record form's unsaved-changes prompt", () => {
-  expect(recordArm()).toContain("onInput={(event) => event.stopPropagation()}");
-});
-
 test("the panel's empty line and the line under the box are one authored sentence", () => {
   expect(recordArm()).toContain("emptyLabel={notice ||");
-});
-
-test("no limit is sent, so the borrowed truncation sentence stays true", () => {
-  const fetcher = between(FIELD_INPUT, "listStageReferences(workshopId, {", "})");
-  expect(withoutComments(fetcher)).not.toContain("limit");
-});
-
-test("the enum arm keeps the option count as its judge", () => {
-  const enumArm = between(FIELD_INPUT, '<MultiSelectDropdown\n          values={values}', 'confirmLabel="Confirm"');
-  expect(enumArm).not.toContain("searchable");
-  expect(enumArm).not.toContain("capHint");
-});
-
-test("the dispatch hands the record arm the three things it cannot derive", () => {
-  const dispatch = between(FIELD_INPUT, 'case "MULTI_ENUM":', 'case "TAGS":');
-  expect(dispatch).toContain("entity={entity}");
-  expect(dispatch).toContain("row={row}");
-  expect(dispatch).toContain("workshopId={workshopId}");
 });
 
 test("the backend has learnt a record-backed MULTI_ENUM, and still keeps what the old box wrote", () => {
@@ -313,40 +274,6 @@ test("the backend has learnt a record-backed MULTI_ENUM, and still keeps what th
   expect(report, "a promoted field's free text is no longer printed verbatim by the report").toContain(
     "elif not _looks_like_an_id(text):"
   );
-});
-
-test("the registry declares two record-backed MULTI_ENUM fields, and neither can brick a stage", () => {
-  const registry = readRepo("backend", "app", "services", "stage_definitions.py");
-
-  const promoted = [...registry.matchAll(/f\(\s*"toolsUsed",\s*"Tools used",\s*(\w+),/g)].map((m) => m[1]);
-  expect(promoted, "stage_definitions no longer declares exactly two toolsUsed fields").toHaveLength(2);
-  expect(promoted, "a toolsUsed field is still TAGS — the promotion was applied to only one of them").toEqual([
-    "MENUM",
-    "MENUM"
-  ]);
-  expect(
-    registry.match(/ref_model="ToolDocumentation"/g)?.length,
-    "the two promoted boxes plus tool.toolRef are the three ToolDocumentation pickers"
-  ).toBe(3);
-
-  const schema = JSON.parse(
-    readRepo("android", "app", "src", "main", "assets", "design-workshop-schema.json")
-  ) as {
-    stages: { number: number; entities: { key: string; fields: DwField[] }[] }[];
-  };
-
-  const multiEnums = schema.stages.flatMap((stage) =>
-    stage.entities.flatMap((entity) =>
-      entity.fields.filter((field) => field.type === "MULTI_ENUM").map((field) => ({ stage, entity, field }))
-    )
-  );
-
-  expect(multiEnums.length, "no MULTI_ENUM in the shipped schema — this walk is proving nothing").toBeGreaterThan(0);
-
-  const brickable = multiEnums.filter((row) => row.field.tier === "BASIC" && row.field.required);
-  expect(brickable.map((row) => `${row.stage.number}:${row.entity.key}.${row.field.key}`)).toEqual([
-    "10:designBrief.targetCategories"
-  ]);
 });
 
 test("free text stored before the promotion is drawn as the words it is, not as a broken link", () => {

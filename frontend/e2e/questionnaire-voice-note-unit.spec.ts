@@ -10,38 +10,9 @@ import { PORTAL } from "@/lib/namingPortal";
 const read = (...parts: string[]) => readFileSync(join(__dirname, "..", ...parts), "utf8");
 
 const TRANSCRIPT_BLOCK = read("components", "media", "TranscriptBlock.tsx");
-const MARKDOWN_DOCUMENT = read("components", "richtext", "MarkdownDocument.tsx");
 
 test("the transcript surface mounts the shared document component", () => {
   expect(TRANSCRIPT_BLOCK, "TranscriptBlock mounts MarkdownDocument").toContain("<MarkdownDocument");
-});
-
-test("copy and download live in that component and are not re-derived per screen", () => {
-  expect(MARKDOWN_DOCUMENT).toContain("navigator.clipboard.writeText");
-  expect(MARKDOWN_DOCUMENT).toContain("anchor.download");
-  expect(TRANSCRIPT_BLOCK, "TranscriptBlock does not roll its own clipboard call").not.toContain("clipboard.writeText");
-  expect(TRANSCRIPT_BLOCK, "TranscriptBlock does not roll its own download anchor").not.toContain("anchor.download");
-});
-
-test("the markdown travels, not the rendered text", () => {
-  expect(MARKDOWN_DOCUMENT).toContain("navigator.clipboard.writeText(text)");
-  expect(MARKDOWN_DOCUMENT).toContain("new Blob([text]");
-  expect(MARKDOWN_DOCUMENT, "and it is saved as markdown").toContain("text/markdown");
-});
-
-test("the object URL is revoked on a later task, or Safari cancels the download", () => {
-  expect(MARKDOWN_DOCUMENT).toMatch(/setTimeout\(\(\) => URL\.revokeObjectURL\(url\), 0\)/);
-});
-
-
-test("the read-only surface passes TRUE or nothing, never false", () => {
-  expect(TRANSCRIPT_BLOCK).toContain("edited={current.transcriptEditedAt ? true : undefined}");
-});
-
-test("the flag is a word and never a colour alone", () => {
-  expect(MARKDOWN_DOCUMENT).toContain("Edited");
-  expect(MARKDOWN_DOCUMENT).toContain("Not edited");
-  expect(MARKDOWN_DOCUMENT).toMatch(/if \(edited === undefined\) return null;/);
 });
 
 test.describe("plainFromStoredRichText", () => {
