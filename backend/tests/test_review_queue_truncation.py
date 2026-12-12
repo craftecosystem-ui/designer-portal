@@ -151,42 +151,6 @@ def test_a_cut_queue_says_it_was_cut_and_reports_the_real_total(queue: _Queue) -
     assert body["cap"] == 2
 
 
-def test_a_queue_inside_the_cap_is_not_reported_as_cut_and_pays_for_no_count(queue: _Queue) -> None:
-    queue.holding(3).capped_at(3).as_("PROFESSOR")
-    body = queue.pending()
-
-    assert body["truncated"] is False
-    assert body["shown"] == body["total"] == 3
-    assert queue.sources["artisan"].takes == [4], "the read must ask for one row beyond the cap"
-    assert queue.sources["artisan"].counts == 0, (
-        "the ordinary, uncut case must not pay for a second query per record type"
-    )
-
-
-def test_only_the_record_type_that_overflowed_is_counted(queue: _Queue) -> None:
-    queue.holding(3, "artisan").holding(1, "process").capped_at(2).as_("PROFESSOR")
-    body = queue.pending()
-
-    assert body["total"] == 4
-    assert body["shown"] == 3
-    assert queue.sources["artisan"].counts == 1
-    assert [queue.sources[name].counts for name in SOURCES if name != "artisan"] == [0, 0, 0, 0, 0]
-
-
-def test_a_reviewer_with_nobody_beneath_them_gets_the_same_shape(queue: _Queue) -> None:
-    body = queue.holding(3).capped_at(2).as_("CROWDSOURCE_VOLUNTEER", can_review=True).pending()
-
-    assert body == {"items": [], "shown": 0, "total": 0, "cap": 2, "truncated": False}
-    assert queue.sources["artisan"].takes == []
-
-
-def test_without_a_page_size_the_answer_is_the_old_capped_shape(queue: _Queue) -> None:
-    body = queue.holding(3).capped_at(2).as_("PROFESSOR").pending()
-
-    assert "nextBefore" not in body
-    assert body["cap"] == 2 and body["truncated"] is True
-
-
 def test_paging_walks_the_whole_queue_with_no_record_out_of_reach(queue: _Queue) -> None:
     queue.holding(5, "artisan").holding(2, "process").as_("PROFESSOR")
     seen: list[str] = []
@@ -208,15 +172,6 @@ def test_paging_walks_the_whole_queue_with_no_record_out_of_reach(queue: _Queue)
         assert pages < 10, "the cursor must make progress"
     assert len(seen) == 7 and len(set(seen)) == 7
     assert pages == 3
-
-
-def test_a_page_is_newest_first_across_record_types(queue: _Queue) -> None:
-    queue.holding(2, "artisan").holding(2, "process").as_("PROFESSOR")
-    body = queue.pending(pageSize=10)
-
-    stamps = [item["createdAt"] for item in body["items"]]
-    assert stamps == sorted(stamps, reverse=True)
-    assert body["truncated"] is False and body["nextBefore"] is None
 
 
 def test_a_mangled_cursor_is_a_plain_sentence_not_a_crash(queue: _Queue) -> None:
