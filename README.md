@@ -510,6 +510,7 @@ seeded password must be changed at first sign-in.
 | What is stored? | [DATA_MODEL.md](docs/DATA_MODEL.md) |
 | Every environment variable? | [ENVIRONMENT.md](docs/ENVIRONMENT.md) |
 | How does CI and deployment work? | [CI.md](docs/CI.md), [RELEASE.md](docs/RELEASE.md), [backend/DEPLOY_AWS.md](backend/DEPLOY_AWS.md) |
+| Who merges, how commits look, which CI tier runs? | [WAY_OF_WORKING.md](docs/WAY_OF_WORKING.md), [CI.md](docs/CI.md) §1.8 |
 | How does the box hold up? | [SCALABILITY.md](docs/SCALABILITY.md) |
 | How is data protected? | [SECURITY.md](docs/SECURITY.md), [AADHAAR.md](docs/AADHAAR.md) |
 | How do I hand it to a designer? | [RESEARCHER_GUIDE.md](docs/RESEARCHER_GUIDE.md), [WALKTHROUGH.md](docs/WALKTHROUGH.md) |
