@@ -123,6 +123,6 @@ moves its link at the peer first, and undoes that move if the local transaction 
 ## How this document is kept true
 
 Tests: `test_artisan_duplicates_scoring.py`, `test_artisan_duplicates_api.py`, `test_artisan_merge.py`,
-`test_artisan_merge_registry.py`, `test_cross_portal_duplicates.py`, `test_record_save_contract.py`;
+`test_artisan_merge_registry.py`, `test_cross_portal_duplicates.py`;
 web `duplicates-form-unit`, `offline-possible-duplicate-unit`, `merge-table-unit`; Android
 `OutboxPossibleDuplicateTest`.
