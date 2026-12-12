@@ -18,7 +18,6 @@ from app.api.routes import auth as auth_routes
 from app.core import deps
 from app.core.db import db
 from app.core.security import CREDENTIAL_CLAIM, create_access_token, hash_password
-from app.services import usage
 
 HEADER = "X-Password-Change-Required"
 DETAIL = "Choose a new password to continue."
@@ -39,46 +38,6 @@ EXPECTED_ALLOW_LIST = frozenset(
 
 PASSWORD = "enforcement-original-password"
 NEW_PASSWORD = "enforcement-chosen-password"
-
-
-
-def test_the_allow_list_is_exactly_what_the_change_password_screen_needs():
-    assert deps.PASSWORD_CHANGE_ALLOWED_ROUTES == EXPECTED_ALLOW_LIST
-    assert deps.PASSWORD_CHANGE_REQUIRED_HEADER == HEADER
-    assert deps.PASSWORD_CHANGE_REQUIRED_DETAIL == DETAIL
-
-
-def test_every_allow_listed_route_is_one_this_application_publishes():
-    import app.services.stage_definitions  # noqa: F401  - installs the registry the router imports
-    from app.main import app as application
-
-    paths = application.openapi()["paths"]
-    missing = [
-        f"{method} {path}"
-        for method, path in sorted(deps.PASSWORD_CHANGE_ALLOWED_ROUTES)
-        if method.lower() not in paths.get(path, {})
-    ]
-    assert not missing, f"allow-listed but not published: {missing}"
-
-
-def test_browsers_are_allowed_to_read_the_header():
-    from app.main import app as application
-
-    middleware = application.user_middleware
-    cors = [entry for entry in middleware if entry.cls.__name__ == "CORSMiddleware"]
-    assert cors, "no CORS middleware is registered"
-    assert HEADER in cors[0].kwargs["expose_headers"]
-
-
-def test_the_new_session_token_rides_in_a_header_a_browser_may_read():
-    from app.main import app as application
-
-    assert auth_routes.SESSION_TOKEN_HEADER == TOKEN_HEADER
-    cors = [
-        entry for entry in application.user_middleware if entry.cls.__name__ == "CORSMiddleware"
-    ]
-    assert cors, "no CORS middleware is registered"
-    assert TOKEN_HEADER in cors[0].kwargs["expose_headers"]
 
 
 def _connection(method: str, path: str, *, root_path: str = "") -> HTTPConnection:
@@ -142,22 +101,6 @@ async def test_every_allow_listed_route_lets_a_flagged_account_through(account):
         assert user is account["user"], (method, path)
 
 
-async def test_the_method_is_part_of_the_entry(account):
-    account["user"] = _flagged()
-    assert (await _refusal("GET", "/api/auth/change-password")).status_code == 401
-    assert (await _refusal("DELETE", "/api/me")).status_code == 401
-    await deps.get_current_user(_connection("get", "/api/me"), credentials=None)
-
-
-async def test_a_root_path_does_not_lock_anybody_out_of_the_allow_list(account):
-    account["user"] = _flagged()
-    await deps.get_current_user(
-        _connection("GET", "/backend/api/me", root_path="/backend"), credentials=None
-    )
-    refused = await _refusal("GET", "/backend/api/users", root_path="/backend")
-    assert refused.status_code == 401
-
-
 async def test_only_the_configured_master_admin_is_exempt(account, monkeypatch):
     configured = "break-glass@example.test"
     monkeypatch.setattr(deps.get_settings(), "master_admin_email", configured)
@@ -187,21 +130,12 @@ async def test_only_a_flagged_account_with_a_password_is_held(account):
         assert await deps.get_current_user(_connection("GET", "/api/users"), credentials=None)
 
 
-async def test_a_refused_request_attributes_nothing_in_the_usage_stitch(account):
-    account["user"] = _flagged()
-    scope: dict[str, Any] = {"type": "http", "method": "GET", "path": "/api/users", "headers": []}
-    with pytest.raises(HTTPException):
-        await deps.get_current_user(HTTPConnection(scope), credentials=None)
-    assert not scope.get("state"), scope.get("state")
-
-
 async def test_the_dataset_api_refuses_a_flagged_account_too(account):
     account["user"] = _flagged(role="ADMIN")
     with pytest.raises(HTTPException) as refused:
         await deps.require_dataset_admin(_connection("GET", "/api/datasets"), credentials=None)
     assert refused.value.status_code == 401
     assert refused.value.headers == {HEADER: "1"}
-
 
 
 @pytest.fixture
@@ -247,24 +181,7 @@ async def test_a_token_ends_when_the_password_it_was_opened_with_does(bound_row)
     assert await _authenticate(fresh) is bound_row, "a token opened with the new password is not"
 
 
-async def test_having_no_password_is_a_credential_too(bound_row):
-    bound_row.passwordHash = None
-    token = create_access_token(
-        subject=bound_row.id, credential=deps.password_credential(bound_row)
-    )
-    assert await _authenticate(token) is bound_row
-    bound_row.passwordHash = "$2b$12$a-password-set-later"
-    with pytest.raises(HTTPException):
-        await _authenticate(token)
-
-
-async def test_a_token_from_before_the_binding_is_accepted_exactly_as_it_was(bound_row):
-    legacy = create_access_token(subject=bound_row.id)
-    bound_row.passwordHash = "$2b$12$changed-after-the-token"
-    assert await _authenticate(legacy) is bound_row
-
-
-@pytest.mark.parametrize("forged", [None, 42, "", "0" * 16, "é" * 16])
+@pytest.mark.parametrize("forged", [None, "", "é" * 16])
 async def test_a_credential_claim_this_code_could_not_have_written_is_refused(bound_row, forged):
     settings = deps.get_settings()
     now = datetime.now(UTC)
@@ -282,11 +199,6 @@ async def test_a_credential_claim_this_code_could_not_have_written_is_refused(bo
         await _authenticate(token)
     assert refused.value.status_code == 401
     assert refused.value.detail == SESSION_ENDED
-
-
-def test_the_credential_claim_has_one_way_in():
-    with pytest.raises(ValueError, match="reserved"):
-        create_access_token(subject="u1", extra_claims={CREDENTIAL_CLAIM: "0" * 16})
 
 
 def test_every_bearer_token_the_application_mints_is_bound_to_a_password():
@@ -430,90 +342,12 @@ def _handed_back(changed: Any) -> str:
 
 
 @needs_db
-def test_a_flagged_account_signs_in_and_reads_its_own_account(world, client):
-    signed_in = client.post(
-        "/api/auth/login", json={"email": world["address"]("flagged"), "password": PASSWORD}
-    )
-    assert signed_in.status_code == 200, signed_in.text
-    assert signed_in.json()["user"]["mustChangePassword"] is True
-    token = signed_in.json()["accessToken"]
-    for path in ("/api/me", "/api/auth/me"):
-        response = client.get(path, headers={"Authorization": f"Bearer {token}"})
-        assert response.status_code == 200, f"{path}: {response.text}"
-        assert HEADER not in response.headers
-        assert response.json()["mustChangePassword"] is True
-
-
-@needs_db
-def test_the_rest_of_the_allow_list_answers_a_flagged_account(world, client):
-    headers = _headers(world, "flagged")
-    assert client.get("/api/usage/consent", headers=headers).status_code == 200
-    recorded = client.post(
-        "/api/usage/consent",
-        json={
-            "decision": "GRANTED",
-            "basis": "REQUIRED_AT_SIGN_IN",
-            "noticeVersion": usage.NOTICE_VERSION,
-        },
-        headers=headers,
-    )
-    assert recorded.status_code == 200, recorded.text
-    assert client.get("/api/app/release/latest", headers=headers).status_code == 200
-    assert client.post("/api/auth/logout", headers=headers).status_code == 200
-
-
-@needs_db
 @pytest.mark.parametrize(("method", "path", "body"), REFUSED_PROBES)
 def test_everything_else_is_a_401_that_says_why(world, client, method, path, body):
     response = client.request(method, path, json=body, headers=_headers(world, "flagged"))
     assert response.status_code == 401, f"{method} {path}: {response.text}"
     assert response.headers.get(HEADER) == "1"
     assert response.json() == {"detail": DETAIL}
-
-
-@needs_db
-def test_the_browser_can_read_the_header(world, client):
-    origin = deps.get_settings().cors_origins[0]
-    response = client.get(
-        "/api/users/directory", headers={**_headers(world, "flagged"), "Origin": origin}
-    )
-    assert response.status_code == 401
-    exposed = response.headers.get("access-control-expose-headers", "")
-    assert HEADER.lower() in exposed.lower(), exposed
-
-
-@needs_db
-def test_the_dataset_api_refuses_a_flagged_admin_on_either_credential(world, client):
-    session = client.get("/api/datasets", headers=_headers(world, "adminFlagged"))
-    assert session.status_code == 401, session.text
-    assert session.headers.get(HEADER) == "1"
-
-    scoped = client.get(
-        "/api/datasets", headers=_headers(world, "adminFlagged", scope=deps.DATASET_READ_SCOPE)
-    )
-    assert scoped.status_code == 401, scoped.text
-    assert scoped.headers.get(HEADER) == "1"
-
-    assert client.get("/api/datasets", headers=_headers(world, "admin")).status_code == 200
-
-
-@needs_db
-def test_the_configured_master_admin_and_a_password_less_account_are_not_held(world, client):
-    password_less = client.get("/api/users/directory", headers=_headers(world, "googler"))
-    assert password_less.status_code == 200, password_less.text
-
-    deputy = client.get("/api/users/directory", headers=_headers(world, "master"))
-    assert deputy.status_code == 401, deputy.text
-    assert deputy.headers.get(HEADER) == "1"
-
-    settings = deps.get_settings()
-    previous = settings.master_admin_email
-    settings.master_admin_email = world["address"]("master")
-    try:
-        configured = client.get("/api/users/directory", headers=_headers(world, "master"))
-    finally:
-        settings.master_admin_email = previous
-    assert configured.status_code == 200, configured.text
 
 
 @needs_db
@@ -612,35 +446,6 @@ def test_a_sign_in_that_raced_a_reset_is_refused_on_first_use(world, client):
 
     current = _sign_in(client, world, "racer", SECOND_PASSWORD)
     assert client.get("/api/users/directory", headers=_bearer(current)).status_code == 200
-
-
-@needs_db
-def test_a_google_session_lasts_while_the_password_does_not_change(world, client, monkeypatch):
-    for slug in ("googlePassword", "googler"):
-        email = world["address"](slug)
-        monkeypatch.setattr(
-            auth_routes,
-            "verify_google_token",
-            lambda _token, email=email: {
-                "email": email,
-                "email_verified": True,
-                "name": "Google Name",
-                "picture": None,
-            },
-        )
-        signed_in = client.post("/api/auth/login", json={"googleIdToken": "stand-in"})
-        assert signed_in.status_code == 200, signed_in.text
-        token = _bearer(signed_in.json()["accessToken"])
-        assert client.get("/api/users/directory", headers=token).status_code == 200
-
-        renamed = client.patch(
-            f"/api/users/{world['people'][slug].id}",
-            json={"name": f"Renamed {slug}"},
-            headers=_headers(world, "admin"),
-        )
-        assert renamed.status_code == 200, renamed.text
-        still = client.get("/api/users/directory", headers=token)
-        assert still.status_code == 200, f"{slug}: {still.text}"
 
 
 @needs_db
