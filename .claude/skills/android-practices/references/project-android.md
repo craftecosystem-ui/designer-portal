@@ -121,7 +121,7 @@ a phone and a tablet.
 
 ## Where this app does not yet meet the rules
 
-Known gaps, reported for the audit lanes. New code follows the rule; it does not copy the gap.
+Known gaps. New code follows the rule; it does not copy the gap.
 
 | Rule | State on 2026-12-12 |
 |---|---|

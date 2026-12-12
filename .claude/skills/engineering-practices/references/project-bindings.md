@@ -171,8 +171,8 @@ It demands no test for a change; an entry is removed once its release is on `mai
 
 ## Version control and release
 
-- `main` is the only long-lived branch and is what ships. Work lands through a release or
-  integration branch that the coordinator merges; lanes push their own branch and report.
+- `main` is the only long-lived branch and is what ships. Work lands through one release or
+  integration branch per portal; other branches are deleted once merged.
 - Commit messages are one plain sentence saying what the code now does. Author and committer
   `ankits1802 <ankits1802@gmail.com>`. No trailers.
 - A push to `main` deploys: Checks, then the backend blue/green, then the web client, then the
@@ -203,7 +203,7 @@ Every document under `docs/` ends with a section saying how it is kept true.
 
 ## Where the code does not yet meet the rules
 
-Known gaps on 2026-12-12, reported for the audit lanes. New code follows the rule; it does not
+Known gaps on 2026-12-12. New code follows the rule; it does not
 copy the gap. Android's are in `../../android-practices/references/project-android.md`.
 
 | Rule | State |
@@ -211,11 +211,11 @@ copy the gap. Android's are in `../../android-practices/references/project-andro
 | Size budgets | 135 of 503 Python files under `backend/app` exceed 400 lines (the largest is 3,812); 283 of 536 `.tsx` files under `frontend/components` and `frontend/app` exceed 150 |
 | Budgets are checked by a tool | no tool checks size, nesting, parameters or import direction |
 | Routes are thin | routes hold queries and rules: `backend/app/api/routes/data_browser.py` is 3,723 lines, `design_workshops.py` 2,921 |
-| Gathered reads go through `gather_reads` | 14 bare `asyncio.gather` calls under `backend/app` |
+| Gathered reads go through `gather_reads` | 11 bare `asyncio.gather` calls under `backend/app`, outside the helper and the scale self-check |
 | Only `core/config.py` reads the environment | 8 other files under `backend/app` read it |
 | Catch the narrowest exception | 324 `except Exception` under `backend/app` |
 | Rank helpers have one home | `has_rank` and `is_admin` are defined again in three service and port modules |
-| Only `lib/api.ts` performs API requests | 11 files under `frontend/components` and `frontend/app` call `fetch` themselves |
+| Requests go through `lib/api.ts` | 11 files under `frontend/components` and `frontend/app` call `fetch` directly, some of them for static assets or presigned URLs |
 | Python version stated once | `requires-python` says 3.14 or later; CI and the box run 3.15 |
 | A debt register that only shrinks | `docs/OPEN_FINDINGS.md` is 3,662 lines and has no ratchet |
 | Tests only where necessary | 512 entries under `backend/tests`, 391 under `frontend/e2e` (292 unit specs; 238 spec files call `readFileSync`), 479 Kotlin JVM test files |
