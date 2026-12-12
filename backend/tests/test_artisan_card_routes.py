@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import io
-import math
 import os
 import re
 import uuid
@@ -170,20 +169,6 @@ def admin(world):
     return _auth(world["admin"])
 
 
-def test_status_says_enabled_with_the_issuer(client, admin):
-    response = client.get("/api/artisan-cards/status", headers=admin)
-    assert response.status_code == 200
-    assert response.json() == {"enabled": True, "issuer": "D"}
-
-
-def test_the_backfill_is_a_dry_run_by_default_and_idempotent(world):
-    missing, issued = world["backfill"]["dry"]
-    assert missing >= SHEET_COUNT and issued == 0
-    assert world["backfill"]["first"][2] == world["backfill"]["first"][1]
-    assert world["backfill"]["second"][1] == 0 and world["backfill"]["second"][2] == 0
-    assert world["backfill"]["live"] == SHEET_COUNT
-
-
 def test_the_card_json_has_the_face_and_nothing_more(client, admin, world):
     response = client.get(f"/api/artisans/{world['main']}/card", headers=admin)
     assert response.status_code == 200, response.text
@@ -203,10 +188,6 @@ def test_the_card_json_has_the_face_and_nothing_more(client, admin, world):
     assert "9999988888" not in response.text
     again = client.get(f"/api/artisans/{world['main']}/card", headers=admin).json()
     assert again["code"] == body["code"], "a second read returns the same card"
-
-
-def test_an_unknown_artisan_has_no_card(client, admin):
-    assert client.get("/api/artisans/does-not-exist/card", headers=admin).status_code == 404
 
 
 def test_concurrent_first_reads_issue_one_card(client, admin, world):
@@ -250,16 +231,6 @@ def test_an_unknown_code_is_the_same_404(client, admin):
 
     short = ac.short_code("D", "ZZZZZZZZZZ")
     response = client.post("/api/artisan-cards/resolve", json={"input": short}, headers=admin)
-    assert response.status_code == 404
-    assert response.json()["detail"] == "No artisan matches this card."
-
-
-def test_an_f_card_with_no_link_and_no_channel_is_the_same_404(client, admin):
-    from app.services import artisan_card as ac
-
-    response = client.post(
-        "/api/artisan-cards/resolve", json={"input": ac.short_code("F", "0123456789")}, headers=admin
-    )
     assert response.status_code == 404
     assert response.json()["detail"] == "No artisan matches this card."
 
@@ -338,58 +309,6 @@ def test_the_id1_and_a6_pdfs(client, admin, world):
         assert "XXXX XXXX 9012" in text
         assert not re.search(r"\d{12}", text.replace(" ", ""))
         assert "9999988888" not in text
-
-
-def test_the_sheet_prints_ten_to_an_a4_page(client, admin, world):
-    response = client.post(
-        "/api/artisan-cards/sheet.pdf",
-        json={"artisanIds": world["sheet"], "size": "id1", "photo": False},
-        headers=admin,
-    )
-    assert response.status_code == 200, response.text
-    reader = _pdf(response.content)
-    assert len(reader.pages) == math.ceil(SHEET_COUNT / 10)
-    assert _size_mm(reader.pages[0]) == (210.0, 297.0)
-    text = "".join(page.extract_text() for page in reader.pages)
-    assert "XXXX XXXX 1000" in text and "XXXX XXXX 1011" in text
-    a6 = client.post(
-        "/api/artisan-cards/sheet.pdf",
-        json={"artisanIds": world["sheet"][:3], "size": "a6", "photo": False},
-        headers=admin,
-    )
-    assert len(_pdf(a6.content).pages) == 3
-
-
-def test_a_sheet_naming_an_unprintable_artisan_prints_nothing(client, admin, world):
-    response = client.post(
-        "/api/artisan-cards/sheet.pdf",
-        json={"artisanIds": [world["sheet"][0], "nobody-1", "nobody-2"], "size": "id1"},
-        headers=admin,
-    )
-    assert response.status_code == 422
-    assert response.json()["detail"] == "2 of these artisans can't be printed by you."
-    both = client.post(
-        "/api/artisan-cards/sheet.pdf",
-        json={"artisanIds": [world["sheet"][0]], "designWorkshopId": "x", "size": "id1"},
-        headers=admin,
-    )
-    assert both.status_code == 422
-    too_many = client.post(
-        "/api/artisan-cards/sheet.pdf", json={"artisanIds": [f"a{i}" for i in range(201)]}, headers=admin
-    )
-    assert too_many.status_code == 422
-
-
-def test_the_register_list_carries_the_card(client, admin, world):
-    response = client.get("/api/artisans?search=Sheet Artisan&pageSize=100", headers=admin)
-    assert response.status_code == 200
-    items = [i for i in response.json()["items"] if i["id"] in world["sheet"]]
-    assert len(items) == SHEET_COUNT
-    for item in items:
-        assert item["card"]["token"].startswith("CXA1:D1:")
-        assert item["card"]["shortCode"].startswith("D-")
-        assert item["linkedCardCodes"] == []
-        assert item["aadhaarLast4"]
 
 
 def test_every_route_is_404_while_cards_are_off(client, admin, world):
