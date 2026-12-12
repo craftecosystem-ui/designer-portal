@@ -9,13 +9,14 @@ import androidx.compose.ui.platform.testTag
 import com.designprototype.workshop.data.ApiClient
 import com.designprototype.workshop.data.CompletenessDto
 import com.designprototype.workshop.data.TokenStore
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.ui.CompletenessMeter
 
 @Composable
 fun DesignerSessionReaders(sessionId: String, refresh: Int) {
     val context = LocalContext.current
     val block by produceState<CompletenessDto?>(null, sessionId, refresh) {
-        value = runCatching {
+        value = attempt {
             ApiClient.create(TokenStore(context.applicationContext)).interview(sessionId).completeness
         }.getOrNull()
     }

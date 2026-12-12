@@ -71,7 +71,7 @@ object TempIdMap {
 
     internal fun read(target: File): Map<String, String> =
         if (!target.isFile) emptyMap()
-        else runCatching { json.decodeFromString(serializer, target.readText()) }.getOrDefault(emptyMap())
+        else attempt { json.decodeFromString(serializer, target.readText()) }.getOrDefault(emptyMap())
 
     internal fun write(target: File, map: Map<String, String>) {
         val temp = File(target.parentFile, "${target.name}.writing")

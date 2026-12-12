@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.designprototype.workshop.data.DwCopySourceDto
 import com.designprototype.workshop.data.DwCopySourcesDto
 import com.designprototype.workshop.data.DwFieldStampDto
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.dwCopyPreview
 import com.designprototype.workshop.data.WorkshopRepository
 import com.designprototype.workshop.ui.ActionRow
@@ -67,7 +68,7 @@ internal fun DwCopyFromEarlierCard(
                             }
                             busy = true
                             scope.launch {
-                                val answer = runCatching {
+                                val answer = attempt {
                                     repository.confirmCopiedFields(serverId, stageKey, remote.toList())
                                 }.getOrNull()
                                 busy = false
@@ -85,7 +86,7 @@ internal fun DwCopyFromEarlierCard(
                     open = !open
                     if (open && sources == null && serverId != null && online) {
                         scope.launch {
-                            sources = runCatching { repository.stageCopySources(serverId, stageKey) }.getOrNull()
+                            sources = attempt { repository.stageCopySources(serverId, stageKey) }.getOrNull()
                             if (sources == null) note = "Couldn't load earlier workshops."
                         }
                     }

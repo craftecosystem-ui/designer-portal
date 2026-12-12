@@ -288,7 +288,7 @@ fun dwFillTheSchedule(start: String?, duration: Int, schedule: List<Map<String, 
 
 fun dwDisplayText(value: JsonElement?): String = when (value) {
     null, JsonNull -> ""
-    is JsonArray -> value.joinToString(", ") { runCatching { it.jsonPrimitive.content }.getOrDefault(it.toString()) }
+    is JsonArray -> value.joinToString(", ") { attempt { it.jsonPrimitive.content }.getOrDefault(it.toString()) }
     is JsonPrimitive -> value.contentOrNull.orEmpty()
     else -> value.toString()
 }

@@ -56,6 +56,7 @@ import com.designprototype.workshop.data.GoogleAuthClient
 import com.designprototype.workshop.data.OidcAuthClient
 import com.designprototype.workshop.data.OidcLoginRequest
 import com.designprototype.workshop.data.ProviderConfirmationRequired
+import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.confirmProviderFor
 import com.designprototype.workshop.data.TwoFactorCodeRequired
 import com.designprototype.workshop.data.FIRST_PASSWORD_CODE_MISSING
@@ -139,7 +140,7 @@ fun ForgotPasswordScreen(
                             busy = true
                             error = null
                             sent = null
-                            runCatching { repository.forgotPassword(email) }
+                            attempt { repository.forgotPassword(email) }
                                 .onSuccess { sent = forgotPasswordShown(it) }
                                 .onFailure {
                                     error = it.apiErrorMessage("That didn't work. Check the email and try again.")
@@ -194,7 +195,7 @@ fun AccountPasswordCard(repository: WorkshopRepository) {
     val scope = rememberCoroutineScope()
     var user by remember { mutableStateOf(repository.cachedUser()) }
     LaunchedEffect(Unit) {
-        runCatching { repository.refreshUser() }.onSuccess { user = it }
+        attempt { repository.refreshUser() }.onSuccess { user = it }
     }
     val hasPassword = accountHasPassword(user)
     var current by remember { mutableStateOf("") }
@@ -218,7 +219,7 @@ fun AccountPasswordCard(repository: WorkshopRepository) {
         busy = true
         error = null
         val hadPassword = hasPassword
-        runCatching {
+        attempt {
             repository.saveOwnPassword(if (hadPassword) current else null, next, if (askCode) code else null, proof)
         }
             .onSuccess {
@@ -379,7 +380,7 @@ fun AccountPasswordCard(repository: WorkshopRepository) {
                         scope.launch {
                             busy = true
                             error = null
-                            runCatching { GoogleAuthClient(activity).getIdToken() }
+                            attempt { GoogleAuthClient(activity).getIdToken() }
                                 .onSuccess { send(FirstPasswordProof.Google(it)) }
                                 .onFailure {
                                     error = firstPasswordConfirmCancelled(confirmWith)
@@ -394,7 +395,7 @@ fun AccountPasswordCard(repository: WorkshopRepository) {
                         error = firstPasswordConfirmCancelled(confirmWith)
                         return@Button
                     }
-                    runCatching { client.start(provider) }
+                    attempt { client.start(provider) }
                         .onSuccess { started ->
                             busy = true
                             error = null
@@ -436,7 +437,7 @@ fun HelpThemBackInActions(
                     scope.launch {
                         busy = true
                         notice = null
-                        runCatching { repository.emailPasswordLink(target.id) }
+                        attempt { repository.emailPasswordLink(target.id) }
                             .onSuccess { notice = emailedLinkLine(target.name, target.email) }
                             .onFailure { onError(it.apiErrorMessage("Unable to email a password link")) }
                         busy = false
@@ -471,7 +472,7 @@ fun HelpThemBackInActions(
             onSubmit = { password ->
                 scope.launch {
                     busy = true
-                    runCatching { repository.setTemporaryPassword(target.id, password) }
+                    attempt { repository.setTemporaryPassword(target.id, password) }
                         .onSuccess {
                             temporaryOpen = false
                             notice = temporaryPasswordSetLine(target.name)
@@ -496,7 +497,7 @@ fun HelpThemBackInActions(
                         confirmSignOut = false
                         scope.launch {
                             busy = true
-                            runCatching { repository.signOutEverywhere(target.id) }
+                            attempt { repository.signOutEverywhere(target.id) }
                                 .onSuccess {
                                     notice = signedOutEverywhereLine(target.name)
                                     onChanged(it)

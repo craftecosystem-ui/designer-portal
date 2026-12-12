@@ -28,12 +28,12 @@ fun PossibleDuplicateSheet(
     saving: Boolean,
     onOpen: ((String) -> Unit)?,
     onDifferentPerson: () -> Unit,
-    onCancel: () -> Unit,
+    onCancel: () -> Unit
 ) {
     val rows = candidates.take(PossibleDuplicates.SHOWN_MAX)
     AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text("Already recorded?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) },
+        title = { Text("Already recorded?", style = MaterialTheme.typography.titleMedium) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 rows.forEach { candidate ->
@@ -43,14 +43,14 @@ fun PossibleDuplicateSheet(
                             .background(MaterialTheme.field.surface100, RoundedCornerShape(10.dp))
                             .padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 PossibleDuplicates.rowLine(candidate),
                                 color = MaterialTheme.colorScheme.onSurface,
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.SemiBold
                             )
                             val reasons = candidate.reasons.joinToString(" · ") { it.label }
                             if (reasons.isNotBlank()) {
@@ -61,9 +61,9 @@ fun PossibleDuplicateSheet(
                             OutlinedButton(
                                 onClick = { onOpen(candidate.artisan.id) },
                                 enabled = !saving,
-                                modifier = Modifier.heightIn(min = 40.dp),
+                                modifier = Modifier.heightIn(min = 40.dp)
                             ) {
-                                Text("Open", style = MaterialTheme.typography.labelMedium)
+                                Text("Open")
                             }
                         }
                     }
@@ -72,11 +72,11 @@ fun PossibleDuplicateSheet(
         },
         confirmButton = {
             Button(onClick = onDifferentPerson, enabled = !saving) {
-                Text("Different person — save", style = MaterialTheme.typography.labelMedium)
+                Text("Different person — save")
             }
         },
         dismissButton = {
-            TextButton(onClick = onCancel, enabled = !saving) { Text("Cancel", style = MaterialTheme.typography.labelMedium) }
-        },
+            TextButton(onClick = onCancel, enabled = !saving) { Text("Cancel") }
+        }
     )
 }

@@ -1,5 +1,6 @@
 package com.designprototype.workshop.transcript.data
 
+import com.designprototype.workshop.data.attempt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -33,7 +34,7 @@ class TranscriptSummaryBatcher(
             taken
         }
         for (ids in batch.keys.chunked(BATCH_MAX)) {
-            val result = runCatching { fetch(ids) }
+            val result = attempt { fetch(ids) }
             for (id in ids) {
                 val listeners = batch[id].orEmpty()
                 result.fold(
