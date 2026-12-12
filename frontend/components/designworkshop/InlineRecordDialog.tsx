@@ -106,7 +106,7 @@ export function InlineRecordForm({
   return (
     <>
       {loadError ? (
-        <p className="rounded-md border border-error-500/30 bg-error-50 px-3 py-2 text-sm text-error-700">{loadError}</p>
+        <p className="rounded-md border border-error-600/30 bg-error-100 px-3 py-2 text-sm text-red-800">{loadError}</p>
       ) : null}
 
       {editing && !initial && !loadError ? (
