@@ -8,7 +8,6 @@ import android.media.MediaRecorder
 import android.os.SystemClock
 import android.util.Log
 import com.designprototype.workshop.data.DwAsrModelFamily
-import com.designprototype.workshop.data.DwAsrModelHead
 import com.designprototype.workshop.data.DwAsrModelStatus
 import com.designprototype.workshop.data.dwAsrModelMayLoad
 import com.k2fsa.sherpa.onnx.FeatureConfig
