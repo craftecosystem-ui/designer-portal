@@ -127,8 +127,6 @@ combine-as-imports = true
 
 "app/services/report_questionnaires.py" = ["SIM113"]
 
-"tests/test_naming.py" = ["PLE2502"]
-
 "tests/test_entry_provenance.py" = ["C408", "DTZ001"]
 
 "tests/test_reference_carry.py" = ["I001", "C408", "DTZ001", "PLW2901"]
