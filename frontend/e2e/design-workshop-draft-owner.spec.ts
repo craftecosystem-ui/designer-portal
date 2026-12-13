@@ -60,7 +60,7 @@ test("a second designer signing in on the same laptop does not drain the first o
   await page.goto("/design-workshops");
   await page.getByRole("button", { name: /new design workshop/i }).click();
   await page.getByRole("button", { name: "Workshop title" }).click();
-  await page.locator('input[role="combobox"]').last().fill(title);
+  await page.locator("[data-anchored-popover]").last().getByRole("combobox").fill(title);
   await page.getByRole("button", { name: `Use “${title}” as the name` }).click();
   await page.getByRole("button", { name: /create design workshop/i }).click();
   await page.waitForURL(/\/design-workshops\/dwlocal-/, { timeout: 30_000 });
