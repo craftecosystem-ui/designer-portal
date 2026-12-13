@@ -13,15 +13,15 @@ const STAGE = "EXISTING_PRODUCTS_BASELINE";
 async function choose(page: Page, label: string, option: string) {
   const trigger = page
     .locator("label")
-    .filter({ has: page.locator("span.field-label", { hasText: label }) })
+    .filter({ has: page.locator("span.field-label", { hasText: new RegExp(`^${label}( \\*)?$`) }) })
     .locator("[data-searchable-select]");
   const popovers = page.locator("[data-anchored-popover]");
   await trigger.click();
   const panel = popovers.last();
   await expect(panel.getByRole("listbox")).toBeVisible();
-  const search = panel.getByRole("combobox");
-  if (await search.count()) await search.fill(option);
   const match = panel.getByRole("option", { name: option, exact: true }).first();
+  const search = panel.getByRole("combobox");
+  if (!(await match.isVisible()) && (await search.count())) await search.fill(option);
   await expect(match).toBeVisible();
   await match.click();
   await expect(trigger).toContainText(option);
@@ -116,7 +116,7 @@ test.describe("Inline-created records hydrate the stage row", () => {
     const dialog = page.getByRole("dialog");
     await expect(dialog, "the inline record dialog opened").toBeVisible({ timeout: 20_000 });
 
-    await choose(page, "Workshop", "Not linked to a workshop");
+    await choose(page, "Workshop", "Not filed under a design workshop");
     await dialog.locator('input[name="productName"]').fill(productName);
     await choose(page, "Linked craft", craftName);
     await choose(page, "Linked artisan", `${artisanName} · Bagru`);
