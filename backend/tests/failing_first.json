@@ -7,7 +7,7 @@
     "revert": [
       "backend/app/api/routes/artisan_duplicates.py"
     ],
-    "to": "67ffe5204ea89bfb7c2567eb5473278e00414227"
+    "to": "37f2117e5096a799d300b5442144574a18ec11dd"
   },
   {
     "id": "privacy-cross-portal-rename-withdraws-aadhaar",
@@ -17,7 +17,7 @@
     "revert": [
       "backend/app/api/routes/cross_portal.py"
     ],
-    "to": "f7a7eae3b988d0ae4994aa05f0f1caebc26095fb"
+    "to": "99fd18fea7fbd5b07436f00a12f2ba9e5922713c"
   },
   {
     "id": "sec-approval-sees-layer-and-section-changes",
@@ -31,7 +31,7 @@
       "backend/app/services/design_workshop_approvals.py",
       "backend/app/api/routes/design_workshops.py"
     ],
-    "to": "1c01f27c3107cacf5067ccb953cde467fab5a453"
+    "to": "f4c3ecc976d9064fe3d908df217b947deeb477b1"
   },
   {
     "id": "sec-merge-undo-survivor-unlinked",
@@ -42,7 +42,7 @@
     "revert": [
       "backend/app/services/artisan_merge.py"
     ],
-    "to": "1c01f27c3107cacf5067ccb953cde467fab5a453"
+    "to": "f4c3ecc976d9064fe3d908df217b947deeb477b1"
   },
   {
     "id": "sec-report-extras-design-workshop-downloads",
@@ -52,7 +52,7 @@
     "revert": [
       "backend/app/services/datareport/sheets/extras_common.py"
     ],
-    "to": "1c01f27c3107cacf5067ccb953cde467fab5a453"
+    "to": "f4c3ecc976d9064fe3d908df217b947deeb477b1"
   },
   {
     "id": "upload-completion-checks-storage",
@@ -63,7 +63,7 @@
     "revert": [
       "backend/app/api/routes/media.py"
     ],
-    "to": "ae5a0c2fb4f6056b141ffb3d6aa3624a01a9a786"
+    "to": "a5453b46a01ec15435bebe22dd1515f5a88688e5"
   },
   {
     "id": "wp3-ffmpeg-input-guard",
@@ -79,7 +79,7 @@
       "backend/app/transcription/audio.py",
       "backend/app/services/data_explorer/convert.py"
     ],
-    "to": "1c01f27c3107cacf5067ccb953cde467fab5a453"
+    "to": "f4c3ecc976d9064fe3d908df217b947deeb477b1"
   },
   {
     "id": "wp3-forwarded-client-trust",
@@ -98,7 +98,7 @@
       "backend/deploy/blue_green.sh",
       "infra/k8s/base/deployment-api.yaml"
     ],
-    "to": "1c01f27c3107cacf5067ccb953cde467fab5a453"
+    "to": "f4c3ecc976d9064fe3d908df217b947deeb477b1"
   },
   {
     "id": "wp3-importers-off-the-loop",
@@ -113,7 +113,7 @@
       "backend/app/api/routes/design_workshop_oversight.py",
       "backend/app/api/routes/design_workshop_roster.py"
     ],
-    "to": "1c01f27c3107cacf5067ccb953cde467fab5a453"
+    "to": "f4c3ecc976d9064fe3d908df217b947deeb477b1"
   },
   {
     "id": "wp3-media-parser-bounds",
@@ -126,7 +126,7 @@
     "revert": [
       "backend/app/services/data_explorer/facts.py"
     ],
-    "to": "1c01f27c3107cacf5067ccb953cde467fab5a453"
+    "to": "f4c3ecc976d9064fe3d908df217b947deeb477b1"
   },
   {
     "id": "wp3-paid-ai-allowance-shared",
@@ -139,6 +139,6 @@
     "revert": [
       "backend/app/services/paid_ai_allowance.py"
     ],
-    "to": "1c01f27c3107cacf5067ccb953cde467fab5a453"
+    "to": "f4c3ecc976d9064fe3d908df217b947deeb477b1"
   }
 ]
