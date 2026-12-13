@@ -110,7 +110,7 @@ test("opening a stage on a slow connection banks nothing and erases nothing", as
   await page.goto(`/design-workshops/${workshopId}/stages/${STAGE_KEY}`);
 
   await expect(
-    page.getByText(/Loading this stage\. It isn't on this device yet/i),
+    page.getByText(/Downloading this stage/i),
     "a stage this device has never downloaded waits for the repository instead of drawing blank"
   ).toBeVisible({ timeout: 5_000 });
 

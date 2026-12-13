@@ -1,13 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { signIn as signInWithSession } from "./support/session";
+
 const WHO = { email: process.env.E2E_EMAIL ?? "admin2@example.org", password: process.env.E2E_PASSWORD ?? "LocalDev123!" };
 
 async function signIn(page: Page) {
-  await page.goto("/login");
-  await page.getByPlaceholder("Enter your email").fill(WHO.email);
-  await page.getByPlaceholder("Enter your password").fill(WHO.password);
-  await page.getByRole("button", { name: /sign in/i }).click();
-  await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 60_000 });
+  await signInWithSession(page, WHO.email, WHO.password);
 }
 
 async function readDrafts(page: Page) {
