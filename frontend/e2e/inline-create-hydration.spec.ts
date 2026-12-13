@@ -149,7 +149,7 @@ test.describe("Inline-created records hydrate the stage row", () => {
 
     await page.getByRole("button", { name: /save and check required fields/i }).click();
     await expect(
-      page.getByText(/Stage saved and every required field is filled in/i),
+      page.getByText(/All required fields are filled in/i),
       "the strict save is accepted — this is the 422 the blank required boxes used to cause"
     ).toBeVisible({ timeout: 60_000 });
   });
