@@ -116,6 +116,7 @@ android/core-vector/build/
 android/core-pipeline/build/
 android/core-export/build/
 android/core-models/build/
+android/baselineprofile/build/
 local.properties
 
 # Local-only transcription implementation reference (do not commit)
