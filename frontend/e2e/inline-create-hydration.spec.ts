@@ -12,16 +12,20 @@ const STAGE = "EXISTING_PRODUCTS_BASELINE";
 
 async function choose(page: Page, label: string, option: string) {
   const trigger = page
-    .locator("label")
-    .filter({ has: page.locator("span.field-label", { hasText: label }) })
-    .locator("[data-searchable-select]");
+    .getByRole("dialog")
+    .last()
+    .locator("span.field-label", { hasText: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( \\*)?$`) })
+    .first()
+    .locator("xpath=ancestor::*[.//*[@data-searchable-select]][1]")
+    .locator("[data-searchable-select]")
+    .first();
   const popovers = page.locator("[data-anchored-popover]");
   await trigger.click();
   const panel = popovers.last();
   await expect(panel.getByRole("listbox")).toBeVisible();
-  const search = panel.getByRole("combobox");
-  if (await search.count()) await search.fill(option);
   const match = panel.getByRole("option", { name: option, exact: true }).first();
+  const search = panel.getByRole("combobox");
+  if (!(await match.isVisible()) && (await search.count())) await search.fill(option);
   await expect(match).toBeVisible();
   await match.click();
   await expect(trigger).toContainText(option);
@@ -49,9 +53,16 @@ test.describe("Inline-created records hydrate the stage row", () => {
     expect(res.ok(), `sign in: ${res.status()} ${await res.text()}`).toBeTruthy();
     token = (await res.json()).accessToken as string;
 
+    const tree = await request.get(`${API}/api/craft-categories`, { headers: bearer(token) });
+    expect(tree.ok(), `craft categories: ${tree.status()} ${await tree.text()}`).toBeTruthy();
+    const subCategoryId = ((await tree.json()) as { subCategories: { id: string }[] }[]).flatMap(
+      (category) => category.subCategories
+    )[0]?.id;
+    expect(subCategoryId, "the craft master list has a sub-category").toBeTruthy();
+
     const craft = await request.post(`${API}/api/crafts`, {
       headers: bearer(token),
-      data: { name: craftName, place: "Bagru" }
+      data: { name: craftName, place: "Bagru", subCategoryId, giStatus: "NON_GI" }
     });
     expect(craft.ok(), `craft fixture: ${craft.status()} ${await craft.text()}`).toBeTruthy();
     craftId = (await craft.json()).id as string;
@@ -98,8 +109,10 @@ test.describe("Inline-created records hydrate the stage row", () => {
     await expect(row, "the seeded row is on the stage").toBeVisible({ timeout: 30_000 });
     await row.click();
 
-    const productBox = page.getByLabel("Product *", { exact: true });
-    const priceBox = page.getByLabel("Selling price *", { exact: true });
+    const productBox = page.getByRole("textbox", { name: "Product *", exact: true });
+    const priceBox = page
+      .getByRole("textbox", { name: "Selling price *", exact: true })
+      .or(page.getByRole("spinbutton", { name: "Selling price *", exact: true }));
     await expect(productBox, "the required product name starts empty").toHaveValue("");
     await expect(priceBox, "the required price starts empty").toHaveValue("");
 
@@ -109,10 +122,16 @@ test.describe("Inline-created records hydrate the stage row", () => {
     const dialog = page.getByRole("dialog");
     await expect(dialog, "the inline record dialog opened").toBeVisible({ timeout: 20_000 });
 
-    await choose(page, "Workshop", "Not linked to a workshop");
+    await choose(page, "Workshop", `Inline hydration spec ${seed}`);
     await dialog.locator('input[name="productName"]').fill(productName);
-    await choose(page, "Linked craft", craftName);
-    await choose(page, "Linked artisan", `${artisanName} · Bagru`);
+    const craftBox = dialog.getByRole("combobox", { name: "Craft", exact: true });
+    if ((await craftBox.inputValue()) !== craftName) {
+      await craftBox.click();
+      await craftBox.fill(craftName);
+      await page.getByRole("option", { name: craftName }).first().click();
+    }
+    await expect(craftBox).toHaveValue(craftName);
+    await choose(page, "Linked artisan (fills artisan + place)", `${artisanName} · Bagru`);
     await dialog.locator('input[name="sellingPrice"]').fill("1250.50");
     await dialog.locator('input[name="lengthInches"]').fill("12");
     await choose(page, "State", "Rajasthan");
@@ -130,7 +149,7 @@ test.describe("Inline-created records hydrate the stage row", () => {
 
     await page.getByRole("button", { name: /save and check required fields/i }).click();
     await expect(
-      page.getByText(/Stage saved and every required field is filled in/i),
+      page.getByText(/All required fields are filled in/i),
       "the strict save is accepted — this is the 422 the blank required boxes used to cause"
     ).toBeVisible({ timeout: 60_000 });
   });

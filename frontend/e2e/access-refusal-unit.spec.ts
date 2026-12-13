@@ -32,8 +32,9 @@ function signInAlert(page: import("@playwright/test").Page) {
 
 async function signIn(page: import("@playwright/test").Page) {
   await page.goto("/login");
-  await page.getByLabel(/email/i).first().fill("waiting@example.org");
-  await page.getByLabel(/password/i).first().fill("password-that-is-long-enough");
+  await page.locator("#email").fill("waiting@example.org");
+  await page.locator("#password").fill("password-that-is-long-enough");
+  await page.getByRole("checkbox", { name: /I agree to the/i }).check();
   await page.getByRole("button", { name: /sign in/i }).first().click();
 }
 

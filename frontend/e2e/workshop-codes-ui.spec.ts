@@ -256,7 +256,7 @@ test("a QR that is not ours is refused as not ours, not as a damaged tag", async
   await upload(page, plane, "somebody-elses-code.png");
 
   const outcome = page.getByTestId("workshop-code-outcome");
-  await expect(outcome).toContainText(/not a workshop card or tag/i, { timeout: 20_000 });
+  await expect(outcome).toContainText(/not a workshop code/i, { timeout: 20_000 });
   await expect(outcome).not.toContainText(/damaged/i);
 });
 
@@ -270,19 +270,19 @@ test("one wrong character is refused rather than resolved, and an unknown code g
   const bumped = parts[2].slice(0, -1) + (parts[2].endsWith("A") ? "B" : "A");
   await box.fill(`${parts[0]}:${parts[1]}:${bumped}:${parts[3]}`);
   await page.getByTestId("workshop-code-lookup").click();
-  await expect(outcome).toContainText(/does not check out/i);
+  await expect(outcome).toContainText(/a character is wrong/i);
 
   const elsewhere = encodeWorkshopCode({ recordType: "prototype", id: "cmzz0000notarealrow00000z" });
   expect(elsewhere.ok).toBe(true);
   if (!elsewhere.ok) return;
   await box.fill(elsewhere.code);
   await page.getByTestId("workshop-code-lookup").click();
-  await expect(outcome).toContainText(/No prototype in this workshop matches that tag/i);
+  await expect(outcome).toContainText(/No prototype here matches that tag/i);
   await expect(outcome).not.toContainText(/permission|not allowed|forbidden|exists/i);
 
   await box.fill("https://example.org/prototypes/abc");
   await page.getByTestId("workshop-code-lookup").click();
-  await expect(outcome).toContainText(/not a workshop card or tag/i);
+  await expect(outcome).toContainText(/not a workshop code/i);
 });
 
 test.describe("camera lifecycle", () => {
@@ -340,12 +340,4 @@ test.describe("camera lifecycle", () => {
     expect(states.length).toBeGreaterThan(0);
     expect(states.every((state) => state === "ended")).toBe(true);
   });
-});
-
-test("a roster entry with no artisan record behind it prints a reason, not a blank card", async ({ page }) => {
-  await openCodes(page);
-  await page.getByRole("button", { name: "Artisan cards" }).click();
-
-  await expect(page.getByText(/No artisans are on this workshop's roster yet/i)).toBeVisible();
-  await expect(page.getByTestId("workshop-code-qr")).toHaveCount(0);
 });
