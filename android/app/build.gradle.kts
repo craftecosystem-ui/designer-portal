@@ -6,6 +6,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
+    id("androidx.baselineprofile")
 }
 
 private fun signingProperty(props: Properties, propertyName: String, environmentName: String): String? =
@@ -169,6 +170,12 @@ androidComponents {
             "**/x86_64/libonnxruntime4j_jni.so",
         )
     }
+    onVariants(selector().all()) { variant ->
+        if (variant.buildType == "nonMinifiedRelease" || variant.buildType == "benchmarkRelease") {
+            variant.sources.kotlin?.addStaticSourceDirectory("src/perf/kotlin")
+            variant.sources.manifests.addStaticManifestFile("src/perf/AndroidManifest.xml")
+        }
+    }
 }
 
 kotlin {
@@ -190,6 +197,9 @@ dependencies {
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
     androidTestImplementation("com.squareup.okhttp3:mockwebserver:5.5.1")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+    baselineProfile(project(":baselineprofile"))
 
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.core:core-ktx:1.19.1")
@@ -250,4 +260,23 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation("junit:junit:4.13.2")
+}
+
+val onnxRuntimeArtifact = Regex("onnxruntime(-android|-mobile|_gpu)?(-reduced.*)?")
+
+configurations.matching { it.name.endsWith("RuntimeClasspath") }.configureEach {
+    val classpath = name
+    incoming.afterResolve {
+        val runtimes = resolutionResult.allComponents
+            .mapNotNull { it.moduleVersion }
+            .filter { it.group == "com.microsoft.onnxruntime" || onnxRuntimeArtifact.matches(it.name) }
+            .map { "${it.group}:${it.name}:${it.version}" }
+            .toSortedSet()
+        if (runtimes.size > 1) {
+            throw GradleException(
+                "$classpath resolves ${runtimes.size} ONNX Runtime artifacts (${runtimes.joinToString()}). " +
+                    "The app ships exactly one: the reduced onnxruntime-android AAR in app/libs."
+            )
+        }
+    }
 }
