@@ -14,20 +14,6 @@
 # same rules). Compose's rules come with AGP. Copying those rules in here would create a SECOND copy
 # that silently goes stale the next time a dependency is upgraded, which is the failure this file
 # exists to avoid rather than cause.
-#
-# What remains below is only what is specific to THIS application — and one global switch.
-
-# ── R8 optimisation stays OFF, as it always has been here ──────────────────────────────────────
-#
-# Until 2026-10-09 the release build named AGP's `proguard-android.txt`, which is AGP's common rules
-# plus this one line. AGP 9 refuses that file outright and its own error message prescribes the
-# replacement: name `proguard-android-optimize.txt` (the same common rules plus
-# `-allowaccessmodification`) and put `-dontoptimize` in the app's own file. So R8 still shrinks and
-# obfuscates and does not optimise, as before; what the optimize baseline adds is leave to widen
-# member access where that lets R8 move a class while it renames. Deleting this line is the
-# decision to optimise, and it belongs with a release build run on a handset — see the
-# `proguardFiles` comment in `build.gradle.kts`.
--dontoptimize
 
 # ── Our own serialized wire types ───────────────────────────────────────────────────────────────
 #
@@ -46,6 +32,20 @@
 -keep,includedescriptorclasses class com.designprototype.workshop.**$$serializer { *; }
 -keepclasseswithmembers class com.designprototype.workshop.** {
     kotlinx.serialization.KSerializer serializer(...);
+}
+
+-keepclassmembers @kotlinx.serialization.Serializable class com.offlinetracer.** {
+    *** Companion;
+    *** INSTANCE;
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep,includedescriptorclasses class com.offlinetracer.**$$serializer { *; }
+-keepclasseswithmembers class com.offlinetracer.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+-keep class * extends androidx.work.ListenableWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
 
 # ── Retrofit service interfaces ─────────────────────────────────────────────────────────────────

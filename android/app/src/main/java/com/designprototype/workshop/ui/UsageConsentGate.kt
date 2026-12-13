@@ -1,6 +1,7 @@
 package com.designprototype.workshop.ui
 
 import android.content.Context
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -401,6 +402,7 @@ fun UsageConsentGateScreen(
     var sending by remember { mutableStateOf(false) }
     var sendError by remember { mutableStateOf<String?>(null) }
     var showTerms by remember { mutableStateOf(false) }
+    ReportDrawnWhen { read !is UsageReadState.Loading }
 
     suspend fun load() {
         read = UsageReadState.Loading
