@@ -1,5 +1,15 @@
 [
   {
+    "id": "duplicate-pair-remote-view-stored-code",
+    "tests": [
+      "tests/test_artisan_duplicates_remote_view.py::test_the_remote_view_looks_the_peer_up_by_the_stored_fingerprint"
+    ],
+    "revert": [
+      "backend/app/api/routes/artisan_duplicates.py"
+    ],
+    "to": "67ffe5204ea89bfb7c2567eb5473278e00414227"
+  },
+  {
     "id": "privacy-cross-portal-rename-withdraws-aadhaar",
     "tests": [
       "tests/test_privacy_withholding.py::test_a_cross_portal_rename_withdraws_the_aadhaar_verification"
@@ -7,7 +17,7 @@
     "revert": [
       "backend/app/api/routes/cross_portal.py"
     ],
-    "to": "8efa129d2ad204daec12e3ad3415b118c921954f"
+    "to": "f7a7eae3b988d0ae4994aa05f0f1caebc26095fb"
   },
   {
     "id": "sec-approval-sees-layer-and-section-changes",
@@ -21,7 +31,7 @@
       "backend/app/services/design_workshop_approvals.py",
       "backend/app/api/routes/design_workshops.py"
     ],
-    "to": "8f9e26f8721463c4a700555a1e7626c5f64b2bef"
+    "to": "1c01f27c3107cacf5067ccb953cde467fab5a453"
   },
   {
     "id": "sec-merge-undo-survivor-unlinked",
@@ -32,7 +42,7 @@
     "revert": [
       "backend/app/services/artisan_merge.py"
     ],
-    "to": "8f9e26f8721463c4a700555a1e7626c5f64b2bef"
+    "to": "1c01f27c3107cacf5067ccb953cde467fab5a453"
   },
   {
     "id": "sec-report-extras-design-workshop-downloads",
@@ -42,7 +52,7 @@
     "revert": [
       "backend/app/services/datareport/sheets/extras_common.py"
     ],
-    "to": "8f9e26f8721463c4a700555a1e7626c5f64b2bef"
+    "to": "1c01f27c3107cacf5067ccb953cde467fab5a453"
   },
   {
     "id": "upload-completion-checks-storage",
@@ -53,7 +63,7 @@
     "revert": [
       "backend/app/api/routes/media.py"
     ],
-    "to": "2e3fd31d3b9ed15c6585c38c6fddc3f43487ff3d"
+    "to": "ae5a0c2fb4f6056b141ffb3d6aa3624a01a9a786"
   },
   {
     "id": "wp3-ffmpeg-input-guard",
@@ -69,7 +79,7 @@
       "backend/app/transcription/audio.py",
       "backend/app/services/data_explorer/convert.py"
     ],
-    "to": "8f9e26f8721463c4a700555a1e7626c5f64b2bef"
+    "to": "1c01f27c3107cacf5067ccb953cde467fab5a453"
   },
   {
     "id": "wp3-forwarded-client-trust",
@@ -88,7 +98,7 @@
       "backend/deploy/blue_green.sh",
       "infra/k8s/base/deployment-api.yaml"
     ],
-    "to": "8f9e26f8721463c4a700555a1e7626c5f64b2bef"
+    "to": "1c01f27c3107cacf5067ccb953cde467fab5a453"
   },
   {
     "id": "wp3-importers-off-the-loop",
@@ -103,7 +113,7 @@
       "backend/app/api/routes/design_workshop_oversight.py",
       "backend/app/api/routes/design_workshop_roster.py"
     ],
-    "to": "8f9e26f8721463c4a700555a1e7626c5f64b2bef"
+    "to": "1c01f27c3107cacf5067ccb953cde467fab5a453"
   },
   {
     "id": "wp3-media-parser-bounds",
@@ -116,7 +126,7 @@
     "revert": [
       "backend/app/services/data_explorer/facts.py"
     ],
-    "to": "8f9e26f8721463c4a700555a1e7626c5f64b2bef"
+    "to": "1c01f27c3107cacf5067ccb953cde467fab5a453"
   },
   {
     "id": "wp3-paid-ai-allowance-shared",
@@ -129,16 +139,6 @@
     "revert": [
       "backend/app/services/paid_ai_allowance.py"
     ],
-    "to": "8f9e26f8721463c4a700555a1e7626c5f64b2bef"
-  },
-  {
-    "id": "duplicate-pair-remote-view-stored-code",
-    "tests": [
-      "tests/test_artisan_duplicates_remote_view.py::test_the_remote_view_looks_the_peer_up_by_the_stored_fingerprint"
-    ],
-    "revert": [
-      "backend/app/api/routes/artisan_duplicates.py"
-    ],
-    "to": "ff4bccd83270653c46cb6d4610d838657884334f"
+    "to": "1c01f27c3107cacf5067ccb953cde467fab5a453"
   }
 ]
