@@ -116,11 +116,12 @@ during this pass to one tagged test on any client. The web specs of the two port
 carry all 112 features, so no feature depends on the Android tests. Where both portals
 carried the same marker on a copy of the same shared code, the copy in documentation-portal went.
 
-## Specs that no job ran
+## Specs that run against a local stack
 
-These browser specs need a signed-in stack and no workflow runs them. Each was kept as the
-only representative of a journey or of a data-loss or privacy rule; each needs a CI job or a
-decision to delete it:
+`Browser specs against a local stack` in `.github/workflows/checks.yml` runs these in the full tier.
+It brings up a Postgres service, the API with `scripts/seed_test_accounts.py`'s accounts, a MinIO
+bucket, two artisans sharing a craft, a design workshop and a one-question questionnaire workbook,
+then builds the web against that API. Before 2026-12-13 no job ran them:
 
 - `back-control` (a dirty record form asks before Back discards it);
 - `carry-context` (the privacy test only);
@@ -135,9 +136,19 @@ decision to delete it:
 - `access-refusal-unit`, which drives a browser and is excluded from `npm run test:unit` by name
   (the sign-in failure path).
 
+The first run found rot, fixed in the specs, never in the app:
+
+- the sign-in form and the workshop title picker changed;
+- designers no longer create design workshops;
+- crafts need a sub-category and a GI status;
+- the stage and workshop-code messages were reworded.
+
+`workshop-codes-ui`'s empty-roster test was deleted. It only asserted a sentence the page no longer
+shows, and never exercised the roster entry its title names.
+
 `location-mandatory` and `location-legacy-and-theme` were deleted rather than kept because their
-remaining tests asserted copy the form no longer shows; the rule that a new record needs a
-coordinate now has no web test, and a unit test of the form's save gate should replace them.
+remaining tests asserted copy the form no longer shows. The rule that a new record needs a coordinate
+now has no web test; a unit test of the form's save gate should replace them.
 
 ## CI time
 
