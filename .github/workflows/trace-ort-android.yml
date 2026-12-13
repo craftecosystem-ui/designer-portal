@@ -97,7 +97,7 @@ jobs:
             exit 1
           fi
           python -m pip install --quiet ninja==1.13.2 flatbuffers==26.12.11 numpy==2.5.5 packaging==26.4
-          cmake --version | head -1
+          cmake --version | sed -n '1p'
 
       - name: Build the AAR for arm64-v8a, armeabi-v7a and x86_64
         if: env.REUSE_RUN == '' || inputs.rebuild == true
@@ -130,7 +130,7 @@ jobs:
             --config MinSizeRel \
             --include_ops_by_config "$RUNNER_TEMP/ops/required-operators.config" \
             "$RUNNER_TEMP/aar-settings.json"
-          aar="$(find "$RUNNER_TEMP/ort-build/aar_out" -name "onnxruntime-android-*.aar" | head -1)"
+          aar="$(find "$RUNNER_TEMP/ort-build/aar_out" -name "onnxruntime-android-*.aar" -print -quit)"
           test -n "$aar"
           mkdir -p "$RUNNER_TEMP/dist"
           cp "$aar" "$RUNNER_TEMP/dist/${AAR_ID}.aar"

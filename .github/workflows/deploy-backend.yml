@@ -608,8 +608,7 @@ jobs:
             echo "::error::the release .env is missing or empty after the write step — the BACKEND_ENV secret is unset or the pipe into it failed. This box would boot with no DATABASE_URL."
             exit 1
           fi
-          if tr -d "\"'" < .env \
-            | grep -Eiq '^[[:space:]]*(export[[:space:]]+)?MEDIA_QUEUE_WORKER_ENABLED[[:space:]]*=[[:space:]]*(1|t|y|on|yes|true)[[:space:]]*$'; then
+          if grep -Eiq '^[[:space:]]*(export[[:space:]]+)?MEDIA_QUEUE_WORKER_ENABLED[[:space:]]*=[[:space:]]*(1|t|y|on|yes|true)[[:space:]]*$' < <(tr -d "\"'" < .env); then
             echo "::error::BACKEND_ENV sets MEDIA_QUEUE_WORKER_ENABLED to a true value. On this box the .env WINS over the systemd drop-in (EnvironmentFile overrides Environment, whatever the order), so uvicorn would drain the media queue alongside fieldrepo-queue: two ffmpeg workloads and two billed transcription runs on a 1 GiB box, a SIGKILLed web worker and orphaned query-engines. Remove the key from the secret, or set it to false."
             exit 1
           fi
@@ -748,7 +747,7 @@ jobs:
           ORIGIN_VERIFY_SECRET: ${{ secrets.ORIGIN_VERIFY_SECRET }}
           PUBLIC_API: https://d3ekigkotd1xa2.cloudfront.net
         run: |
-          if ! printf '%s' "$ORIGIN_VERIFY_SECRET" | grep -qE '^[A-Za-z0-9]{32,}$'; then
+          if ! grep -qE '^[A-Za-z0-9]{32,}$' <<<"$ORIGIN_VERIFY_SECRET"; then
             echo "::error::ORIGIN_VERIFY_SECRET is unset or is not 32+ letters and digits. It must equal the X-Origin-Verify header on the CloudFront origin: docs/INFRA_ORIGIN_LOCK.md."
             exit 1
           fi
@@ -908,7 +907,7 @@ jobs:
               echo "::warning::$name is not set as an Actions secret; the release keeps the box's own line"
               continue
             fi
-            if ! printf '%s' "$value" | grep -qE '^[A-Za-z0-9._-]{20,}$'; then
+            if ! grep -qE '^[A-Za-z0-9._-]{20,}$' <<<"$value"; then
               echo "::error::$name is not one line of letters, digits, '.', '_' or '-'; nothing was deployed."
               exit 1
             fi
@@ -941,7 +940,7 @@ jobs:
             echo "::warning::WEB_PROXY_SECRET is not set; web visitors share one address for the rate limits"
             exit 0
           fi
-          if ! printf '%s' "$WEB_PROXY_SECRET" | grep -qE '^[A-Za-z0-9]{32,}$'; then
+          if ! grep -qE '^[A-Za-z0-9]{32,}$' <<<"$WEB_PROXY_SECRET"; then
             echo "::error::WEB_PROXY_SECRET is not 32+ letters and digits; nothing was deployed (docs/SECURITY.md)."
             exit 1
           fi
@@ -1106,7 +1105,7 @@ jobs:
             frag=\$(cat)
             [ -s \"\$ENVFILE\" ] && [ -n \"\$(tail -c1 \"\$ENVFILE\")\" ] && printf \"\n\" >> \"\$ENVFILE\"
             for key in CROSS_PORTAL_FIELD_VOICES_ENABLED FIELD_VOICES_RIGHTS_HOLDER; do
-              if printf \"%s\n\" \"\$frag\" | grep -q \"^\$key=\"; then sed -i \"/^\$key=/d\" \"\$ENVFILE\"; fi
+              if grep -q \"^\$key=\" <<<\"\$frag\"; then sed -i \"/^\$key=/d\" \"\$ENVFILE\"; fi
             done
             printf \"%s\n\" \"\$frag\" >> \"\$ENVFILE\"
             echo \"Field voices settings pinned: \$(grep -cE \"^(CROSS_PORTAL_FIELD_VOICES_ENABLED|FIELD_VOICES_RIGHTS_HOLDER)=\" \"\$ENVFILE\") line(s); \$(grep -E \"^CROSS_PORTAL_FIELD_VOICES_ENABLED=\" \"\$ENVFILE\" || echo switch unset)\"
@@ -1160,7 +1159,7 @@ jobs:
           esac
           ./.venv/bin/python -m compileall -q "$sp"
 
-          engine_src="$(find "$HOME/.cache/prisma-python/binaries" -type f -name 'query-engine-*' | head -1)"
+          engine_src="$(find "$HOME/.cache/prisma-python/binaries" -type f -name 'query-engine-*' -print -quit)"
           test -n "$engine_src" || { echo "::error::generate did not leave a query engine under the prisma-python cache"; exit 1; }
           mkdir -p /tmp/genengine
           cp "$engine_src" "/tmp/genengine/prisma-$(basename "$engine_src")"
@@ -1352,7 +1351,7 @@ jobs:
           wanted="$(ssh "ubuntu@$EC2_HOST" "$provision plan --env-file .env")"
           echo "model files to fetch: $(printf '%s' "$wanted" | grep -c . || true)"
           for key in $wanted; do
-            printf '%s' "$key" | grep -Eqx 'model-artifacts/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+' || { echo "::error::the box asked for '$key', which is not a model-artifacts key"; exit 1; }
+            grep -Eqx 'model-artifacts/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+' <<<"$key" || { echo "::error::the box asked for '$key', which is not a model-artifacts key"; exit 1; }
             printf '%s %s\n' "$key" "$(aws s3 presign "s3://$BUCKET/$key" --expires-in 1800)"
           done | ssh "ubuntu@$EC2_HOST" "$provision install --env-file .env"
 
@@ -1430,7 +1429,7 @@ jobs:
           ssh ubuntu@${{ secrets.EC2_HOST }} 'bash -s' <<'REMOTE'
           set -euo pipefail
 
-          port="$(sed -nE 's#^[[:space:]]*proxy_pass http://127\.0\.0\.1:([0-9]+);.*#\1#p' /etc/nginx/sites-available/fieldrepo | head -n1)"
+          port="$(sed -nE 's#^[[:space:]]*proxy_pass http://127\.0\.0\.1:([0-9]+);.*#\1#;T;p;q' /etc/nginx/sites-available/fieldrepo)"
           case "$port" in 8000|8001) ;; *) echo "::error::nginx proxies to '${port:-nothing}', not 8000 or 8001"; exit 1 ;; esac
           echo "live port: $port"
 
@@ -1443,8 +1442,8 @@ jobs:
 
           origin="https://designer-repository.vercel.app"
           hdr="$(curl -s -D - -o /dev/null --max-time 20 -X OPTIONS "http://127.0.0.1:${port}/api/auth/login" -H "Origin: ${origin}" -H "Access-Control-Request-Method: POST")"
-          echo "${hdr}" | head -1
-          if ! echo "${hdr}" | grep -qi "^access-control-allow-origin: ${origin}"; then
+          sed -n '1p' <<<"${hdr}"
+          if ! grep -qi "^access-control-allow-origin: ${origin}" <<<"${hdr}"; then
             echo "::error::the API refuses CORS for ${origin}, so no browser on the live site can call it. Every request fails the preflight with 'Disallowed CORS origin' and the user sees only 'failed to fetch'."
             echo "::error::BACKEND_CORS_ORIGINS on the server is: $(grep -E "^BACKEND_CORS_ORIGINS=" /home/ubuntu/app/current/backend/.env 2>/dev/null || echo "<not found in the current release's .env>")"
             echo "::error::Fix the 'Pin the CORS origins and the link origin' step in this workflow, not the box by hand: the step rewrites .env on every deploy and would overwrite a manual edit."

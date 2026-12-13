@@ -27,7 +27,7 @@ asset_by_name() {
     case "$ids" in
       end) return 1 ;;
       "") continue ;;
-      *) echo "$ids" | head -1; return 0 ;;
+      *) head -1 <<<"$ids"; return 0 ;;
     esac
   done
   return 1
