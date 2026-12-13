@@ -123,9 +123,11 @@ test.describe("Inline-created records hydrate the stage row", () => {
     await choose(page, "Workshop", `Inline hydration spec ${seed}`);
     await dialog.locator('input[name="productName"]').fill(productName);
     const craftBox = dialog.getByRole("combobox", { name: "Craft", exact: true });
-    await craftBox.click();
-    await craftBox.fill(craftName);
-    await page.getByRole("option", { name: craftName }).first().click();
+    if ((await craftBox.inputValue()) !== craftName) {
+      await craftBox.click();
+      await craftBox.fill(craftName);
+      await page.getByRole("option", { name: craftName }).first().click();
+    }
     await expect(craftBox).toHaveValue(craftName);
     await choose(page, "Linked artisan (fills artisan + place)", `${artisanName} · Bagru`);
     await dialog.locator('input[name="sellingPrice"]').fill("1250.50");
