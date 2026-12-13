@@ -109,8 +109,10 @@ test.describe("Inline-created records hydrate the stage row", () => {
     await expect(row, "the seeded row is on the stage").toBeVisible({ timeout: 30_000 });
     await row.click();
 
-    const productBox = page.getByLabel("Product *", { exact: true });
-    const priceBox = page.getByLabel("Selling price *", { exact: true });
+    const productBox = page.getByRole("textbox", { name: "Product *", exact: true });
+    const priceBox = page
+      .getByRole("textbox", { name: "Selling price *", exact: true })
+      .or(page.getByRole("spinbutton", { name: "Selling price *", exact: true }));
     await expect(productBox, "the required product name starts empty").toHaveValue("");
     await expect(priceBox, "the required price starts empty").toHaveValue("");
 
