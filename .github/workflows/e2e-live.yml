@@ -63,10 +63,10 @@ jobs:
         run: |
           set -euo pipefail
           for i in $(seq 1 60); do
-            if docker compose ps --format json | grep -q '"Health":"starting"'; then
+            if grep -q '"Health":"starting"' < <(docker compose ps --format json); then
               echo "attempt ${i}: still starting"; sleep 5; continue
             fi
-            if docker compose ps --format json | grep -q '"Health":"unhealthy"'; then
+            if grep -q '"Health":"unhealthy"' < <(docker compose ps --format json); then
               echo "::error::a compose service reported unhealthy"; docker compose ps; docker compose logs --tail 50; exit 1
             fi
             echo "stack is up"; docker compose ps; exit 0
