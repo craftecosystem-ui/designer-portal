@@ -14,7 +14,7 @@ async function choose(page: Page, label: string, option: string) {
   const trigger = page
     .getByRole("dialog")
     .last()
-    .locator("span.field-label", { hasText: new RegExp(`^${label}( \\*)?$`) })
+    .locator("span.field-label", { hasText: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( \\*)?$`) })
     .first()
     .locator("xpath=ancestor::*[.//*[@data-searchable-select]][1]")
     .locator("[data-searchable-select]")
@@ -122,8 +122,8 @@ test.describe("Inline-created records hydrate the stage row", () => {
 
     await choose(page, "Workshop", `Inline hydration spec ${seed}`);
     await dialog.locator('input[name="productName"]').fill(productName);
-    await choose(page, "Linked craft", craftName);
-    await choose(page, "Linked artisan", `${artisanName} · Bagru`);
+    await choose(page, "Craft", craftName);
+    await choose(page, "Linked artisan (fills artisan + place)", `${artisanName} · Bagru`);
     await dialog.locator('input[name="sellingPrice"]').fill("1250.50");
     await dialog.locator('input[name="lengthInches"]').fill("12");
     await choose(page, "State", "Rajasthan");
