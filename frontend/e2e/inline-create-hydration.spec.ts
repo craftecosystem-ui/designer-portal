@@ -12,9 +12,13 @@ const STAGE = "EXISTING_PRODUCTS_BASELINE";
 
 async function choose(page: Page, label: string, option: string) {
   const trigger = page
-    .locator("label")
-    .filter({ has: page.locator("span.field-label", { hasText: new RegExp(`^${label}( \\*)?$`) }) })
-    .locator("[data-searchable-select]");
+    .getByRole("dialog")
+    .last()
+    .locator("span.field-label", { hasText: new RegExp(`^${label}( \\*)?$`) })
+    .first()
+    .locator("xpath=ancestor::*[.//*[@data-searchable-select]][1]")
+    .locator("[data-searchable-select]")
+    .first();
   const popovers = page.locator("[data-anchored-popover]");
   await trigger.click();
   const panel = popovers.last();
