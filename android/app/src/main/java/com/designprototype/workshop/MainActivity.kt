@@ -35,6 +35,8 @@ import android.os.Environment
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.ReportDrawn
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -1636,6 +1638,7 @@ private fun LoginScreen(
     onOpenSetPasswordLink: () -> Unit = {},
     onForgotPassword: (String) -> Unit = {}
 ) {
+    ReportDrawn()
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
@@ -1952,6 +1955,7 @@ private fun HomeScreen(
 ) {
     val scope = rememberCoroutineScope()
     var stats by remember { mutableStateOf<DashboardStats?>(null) }
+    var statsSettled by remember { mutableStateOf(false) }
     var sections by remember { mutableStateOf<List<QuestionnaireSectionDto>>(emptyList()) }
     var crafts by remember { mutableStateOf<List<CraftDto>>(emptyList()) }
     var artisans by remember { mutableStateOf<List<ArtisanDto>>(emptyList()) }
@@ -2149,6 +2153,7 @@ private fun HomeScreen(
             attempt { repository.stats() }
                 .onSuccess { stats = it }
                 .onFailure { showError(it.userMessage("Couldn't load the dashboard numbers.")) }
+            statsSettled = true
         }
     }
 
@@ -2162,6 +2167,8 @@ private fun HomeScreen(
     fun refreshLookups() {
         scope.launch { loadLookups() }
     }
+
+    ReportDrawnWhen { statsSettled || screen !is Screen.Dashboard }
 
     LaunchedEffect(Unit) {
         refresh()
