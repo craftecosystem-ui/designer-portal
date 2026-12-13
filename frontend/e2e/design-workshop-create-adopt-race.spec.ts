@@ -1,13 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { signIn as signInWithSession } from "./support/session";
+
 const WHO = { email: process.env.E2E_EMAIL ?? "admin2@example.org", password: process.env.E2E_PASSWORD ?? "LocalDev123!" };
 
 async function signIn(page: Page) {
-  await page.goto("/login");
-  await page.getByPlaceholder("Enter your email").fill(WHO.email);
-  await page.getByPlaceholder("Enter your password").fill(WHO.password);
-  await page.getByRole("button", { name: /sign in/i }).click();
-  await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 60_000 });
+  await signInWithSession(page, WHO.email, WHO.password);
 }
 
 async function readDrafts(page: Page) {
@@ -60,9 +58,9 @@ test("a create whose answer is lost is resumed, not sent a second time", async (
 
   await page.goto("/design-workshops");
   await page.getByRole("button", { name: /new design workshop/i }).click();
-  const titleBox = page.locator('input[name="title"]');
-  await expect(titleBox).toBeVisible({ timeout: 30_000 });
-  await titleBox.fill(title);
+  await page.getByRole("button", { name: "Workshop title" }).click();
+  await page.locator("[data-anchored-popover]").last().getByRole("combobox").fill(title);
+  await page.getByRole("button", { name: `Use “${title}” as the name` }).click();
   await page.evaluate(() => (document.querySelector("form") as HTMLFormElement).requestSubmit());
   await page.waitForURL(/\/design-workshops\/dwlocal-/, { timeout: 60_000 });
 
