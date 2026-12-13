@@ -120,7 +120,7 @@ test.describe("Inline-created records hydrate the stage row", () => {
     const dialog = page.getByRole("dialog");
     await expect(dialog, "the inline record dialog opened").toBeVisible({ timeout: 20_000 });
 
-    await choose(page, "Workshop", "Not filed under a design workshop");
+    await choose(page, "Workshop", `Inline hydration spec ${seed}`);
     await dialog.locator('input[name="productName"]').fill(productName);
     await choose(page, "Linked craft", craftName);
     await choose(page, "Linked artisan", `${artisanName} · Bagru`);
