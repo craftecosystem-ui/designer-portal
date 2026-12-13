@@ -9,12 +9,14 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import java.io.File
+import java.util.regex.Pattern
 
 internal const val TARGET = "com.designprototype.workshop"
 private const val APP_NAME = "Design Workshop"
 private const val RECORDS_HEADER = "Existing artisan records"
 private const val TAG = "BaselineJourney"
 private val HOME = By.text("What would you like to do?")
+private val RECORDS_GROUP = By.desc(Pattern.compile(".*(Show|Hide) the .+ under Records.*", Pattern.DOTALL))
 
 internal object Journeys {
     private val permissions = listOf(
@@ -114,10 +116,7 @@ internal object Journeys {
     }
 
     private fun records(device: UiDevice): Boolean {
-        if (scrollTo(device, By.text("Artisan")) == null) {
-            device.find(By.text("Records"))?.click()
-            device.waitForIdle(800)
-        }
+        if (!openRecordsGroup(device)) return false
         val update = nearest(device, "Artisan", "Update") ?: return false
         update.click()
         val opened = device.sees(By.text(RECORDS_HEADER), 15_000) ||
@@ -130,11 +129,8 @@ internal object Journeys {
     }
 
     private fun sessions(device: UiDevice): Boolean {
-        val start = scrollTo(device, By.text("New interview")) ?: run {
-            device.find(By.text("Records"))?.click()
-            device.waitForIdle(800)
-            scrollTo(device, By.text("New interview"))
-        } ?: return false
+        if (!openRecordsGroup(device)) return false
+        val start = scrollTo(device, By.text("New interview")) ?: return false
         start.click()
         val opened = device.sees(By.text("Sessions"), 15_000)
         if (opened) repeat(2) { swipe(device, up = true) }
@@ -149,6 +145,20 @@ internal object Journeys {
         val opened = device.sees(By.text("View data"), 15_000)
         if (opened) repeat(2) { swipe(device, up = true) }
         return opened
+    }
+
+    private fun openRecordsGroup(device: UiDevice): Boolean {
+        var swipes = 0
+        while (device.find(HOME) == null && swipes < 6) {
+            swipe(device, up = false)
+            swipes++
+        }
+        val group = scrollTo(device, RECORDS_GROUP) ?: return false
+        if ("Show the" in group.contentDescription.orEmpty()) {
+            group.click()
+            device.waitForIdle(1_000)
+        }
+        return true
     }
 
     private fun scrollTo(device: UiDevice, selector: BySelector): UiObject2? {
