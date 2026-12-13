@@ -49,9 +49,16 @@ test.describe("Inline-created records hydrate the stage row", () => {
     expect(res.ok(), `sign in: ${res.status()} ${await res.text()}`).toBeTruthy();
     token = (await res.json()).accessToken as string;
 
+    const tree = await request.get(`${API}/api/craft-categories`, { headers: bearer(token) });
+    expect(tree.ok(), `craft categories: ${tree.status()} ${await tree.text()}`).toBeTruthy();
+    const subCategoryId = ((await tree.json()) as { subCategories: { id: string }[] }[]).flatMap(
+      (category) => category.subCategories
+    )[0]?.id;
+    expect(subCategoryId, "the craft master list has a sub-category").toBeTruthy();
+
     const craft = await request.post(`${API}/api/crafts`, {
       headers: bearer(token),
-      data: { name: craftName, place: "Bagru" }
+      data: { name: craftName, place: "Bagru", subCategoryId, giStatus: "NON_GI" }
     });
     expect(craft.ok(), `craft fixture: ${craft.status()} ${await craft.text()}`).toBeTruthy();
     craftId = (await craft.json()).id as string;
