@@ -558,6 +558,7 @@ jobs:
       E2E_EMAIL: "admin2@example.org"
       E2E_PASSWORD: "LocalDev123!"
       E2E_MINIO_PORT: "9010"
+      AADHAAR_FINGERPRINT_KEY: "Y2ktYnJvd3Nlci1zdGFjay1maW5nZXJwcmludC1rZXk="
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -640,10 +641,20 @@ jobs:
           PY
 
       - name: Seed what the specs read
+        working-directory: backend
         run: |
           set -euo pipefail
           token="$(curl -fsS -X POST http://127.0.0.1:8000/api/auth/login -H 'Content-Type: application/json' -d "$(jq -cn --arg e "$E2E_EMAIL" --arg p "$E2E_PASSWORD" '{email: $e, password: $p}')" | jq -r .accessToken)"
           curl -fsS -H "Authorization: Bearer ${token}" http://127.0.0.1:8000/api/questionnaires/pro-forma -o "$RUNNER_TEMP/questionnaire.xlsx"
+          python - "$RUNNER_TEMP/questionnaire.xlsx" <<'PY'
+          import sys
+          from openpyxl import load_workbook
+          from app.services import questionnaire_xlsx as qx
+
+          book = load_workbook(sys.argv[1])
+          qx._write_questions_sheet(book[qx.SHEET_QUESTIONS], [{"code": "A", "title": "Practice", "questions": [{"prompt": "How long have you practised this craft?", "isRequired": False}]}], [])
+          book.save(sys.argv[1])
+          PY
           echo "E2E_QUESTIONNAIRE_XLSX=$RUNNER_TEMP/questionnaire.xlsx" >> "$GITHUB_ENV"
           workshop="$(curl -fsS -X POST http://127.0.0.1:8000/api/design-workshops -H "Authorization: Bearer ${token}" -H 'Content-Type: application/json' -d '{"title":"Report download"}' | jq -r .id)"
           echo "E2E_WORKSHOP_ID=${workshop}" >> "$GITHUB_ENV"
