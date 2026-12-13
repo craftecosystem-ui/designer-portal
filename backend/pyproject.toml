@@ -121,14 +121,11 @@ combine-as-imports = true
 
 "app/services/design_workshops.py" = ["I001"]
 
-"app/services/cross_portal.py" = ["SIM103"]
 "app/services/questionnaire_forms.py" = ["I001"]
 
 "app/services/records.py" = ["FURB162"]
 
 "app/services/report_questionnaires.py" = ["SIM113"]
-
-"tests/test_naming.py" = ["PLE2502"]
 
 "tests/test_entry_provenance.py" = ["C408", "DTZ001"]
 
