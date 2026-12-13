@@ -5,7 +5,7 @@ import { signIn as signInAs } from "./support/session";
 const API = process.env.E2E_API_URL ?? "http://localhost:8000";
 const PASSWORD = process.env.E2E_PASSWORD ?? "";
 
-const A = { email: "designer@example.org", password: PASSWORD };
+const A = { email: "ministryadmin@example.org", password: PASSWORD };
 const B = { email: "admin2@example.org", password: PASSWORD };
 
 test.skip(!PASSWORD, "Set E2E_PASSWORD to run the signed-in specs.");
