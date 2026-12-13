@@ -88,7 +88,7 @@ Severity:
 **H1. Fixed (6aa48856): a duplicate pair with a cross-portal match returned 500.**
 
 - **Where:** `app/api/routes/artisan_duplicates.py:265` (`_remote_view`, reached from `get_pair` at :288).
-- **Cause:** it called `cp._stored_code(artisan, settings)`. Merge d236d5ff (f-qr-dp, 2026-10-19) removed that helper from `api/routes/cross_portal.py` and replaced it with `cross_portal.stored_aadhaar_code(artisan, cross_portal.aadhaar_key(settings))`, the call `link_artisan` makes at :406.
+- **Cause:** it called `cp._stored_code(artisan, settings)`. Merge bc4ddaa9 (f-qr-dp, 2026-10-19) removed that helper from `api/routes/cross_portal.py` and replaced it with `cross_portal.stored_aadhaar_code(artisan, cross_portal.aadhaar_key(settings))`, the call `link_artisan` makes at :406.
 - **Effect:** opening any `CROSS_PORTAL` pair failed with `AttributeError` once identity matching was enabled.
 - **How it was found:** mypy found it (`[attr-defined]`). No test opened such a pair until `tests/test_artisan_duplicates_remote_view.py`.
 
