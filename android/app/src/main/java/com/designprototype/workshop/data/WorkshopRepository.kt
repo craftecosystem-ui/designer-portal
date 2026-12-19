@@ -2812,7 +2812,7 @@ class WorkshopRepository(
                 objectKey = presign.objectKey,
                 url = presign.publicUrl,
                 sizeBytes = size,
-                sha256 = dwSha256OfFile(apk)
+                sha256 = withContext(Dispatchers.IO) { dwSha256OfFile(apk) }
             )
         )
     }
