@@ -42,11 +42,8 @@ internal fun dwUpdateMatchesInstalled(
 
 @Suppress("DEPRECATION")
 private fun certDigests(info: PackageInfo?): Set<String> {
-    val signers = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        info?.signingInfo?.apkContentsSigners
-    } else {
-        info?.signatures
-    } ?: return emptySet()
+    val current = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info?.signingInfo?.apkContentsSigners else null
+    val signers = current?.takeIf { it.isNotEmpty() } ?: info?.signatures?.takeIf { it.isNotEmpty() } ?: return emptySet()
     return signers.map { sig ->
         MessageDigest.getInstance("SHA-256").digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
     }.toSet()
@@ -58,7 +55,7 @@ private fun versionCodeOf(info: PackageInfo): Long =
 
 @Suppress("DEPRECATION")
 private val SIGNING_FLAG =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
     else PackageManager.GET_SIGNATURES
 
 internal fun dwRequireOwnSignedApk(context: Context, apk: File) {

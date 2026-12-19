@@ -9,8 +9,8 @@ class AppReleasePublishRequest(APIModel):
     objectKey: str = Field(min_length=1)
     url: str | None = None
     notes: str | None = Field(default=None, max_length=2000)
-    sizeBytes: int | None = Field(default=None, ge=1)
-    sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    sizeBytes: int = Field(ge=1)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     """How many bytes the uploaded APK is, so a phone can tell a finished download from a stopped one.
 
     **WHY THE API CARRIES IT AT ALL.** ``WorkshopRepository.downloadApk`` accepted any 2xx and handed
@@ -22,15 +22,11 @@ class AppReleasePublishRequest(APIModel):
     stacked over a *forced* update prompt that has no "Later". The declared length is what lets the
     app say "that download did not finish, try again" instead.
 
-    **OPTIONAL, AND THAT IS A WIRE REQUIREMENT RATHER THAN A CONVENIENCE.** Three publishers post to
-    this route and they ship independently: the Android app's "Push update to all"
-    (``WorkshopRepository.publishAppUpdate``), the browser panel
-    (``frontend/components/settings/PublishAppUpdatePanel.tsx``), and
-    ``.github/workflows/publish-android.yml``. ``APIModel`` is ``extra="forbid"``, so this class is
-    the only thing that decides whether a body carrying the key is accepted — and making the key
-    REQUIRED would answer 422 to every publisher that has not shipped yet, on the one route whose
-    failure mode is "no new build reaches the fleet". A release published without it simply records
-    no size claim, exactly as every row written before this column existed does.
+    **REQUIRED, BECAUSE THE HANDSET REFUSES WITHOUT IT.** The Android updater refuses any release that
+    carries no size or no SHA-256, and its update prompt has no "Later". A release stored without them
+    would become ``/app/release/latest`` and could not be installed by anyone, so a publish that omits
+    either is answered with 422 here instead. All three publishers send both. Rows written before the
+    columns existed keep NULL, and the handset does not prompt for them.
 
     ``ge=1`` REFUSES A ZERO. Nothing legitimate declares a zero-byte APK, and a stored 0 would be
     indistinguishable from "no claim" to a reader that tested truthiness — the Android side
