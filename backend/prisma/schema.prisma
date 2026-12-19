@@ -866,6 +866,8 @@ model AppRelease {
   /// migration against a table two clients read. It costs nothing here: Postgres stores it in eight
   /// bytes on a table with one row per release.
   sizeBytes     BigInt?
+  /// Lower-case hex SHA-256 of the APK behind `objectKey`; the handset refuses an update that does not match it.
+  sha256        String?
   publishedById String?
   publishedBy   User?    @relation("AppReleasePublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
   publishedAt   DateTime @default(now())

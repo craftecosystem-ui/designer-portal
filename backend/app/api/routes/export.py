@@ -191,6 +191,7 @@ async def dataset_manifest(
         products = [p for p in products if _in_scope("product", p.id)]
         tools = [t for t in tools if _in_scope("tool", t.id)]
         interviews = [i for i in interviews if _in_scope("questionnaire", i.id)]
+        processes = [p for p in processes if _in_scope("product", p.productId)]
     tool_viewer = rec_where if ownerId is None else await owned_or_granted_where(current_user)
     await hide_unseen(tools, tool_viewer)
     from app.services import questionnaire_readers

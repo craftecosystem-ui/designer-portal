@@ -56,7 +56,7 @@ For a physical device, keep source code unchanged and use your computer's LAN ad
 apiBaseUrl=http://YOUR_COMPUTER_LAN_IP:8000/api/
 ```
 
-Run the backend on `0.0.0.0` so the phone can reach it over the same Wi-Fi network. Plain HTTP is allowed only to the emulator and loopback hosts, so a LAN address also needs a temporary `<domain>` entry in `app/src/main/res/xml/network_security_config.xml` — that file says how, and neither change is to be committed.
+Run the backend on `0.0.0.0` so the phone can reach it over the same Wi-Fi network. Plain HTTP is allowed only to the emulator and loopback hosts in debug builds, so a LAN address also needs a temporary `<domain>` entry in `app/src/debug/res/xml/network_security_config.xml`, which only the debug build reads, and that change is not to be committed. The performance workflow's `nonMinifiedRelease` and `benchmarkRelease` builds carry the same loopback entries in their own copies under `app/src/nonMinifiedRelease/res/xml/` and `app/src/benchmarkRelease/res/xml/`.
 
 **On Android 17 (the app targets API 37 since 2026-10-09), a debug build asks for the "Nearby devices" permission at first launch when `apiBaseUrl` is a LAN or emulator address.** Android 17 blocks an app's traffic to the local network until `ACCESS_LOCAL_NETWORK` is granted, and the connection does not fail, it times out — so allow it, or the sign-in will spin and fail. Only the debug manifest (`app/src/debug/AndroidManifest.xml`) declares that permission, so a release build pointed at a LAN host cannot reach it on Android 17; `localhost` through `adb reverse` is loopback and needs nothing.
 

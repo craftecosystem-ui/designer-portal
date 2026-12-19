@@ -71,6 +71,7 @@ async def publish_release(
             "url": url,
             "notes": payload.notes,
             "sizeBytes": payload.sizeBytes,
+            "sha256": payload.sha256,
             "publishedById": current_user.id,
         }
     )
