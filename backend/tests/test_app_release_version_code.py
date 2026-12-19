@@ -56,7 +56,7 @@ def test_a_release_without_a_size_is_refused() -> None:
     assert [error["loc"] for error in refused.value.errors()] == [("sizeBytes",)]
 
 
-@pytest.mark.parametrize("sent", ["B" * 64, "b" * 63, "b" * 65, "g" * 64, ""])
+@pytest.mark.parametrize("sent", ["B" * 64, "b" * 63, "b" * 65, "g" * 64])
 def test_a_digest_that_is_sent_must_be_64_lowercase_hex_characters(sent: str) -> None:
     with pytest.raises(ValidationError) as refused:
         AppReleasePublishRequest(
@@ -69,8 +69,9 @@ def test_a_digest_that_is_sent_must_be_64_lowercase_hex_characters(sent: str) ->
     assert [error["loc"] for error in refused.value.errors()] == [("sha256",)]
 
 
+@pytest.mark.parametrize("digest_fields", [{}, {"sha256": ""}])
 async def test_a_release_without_a_digest_is_stored_with_the_one_computed_from_the_object(
-    releases: _Releases, monkeypatch: pytest.MonkeyPatch
+    digest_fields: dict[str, Any], releases: _Releases, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     read: list[str] = []
 
@@ -80,7 +81,11 @@ async def test_a_release_without_a_digest_is_stored_with_the_one_computed_from_t
 
     monkeypatch.setattr(app_release, "stream_sha256", stream)
     body = AppReleasePublishRequest(
-        versionCode=31, versionName="0.0.4", objectKey="apk/older.apk", sizeBytes=66_000_000
+        versionCode=31,
+        versionName="0.0.4",
+        objectKey="apk/older.apk",
+        sizeBytes=66_000_000,
+        **digest_fields,
     )
     await app_release.publish_release(body, current_user=SimpleNamespace(id="admin"))
     assert read == ["apk/older.apk"]
