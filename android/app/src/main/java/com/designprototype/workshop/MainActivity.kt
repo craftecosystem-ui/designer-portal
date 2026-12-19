@@ -652,6 +652,8 @@ import com.designprototype.workshop.data.AppScope
 import com.designprototype.workshop.data.LocationDto
 import com.designprototype.workshop.data.AppReleaseDto
 import com.designprototype.workshop.data.DW_UPDATE_DOWNLOAD_RETRY_MESSAGE
+import com.designprototype.workshop.data.DW_UPDATE_REFUSED_MESSAGE
+import com.designprototype.workshop.data.dwRequireOwnSignedApk
 import com.designprototype.workshop.BuildConfig
 import com.designprototype.workshop.data.FeedbackDto
 import com.designprototype.workshop.data.feedbackHasMore
@@ -2047,7 +2049,7 @@ private fun HomeScreen(
     suspend fun checkForUpdate() {
         val _ = attempt {
             val latest = repository.latestAppRelease()
-            if (latest.versionCode > repository.installedVersionCode(context) && !latest.url.isNullOrBlank()) {
+            if (latest.versionCode > repository.installedVersionCode(context) && !latest.url.isNullOrBlank() && !latest.sha256.isNullOrBlank()) {
                 pendingUpdate = latest
             }
         }
@@ -3407,12 +3409,17 @@ private fun HomeScreen(
                                                 requestInstallPermission(context)
                                                 throw IllegalStateException("Allow “Install unknown apps” for Design Workshop, then tap Update now again.")
                                             }
+                                            if (release.sha256.isNullOrBlank() || (release.sizeBytes ?: 0L) <= 0L) {
+                                                throw IllegalStateException(DW_UPDATE_REFUSED_MESSAGE)
+                                            }
                                             val apk = repository.downloadApk(
                                                 context,
                                                 release.url!!,
                                                 release.versionCode,
                                                 expectedBytes = release.sizeBytes,
+                                                expectedSha256 = release.sha256,
                                             )
+                                            withContext(Dispatchers.IO) { dwRequireOwnSignedApk(context, apk) }
                                             launchApkInstaller(context, apk)
                                         }.onFailure { updateError = it.message ?: DW_UPDATE_DOWNLOAD_RETRY_MESSAGE }
                                         updateBusy = false

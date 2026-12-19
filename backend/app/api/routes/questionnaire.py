@@ -1432,7 +1432,7 @@ async def consolidated_questionnaire_csv(
 ) -> Response:
     artisan = await require_record(db.artisan, artisan_id)
     scope = await owner_download_scope(current_user, get_value(artisan, "createdById"))
-    if scope is not None and artisan_id not in scope.get("artisans", set()):
+    if scope is not None and artisan_id not in scope.get("artisan", set()):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Your download access to this researcher's data does not cover this artisan. "

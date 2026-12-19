@@ -15,12 +15,13 @@ import {
   pushRecentSearch,
   type UnifiedGroup
 } from "@/lib/unifiedSearch";
+import { APP_SEARCH_RECENT_KEY } from "@/lib/personalStores";
 import { cn } from "@/lib/utils";
 
 export type AppSearchScreen = { label: string; href: string; icon: LucideIcon };
 
 export const APP_SEARCH_DEBOUNCE_MS = 300;
-const RECENT_KEY = "app_search_recent";
+const RECENT_KEY = APP_SEARCH_RECENT_KEY;
 const OFFLINE_LINE = "Offline — showing what's on this device.";
 
 function readRecents(): string[] {

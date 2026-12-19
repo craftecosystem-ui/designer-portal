@@ -25,7 +25,7 @@ the last section.
 | Piece | Where | What it guarantees |
 |---|---|---|
 | Records outbox | `android/app/src/main/java/com/designprototype/workshop/data/Offline.kt:315` (`OfflineOutbox`) | One JSON queue in `filesDir/outbox/`, written atomically (temp, `fd.sync()`, rename), quarantined — never deleted — when damaged. Media is copied into `filesDir/outbox/media/` at queue time. Each entry is stamped with the account that captured it and is only ever sent as that account. |
-| Outbox replay | `android/app/src/main/java/com/designprototype/workshop/data/WorkshopRepository.kt:4566` (`replayEntry`) | Create, then upload each file, persisting progress per file. A transient failure (`isTransient`, line 7715) stops the pass with nothing marked failed; an answered refusal is recorded on that entry and shown in the outbox tray. Creates of workshop/product/tool/process carry a client key so a lost answer does not duplicate the record. |
+| Outbox replay | `android/app/src/main/java/com/designprototype/workshop/data/WorkshopRepository.kt:4578` (`replayEntry`) | Create, then upload each file, persisting progress per file. A transient failure (`isTransient`, line 7715) stops the pass with nothing marked failed; an answered refusal is recorded on that entry and shown in the outbox tray. Creates of workshop/product/tool/process carry a client key so a lost answer does not duplicate the record. |
 | Design-workshop drafts | `android/app/src/main/java/com/designprototype/workshop/data/WorkshopDraftStore.kt:142` (`WorkshopDraftStore`) | One directory per workshop under `filesDir/workshops/`, the stage screen saving on an 800 ms debounce (`persistLocally`, `android/app/src/main/java/com/designprototype/workshop/ui/designworkshop/StageScreen.kt:2044`). Synced by `WorkshopSyncEngine` with a payload signature per stage, so an edit that never landed is re-sent and nothing local is ever deleted by a sync. |
 | **Background sync (new)** | `android/app/src/main/java/com/designprototype/workshop/data/BackgroundSync.kt:15` (`BackgroundSync`) | A persisted, network-constrained `JobScheduler` job — periodic every ~15 minutes, plus a one-shot requested by every outbox enqueue (`Offline.kt:398`), every workshop-draft write (`WorkshopDraftStore.kt:252`) and every queued join card. It calls the same `syncOutbox` the activity calls, so everything above drains with the app closed and after a reboot. |
 | **Form drafts (new)** | `android/app/src/main/java/com/designprototype/workshop/data/FormDraftStore.kt:30` (`FormDraftStore`), `android/app/src/main/java/com/designprototype/workshop/ui/FormDraftPersistence.kt:107` (`rememberFormDraft`) | What a form holds BEFORE Save, on disk per account, on a 600 ms debounce and on leaving the screen. Restored when the form is reopened, with a "Restored what you entered…" line and a Start over button. Picked files are copied into app storage so they are still readable after the process that picked them is gone. |
@@ -180,10 +180,10 @@ authoring, the designer profile and "Report something", and appearance changes m
    setup answers a secret and verify answers a token, so neither is ever written to the table.
    Copying a questionnaire as a template (`/questionnaires/{id}/reuse`) joined the list on
    2026-10-17, when the handset began to queue it.
-10. **Backups keep work and drop sessions.** `android/app/src/main/res/xml/backup_rules.xml` and
-    `data_extraction_rules.xml` exclude the sign-in token and cached account (`field_repository_auth`,
-    where any two-step state also lives), the cached lists and the staged-object journal, and keep the
-    outbox, drafts and photographs.
+10. **Nothing is backed up or transferred.** `android:allowBackup` is off, and
+    `android/app/src/main/res/xml/backup_rules.xml` and `data_extraction_rules.xml` exclude every domain
+    (root, file, database, sharedpref, external) from cloud backup and from device transfer, so the
+    sign-in token, cached lists, outbox, drafts, photographs and identity scans stay on the handset.
 11. **Uploading an edited workbook and starting a sitting need a connection; copying a questionnaire
     does not (2026-10-17).** A re-upload replaces the questionnaire's questions with the file's and
     answers with the report of what it kept, reworded and retired; applied hours later it would retire

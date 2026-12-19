@@ -643,7 +643,7 @@ that is a cost decision rather than a taste. An emulator job needs KVM, boots a 
 takes fifteen to thirty minutes — an order of magnitude more runner time than everything else here
 put together, on a fleet whose entire infrastructure is one t3.small. It runs the instrumented test
 classes under `android/app/src/androidTest/` — the ASR engine probes, the device-tier probe, the
-language-pack probe, the custom-section store and the stage-authority device tests — which
+language-pack probe, the custom-section store, the stage-authority and the update-integrity device tests — which
 `android-build.yml` cannot, because that workflow compiles, lints and assembles on a bare runner with
 no device attached. The count is in [REPO_FACTS.md](REPO_FACTS.md); the two worth caring about most
 are `DwCustomSectionStoreDeviceTest` and `DwStageAuthorityDeviceTest`, because they assert behaviour

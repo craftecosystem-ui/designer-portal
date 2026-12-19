@@ -1,15 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
-        <exclude domain="sharedpref" path="field_repository_auth.xml" />
-        <exclude domain="file" path="read-cache/" />
-        <exclude domain="file" path="staged-objects.json" />
         <exclude domain="file" path="questionnaire-outbox/" />
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="sharedpref" path="field_repository_auth.xml" />
-        <exclude domain="file" path="read-cache/" />
-        <exclude domain="file" path="staged-objects.json" />
         <exclude domain="file" path="questionnaire-outbox/" />
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
     </device-transfer>
 </data-extraction-rules>

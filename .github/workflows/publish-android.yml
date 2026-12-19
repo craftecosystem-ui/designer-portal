@@ -535,6 +535,7 @@ jobs:
             echo "::notice::Only ${headroom} bytes of headroom under the 64 MiB single-PUT limit. The next release may well cross it; the multipart flow named above is what will be needed."
           fi
           echo "APK_BYTES=${bytes}" >> "$GITHUB_ENV"
+          echo "APK_SHA256=$(sha256sum "$APK" | cut -d" " -f1)" >> "$GITHUB_ENV"
 
       - name: Sign in to the API as the publishing master admin
         id: login
@@ -876,12 +877,14 @@ jobs:
                 --arg url "$PUBLIC_URL" \
                 --arg notes "$notes" \
                 --argjson sizeBytes "$APK_BYTES" \
+                --arg sha256 "$APK_SHA256" \
                 '{versionCode: $versionCode,
                   versionName: $versionName,
                   objectKey: $objectKey,
                   url: (if $url == "" then null else $url end),
                   notes: $notes,
-                  sizeBytes: $sizeBytes}' \
+                  sizeBytes: $sizeBytes,
+                  sha256: $sha256}' \
             | curl -sS --max-time 60 --config "$CURL_AUTH" -o "$out" -w '%{http_code}' \
                 -X POST "${API_BASE}/api/app/release" \
                 -H 'content-type: application/json' \
