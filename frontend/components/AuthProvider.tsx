@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { forgetOfflinePages } from "@/components/OfflineAppShell";
 import { startNewReadGeneration } from "@/lib/inFlight";
 import { forgetMyWorkshopPosts } from "@/lib/myWorkshopPosts";
+import { forgetPersonalStores } from "@/lib/personalStores";
 import { clearReportCache } from "@/lib/offlineReport/reportCache";
 import { clearReviewTrays } from "@/lib/reviewTrays";
 
@@ -217,6 +218,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       clearReviewTrays();
       startNewReadGeneration();
       forgetMyWorkshopPosts();
+      forgetPersonalStores(window.localStorage);
     }
   }, [adopt]);
 

@@ -1,8 +1,9 @@
 import type { TitleWorkshop } from "@/lib/naming";
-import { STORAGE_PREFIX, titleWorkshop as portalTitleWorkshop, type PortalForm, type PortalWorkshop } from "@/lib/questionnairePortal";
+import { START_LISTS_STORAGE_KEY } from "@/lib/personalStores";
+import { titleWorkshop as portalTitleWorkshop, type PortalForm, type PortalWorkshop } from "@/lib/questionnairePortal";
 import type { Artisan } from "@/lib/types";
 
-const KEY = `${STORAGE_PREFIX}_start_lists`;
+const KEY = START_LISTS_STORAGE_KEY;
 export const CACHED_ARTISANS = 400;
 
 export type CachedWorkshop = PortalWorkshop;
