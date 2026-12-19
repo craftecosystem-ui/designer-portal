@@ -14,6 +14,9 @@
 
 # Let git decide what is text, and normalise it to LF in the repository.
 * text=auto
+*.tf            text eol=lf
+*.tfvars        text eol=lf
+*.hcl           text eol=lf
 
 # Anything a Linux kernel has to exec, or a container runtime has to parse, is LF ALWAYS — never
 # translated to CRLF on checkout, even on Windows.
