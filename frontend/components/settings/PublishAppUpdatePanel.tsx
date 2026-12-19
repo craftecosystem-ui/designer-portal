@@ -16,6 +16,11 @@ type Release = {
   publishedAt?: string;
 };
 
+async function sha256Hex(file: File): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 function parseVersionCode(text: string): number | null {
   const trimmed = text.trim();
   if (!/^\d+$/.test(trimmed)) return null;
@@ -76,7 +81,8 @@ export function PublishAppUpdatePanel() {
           objectKey: object.objectKey,
           url: object.publicUrl,
           notes: notes.trim() || null,
-          sizeBytes: file.size
+          sizeBytes: file.size,
+          sha256: await sha256Hex(file)
         })
       });
       setCurrent(published);

@@ -345,7 +345,8 @@ data class AppReleaseDto(
     val url: String? = null,
     val notes: String? = null,
     val objectKey: String? = null,
-    val sizeBytes: Long? = null
+    val sizeBytes: Long? = null,
+    val sha256: String? = null
 )
 
 @Serializable
@@ -355,7 +356,8 @@ data class AppReleasePublishRequest(
     val objectKey: String,
     val url: String? = null,
     val notes: String? = null,
-    val sizeBytes: Long? = null
+    val sizeBytes: Long? = null,
+    val sha256: String? = null
 )
 
 @Serializable

@@ -10,6 +10,7 @@ class AppReleasePublishRequest(APIModel):
     url: str | None = None
     notes: str | None = Field(default=None, max_length=2000)
     sizeBytes: int | None = Field(default=None, ge=1)
+    sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     """How many bytes the uploaded APK is, so a phone can tell a finished download from a stopped one.
 
     **WHY THE API CARRIES IT AT ALL.** ``WorkshopRepository.downloadApk`` accepted any 2xx and handed

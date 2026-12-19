@@ -3412,7 +3412,9 @@ private fun HomeScreen(
                                                 release.url!!,
                                                 release.versionCode,
                                                 expectedBytes = release.sizeBytes,
+                                                expectedSha256 = release.sha256,
                                             )
+                                            dwRequireOwnSignedApk(context, apk)
                                             launchApkInstaller(context, apk)
                                         }.onFailure { updateError = it.message ?: DW_UPDATE_DOWNLOAD_RETRY_MESSAGE }
                                         updateBusy = false
