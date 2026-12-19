@@ -2811,7 +2811,8 @@ class WorkshopRepository(
                 versionName = versionName,
                 objectKey = presign.objectKey,
                 url = presign.publicUrl,
-                sizeBytes = size
+                sizeBytes = size,
+                sha256 = dwSha256OfFile(apk)
             )
         )
     }
@@ -2958,6 +2959,7 @@ class WorkshopRepository(
         url: String,
         versionCode: Int,
         expectedBytes: Long? = null,
+        expectedSha256: String? = null,
     ): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         dir.listFiles()?.forEach { val _ = attempt { it.delete() } }
@@ -2971,7 +2973,7 @@ class WorkshopRepository(
                 ?: throw IllegalStateException("The update could not be downloaded. Try again.")
             body.byteStream().use { input -> FileOutputStream(out).use { output -> input.copyTo(output, 64 * 1024) } }
         }
-        dwRequireWholeApk(out, expectedBytes)
+        dwRequireWholeApk(out, expectedBytes, expectedSha256)
     }
 
     suspend fun artisans(
