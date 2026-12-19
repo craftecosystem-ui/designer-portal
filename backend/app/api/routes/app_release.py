@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from typing import Any
 
@@ -9,7 +10,7 @@ from app.core.db import db
 from app.core.deps import get_current_user, require_master_admin
 from app.schemas.app_release import AppReleasePublishRequest
 from app.services import naming
-from app.services.s3 import presign_get_url, public_url_for_key
+from app.services.s3 import presign_get_url, public_url_for_key, stream_sha256
 
 logger = logging.getLogger(__name__)
 
@@ -57,11 +58,27 @@ def _download_filename(release: Any) -> str:
     )
 
 
+async def _digest_of_uploaded_apk(object_key: str) -> str:
+    try:
+        digest, _ = await asyncio.to_thread(stream_sha256, object_key)
+    except Exception as exc:
+        logger.exception("Could not read the uploaded APK %s to compute its SHA-256", object_key)
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                "The uploaded APK could not be read from storage, so its SHA-256 could not be "
+                "computed. Upload it again, or send the sha256 with the release."
+            ),
+        ) from exc
+    return digest
+
+
 @router.post("/release", status_code=status.HTTP_201_CREATED)
 async def publish_release(
     payload: AppReleasePublishRequest,
     current_user: Any = Depends(require_master_admin),
 ) -> dict[str, Any]:
+    sha256 = payload.sha256 or await _digest_of_uploaded_apk(payload.objectKey)
     url = payload.url or public_url_for_key(payload.objectKey)
     created = await db.apprelease.create(
         data={
@@ -71,7 +88,7 @@ async def publish_release(
             "url": url,
             "notes": payload.notes,
             "sizeBytes": payload.sizeBytes,
-            "sha256": payload.sha256,
+            "sha256": sha256,
             "publishedById": current_user.id,
         }
     )
