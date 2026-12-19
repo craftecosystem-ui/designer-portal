@@ -540,7 +540,7 @@ async def artisan_record_csv(artisan_id: str, questionnaireId: str | None = None
     if not artisan:
         fail("NOT_FOUND", "No such artisan.")
     scope = await owner_download_scope(user, artisan.createdById)
-    if scope is not None and artisan_id not in scope.get("artisans", set()):
+    if scope is not None and artisan_id not in scope.get("artisan", set()):
         fail("FORBIDDEN", "Your download access to this researcher's data does not cover this artisan.")
     filename, text = await record.artisan_record_csv(artisan_id, user, questionnaire_id=questionnaireId)
     return Response(text, media_type="text/csv; charset=utf-8", headers={"Content-Disposition": content_disposition(filename)})
