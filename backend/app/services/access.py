@@ -261,9 +261,9 @@ async def guard_record_edit(
 
 
 async def owner_download_scope(user: Any, owner_id: str) -> dict[str, set[str]] | None:
-    from app.core.deps import can_download_dataset, get_value, is_admin
+    from app.core.deps import get_value, has_rank, is_admin
 
-    if is_admin(user) or can_download_dataset(user) or get_value(user, "id") == owner_id:
+    if is_admin(user) or has_rank(user, "PROFESSOR") or get_value(user, "id") == owner_id:
         return None
     grant = await active_grant(get_value(user, "id"), owner_id)
     if not (
