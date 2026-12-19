@@ -135,3 +135,26 @@ def test_an_unauthorised_caller_is_refused_before_anything_is_streamed(api, monk
     response = api.get("/api/export/dataset?stream=1")
 
     assert response.status_code == 403
+
+
+def test_a_scoped_grant_keeps_processes_it_does_not_name_out_of_the_export(api, monkeypatch) -> None:
+    async def _scoped(_user: Any, _owner: str) -> dict[str, set[str]]:
+        return {"product": {"pr-1"}, "process": {"p-1"}}
+
+    monkeypatch.setattr(export, "owner_download_scope", _scoped)
+    api.table("productdocumentation", [_Rec(id="pr-1", productName="Indigo Shawl")])
+    api.table(
+        "process",
+        [
+            _Rec(id="p-1", name="Dyeing", productId="pr-1", steps=[]),
+            _Rec(id="p-2", name="Printing", productId="pr-1", steps=[]),
+        ],
+    )
+
+    response = api.get("/api/export/dataset?ownerId=owner-9")
+
+    assert response.status_code == 200
+    contents = "\n".join(entry.get("content", "") for entry in response.json()["files"])
+    assert "Dyeing" in contents
+    assert "Printing" not in contents
+

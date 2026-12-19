@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { forgetOfflinePages } from "@/components/OfflineAppShell";
 import { startNewReadGeneration } from "@/lib/inFlight";
 import { forgetMyWorkshopPosts } from "@/lib/myWorkshopPosts";
-import { forgetPersonalStores } from "@/lib/personalStores";
+import { forgetPersonalStores, forgetStoresOfPreviousUser } from "@/lib/personalStores";
 import { clearReportCache } from "@/lib/offlineReport/reportCache";
 import { clearReviewTrays } from "@/lib/reviewTrays";
 
@@ -59,6 +59,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const adopt = useCallback((next: User | null) => {
     setSessionOwesPasswordChange(mustChangePassword(next));
     writeCachedMe(getSessionMarker(), next);
+    if (next) forgetStoresOfPreviousUser(window.localStorage, next.id);
     setUser(next);
   }, []);
 
