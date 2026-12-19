@@ -641,7 +641,7 @@ async def complete_media_upload(
     data = await attach_location(data)
     if derived is not None:
         media_derivation.apply(data, *derived)
-    data["bucket"] = data.get("bucket") or settings.aws_s3_bucket
+    data["bucket"] = settings.aws_s3_bucket
     data["url"] = public_url_for_key(data["objectKey"])
     data["uploadedById"] = current_user.id
     await redirect_payload(data)
