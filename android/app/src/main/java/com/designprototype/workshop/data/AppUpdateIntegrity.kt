@@ -41,7 +41,7 @@ internal fun dwUpdateMatchesInstalled(
         archiveCertDigests == installedCertDigests
 
 @Suppress("DEPRECATION")
-private fun certDigests(info: PackageInfo?): Set<String> {
+internal fun certDigests(info: PackageInfo?): Set<String> {
     val current = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info?.signingInfo?.apkContentsSigners else null
     val signers = current?.takeIf { it.isNotEmpty() } ?: info?.signatures?.takeIf { it.isNotEmpty() } ?: return emptySet()
     return signers.map { sig ->
@@ -54,7 +54,7 @@ private fun versionCodeOf(info: PackageInfo): Long =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong()
 
 @Suppress("DEPRECATION")
-private val SIGNING_FLAG =
+internal val SIGNING_FLAG =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
     else PackageManager.GET_SIGNATURES
 
