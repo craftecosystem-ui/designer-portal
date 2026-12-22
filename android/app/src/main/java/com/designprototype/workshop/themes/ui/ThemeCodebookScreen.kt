@@ -47,6 +47,7 @@ import com.designprototype.workshop.themes.data.ThemesExport
 import com.designprototype.workshop.themes.data.ThemesText
 import com.designprototype.workshop.themes.data.themesMessage
 import com.designprototype.workshop.themes.data.themesRefusal
+import com.designprototype.workshop.themes.data.sentence
 import com.designprototype.workshop.ui.ActionRow
 import com.designprototype.workshop.ui.FieldCircularProgressIndicator
 import com.designprototype.workshop.ui.Text
@@ -96,8 +97,9 @@ fun ThemeCodebookScreen(
                 if (run == null) run = loaded.recentRuns.firstOrNull { it.status in RUNNING }
             }
             .onFailure { failure ->
-                gone = failure.themesRefusal(ThemesText.codebookFailed).status in setOf(403, 404)
-                failed = failure.themesMessage(ThemesText.codebookFailed)
+                val refusal = failure.themesRefusal(ThemesText.codebookFailed)
+                gone = refusal.status in setOf(403, 404)
+                failed = refusal.sentence()
             }
     }
 
