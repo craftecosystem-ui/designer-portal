@@ -37,6 +37,8 @@ import com.designprototype.workshop.data.UsageNoticeDto
 import com.designprototype.workshop.data.UsageNoticeStore
 import com.designprototype.workshop.data.attempt
 import kotlinx.coroutines.launch
+import com.designprototype.workshop.analytics.ScreenId
+import com.designprototype.workshop.analytics.TrackScreen
 
 data class TermsClause(val number: Int, val title: String, val body: String)
 
@@ -190,6 +192,7 @@ fun TermsDialog(
     onRetryNotice: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
+    TrackScreen(ScreenId.TERMS)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(modifier = Modifier.fillMaxSize()) {

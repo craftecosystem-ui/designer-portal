@@ -3311,6 +3311,7 @@ private fun HomeScreen(
                     )
                 }
                 if (scanOpen) {
+                    TrackScreen(ScreenId.SCAN)
                     val scanServices = remember(repository) { designerScanServices(scanContext, repository) }
                     TopBarScanSheet(
                         dispatch = { raw -> designerScanOutcome(dispatchScan(raw, scanServices), canCreate(EntryMode.ARTISAN)) },
@@ -3325,6 +3326,7 @@ private fun HomeScreen(
                     )
                 }
                 if (searchOpen) {
+                    TrackScreen(ScreenId.SEARCH)
                     AppSearchPanel(
                         appName = APP_SEARCH_NAME,
                         logo = { m -> WorkshopLogo(modifier = m, cornerRadius = 7.dp) },
@@ -3401,7 +3403,6 @@ private fun HomeScreen(
                 }
 
                 if (showTerms && pendingUpdate == null) {
-                    TrackScreen(ScreenId.TERMS)
                     TermsMenuDialog(onDismiss = { showTerms = false })
                 }
 
