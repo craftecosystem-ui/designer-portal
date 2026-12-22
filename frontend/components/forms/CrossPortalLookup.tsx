@@ -238,7 +238,7 @@ export function CrossPortalLinkPanel({
     };
   }, [artisanId, enabled]);
 
-  if (!enabled || !link) return null;
+  if (!enabled || !link || refused === null) return null;
 
   async function linkNow() {
     try {
@@ -282,7 +282,7 @@ export function CrossPortalLinkPanel({
           <button
             type="button"
             className="field-button-secondary"
-            disabled={!consent || busy || refused === null}
+            disabled={!consent || busy}
             onClick={() => void run(linkNow, "Couldn't link. Try again.")}
           >
             {busy ? "Linking…" : "Link"}

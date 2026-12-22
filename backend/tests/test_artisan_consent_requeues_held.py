@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 from consent_store_fakes import LedgerDb
 
-from app.services import dictation_consent, questionnaire_transcription
+from app.services import consent_refusal_effects, dictation_consent, questionnaire_transcription
 
 pytestmark = pytest.mark.anyio
 
@@ -39,6 +39,11 @@ async def test_granting_an_artisans_consent_requeues_their_held_recordings_and_a
     monkeypatch.setattr(routes, "require_record", required)
     monkeypatch.setattr(routes, "assert_may_write_a_record_filed_under", not_a_post_holder)
     monkeypatch.setattr(questionnaire_transcription, "requeue_held", requeue_held)
+
+    async def nothing_to_withdraw(_artisan_id: str) -> None:
+        return None
+
+    monkeypatch.setattr(consent_refusal_effects, "after_artisan_refused", nothing_to_withdraw)
 
     await routes.record_artisan_consent("a1", routes.ConsentPost(state="REFUSED"), USER)
     assert requeued == []
