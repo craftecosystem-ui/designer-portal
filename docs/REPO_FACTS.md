@@ -27,8 +27,8 @@ Enums: `UserRole`, `AuthProvider`, `RecordStatus`, `WorkshopType`, `MediaType`, 
 
 ## API surface
 
-**650 operations** in the working tree — 316 GET, 219 POST, 48 DELETE,
-35 PATCH, 32 PUT. 2 of them (`/health`, `/health/ready`) are declared
+**654 operations** in the working tree — 318 GET, 220 POST, 48 DELETE,
+35 PATCH, 33 PUT. 2 of them (`/health`, `/health/ready`) are declared
 on the app rather than on a router; the rest are spread across `backend/app/api/routes/`:
 
 | Route module | Operations |
@@ -52,10 +52,10 @@ on the app rather than on a router; the rest are spread across `backend/app/api/
 | `artisans.py` | 10 |
 | `auth.py` | 10 |
 | `designers.py` | 10 |
+| `ministry_dashboard.py` | 10 |
 | `tasks.py` | 10 |
 | `crafts.py` | 9 |
 | `feedback.py` | 9 |
-| `ministry_dashboard.py` | 9 |
 | `ministry_exports.py` | 9 |
 | `design_workshop_access.py` | 8 |
 | `tools.py` | 8 |
@@ -93,6 +93,7 @@ on the app rather than on a router; the rest are spread across `backend/app/api/
 | `data_report.py` | 3 |
 | `design_workshop_roster.py` | 3 |
 | `design_workshop_viewers.py` | 3 |
+| `dw_outcomes.py` | 3 |
 | `ministry_stage_data_exports.py` | 3 |
 | `model_artifacts.py` | 3 |
 | `reference.py` | 3 |
@@ -160,7 +161,7 @@ no key is skipped wherever it sits.
 
 | Surface | Files | Cases | Runner |
 |---|---|---|---|
-| Backend unit (`backend/tests/`) | 453 | 2744 `def test_` | `python -m pytest -rf --durations=15` from `backend/` |
+| Backend unit (`backend/tests/`) | 455 | 2746 `def test_` | `python -m pytest -rf --durations=15` from `backend/` |
 | Web end-to-end (`frontend/e2e/`) | 250 | 994 `test(` | Playwright, `frontend/playwright.config.ts` |
 | Android unit (`android/app/src/test/`) | 345 | 1234 `@Test` | `./gradlew :app:testDebugUnitTest` from `android/` |
 | Android instrumented (`android/app/src/androidTest/`) | 30 | 92 `@Test` | needs a device; on demand only (`.github/workflows/android-emulator.yml`), never a gate |
@@ -188,11 +189,11 @@ and this one asserted an absence it had never looked for.
 
 | Area | Tracked files | Tracked lines | Tree files | Tree lines |
 |---|---|---|---|---|
-| `backend/app` | 513 | 169,018 | 513 | 169,018 |
-| `frontend/app` | 141 | 36,445 | 141 | 36,445 |
-| `frontend/components` | 529 | 117,851 | 529 | 117,851 |
-| `frontend/lib` | 314 | 72,934 | 314 | 72,934 |
-| `android/app/src/main/java` | 568 | 188,115 | 568 | 188,115 |
+| `backend/app` | 518 | 169,871 | 518 | 169,871 |
+| `frontend/app` | 143 | 36,569 | 143 | 36,569 |
+| `frontend/components` | 538 | 118,669 | 538 | 118,669 |
+| `frontend/lib` | 315 | 73,169 | 315 | 73,169 |
+| `android/app/src/main/java` | 574 | 189,570 | 574 | 189,570 |
 
 Two columns because the two numbers get quoted interchangeably and disagree by however much work is
 uncommitted. **Tracked** is `git ls-files`, which is the figure to use in a write-up — it is
