@@ -67,6 +67,7 @@ enum class BlockKind {
 data class RichSpan(
     val text: String,
     val marks: Set<Mark> = emptySet(),
+    val link: String? = null,
 ) {
     val bold: Boolean get() = Mark.BOLD in marks
     val italic: Boolean get() = Mark.ITALIC in marks
@@ -137,6 +138,21 @@ private fun scalarOf(element: JsonElement?): Any? = when {
     else -> null
 }
 
+const val MAX_LINK_LENGTH = 2_048
+
+private val LINK_SCHEMES = listOf("https://", "http://", "mailto:")
+
+fun cleanLink(raw: String?): String? {
+    val link = raw?.trim() ?: return null
+    if (link.isEmpty() || link.length > MAX_LINK_LENGTH) return null
+    if (link.any { it.isWhitespace() || it.code < 0x20 || it.code == 0x7F }) return null
+    val scheme = LINK_SCHEMES.firstOrNull { link.startsWith(it, ignoreCase = true) } ?: return null
+    return if (link.length == scheme.length) null else link
+}
+
+private fun coerceLink(raw: JsonElement?): String? =
+    cleanLink((raw as? JsonPrimitive)?.takeIf { it.isString }?.content)
+
 private fun coerceMarks(raw: JsonElement?): Set<Mark> {
     if (raw !is JsonArray) return emptySet()
     val found = LinkedHashSet<Mark>()
@@ -182,14 +198,17 @@ private fun coerceRows(
             for (spanRaw in items.take(MAX_SPANS_PER_CELL)) {
                 var text: String
                 val marks: Set<Mark>
+                val link: String?
                 when {
                     spanRaw is JsonPrimitive && spanRaw.isString -> {
                         text = cleanText(spanRaw.content)
                         marks = emptySet()
+                        link = null
                     }
                     spanRaw is JsonObject -> {
                         text = cleanText(scalarOf(spanRaw["text"]))
                         marks = coerceMarks(spanRaw["marks"])
+                        link = coerceLink(spanRaw["link"])
                     }
                     else -> continue
                 }
@@ -197,7 +216,7 @@ private fun coerceRows(
                 if (budget <= 0) break
                 text = takeCodePoints(text, budget)
                 budget -= codePointLength(text)
-                if (text.isNotEmpty()) spans.add(RichSpan(text = text, marks = marks))
+                if (text.isNotEmpty()) spans.add(RichSpan(text = text, marks = marks, link = link))
             }
             cells.add(spans)
         }
@@ -246,14 +265,17 @@ fun fromJson(raw: JsonElement?): RichDoc {
         for (spanRaw in spansRaw.take(MAX_SPANS_PER_BLOCK)) {
             var text: String
             var marks: Set<Mark>
+            var link: String?
             when {
                 spanRaw is JsonPrimitive && spanRaw !is JsonNull && spanRaw.isString -> {
                     text = cleanText(spanRaw.content)
                     marks = emptySet()
+                    link = null
                 }
                 spanRaw is JsonObject -> {
                     text = cleanText(scalarOf(spanRaw["text"]))
                     marks = coerceMarks(spanRaw["marks"])
+                    link = coerceLink(spanRaw["link"])
                 }
                 else -> continue
             }
@@ -261,7 +283,7 @@ fun fromJson(raw: JsonElement?): RichDoc {
             if (budget <= 0) break
             text = takeCodePoints(text, budget)
             budget -= codePointLength(text)
-            if (text.isNotEmpty()) spans.add(RichSpan(text = text, marks = marks))
+            if (text.isNotEmpty()) spans.add(RichSpan(text = text, marks = marks, link = link))
         }
 
         var level = coerceLevel(entry["level"])
@@ -329,6 +351,7 @@ fun toJson(doc: RichDoc): JsonObject = buildJsonObject {
                                     for (name in span.marks.map { it.name }.sorted()) add(name)
                                 }
                             }
+                            span.link?.let { put("link", it) }
                         }
                     }
                 }
@@ -352,6 +375,7 @@ fun toJson(doc: RichDoc): JsonObject = buildJsonObject {
                                                         for (name in span.marks.map { it.name }.sorted()) add(name)
                                                     }
                                                 }
+                                                span.link?.let { put("link", it) }
                                             }
                                         }
                                     }

@@ -608,6 +608,7 @@ fun RecordProseField(
                 label = label.orEmpty(),
                 help = help,
                 onError = { message -> dictationError = message },
+                links = keepFormatting,
             )
             if (!keepFormatting) {
                 Text(RECORD_RICH_TEXT_NOTE, color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)

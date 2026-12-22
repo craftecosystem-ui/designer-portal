@@ -19,6 +19,7 @@ import { progressGap } from "@/components/tasks/scope";
 import { FieldLabelProvider } from "@/components/ui/fieldLabel";
 import type {
   TaskArtisanRef,
+  TaskOverrideTarget,
   TaskSectionRef,
   TaskStatus,
   TaskStatusChange,
@@ -74,7 +75,40 @@ const STATUS_TEXT: Record<TaskStatus, string> = {
 };
 
 export function TaskStatusPill({ status }: { status: TaskStatus }) {
-  return <span className={cn(CHIP, STATUS_TONE[status] ?? STATUS_TONE.OPEN)}>{STATUS_TEXT[status] ?? status}</span>;
+  return <span className={cn(CHIP, STATUS_TONE[status] ?? STATUS_TONE.OPEN)}>{taskStatusText(status)}</span>;
+}
+
+export function taskStatusText(status: TaskStatus | string): string {
+  return STATUS_TEXT[status as TaskStatus] ?? String(status);
+}
+
+export function overrideTargets(status: TaskStatus): TaskOverrideTarget[] {
+  return status === "DONE" ? ["IN_PROGRESS", "OPEN"] : [];
+}
+
+export function overrideActionLabel(next: TaskOverrideTarget): string {
+  return `Back to ${taskStatusText(next).toLowerCase()}`;
+}
+
+export function overrideConfirmCopy({
+  next,
+  taskTitle,
+  targetCount,
+  progressCount
+}: {
+  next: TaskOverrideTarget;
+  taskTitle: string;
+  targetCount?: number | null;
+  progressCount: number;
+}): { body: string; note: string; confirmLabel: string } {
+  const reported = progressCount ?? 0;
+  return {
+    body: `"${taskTitle}" returns to ${taskStatusText(next).toLowerCase()} and its completion date is cleared.`,
+    note: targetCount
+      ? `Reported figure stays at ${reported} of ${targetCount} — reopening doesn’t undo the quota fill.`
+      : `Reported figure stays ${reported}.`,
+    confirmLabel: overrideActionLabel(next)
+  };
 }
 
 export function TaskKindBadge({ recordTypes, sections }: { recordTypes: string[]; sections: TaskSectionRef[] }) {

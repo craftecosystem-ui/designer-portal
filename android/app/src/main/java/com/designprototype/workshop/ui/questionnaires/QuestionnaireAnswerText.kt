@@ -24,7 +24,7 @@ internal fun questionnaireAnswerIsProse(doc: RichDoc): Boolean =
             block.align == Align.LEFT &&
             block.media.isEmpty() &&
             block.rows.isEmpty() &&
-            block.spans.all { it.marks.isEmpty() }
+            block.spans.all { it.marks.isEmpty() && it.link == null }
     }
 
 fun questionnaireAnswerStored(doc: RichDoc): String {

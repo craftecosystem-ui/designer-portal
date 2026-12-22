@@ -15,6 +15,7 @@ import {
   ImagePlus,
   Info,
   Italic,
+  Link2,
   List,
   ListIndentDecrease,
   ListIndentIncrease,
@@ -56,6 +57,12 @@ import { lockPageScroll, unlockPageScroll } from "@/lib/scrollLock";
 import { cn } from "@/lib/utils";
 import {
   applyInputRule,
+  applyLink,
+  cleanLink,
+  insertLink,
+  linkAt,
+  linkFromTyped,
+  linkTargetRange,
   blockLength,
   clampRange,
   clearFormatting,
@@ -208,6 +215,8 @@ const NEST_ORDER: readonly RichMark[] = [
 
 const BLOCK_ATTRIBUTE = "data-rte-block";
 
+const LINK_CLASS = "text-purple-700 underline decoration-purple-300 underline-offset-2 dark:text-purple-300";
+
 function spanNode(span: RichSpan): Node {
   let node: Node = document.createTextNode(span.text);
   const applied = NEST_ORDER.filter((mark) => span.marks.includes(mark));
@@ -217,6 +226,16 @@ function spanNode(span: RichSpan): Node {
     if (className) element.className = className;
     element.appendChild(node);
     node = element;
+  }
+  const link = cleanLink(span.link);
+  if (link) {
+    const anchor = document.createElement("a");
+    anchor.href = link;
+    anchor.target = "_blank";
+    anchor.rel = "noopener noreferrer";
+    anchor.className = LINK_CLASS;
+    anchor.appendChild(node);
+    node = anchor;
   }
   return node;
 }
@@ -368,17 +387,18 @@ function nodeText(node: Node): string {
   return cleanText((node.textContent ?? "").replace(/ /g, " ").replace(/[\r\n]/g, " "));
 }
 
-function collectSpans(node: Node, marks: RichMark[], out: RichSpan[]): void {
+function collectSpans(node: Node, marks: RichMark[], out: RichSpan[], link: string | null = null): void {
   for (const child of Array.from(node.childNodes)) {
     if (child.nodeType === Node.TEXT_NODE) {
       const text = nodeText(child);
-      if (text) out.push(makeSpan(text, marks));
+      if (text) out.push(makeSpan(text, marks, link));
       continue;
     }
     if (!(child instanceof HTMLElement)) continue;
     if (child.tagName === "BR") continue;
     const mark = TAG_MARK[child.tagName];
-    collectSpans(child, mark ? sortMarks([...marks, mark]) : marks, out);
+    const inner = child.tagName === "A" ? cleanLink(child.getAttribute("href")) : link;
+    collectSpans(child, mark ? sortMarks([...marks, mark]) : marks, out, inner);
   }
 }
 
@@ -615,6 +635,7 @@ const TOOL_BUTTON_ACTIVE = "border-purple-300 bg-purple-50 text-purple-700";
 function sameToolbarState(a: RichToolbarState, b: RichToolbarState): boolean {
   return (
     a.kind === b.kind &&
+    a.link === b.link &&
     a.level === b.level &&
     a.align === b.align &&
     a.canIndent === b.canIndent &&
@@ -1271,6 +1292,62 @@ export function RichTextEditor({
     [commit, currentRange]
   );
 
+  const [linkPanel, setLinkPanel] = useState({
+    open: false,
+    url: "",
+    text: "",
+    editing: false,
+    needsText: false,
+    error: null as string | null
+  });
+  const linkRangeRef = useRef<DocRange | null>(null);
+  const linkPanelRef = useRef<HTMLDivElement | null>(null);
+  const linkInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (linkPanel.open) linkInputRef.current?.focus({ preventScroll: true });
+  }, [linkPanel.open]);
+
+  const openLinkPanel = useCallback(() => {
+    if (propsRef.current.disabled) return;
+    const range = currentRange();
+    selectionRef.current = range;
+    linkRangeRef.current = range;
+    const existing = linkAt(docRef.current, range);
+    holdSurfaceStill();
+    setLinkPanel({
+      open: true,
+      url: existing ?? "",
+      text: "",
+      editing: existing !== null,
+      needsText: isCollapsed(linkTargetRange(docRef.current, range)),
+      error: null
+    });
+  }, [currentRange, holdSurfaceStill]);
+
+  const closeLinkPanel = useCallback(() => {
+    holdSurfaceStill();
+    setLinkPanel((current) => ({ ...current, open: false }));
+    hostRef.current?.focus({ preventScroll: true });
+  }, [holdSurfaceStill]);
+
+  const saveLink = useCallback(() => {
+    const link = linkFromTyped(linkPanel.url);
+    if (!link) {
+      setLinkPanel((current) => ({ ...current, error: "Enter a web address or an email address." }));
+      return;
+    }
+    const range = linkRangeRef.current ?? selectionRef.current;
+    closeLinkPanel();
+    commit(insertLink(docRef.current, range, link, linkPanel.text), "link");
+  }, [closeLinkPanel, commit, linkPanel.text, linkPanel.url]);
+
+  const removeLink = useCallback(() => {
+    const range = linkRangeRef.current ?? selectionRef.current;
+    closeLinkPanel();
+    commit(applyLink(docRef.current, range, null), "link");
+  }, [closeLinkPanel, commit]);
+
   const runClear = useCallback(() => {
     if (propsRef.current.disabled) return;
     const range = currentRange();
@@ -1591,6 +1668,9 @@ export function RichTextEditor({
       } else if (key === "\\") {
         event.preventDefault();
         runClear();
+      } else if (key === "k") {
+        event.preventDefault();
+        openLinkPanel();
       }
     }
 
@@ -1621,12 +1701,16 @@ export function RichTextEditor({
       host.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("selectionchange", onSelectionChange);
     };
-  }, [commit, currentRange, holdSurfaceStill, redo, refreshChrome, runClear, runIndent, runList, runMark, seedFrom, syncFromDom, undo]);
+  }, [commit, currentRange, holdSurfaceStill, openLinkPanel, redo, refreshChrome, runClear, runIndent, runList, runMark, seedFrom, syncFromDom, undo]);
 
   useEffect(() => {
     function evaluate() {
       const element = document.activeElement;
-      const inside = !!element && (hostRef.current?.contains(element) === true || toolbarRef.current?.contains(element) === true);
+      const inside =
+        !!element &&
+        (hostRef.current?.contains(element) === true ||
+          toolbarRef.current?.contains(element) === true ||
+          linkPanelRef.current?.contains(element) === true);
       setActive((current) => {
         if (current !== inside) holdSurfaceStill();
         return inside;
@@ -1697,6 +1781,15 @@ export function RichTextEditor({
       markButton("SUPERSCRIPT", "Superscript", "m², a footnote marker", <Superscript className={ICON} aria-hidden />),
       markButton("SUBSCRIPT", "Subscript", "H₂O", <Subscript className={ICON} aria-hidden />),
       markButton("HIGHLIGHT", "Highlight", "yellow, the one Word draws", <Highlighter className={ICON} aria-hidden />),
+      {
+        kind: "button",
+        id: "link",
+        label: bar.link ? "Edit link" : "Link",
+        hint: "Ctrl+K",
+        icon: <Link2 className={ICON} aria-hidden />,
+        active: bar.link !== null || linkPanel.open,
+        run: openLinkPanel
+      },
       { kind: "separator", id: "sep-1" },
       {
         kind: "button",
@@ -1896,7 +1989,7 @@ export function RichTextEditor({
         run: () => setFullscreen((current) => !current)
       }
     ];
-  }, [bar, chrome.canUndo, chrome.canRedo, find.open, fullscreen, redo, runAlign, runBlock, runClear, runImageEdit, runImagePick, runIndent, runList, runMark, runTable, runTableEdit, undo, upload, uploading]);
+  }, [bar, chrome.canUndo, chrome.canRedo, find.open, fullscreen, linkPanel.open, openLinkPanel, redo, runAlign, runBlock, runClear, runImageEdit, runImagePick, runIndent, runList, runMark, runTable, runTableEdit, undo, upload, uploading]);
 
   const dismissToolbar = useCallback(() => {
     hostRef.current?.focus({ preventScroll: true });
@@ -2015,6 +2108,83 @@ export function RichTextEditor({
         </div>
       ) : null}
 
+      {linkPanel.open ? (
+        <div ref={linkPanelRef} className="grid gap-2 rounded-md border border-line-200 bg-surface-50 p-2">
+          <div className={cn("grid gap-2", linkPanel.needsText && "sm:grid-cols-2")}>
+            <input
+              className="field-input"
+              type="text"
+              inputMode="url"
+              ref={linkInputRef}
+              aria-label="Link address"
+              placeholder="Web address or email"
+              value={linkPanel.url}
+              onChange={(event) => setLinkPanel((current) => ({ ...current, url: event.target.value, error: null }))}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  saveLink();
+                } else if (event.key === "Escape") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  closeLinkPanel();
+                }
+              }}
+            />
+            {linkPanel.needsText ? (
+              <input
+                className="field-input"
+                type="text"
+                aria-label="Text to show"
+                placeholder="Text to show"
+                value={linkPanel.text}
+                onChange={(event) => setLinkPanel((current) => ({ ...current, text: event.target.value }))}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    saveLink();
+                  } else if (event.key === "Escape") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    closeLinkPanel();
+                  }
+                }}
+              />
+            ) : null}
+          </div>
+          {linkPanel.error ? (
+            <p role="alert" className="text-xs leading-5 text-red-700">
+              {linkPanel.error}
+            </p>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="field-button min-h-8 px-3 py-1 text-xs" onClick={saveLink}>
+              <Link2 className="h-3.5 w-3.5" aria-hidden />
+              {linkPanel.editing ? "Save link" : "Add link"}
+            </button>
+            <button
+              type="button"
+              className="field-button-secondary min-h-8 px-3 py-1 text-xs"
+              onClick={linkPanel.editing ? removeLink : closeLinkPanel}
+            >
+              {linkPanel.editing ? "Remove link" : "Cancel"}
+            </button>
+            {linkPanel.editing ? (
+              <button
+                type="button"
+                aria-label="Close link"
+                className="ml-auto grid h-8 w-8 place-items-center rounded-md border border-line-200 text-ink-700 transition hover:bg-card"
+                onClick={closeLinkPanel}
+              >
+                <X className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
       <div className="relative min-w-0">
         {chrome.showPlaceholder && !disabled ? (
           <p aria-hidden className="pointer-events-none absolute left-3.5 top-2.5 text-sm leading-6 text-ink-500">
@@ -2101,11 +2271,7 @@ export function RichTextEditor({
               and photos with captions.
             </li>
             <li>
-              <span className="font-medium">Printed plainly:</span> inline code and nested list levels.
-            </li>
-            
-            <li>
-              <span className="font-medium">Not kept:</span> links, text colour and font choices.
+              <span className="font-medium">Printed plainly:</span> inline code, nested list levels and links.
             </li>
             <li>
               Pasted text loses its formatting.

@@ -28,8 +28,8 @@ export type MeasurementFailure = {
 
 export const MEASUREMENT_FALLBACKS: Readonly<Record<MeasurementFailureKind, string>> = {
   "provider-unconfigured":
-    "Measuring from a photo isn't available right now. Your photograph is fine and there is nothing to re-take — " +
-    "an administrator can turn it on. Measure the object and enter the value manually.",
+    "Measuring from a photo isn't available right now. Your photograph is fine and there is nothing to re-take. " +
+    "Measure the object and enter the value manually.",
   "provider-failed":
     "The photo could not be read just now. Nothing is wrong with your photograph. Try again in a minute, or " +
     "measure the object and enter the value manually.",

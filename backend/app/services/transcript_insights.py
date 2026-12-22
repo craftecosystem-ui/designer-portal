@@ -270,9 +270,7 @@ async def _chat(
     )
     status = str(result.get("status") or "").upper()
     if status == "UNAVAILABLE" or result.get("available") is False:
-        raise InsightsUnavailable(
-            "Summaries aren't set up. An administrator can add an AI key in Settings."
-        )
+        raise InsightsUnavailable("Summaries aren't available right now.")
     if status == "REFUSED":
         raise InsightsFailed(MODEL_DECLINED, retry=False)
     if status == "FAILED":
