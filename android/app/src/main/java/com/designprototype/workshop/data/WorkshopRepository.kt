@@ -2995,6 +2995,14 @@ class WorkshopRepository(
 
     suspend fun transcribeNow(mediaId: String): MediaFileDto = api.transcribeNow(mediaId)
 
+    @Volatile private var aiFeaturesKnown: Pair<AiFeaturesDto, Long>? = null
+
+    fun knownAiFeatures(): AiFeaturesDto? =
+        aiFeaturesKnown?.takeIf { System.currentTimeMillis() - it.second < AI_FEATURES_TTL_MS }?.first
+
+    suspend fun aiFeatures(): AiFeaturesDto =
+        knownAiFeatures() ?: api.aiFeatures().also { aiFeaturesKnown = it to System.currentTimeMillis() }
+
     suspend fun transcriptInsight(mediaId: String): TranscriptInsightViewDto? = insightLoader.load(mediaId)
 
     suspend fun saveTranscriptInsight(mediaId: String, body: TranscriptInsightPatchRequest): TranscriptInsightViewDto =
@@ -5679,3 +5687,5 @@ private fun trimRedundantTail(recordName: String, what: String): String {
     val cut = trimmed.lowercase().lastIndexOf("measurement")
     return if (cut > 0) trimmed.substring(0, cut).trim() else trimmed
 }
+
+private const val AI_FEATURES_TTL_MS = 60_000L

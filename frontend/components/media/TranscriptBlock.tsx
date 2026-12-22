@@ -10,6 +10,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useMediaUrl } from "@/components/hooks/useMediaUrl";
 import { TranscriptViewer } from "@/components/transcript/TranscriptViewer";
 import { AudioPlayer } from "@/components/ui/AudioPlayer";
+import { useAiFeatures } from "@/lib/aiFeatures";
 import { transcribeMediaNow } from "@/lib/media";
 import { isAdmin } from "@/lib/permissions";
 import type { MediaFile } from "@/lib/types";
@@ -75,6 +76,7 @@ function LegacyTranscriptBlock({
   readOnly?: boolean;
 }) {
   const { user } = useAuth();
+  const features = useAiFeatures();
   const [live, setLive] = useState<MediaFile | null>(null);
   const [running, setRunning] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -109,7 +111,7 @@ function LegacyTranscriptBlock({
   }
 
   const control =
-    !readOnly && isAdmin(user) && (current.mediaType === "AUDIO" || current.mediaType === "VIDEO") ? (
+    !readOnly && features?.transcription && isAdmin(user) && (current.mediaType === "AUDIO" || current.mediaType === "VIDEO") ? (
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <button
           type="button"

@@ -941,7 +941,7 @@ async def _finalize_unavailable_job(job_id: str, result: dict[str, Any], message
             "result": Json(jsonable_encoder(result)),
             "error": str(
                 message
-                or "This isn't available right now. An administrator can turn it on in Settings."
+                or "This isn't available right now."
             ),
         },
     )

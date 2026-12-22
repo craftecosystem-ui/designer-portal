@@ -303,9 +303,7 @@ _TRANSCRIPTION_MESSAGES = transcription_service.Messages(
     ),
     over_budget=lambda name: f"{name}: its transcription budget is used up",
     all_failed=lambda sentences: "; ".join(sentences) or "All transcription providers failed.",
-    unavailable=(
-        "Transcription isn't available right now. An administrator can turn it on in Settings."
-    ),
+    unavailable="Transcription isn't available right now.",
     budget_deferred="The transcription budget is used up; will continue in the next window.",
 )
 
@@ -682,10 +680,7 @@ async def transcribe_audio_bytes(
             "status": "UNAVAILABLE",
             "text": None,
             "formattedTranscript": None,
-            "message": (
-                "Transcription isn't available right now. An administrator can turn it on in "
-                "Settings."
-            ),
+            "message": "Transcription isn't available right now.",
         }
     store = PrismaTranscriptionStore()
     state = await store.load_state(job_id=job_id, providers=chain)
@@ -824,6 +819,24 @@ def _refine_keyed_sync(
     }
 
 
+async def ai_features(user_id: str | None, settings: Settings) -> dict[str, bool]:
+    await managed_secrets.refresh_if_stale()
+    refine = await user_ai_keys.resolve(None, AiTask.TRANSLATE) is not None
+    transcription = False
+    if user_id:
+        personal = await user_ai_keys.resolve(user_id, AiTask.TRANSCRIBE)
+        transcription = personal is not None and personal.is_user_supplied
+    if not transcription:
+        transcription = bool(
+            transcription_provider_chain(
+                settings,
+                await app_settings.load_stt_provider_order(),
+                disabled=app_settings.stt_providers_disabled(await app_settings.load_app_settings()),
+            )
+        )
+    return {"refine": refine, "transcription": transcription}
+
+
 async def refine_transcript_text(
     text: str | None,
     translate_to_english: bool,
@@ -835,10 +848,7 @@ async def refine_transcript_text(
             "available": False,
             "status": "UNAVAILABLE",
             "refined": None,
-            "message": (
-                "Refinement isn't available right now. An administrator can turn it on in "
-                "Settings."
-            ),
+            "message": "Refinement isn't available right now.",
         }
     if not text or not text.strip():
         return {
@@ -876,15 +886,14 @@ VERB_MAX_CHARS = 48_000
 VERB_TIMEOUT_SECONDS = 90
 
 
-def _verb_unavailable(what: str, setting: str, *, in_settings: bool = True) -> dict[str, Any]:
+def _verb_unavailable(what: str) -> dict[str, Any]:
     return {
         "available": False,
         "status": "UNAVAILABLE",
         "text": None,
         "message": (
-            f"{what} isn't available right now."
-            + (" An administrator can turn it on in Settings." if in_settings else "")
-            + " You can write the words yourself — nothing you have typed is changed."
+            f"{what} isn't available right now. You can write the words yourself — nothing you "
+            "have typed is changed."
         ),
     }
 
@@ -1010,14 +1019,14 @@ async def _run_chat_verb(
 ) -> dict[str, Any]:
     credential = await user_ai_keys.resolve(user_id, task)
     if credential is None:
-        return _verb_unavailable(what, "an AI provider key")
+        return _verb_unavailable(what)
     try:
         return await asyncio.to_thread(
             _chat_verb_keyed, system, user, credential, settings, temperature=temperature
         )
     except anthropic_verbs.AnthropicUnavailable:
         logger.error("%s could not run: the anthropic package is not installed", what)
-        return _verb_unavailable(what, "the anthropic package", in_settings=False)
+        return _verb_unavailable(what)
     except requests.RequestException as exc:
         logger.error("%s failed: %s", what, redact_secrets(str(exc)))
         return _verb_failed(what, exc)
@@ -1378,15 +1387,13 @@ async def caption_image_bytes(
             )
         except anthropic_verbs.AnthropicUnavailable:
             logger.error("Captioning could not run: the anthropic package is not installed")
-            return _verb_unavailable(
-                "Describing a photograph", "the anthropic package", in_settings=False
-            )
+            return _verb_unavailable("Describing a photograph")
         except Exception as exc:  # noqa: BLE001 - a personal key's failure is still a sentence
             logger.error("Captioning failed on a designer's own key: %s", redact_secrets(str(exc)))
             return _verb_failed("Describing a photograph", exc)
 
     if not managed_secrets.gemini_key_pool():
-        return _verb_unavailable("Describing a photograph", "GEMINI_API_KEY")
+        return _verb_unavailable("Describing a photograph")
     try:
         return await asyncio.to_thread(_post_gemini_caption, content, mime_type, settings, language)
     except requests.RequestException as exc:
@@ -1630,10 +1637,7 @@ async def transcribe_timed_bytes(
             "available": False,
             "status": "UNAVAILABLE",
             "fragments": [],
-            "message": (
-                "Subtitles aren't available right now. An administrator can turn them on in "
-                "Settings by adding an ElevenLabs or Deepgram key."
-            ),
+            "message": "Subtitles aren't available right now.",
         }
     try:
         return await asyncio.to_thread(
@@ -1842,7 +1846,7 @@ async def analyze_measurement_image_bytes(
             "analysis": None,
             "message": (
                 "Grid measurement isn't available right now. Measure the object and type the "
-                "value in. An administrator can turn it on in Settings."
+                "value in."
             ),
             **_measurement_provenance(None, settings).payload(),
         }
