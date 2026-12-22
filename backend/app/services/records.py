@@ -7,7 +7,7 @@ from fastapi import HTTPException, status
 from fastapi.encoders import jsonable_encoder
 
 from app.core.db import db
-from app.core.user_fields import SECRET_USER_FIELDS
+from app.core.user_fields import SECRET_USER_FIELDS, USAGE_CONSENT_FIELDS
 from app.services import aadhaar_fingerprint
 from app.services.artisan_identity import mask_aadhaar
 from app.services.concurrency import gather_reads
@@ -18,7 +18,7 @@ from app.services.rich_text import search_needles
 from app.services.text_format import title_case_fields
 from prisma import Json
 
-_SENSITIVE_KEYS = frozenset(SECRET_USER_FIELDS)
+_SENSITIVE_KEYS = frozenset(SECRET_USER_FIELDS + USAGE_CONSENT_FIELDS)
 
 _AADHAAR_SENTINEL = "aadhaarVerifyStatus"
 _AADHAAR_RESULT_KEYS = (
