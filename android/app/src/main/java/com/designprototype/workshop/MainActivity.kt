@@ -486,6 +486,7 @@ import com.designprototype.workshop.ui.openable
 import com.designprototype.workshop.ui.RecordEditHistorySection
 import com.designprototype.workshop.ui.RecordProseField
 import com.designprototype.workshop.ui.recordPlainFromStored
+import com.designprototype.workshop.ui.looksLikeRichDocument
 import com.designprototype.workshop.ui.NumberedListInput
 import com.designprototype.workshop.ui.joinNumbered
 import com.designprototype.workshop.ui.splitNumbered
@@ -10115,10 +10116,10 @@ private fun ToolAssignScreen(
 
 @Composable
 private fun DetailRow(label: String, value: String?) {
-    if (!value.isNullOrBlank()) {
+    val plain = remember(value) { value?.let(::recordPlainFromStored) }
+    if (!plain.isNullOrBlank()) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(label, color = Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(120.dp))
-            val plain = remember(value) { recordPlainFromStored(value) }
             Text(plain, color = Body, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         }
     }
@@ -11961,6 +11962,16 @@ private fun PendingReviewRow(
                                     placeholder = DW_INTERVIEW_LANGUAGE_PLACEHOLDER,
                                     includeNone = false,
                                 ) { edited[field.key] = it }
+                            } else if (field.multiline && looksLikeRichDocument(baseline[field.key].orEmpty())) {
+                                RecordProseField(
+                                    label = field.label,
+                                    value = value,
+                                    onValueChange = { edited[field.key] = it },
+                                    minLines = 2,
+                                    rich = true,
+                                    dictate = true,
+                                    keepFormatting = true,
+                                )
                             } else {
                                 TextInput(
                                     field.label,
