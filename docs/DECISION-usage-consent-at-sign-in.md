@@ -1,5 +1,21 @@
 # Asking for usage consent at the door: what is stored, and why a turnstile is recorded as one
 
+> ## OWNER DECISION, 2026-12-22: THE BOX STARTS TICKED, AND A GRANT NOBODY GAVE SAYS SO.
+>
+> * **The sign-in box starts ticked** on the web and on Android, and must stay ticked to sign in,
+>   as before. A grant from the box left as it was is stored with basis `PRETICKED_AT_SIGN_IN`;
+>   unticking and ticking it again is `REQUIRED_AT_SIGN_IN`. Installed Android builds still post
+>   `REQUIRED_AT_SIGN_IN`, which reads as before.
+> * **An account that has not answered counts as `GRANTED`.** Its requests are recorded with its id
+>   and `consentBasis = "UNASKED_DEFAULT"`; the master admin's trail admits it
+>   (`usage.effective_consent`). The gate still asks it at the next sign-in.
+> * **`DEFAULT_UNASKED_COLLECTION` is `ATTRIBUTED`.** The section below headed "UNCHANGED" records the
+>   2026-08-30 reasoning and is superseded by this banner.
+> * **`usage.NOTICE_VERSION` is `2026-12-22.1`**, so every account is asked once more, with the
+>   notice saying what now happens.
+> * **Withdrawal stays one tap in Settings and costs nothing.**
+> * The same flow now runs in documentation-portal, with the same service and routes.
+
 > ## STATUS, 2026-08-30: BUILT, AND THE OPEN ITEM IS AT THE BOTTOM OF THIS PAGE.
 >
 > * **Built:** four columns on `User` (`usageConsent`, `usageConsentAt`, `usageConsentBasis`,
@@ -232,7 +248,7 @@ code.** What has to stay true is the status banner.
 | The break-glass master admin cannot be locked out by it | `test_the_sign_in_gate_cannot_lock_out_the_break_glass_master_admin` |
 | Withdrawing costs nothing and deletes what was stored | `usage.record_consent`'s REFUSED branch → `usage.withdraw`. `test_a_withdrawal_stops_collection_empties_the_buffer_and_deletes_what_was_stored` |
 | A reword asks again without reclassifying the answer | `usage.consent_gate` compares the version; `resolve_consent` does not. `test_a_new_notice_version_asks_again_without_reclassifying_the_stored_answer` |
-| `DEFAULT_UNASKED_COLLECTION` is still `ANONYMOUS` | `usage.DEFAULT_UNASKED_COLLECTION`, and `GET /api/usage/collection` → `consent.unaskedPolicy` |
+| ~~`DEFAULT_UNASKED_COLLECTION` is still `ANONYMOUS`~~ **It is `ATTRIBUTED` since 2026-12-22** | `usage.DEFAULT_UNASKED_COLLECTION`, and `GET /api/usage/collection` → `consent.unaskedPolicy` |
 | Nothing backfills the pre-consent NULLs | `grep -n "consentState" backend/prisma/migrations/20260830090000_usage_consent_and_decision_log/migration.sql` — it appears only in a comment |
 | No route records one person's consent on another's behalf | `POST /usage/consent` takes the account from the bearer token; there is no `userId` in the path or the body |
 
