@@ -141,10 +141,10 @@ fun recordStoredKeepingFormat(doc: RichDoc): String? {
             block.align == com.designprototype.workshop.report.Align.LEFT &&
             block.media.isEmpty() &&
             block.rows.isEmpty() &&
-            block.spans.all { it.marks.isEmpty() }
+            block.spans.all { it.marks.isEmpty() && it.link == null }
     }
     return if (plainProse) toPlain(doc).takeIf { it.isNotBlank() } else toJson(doc).toString()
 }
 
 const val RECORD_RICH_TEXT_NOTE: String =
-    "Lists and paragraphs are saved; bold and italic aren't."
+    "Lists and paragraphs are saved; bold, italic and links aren't."
