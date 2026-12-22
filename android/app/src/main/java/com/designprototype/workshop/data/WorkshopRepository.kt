@@ -2835,6 +2835,7 @@ class WorkshopRepository(
                 idempotencyKey = key,
             )
         )
+        queuedAction(type)?.let { trackAction(it) }
         return ReviewSend.Queued
     }
 
@@ -3446,6 +3447,7 @@ class WorkshopRepository(
         body.byteStream().use { input -> FileOutputStream(tmp).use { out -> input.copyTo(out) } }
         val location = persistFileToDownloads(context, tmp, name, XLSX_MIME)
         tmp.delete()
+        trackAction(ScreenAction.EXPORT)
         location
     }
 
@@ -4521,9 +4523,17 @@ class WorkshopRepository(
             media.forEach { val _ = attempt { File(it.localPath).delete() } }
             throw e
         }
-        if (type != OFFLINE_MEDIA_ONLY) trackAction(ScreenAction.SAVE)
+        queuedAction(type)?.let { trackAction(it) }
         repeat(media.size) { trackAction(ScreenAction.UPLOAD) }
         OfflineQueueResult(entryId = entryId, queuedFiles = media.size, unreadableFiles = unreadable)
+    }
+
+    private fun queuedAction(type: String): ScreenAction? = when (type) {
+        OFFLINE_MEDIA_ONLY -> null
+        OFFLINE_REVIEW_APPROVE -> ScreenAction.APPROVE
+        OFFLINE_REVIEW_REJECT -> ScreenAction.REJECT
+        OFFLINE_REVIEW_REVISE -> ScreenAction.SEND_BACK
+        else -> ScreenAction.SAVE
     }
 
     private fun clientKeyForNewEntry(type: String, targetId: String?): String? =
