@@ -19,6 +19,7 @@ from app.services import (
     transcript_backfill,
 )
 from app.services.aadhaar import log_retention as aadhaar_log_retention
+from app.services.archive import engine as archive_engine
 from app.services.design_workshop_review_aids import purge_expired_snapshots
 from app.services.email_outbox import process_next_email_jobs
 from app.services.media_queue import acquire_queue_worker_lock, process_next_media_jobs
@@ -117,6 +118,10 @@ async def drain_pass(settings: Any, *, recover: bool, search: bool) -> bool:
         await dw_outcome_schedule.maybe_run(settings)
     except Exception:
         logger.exception("Outcome follow-up pass failed; it runs again within the hour")
+    try:
+        await archive_engine.drain(recover_stale=recover)
+    except Exception:
+        logger.exception("Archive answer pass failed; backing off")
     return swept or not recover
 
 

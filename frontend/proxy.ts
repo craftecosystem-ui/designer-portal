@@ -68,6 +68,7 @@ export const config = {
     "/admin/:path*",
     "/annual-plan/:path*",
     "/artisans/:path*",
+    "/ask/:path*",
     "/crafts/:path*",
     "/dashboard/:path*",
     "/data/:path*",

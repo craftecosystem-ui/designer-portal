@@ -9,6 +9,7 @@ from app.api.routes import (
     answer_drafts,
     app_release,
     app_versions,
+    archive,
     artisan_cards,
     artisan_duplicates,
     artisans,
@@ -116,6 +117,7 @@ api_router.include_router(tools.router)
 api_router.include_router(completeness.router)
 api_router.include_router(transcript_insights.router)
 api_router.include_router(transcripts.router)
+api_router.include_router(archive.router)
 api_router.include_router(media.router)
 api_router.include_router(answer_drafts.router)
 api_router.include_router(questionnaire_v2.router)

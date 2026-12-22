@@ -53,6 +53,8 @@ internal object ScreenNames {
         is Screen.QuestionnaireDetail -> ScreenId.QUESTIONNAIRE_FORM
         is Screen.QuestionnaireAnswers -> ScreenId.QUESTIONNAIRE_FORM_ANSWER
         is Screen.RemoteRecord -> ScreenId.REMOTE_RECORD
+        Screen.Ask -> ScreenId.ASK_LIST
+        is Screen.AskAnswer -> ScreenId.ASK_ANSWER
     }
 
     fun of(entry: AdminHubEntry): ScreenId = when (entry) {

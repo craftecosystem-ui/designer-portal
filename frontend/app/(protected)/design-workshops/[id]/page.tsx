@@ -6,6 +6,7 @@ import { use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { BadgeCheck, DraftingCompass, FileClock, FileText, Images, Layers, ListChecks, ListPlus, Loader2, QrCode, Send, SquarePen, Undo2, GitCompareArrows, TrendingUp} from "lucide-react";
 
+import { AskArchiveButton } from "@/components/archive/AskArchiveButton";
 import { useAuth } from "@/components/AuthProvider";
 import { DictationConsentCard } from "@/components/designworkshop/DictationConsentCard";
 import { HeldPostNotice, heldPostReason, useHeldPostRefusal } from "@/components/designworkshop/HeldPostNotice";
@@ -839,6 +840,7 @@ export default function DesignWorkshopStagesPage({ params }: { params: Promise<{
                 Update details
               </Link>
             ) : null}
+            <AskArchiveButton scope={detail ? { kind: "DESIGN_WORKSHOP", id, label: detail.title } : null} />
             <Link href={`/design-workshops/${id}/codes`} className="field-button-secondary">
               <QrCode className="h-4 w-4" aria-hidden />
               Cards &amp; tags
