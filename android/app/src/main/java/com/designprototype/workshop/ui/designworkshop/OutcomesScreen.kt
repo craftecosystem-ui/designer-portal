@@ -33,6 +33,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.designprototype.workshop.RegisterUnsavedGuard
+import com.designprototype.workshop.analytics.ScreenAction
+import com.designprototype.workshop.analytics.trackAction
 import com.designprototype.workshop.data.DW_OUTCOMES_EMPTY_TITLE
 import com.designprototype.workshop.data.DW_OUTCOMES_LOADING
 import com.designprototype.workshop.data.DW_OUTCOMES_LOAD_FAILED
@@ -304,7 +306,12 @@ private fun OutcomeEditor(
         scope.launch {
             val request = form.request(status, followUp.version)
             when (val outcome = sendOutcome(appContext, repository, ready.remoteId, followUp.checkpoint, request)) {
-                OutcomeSaved.Done -> { onDirtyChange(false); onMessage(DW_OUTCOMES_SAVED); onReload() }
+                OutcomeSaved.Done -> {
+                    trackAction(ScreenAction.SAVE)
+                    onDirtyChange(false)
+                    onMessage(DW_OUTCOMES_SAVED)
+                    onReload()
+                }
                 is OutcomeSaved.Stale -> { onError(outcome.message); onReload() }
                 is OutcomeSaved.Refused -> problem = outcome.message
             }

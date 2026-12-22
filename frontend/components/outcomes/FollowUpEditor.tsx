@@ -20,6 +20,7 @@ import {
   type OutcomeFollowUp,
   type WorkshopOutcomes
 } from "@/lib/outcomes";
+import { trackAction } from "@/lib/screens/tracker";
 
 export function FollowUpEditor({
   data,
@@ -56,6 +57,7 @@ export function FollowUpEditor({
     try {
       const saved = await saveOutcome(data.workshopId, followUp.checkpoint, bodyFrom(form, followUp.version, status));
       markSaved();
+      trackAction("save");
       toast({ title: "Outcomes saved.", tone: "success" });
       onSaved(saved);
       return true;

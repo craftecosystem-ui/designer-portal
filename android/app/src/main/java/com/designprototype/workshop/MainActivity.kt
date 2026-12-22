@@ -1,5 +1,12 @@
 package com.designprototype.workshop
 
+import com.designprototype.workshop.analytics.Door
+import com.designprototype.workshop.analytics.ScreenAction
+import com.designprototype.workshop.analytics.ScreenId
+import com.designprototype.workshop.analytics.ScreenNames
+import com.designprototype.workshop.analytics.ScreenTracker
+import com.designprototype.workshop.analytics.TrackScreen
+import com.designprototype.workshop.analytics.trackAction
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -468,6 +475,8 @@ import com.designprototype.workshop.ui.NO_FIELD_WORKSHOP
 import com.designprototype.workshop.ui.NO_DESIGN_WORKSHOP
 import com.designprototype.workshop.ui.workshopCapLine
 import com.designprototype.workshop.ui.RecordCodeLookupPanel
+import com.designprototype.workshop.ui.ArtisanConsentChoice
+import com.designprototype.workshop.ui.ArtisanConsentCreateRow
 import com.designprototype.workshop.ui.ArtisanConsentRow
 import com.designprototype.workshop.ui.DesignerScanControls
 import com.designprototype.workshop.ui.TopBarScanSheet
@@ -773,6 +782,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ScreenTracker.start(applicationContext)
+        lifecycle.addObserver(ScreenTracker.lifecycle)
         takeQuestionnaireDelivery(intent)
         takePasswordLink(intent, restored = savedInstanceState != null)
         if (savedInstanceState == null) LocalAlerts.takeTap(intent)
@@ -812,7 +823,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class DashGroup(
+internal enum class DashGroup(
     val title: String,
     val note: String
 ) {
@@ -849,7 +860,7 @@ private fun DashGroup.accent(): FieldAccent = when (this) {
     DashGroup.ADMIN -> MaterialTheme.field.groupAdmin
 }
 
-private enum class EntryMode(
+internal enum class EntryMode(
     val label: String,
     val actionTitle: String,
     val editable: Boolean = false,
@@ -992,7 +1003,7 @@ internal fun restorableScreenSamples(): List<String> = listOf(
     Screen.DesignWorkshopOutcomes("w1"),
 ).plus(restorableObjects.values).map(::encodeScreen)
 
-private sealed interface Screen {
+internal sealed interface Screen {
     data object Dashboard : Screen
     data class Create(
         val mode: EntryMode,
@@ -1092,7 +1103,7 @@ private data class InlineRecordRequest(
     val onFinished: (DwInlineRecordOutcome) -> Unit,
 )
 
-private data class Prefill(
+internal data class Prefill(
     val artisanId: String? = null,
     val artisanName: String? = null,
     val place: String? = null,
@@ -1213,7 +1224,7 @@ private fun RepositoryApp(
                     .onSuccess { outcome ->
                         when (outcome) {
                             is SignInOutcome.SignedIn ->
-                                user = usageAnswerAtTheDoor(appContext, repository, outcome.user, consentDoor)
+                                user = usageAnswerAtTheDoor(appContext, { repository.refreshUser() }, outcome.user, consentDoor)
                             is SignInOutcome.TwoStepRequired -> twoStepChallenge = outcome.challengeToken
                         }
                     }
@@ -1404,6 +1415,18 @@ private fun RepositoryApp(
             .background(Canvas)
             .padding(16.dp)
     ) {
+        TrackScreen(
+            when {
+                loading -> null
+                user == null && forgotPassword -> Door.FORGOT_PASSWORD
+                user == null && redeemingLink -> Door.SET_PASSWORD_LINK
+                user == null && twoStepChallenge != null -> Door.TWO_STEP
+                user == null -> Door.SIGN_IN
+                usageConsentBlocks(user) -> Door.USAGE_CONSENT
+                mustChangePasswordBlocks(user) -> Door.PASSWORD_CHANGE
+                else -> null
+            }?.let { ScreenNames.of(it) }
+        )
         when {
             loading -> Text("Loading…", color = Muted, modifier = Modifier.align(Alignment.Center))
             user == null && forgotPassword -> ForgotPasswordScreen(
@@ -1433,7 +1456,7 @@ private fun RepositoryApp(
                 repository = repository,
                 challengeToken = twoStepChallenge!!,
                 onSignedIn = { signedIn ->
-                    user = usageAnswerAtTheDoor(appContext, repository, signedIn, consentDoor)
+                    user = usageAnswerAtTheDoor(appContext, { repository.refreshUser() }, signedIn, consentDoor)
                     twoStepChallenge = null
                     if (!mustChangePasswordBlocks(user)) doorPassword = ""
                 },
@@ -1481,7 +1504,7 @@ private fun RepositoryApp(
                             .onSuccess { outcome ->
                                 when (outcome) {
                                     is SignInOutcome.SignedIn -> {
-                                        user = usageAnswerAtTheDoor(appContext, repository, outcome.user, consentDoor)
+                                        user = usageAnswerAtTheDoor(appContext, { repository.refreshUser() }, outcome.user, consentDoor)
                                         if (!mustChangePasswordBlocks(user)) doorPassword = ""
                                     }
                                     is SignInOutcome.TwoStepRequired -> twoStepChallenge = outcome.challengeToken
@@ -1510,7 +1533,7 @@ private fun RepositoryApp(
                             .onSuccess { outcome ->
                                 when (outcome) {
                                     is SignInOutcome.SignedIn ->
-                                        user = usageAnswerAtTheDoor(appContext, repository, outcome.user, consentDoor)
+                                        user = usageAnswerAtTheDoor(appContext, { repository.refreshUser() }, outcome.user, consentDoor)
                                     is SignInOutcome.TwoStepRequired -> twoStepChallenge = outcome.challengeToken
                                 }
                             }
@@ -1524,7 +1547,7 @@ private fun RepositoryApp(
                 }
             )
             usageConsentBlocks(user) -> UsageConsentGateScreen(
-                repository = repository,
+                refreshUser = { repository.refreshUser() },
                 user = user!!,
                 onSatisfied = { user = it },
                 onSignOut = {
@@ -1739,14 +1762,14 @@ private fun LoginScreen(
                 }
                 UsageConsentDoor(door = consentDoor)
                 Button(
-                    enabled = !busy && email.isNotBlank() && password.isNotBlank() && consentDoor.mayProceed,
+                    enabled = !busy && email.isNotBlank() && password.isNotBlank(),
                     onClick = { onLogin(email, password) },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(if (busy) "Signing in..." else "Login")
                 }
                 OutlinedButton(
-                    enabled = !busy && consentDoor.mayProceed,
+                    enabled = !busy,
                     onClick = onGoogleLogin,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -1763,7 +1786,7 @@ private fun LoginScreen(
                 }
                 for (provider in oidcProviders) {
                     OutlinedButton(
-                        enabled = !busy && consentDoor.mayProceed,
+                        enabled = !busy,
                         onClick = { onOidcLogin(provider) },
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -2604,7 +2627,6 @@ private fun HomeScreen(
                     )
 
                     is Screen.UsageRecording -> UsageRecordingScreen(
-                        repository = repository,
                         onBack = { attemptExit { goBack() } }
                     )
 
@@ -2710,6 +2732,7 @@ private fun HomeScreen(
             com.designprototype.workshop.ui.LocalAudioExpand provides canDownloadDataset,
             LocalScreenMemory provides screenMemory,
         ) {
+        TrackScreen(ScreenNames.of(screen))
         ProvideCompletenessFocus((screen as? Screen.Edit)?.focus, key = screen) {
         when (val s = screen) {
             is Screen.Dashboard -> {
@@ -3310,6 +3333,7 @@ private fun HomeScreen(
                     )
                 }
                 if (scanOpen) {
+                    TrackScreen(ScreenId.SCAN)
                     val scanServices = remember(repository) { designerScanServices(scanContext, repository) }
                     TopBarScanSheet(
                         dispatch = { raw -> designerScanOutcome(dispatchScan(raw, scanServices), canCreate(EntryMode.ARTISAN)) },
@@ -3324,6 +3348,7 @@ private fun HomeScreen(
                     )
                 }
                 if (searchOpen) {
+                    TrackScreen(ScreenId.SEARCH)
                     AppSearchPanel(
                         appName = APP_SEARCH_NAME,
                         logo = { m -> WorkshopLogo(modifier = m, cornerRadius = 7.dp) },
@@ -3388,6 +3413,7 @@ private fun HomeScreen(
                 }
 
                 if (showWalkthrough && pendingUpdate == null) {
+                    TrackScreen(ScreenId.WALKTHROUGH)
                     WalkthroughDialog(
                         user = user,
                         onFinish = { finishWalkthrough() },
@@ -7231,6 +7257,7 @@ private fun ArtisanForm(
     var pehchanAvailable by remember(editing) { mutableStateOf<Boolean?>(editing?.pehchanCardAvailable) }
     var pehchanNumber by remember(editing) { mutableStateOf(editing?.pehchanCardNumber.orEmpty()) }
     var crossMatch by remember(editing) { mutableStateOf<CrossPortalMatchDto?>(null) }
+    val consentChoice = remember(editing) { ArtisanConsentChoice() }
     var dateOfBirth by remember(editing) {
         mutableStateOf<java.time.LocalDate?>(
             editing?.dateOfBirth?.take(10)?.let { parseFieldDate(it) }
@@ -7301,9 +7328,10 @@ private fun ArtisanForm(
                 "experienceYears" to experienceYears, "experienceMonths" to experienceMonths,
                 "dos" to draftList(dosItems), "donts" to draftList(dontsItems), "craftId" to craftId,
                 "status" to status,
-            ) + media.draftFields("media")
+            ) + consentChoice.draftFields() + media.draftFields("media")
         },
         restore = { v ->
+            consentChoice.restoreDraft(v)
             name = v["name"] ?: name
             localName = v["localName"] ?: localName
             gender = v["gender"] ?: gender
@@ -7467,7 +7495,8 @@ private fun ArtisanForm(
                 recordedAt = if (isEdit) null else Instant.now().toString(),
                 location = locationForBody(isEdit, media.location, editing?.location),
                 formContract = ARTISAN_FORM_CONTRACT,
-                duplicateAcknowledged = if (isEdit) null else PossibleDuplicates.acknowledged(duplicateAcked)
+                duplicateAcknowledged = if (isEdit) null else PossibleDuplicates.acknowledged(duplicateAcked),
+                consents = if (isEdit) null else consentChoice.consents()
             )
             val queuedOffline = attempt {
                 trySaveOffline(repository, context, isEdit, "artisan", offlineFormJson.encodeToString(body),
@@ -7508,7 +7537,7 @@ private fun ArtisanForm(
                 landed = true
                 if (!isEdit) {
                     crossMatch?.let { match ->
-                        val _ = attempt { CrossPortalClient.create(context).createLink(artisanId, match.remoteArtisanId, fromCard) }
+                        val _ = attempt { CrossPortalClient.create(context).createLink(artisanId, match.remoteArtisanId, fromCard, match.consentBasis) }
                     }
                 }
                 uploadAttachments(repository, context, media, "artisan", artisanId, name, "Field media for ${name.trim()}")
@@ -7838,6 +7867,8 @@ private fun ArtisanForm(
         if (isEdit) {
             ArtisanConsentRow(repository = repository, artisanId = editing!!.id)
             RecordMediaSection(repository = repository, context = context, linkedType = "artisan", recordId = editing!!.id, onError = onError)
+        } else {
+            ArtisanConsentCreateRow(consentChoice)
         }
         CompletenessAnchor("photo") {
             CompletenessAnchor("location") {
@@ -11406,7 +11437,7 @@ private fun AdminHubScreen(
                 onMessage = onMessage,
                 onError = onError
             )
-            AdminHubEntry.USAGE -> UsageScreen(repository = repository, onBack = null)
+            AdminHubEntry.USAGE -> UsageScreen(onBack = null)
             AdminHubEntry.SETTINGS -> SettingsScreen(repository = repository, onMessage = onMessage, onError = onError)
         }
     }
@@ -15674,7 +15705,7 @@ internal object LegacyMic {
         if (holder != null && holder != owner) stoppers[holder]?.let { stop -> val _ = attempt { stop() } }
         if (!MicLock.acquire(owner)) throw MicBusyException()
         return try {
-            createAudioRecorder(context, file).also { configure(it); it.start() }
+            createAudioRecorder(context, file).also { configure(it); it.start(); trackAction(ScreenAction.RECORD) }
         } catch (failed: Throwable) {
             MicLock.release(owner)
             throw failed

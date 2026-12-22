@@ -5,6 +5,7 @@ import com.designprototype.workshop.BuildConfig
 import com.designprototype.workshop.data.TokenStore
 import com.designprototype.workshop.data.apiErrorMessage
 import com.designprototype.workshop.data.attempt
+import com.designprototype.workshop.data.clientAppInterceptor
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -87,6 +88,7 @@ object SttProviderClient {
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
+            .addInterceptor(clientAppInterceptor())
             .addInterceptor { chain ->
                 val request = chain.request()
                 val retriable = request.method.equals("GET", ignoreCase = true)

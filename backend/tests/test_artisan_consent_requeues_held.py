@@ -40,10 +40,10 @@ async def test_granting_an_artisans_consent_requeues_their_held_recordings_and_a
     monkeypatch.setattr(routes, "assert_may_write_a_record_filed_under", not_a_post_holder)
     monkeypatch.setattr(questionnaire_transcription, "requeue_held", requeue_held)
 
-    await routes.record_artisan_consent("a1", routes.ArtisanConsentIn(state="REFUSED"), USER)
+    await routes.record_artisan_consent("a1", routes.ConsentPost(state="REFUSED"), USER)
     assert requeued == []
 
-    out = await routes.record_artisan_consent("a1", routes.ArtisanConsentIn(state="GRANTED"), USER)
+    out = await routes.record_artisan_consent("a1", routes.ConsentPost(state="GRANTED"), USER)
     assert out["state"] == "GRANTED"
     assert requeued == [
         {
