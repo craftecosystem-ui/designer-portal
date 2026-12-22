@@ -86,7 +86,7 @@ function ThemesList() {
       {scope ? (
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <span className="inline-flex min-h-9 items-center gap-2 rounded-full border border-purple-300 bg-purple-50 pl-3 pr-1 text-sm text-purple-800 dark:bg-purple-950/40 dark:text-purple-200">
-            {scopeLabel || "This record"}
+            {scopeLabel || items?.[0]?.scopeLabel || list?.scopes.find((item) => item.kind === scope)?.label}
             <button
               type="button"
               className="grid h-7 w-7 place-items-center rounded-full hover:bg-purple-100 dark:hover:bg-purple-900/40"
