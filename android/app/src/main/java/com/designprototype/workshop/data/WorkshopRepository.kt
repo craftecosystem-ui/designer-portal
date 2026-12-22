@@ -1,5 +1,7 @@
 package com.designprototype.workshop.data
 
+import com.designprototype.workshop.analytics.trackAction
+import com.designprototype.workshop.analytics.ScreenAction
 import com.designprototype.workshop.transcript.data.SpokenLanguageChoices
 import com.designprototype.workshop.transcript.data.SpokenLanguages
 import com.designprototype.workshop.transcript.data.TranscribeChoices
@@ -69,6 +71,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import com.designprototype.workshop.analytics.sendQueued
 
 private const val MULTIPART_THRESHOLD = 16L * 1024 * 1024
 
@@ -482,6 +485,7 @@ class WorkshopRepository(
                     ownerUserId = cachedUser()?.id,
                 )
             )
+            trackAction(ScreenAction.SAVE)
         }
     }
 
@@ -1037,6 +1041,7 @@ class WorkshopRepository(
             draftedStatus = read.status,
         )
         withContext(Dispatchers.IO) { DwInspectionStore.of(context).add(queued) }
+        trackAction(if (kind == DwInspectionNoteKind.SEND_BACK) ScreenAction.SEND_BACK else ScreenAction.SAVE)
         return syncInspectionNotes(context, onlyWorkshopId = read.id)
     }
 
@@ -1067,7 +1072,10 @@ class WorkshopRepository(
 
     private val inspectionMutex = PROCESS_INSPECTION_SYNC_MUTEX
 
-    suspend fun syncInspectionNotes(context: Context, onlyWorkshopId: String? = null): DwInspectionSyncReport {
+    suspend fun syncInspectionNotes(context: Context, onlyWorkshopId: String? = null): DwInspectionSyncReport =
+        sendQueued { sendInspectionNotes(context, onlyWorkshopId) }
+
+    private suspend fun sendInspectionNotes(context: Context, onlyWorkshopId: String?): DwInspectionSyncReport {
         val user = cachedUser()
         val owner = user?.id?.takeIf { it.isNotBlank() } ?: return DwInspectionSyncReport()
         val store = DwInspectionStore.of(context)
@@ -1210,6 +1218,7 @@ class WorkshopRepository(
                     ownerUserId = cachedUser()?.id,
                 )
             )
+            trackAction(ScreenAction.SAVE)
             return DwRatingOutcome.Queued
         }
     }
@@ -1432,6 +1441,7 @@ class WorkshopRepository(
                 ownerUserId = cachedUser()?.id,
             )
         )
+        trackAction(ScreenAction.SAVE)
         return null
     }
 
@@ -1933,6 +1943,7 @@ class WorkshopRepository(
                 idempotencyKey = key,
             )
         )
+        trackAction(if (op.op == QFormOp.REMOVE_QUESTION) ScreenAction.DELETE else ScreenAction.SAVE)
         val earlierRefused = behindOthers && OfflineOutbox.all(context).any { entry ->
             entry.type == OFFLINE_QFORM_OP && entry.createdId == null && entry.failure != null &&
                 attempt { offlineJson.decodeFromString(QFormOp.serializer(), entry.payloadJson) }.getOrNull()
@@ -2217,6 +2228,7 @@ class WorkshopRepository(
                 idempotencyKey = key,
             )
         )
+        trackAction(ScreenAction.SAVE)
         return null
     }
 
@@ -2895,6 +2907,7 @@ class WorkshopRepository(
                     ownerUserId = cachedUser()?.id,
                 )
             )
+            trackAction(ScreenAction.SAVE)
             return null
         }
     }
@@ -2933,6 +2946,7 @@ class WorkshopRepository(
                 idempotencyKey = key,
             )
         )
+        trackAction(ScreenAction.SUBMIT)
         return null
     }
 
@@ -4507,6 +4521,8 @@ class WorkshopRepository(
             media.forEach { val _ = attempt { File(it.localPath).delete() } }
             throw e
         }
+        if (type != OFFLINE_MEDIA_ONLY) trackAction(ScreenAction.SAVE)
+        repeat(media.size) { trackAction(ScreenAction.UPLOAD) }
         OfflineQueueResult(entryId = entryId, queuedFiles = media.size, unreadableFiles = unreadable)
     }
 
@@ -4558,7 +4574,7 @@ class WorkshopRepository(
                         }
                     }
                 }
-                when (val outcome = replayEntry(context, queued)) {
+                when (val outcome = sendQueued { replayEntry(context, queued) }) {
                     ReplayOutcome.Synced -> {
                         OfflineOutbox.remove(context, queued)
                         synced++

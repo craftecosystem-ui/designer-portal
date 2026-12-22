@@ -472,6 +472,14 @@ async def get_current_user(
     return user
 
 
+async def get_current_user_or_none(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> Any | None:
+    if credentials is None:
+        return None
+    return await _user_from_bearer(credentials, allowed_scopes=frozenset())
+
+
 async def roster_barred(user: Any) -> bool:
     if user is None or is_break_glass_master(user):
         return False

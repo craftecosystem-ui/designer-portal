@@ -17,6 +17,7 @@ import okio.BufferedSink
 import retrofit2.Retrofit
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import com.designprototype.workshop.analytics.CountedCalls
 
 object ApiClient {
     private val RETRIABLE_GATEWAY_CODES = setOf(502, 503, 504)
@@ -94,7 +95,7 @@ object ApiClient {
     fun retrofit(tokenStore: TokenStore): Retrofit =
         Retrofit.Builder()
             .baseUrl(BuildConfig.DEFAULT_API_BASE_URL)
-            .client(httpClient(tokenStore))
+            .callFactory(CountedCalls(httpClient(tokenStore)))
             .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
             .build()
 
