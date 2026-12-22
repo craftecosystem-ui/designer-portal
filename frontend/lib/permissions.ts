@@ -398,6 +398,13 @@ export const ROUTE_GUARDS: RouteGuard[] = [
     gate: "require_workshop_opener (workshop_setup.may_set_up)",
     title: "Ministry Admin access required",
     message: "Ask a Ministry Admin or an admin to set up the visit."
+  },
+  {
+    path: "/themes",
+    can: canCreateRecords,
+    gate: "require_coder",
+    title: "Researcher access required",
+    message: "Needs Researcher access or above."
   }
 ];
 

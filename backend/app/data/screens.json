@@ -142,6 +142,9 @@
     {"name": "settings.password", "label": "Password", "web": [], "android": true},
     {"name": "settings.aadhaar", "label": "Aadhaar", "web": [], "android": true},
     {"name": "ask.list", "label": "Ask the archive", "web": ["/ask"], "android": true},
-    {"name": "ask.answer", "label": "Archive answer", "web": ["/ask/[id]"], "android": true}
+    {"name": "ask.answer", "label": "Archive answer", "web": ["/ask/[id]"], "android": true},
+    {"name": "theme.codebooks", "label": "Theme codebooks", "web": ["/themes"], "android": true},
+    {"name": "theme.codebook", "label": "Theme codebook", "web": ["/themes/[id]"], "android": true},
+    {"name": "theme.matrix", "label": "Theme matrix", "web": ["/themes/[id]/matrix"], "android": true}
   ]
 }

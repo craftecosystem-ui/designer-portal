@@ -9,6 +9,8 @@ import com.designprototype.workshop.transcript.data.TranscriptApi
 import com.designprototype.workshop.transcript.data.TranscriptBackend
 import com.designprototype.workshop.transcript.data.TranscriptRepository
 import com.designprototype.workshop.transcript.data.TranscriptStore
+import com.designprototype.workshop.themes.data.ThemesApi
+import com.designprototype.workshop.themes.data.ThemesClient
 import kotlinx.serialization.json.Json
 
 object TranscriptPortal {
@@ -26,6 +28,8 @@ object TranscriptPortal {
 
     fun repository(context: Context): TranscriptRepository? =
         store(context)?.let { TranscriptRepository(backend(context), it, json) }
+
+    fun themes(context: Context): ThemesApi = ThemesClient.of(context)
 
     fun requestSync(context: Context) = BackgroundSync.requestSoon(context.applicationContext)
 
