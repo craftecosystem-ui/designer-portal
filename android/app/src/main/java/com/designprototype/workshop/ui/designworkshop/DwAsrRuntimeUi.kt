@@ -18,7 +18,6 @@ import com.designprototype.workshop.data.DwAsrVerification
 import com.designprototype.workshop.data.DwConnection
 import com.designprototype.workshop.data.DwDeviceMeasurement
 import com.designprototype.workshop.data.attempt
-import com.designprototype.workshop.data.clientAppInterceptor
 import com.designprototype.workshop.data.dwAsrArtifactFor
 import com.designprototype.workshop.data.dwAsrMayInstall
 import com.designprototype.workshop.data.dwAsrOffer
@@ -91,7 +90,6 @@ internal class DwAsrRuntimeController(
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .callTimeout(20, TimeUnit.MINUTES)
-            .addInterceptor(clientAppInterceptor())
             .build()
     }
 

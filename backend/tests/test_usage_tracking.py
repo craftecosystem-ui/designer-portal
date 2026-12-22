@@ -167,7 +167,7 @@ async def test_an_unasked_account_counts_as_agreeing_and_its_rows_say_so(
     assert rows[0]["routeTemplate"] == "/design-workshops/{workshop_id}/signed-in"
     assert rows[0]["userId"] == "u-42"
     assert rows[0]["consentState"] == "GRANTED"
-    assert rows[0]["consentBasis"] == "UNASKED_DEFAULT", (
+    assert rows[0]["consentBasis"] == "UNANSWERED_DEFAULT", (
         "a grant nobody gave must stay distinguishable from one somebody gave"
     )
 

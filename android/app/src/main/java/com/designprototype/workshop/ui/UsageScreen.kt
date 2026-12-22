@@ -39,11 +39,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.designprototype.workshop.data.ConnectivityObserver
 import com.designprototype.workshop.data.UsageClient
 import com.designprototype.workshop.data.UsageCollectionDto
 import com.designprototype.workshop.data.UsageRouteRow
 import com.designprototype.workshop.data.UsageRoutesPageDto
-import com.designprototype.workshop.data.WorkshopRepository
 import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.usageCount
 import com.designprototype.workshop.data.usageDurationText
@@ -55,7 +55,6 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun UsageScreen(
-    repository: WorkshopRepository,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -69,11 +68,11 @@ fun UsageScreen(
     var routes by remember { mutableStateOf<UsageRoutesPageDto?>(null) }
     var routesRead by remember { mutableStateOf<UsageReadState>(UsageReadState.Loading) }
 
-    var online by remember { mutableStateOf(repository.isOnline(context)) }
+    var online by remember { mutableStateOf(ConnectivityObserver.isOnline(context)) }
 
     suspend fun loadMethod() {
         methodRead = UsageReadState.Loading
-        online = repository.isOnline(context)
+        online = ConnectivityObserver.isOnline(context)
         val answer = attempt { UsageClient.of(context).usageCollection() }.getOrNull()
         method = answer
         methodRead = if (answer == null) UsageReadState.Failed else UsageReadState.Answered(1)
@@ -81,7 +80,7 @@ fun UsageScreen(
 
     suspend fun loadRoutes() {
         routesRead = UsageReadState.Loading
-        online = repository.isOnline(context)
+        online = ConnectivityObserver.isOnline(context)
         val answer = attempt {
             UsageClient.of(context).usageRoutes(
                 from = usageWindowStart(windowDays),
@@ -171,7 +170,7 @@ fun UsageScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FieldCircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-                Text(loadingListLine("usage figures"), color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
+                Text(usageLoadingLine("usage figures"), color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
             }
         }
         if (routesRead is UsageReadState.Failed) {
@@ -302,7 +301,9 @@ private fun CollectionPostureCard(
                 } else {
                     val attributed = method.consent.unaskedPolicy == "ATTRIBUTED"
                     Text(
-                        if (method.consent.flowExists) {
+                        if (method.consent.flowExists && attributed) {
+                            "Consent is asked; unanswered accounts count as agreeing."
+                        } else if (method.consent.flowExists) {
                             "Consent is asked; rows reflect each account's answer."
                         } else {
                             if (attributed) {

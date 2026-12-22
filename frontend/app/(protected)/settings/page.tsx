@@ -18,7 +18,7 @@ import { ReportDeliverySettingsCard } from "@/components/settings/ReportDelivery
 import { MyAiKeysPanel } from "@/components/settings/MyAiKeysPanel";
 import { AccessibilityCard, AppearanceCard } from "@/components/settings/PersonalSettingsCards";
 import { TwoStepVerificationCard } from "@/components/settings/TwoStepVerificationCard";
-import { UsageConsentCard } from "@/components/settings/UsageConsentCard";
+import { UsageConsentCard } from "@/components/usage/UsageConsentCard";
 import { WorkshopAccessRequestPanel } from "@/components/settings/WorkshopAccessRequestPanel";
 import { isAdmin, isMasterAdmin } from "@/lib/permissions";
 import type { User } from "@/lib/types";
