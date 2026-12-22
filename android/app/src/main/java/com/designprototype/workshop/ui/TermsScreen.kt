@@ -43,8 +43,8 @@ data class TermsClause(val number: Int, val title: String, val body: String)
 const val TERMS_TITLE: String = "Terms and conditions"
 
 const val TERMS_INTRO: String =
-    "These terms govern your use of the Design Prototype Workshop platform. Ticking the box on the " +
-        "sign-in screen accepts them."
+    "These terms govern your use of the Design Prototype Workshop platform. Signing in accepts them; " +
+        "the box at sign-in answers only the recording clause at the end."
 
 val TERMS_CLAUSES: List<TermsClause> = listOf(
     TermsClause(

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 
@@ -9,6 +9,11 @@ import { WorkshopLogo } from "@/components/WorkshopLogo";
 import { useAuth } from "@/components/AuthProvider";
 import { FirstPasswordGate } from "@/components/FirstPasswordGate";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
+import {
+  UsageConsentGateField,
+  UsageStandingRefusal,
+  useUsageSignInConsent
+} from "@/components/usage/UsageConsentGate";
 import { TwoStepChallengeForm } from "@/components/TwoStepChallengeForm";
 import { Button } from "@/components/ui/button";
 import { GLASS_PANEL, GlassSurface } from "@/components/ui/GlassSurface";
@@ -39,13 +44,7 @@ import {
   signInHintOf,
   type SignInHint
 } from "@/lib/signIn";
-import {
-  loadUsageConsentNotice,
-  recordUsageConsent,
-  usageConsentGateOf,
-  type UsageConsentGate,
-  type UsageConsentNotice
-} from "@/lib/usage";
+import type { UsageConsentGate } from "@/lib/usage";
 import { isTwoFactorChallenge } from "@/lib/twoFactor";
 import type { User } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -87,77 +86,9 @@ export default function LoginPage() {
   return <LoginView />;
 }
 
-const AGREE_BOX_ID = "usage-consent-agree";
-const AGREE_HINT_ID = "usage-consent-agree-hint";
-
-const noSubscription = () => () => {};
-
-function ConsentGateField({
-  agreed,
-  noticeError,
-  onChange
-}: {
-  agreed: boolean;
-  noticeError: string | null;
-  onChange: (agreed: boolean) => void;
-}) {
-  const boxId = AGREE_BOX_ID;
-  const hintId = AGREE_HINT_ID;
-  const live = useSyncExternalStore(noSubscription, () => true, () => false);
-
-  return (
-    <div className="grid gap-1">
-      <div className="flex items-center gap-2.5">
-        <input
-          id={boxId}
-          type="checkbox"
-          required
-          checked={agreed}
-          disabled={!live}
-          onChange={(event) => onChange(event.target.checked)}
-          aria-describedby={hintId}
-          className="h-4 w-4 shrink-0 rounded border-line-200 [accent-color:oklch(0.47_0.198_305)]"
-        />
-        <span className="min-w-0 text-sm leading-6 text-ink-900">
-          <label htmlFor={boxId}>I agree to the</label>{" "}
-          <Link
-            href="/terms"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-medium text-purple-700 dark:text-purple-300 underline underline-offset-2 hover:text-purple-800 dark:hover:text-purple-200"
-          >
-            terms and conditions
-          </Link>
-        </span>
-      </div>
-
-      <p id={hintId} role="status" aria-live="polite" className="text-xs leading-5 text-ink-500">
-        {!agreed
-          ? "Required to sign in."
-          : noticeError
-            ? "Your answer can't be saved right now. You'll be asked again at your next sign-in."
-            : ""}
-      </p>
-    </div>
-  );
-}
-
-function StandingRefusal({ gate, onContinue }: { gate: UsageConsentGate; onContinue: () => void }) {
-  return (
-    <div role="status" className="grid gap-2 rounded-md border border-line-200 bg-surface-50 p-4 text-sm leading-6">
-      <p className="font-display text-base font-bold text-ink-900">Your earlier answer stands</p>
-      <p className="text-ink-700">{gate.reason}</p>
-      <p className="text-ink-700">Ticking the box didn&apos;t change it. You can change it in Settings.</p>
-      <Button type="button" size="auth" onClick={onContinue} className="mt-1 w-full font-display text-base font-bold">
-        Continue
-      </Button>
-    </div>
-  );
-}
-
 function LoginView() {
   const router = useRouter();
-  const { login, loginWithGoogle, loginWithOidc, logout, markPasswordChanged, refreshMe, user } = useAuth();
+  const { login, loginWithGoogle, loginWithOidc, logout, markPasswordChanged, user } = useAuth();
   const [challenge, setChallenge] = useState<string | null>(null);
   const { toast } = useToast();
   const [email, setEmail] = useState("");
@@ -173,10 +104,7 @@ function LoginView() {
   const oidcCallback = useRef<CallbackResult | null>(null);
   const [oidcReturned, setOidcReturned] = useState(false);
 
-  const [notice, setNotice] = useState<UsageConsentNotice | null>(null);
-  const [noticeError, setNoticeError] = useState<string | null>(null);
-  const [agreed, setAgreed] = useState(false);
-  const agreedAt = useRef<string | null>(null);
+  const consent = useUsageSignInConsent();
   const [held, setHeld] = useState<UsageConsentGate | null>(null);
   const signingIn = useRef(false);
   const passwordGate = mustChangePassword(user) ? user : null;
@@ -189,54 +117,12 @@ function LoginView() {
     if (user && !signingIn.current && !held && !passwordGate && !challenge) router.replace(takeSignInReturn());
   }, [challenge, held, passwordGate, router, user]);
 
+  const settleConsent = consent.settle;
+
+  const gateNow = useRef({ settleConsent });
   useEffect(() => {
-    let cancelled = false;
-    loadUsageConsentNotice()
-      .then((result) => {
-        if (!cancelled) setNotice(result);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setNoticeError(err instanceof Error ? err.message : "The recording notice could not be loaded.");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const blocked = !agreed;
-
-  const settleConsent = useCallback(
-    async (account: User): Promise<UsageConsentGate | null> => {
-      const gate = usageConsentGateOf(account);
-      if (!gate || !notice) return null;
-      if (!gate.required) return gate.state === "REFUSED" ? gate : null;
-      try {
-        await recordUsageConsent({
-          decision: "GRANTED",
-          basis: "REQUIRED_AT_SIGN_IN",
-          noticeVersion: notice.version,
-          recordedAt: agreedAt.current ?? undefined
-        });
-      } catch {
-        toast({
-          title: "Your answer could not be saved",
-          description:
-            "You are signed in. The recording question will be asked again at your next sign-in, and Settings can answer it at any time.",
-          tone: "error"
-        });
-        return null;
-      }
-      await refreshMe().catch(() => undefined);
-      return null;
-    },
-    [notice, refreshMe, toast]
-  );
-
-  const gateNow = useRef({ blocked, settleConsent });
-  useEffect(() => {
-    gateNow.current = { blocked, settleConsent };
-  }, [blocked, settleConsent]);
+    gateNow.current = { settleConsent };
+  }, [settleConsent]);
 
   const describeFailure = useCallback((err: unknown) => {
     const status = err instanceof ApiError ? err.status : 0;
@@ -249,12 +135,6 @@ function LoginView() {
   const onGoogleCredential = useCallback(
     async (credential: string) => {
       setDoorPassword("");
-      if (gateNow.current.blocked) {
-        setRefusal(null);
-        setError("Please agree to the terms and conditions above the sign-in buttons.");
-        document.getElementById(AGREE_BOX_ID)?.focus();
-        return;
-      }
       setError(null);
       setRefusal(null);
       signingIn.current = true;
@@ -311,7 +191,6 @@ function LoginView() {
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (blocked) return;
     setLoading(true);
     setError(null);
     setRefusal(null);
@@ -342,19 +221,12 @@ function LoginView() {
   }
 
   async function startOidc(provider: OidcProvider) {
-    if (blocked) {
-      setRefusal(null);
-      setHint(null);
-      setError("Please agree to the terms and conditions above the sign-in buttons.");
-      document.getElementById(AGREE_BOX_ID)?.focus();
-      return;
-    }
     setError(null);
     setRefusal(null);
     setHint(null);
     setLoading(true);
     try {
-      window.location.assign(await beginSignIn(provider, window.location.origin, agreedAt.current));
+      window.location.assign(await beginSignIn(provider, window.location.origin, consent.handOff()));
     } catch {
       setLoading(false);
       setError(callbackErrorMessage(provider.id, null));
@@ -372,7 +244,7 @@ function LoginView() {
   useEffect(() => {
     const callback = oidcCallback.current;
     if (!oidcReturned || !callback) return;
-    if (notice === null && noticeError === null) return;
+    if (!consent.noticeSettled) return;
     oidcCallback.current = null;
     setDoorPassword("");
     const pending = takePendingSignIn(callback.state);
@@ -387,8 +259,7 @@ function LoginView() {
       return;
     }
     const code = callback.code;
-    agreedAt.current = pending.agreedAt;
-    setAgreed(true);
+    consent.resume(pending.agreedAt);
     setError(null);
     setRefusal(null);
     setHint(null);
@@ -418,7 +289,7 @@ function LoginView() {
         setLoading(false);
       }
     })();
-  }, [describeFailure, loginWithOidc, notice, noticeError, oidcReturned, router, settleConsent]);
+  }, [consent, describeFailure, loginWithOidc, oidcReturned, router, settleConsent]);
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-[43%_57%]">
@@ -474,7 +345,7 @@ function LoginView() {
           </div>
 
           {held ? (
-            <StandingRefusal gate={held} onContinue={() => setHeld(null)} />
+            <UsageStandingRefusal gate={held} onContinue={() => setHeld(null)} />
           ) : passwordGate ? (
             <FirstPasswordGate
               currentPassword={doorPassword}
@@ -554,19 +425,12 @@ function LoginView() {
               </Link>
             </div>
 
-            <ConsentGateField
-              agreed={agreed}
-              noticeError={noticeError}
-              onChange={(next) => {
-                agreedAt.current = next ? new Date().toISOString() : null;
-                setAgreed(next);
-              }}
-            />
+            <UsageConsentGateField agreed={consent.agreed} noticeError={consent.noticeError} onChange={consent.choose} />
 
             <Button
               type="submit"
               size="auth"
-              disabled={loading || blocked}
+              disabled={loading}
               className="mt-1 w-full font-display text-base font-bold"
             >
               {loading ? "Signing in…" : "Sign In"}
@@ -585,7 +449,6 @@ function LoginView() {
               {googleClientId ? (
                 <GoogleSignInButton
                   clientId={googleClientId}
-                  disabled={blocked}
                   onCredential={(credential) => void onGoogleCredential(credential)}
                   onLoadError={onGoogleLoadError}
                 />
@@ -596,7 +459,7 @@ function LoginView() {
                   type="button"
                   variant="provider"
                   size="auth"
-                  disabled={loading || blocked}
+                  disabled={loading}
                   onClick={() => void startOidc(provider)}
                   className="w-full min-w-0"
                 >
