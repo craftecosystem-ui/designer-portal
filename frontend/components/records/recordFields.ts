@@ -1,4 +1,5 @@
 import type { ProcessRecord } from "@/components/forms/ProcessForm";
+import { plainFromStoredRichText } from "@/components/richtext/storedRichText";
 import { bytes, formatDate } from "@/lib/format";
 import type { Artisan, Craft, MediaFile, ProductDocumentation, QuestionnaireInterview, ToolDocumentation, Workshop } from "@/lib/types";
 import { languageName, phoneOf, traditionLabel } from "@/lib/standardValues";
@@ -28,7 +29,7 @@ export function rows(entries: Array<[label: string, value: Raw]>): RecordFieldRo
   const out: RecordFieldRow[] = [];
   for (const [label, value] of entries) {
     if (value === null || value === undefined) continue;
-    const text = typeof value === "boolean" ? (value ? "Yes" : "No") : String(value).trim();
+    const text = typeof value === "boolean" ? (value ? "Yes" : "No") : typeof value === "string" ? plainFromStoredRichText(value).trim() : String(value).trim();
     if (!text) continue;
     out.push({ label, value: text });
   }
