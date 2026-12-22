@@ -1,11 +1,16 @@
 # Open findings
 
-**Status: 51 open, 2 decisions recorded and 0 deferrals, 121 closed.** Every count re-counted by
+**Status: 50 open, 2 decisions recorded and 0 deferrals, 122 closed.** Every count re-counted by
 heading on 2026-10-10: main's 31 open and 106 closed that day (the 15 open of 2026-10-09, plus 18
 opened by the Android copy sweep, less the 2 of those closed the same day), plus the toolchain
 upgrade's 2 opened and 2 closed, merged the same day, and the design-workshop approvals' 2 opened and
 1 closed (the deferral), plus the web copy rewrite's 19 opened. The entries closed on 2026-10-09 were
 checked against the tree that day, and the older closed sections were last re-checked on 2026-09-03.
+
+**The screen analytics retention change of 2026-12-23 closed one entry.** Request rows and screen
+events are now deleted a year after they happen, by `usage.purge_expired()` from the worker, and the
+consent notice says so. The entry is under *Closed on 2026-12-23 — by the screen analytics retention
+change*. 51 − 1 = 50 open, and 121 + 1 = 122 closed.
 
 **The field-visit report of 2026-12-23 closed one entry.** The PDF renderer now draws with the Noto
 faces bundled in `backend/app/services/datareport/fonts` before any face installed on the host, and
@@ -886,6 +891,20 @@ there, and a container is not the box.
 
 ---
 
+## Closed on 2026-12-23 — by the screen analytics retention change
+
+### [MEDIUM] Usage records have no retention period (backend) — opened 2026-10-10
+
+F26 (3 of 3). As of 2026-10-10 nothing deletes usage records on a schedule: an account's attributed entries go only when the person withdraws or the account is deleted, and entries recorded without a name (including everything recorded before consent was first asked on 2026-08-30) are kept indefinitely; whether the pre-consent entries should be deleted is also undecided (`docs/DECISION-usage-consent-at-sign-in.md`, `docs/METHODOLOGY-usage-instrumentation.md`). `retention_note()` in `backend/app/services/usage.py` used to say "There is no retention policy … a decision nobody has made yet", and the admin method's `consentStateWritten` in `collection_method` (`backend/app/api/routes/usage.py`) called the pre-consent entries "an open decision"; both were removed in the 2026-10-10 copy rewrite and the notice now says "Kept until you withdraw or your account is deleted." Closing it would take an owner decision on a retention period and a scheduled job that deletes older `UsageEvent` entries (then bump `NOTICE_VERSION`, since retention is a change of meaning).
+
+**Closed by** the screen analytics retention change. `usage.purge_expired()` in
+`backend/app/services/usage.py` deletes `UsageEvent` rows older than `usage.RETENTION` (one year,
+366 days) and `ScreenEvent` rows that happened before then, signed in or not, at most once a day from
+the worker. `retention_note()` now says "Kept for one year, then deleted. Withdrawing or deleting your
+account deletes it sooner." It ships under notice version `2026-12-22.1`, which already moves in the
+same release, so everyone is asked again with the period in the notice. The pre-consent rows are
+covered by the same purge and age out a year after they were recorded.
+
 ## Closed on 2026-12-23 — by the field-visit report
 
 ### [MEDIUM] A generated PDF can print empty boxes for Odia, other Indic scripts or the rupee sign (backend) — opened 2026-10-10
@@ -1049,10 +1068,6 @@ F26 (1 of 3). As of 2026-10-10 neither the web client nor the Android app sends 
 ### [MEDIUM] There is no lasting record of who looked at one person's usage history (backend, frontend) — opened 2026-10-10
 
 F26 (2 of 3). As of 2026-10-10 each master-admin read of one account's activity (`GET /usage/accounts/{user_id}/trail` in `backend/app/api/routes/usage.py`) leaves only a server log line naming the reader, the subject and the period; there is no audit table, so the record of who read whose history is lost with the logs. The notice's "who can read it" entry (`readable_by()` in `backend/app/services/usage.py`) and the "One person's activity" panel (`AccountTrailPanel` in `frontend/app/(protected)/settings/usage/page.tsx`) used to say "there is no durable audit table"; those sentences were removed in the 2026-10-10 copy rewrite. Closing it would take an audit table written on every such read and a way for the master admin (and the subject) to see it; note `/usage/*` is deliberately not recorded in `UsageEvent`, so it needs its own table.
-
-### [MEDIUM] Usage records have no retention period (backend) — opened 2026-10-10
-
-F26 (3 of 3). As of 2026-10-10 nothing deletes usage records on a schedule: an account's attributed entries go only when the person withdraws or the account is deleted, and entries recorded without a name (including everything recorded before consent was first asked on 2026-08-30) are kept indefinitely; whether the pre-consent entries should be deleted is also undecided (`docs/DECISION-usage-consent-at-sign-in.md`, `docs/METHODOLOGY-usage-instrumentation.md`). `retention_note()` in `backend/app/services/usage.py` used to say "There is no retention policy … a decision nobody has made yet", and the admin method's `consentStateWritten` in `collection_method` (`backend/app/api/routes/usage.py`) called the pre-consent entries "an open decision"; both were removed in the 2026-10-10 copy rewrite and the notice now says "Kept until you withdraw or your account is deleted." Closing it would take an owner decision on a retention period and a scheduled job that deletes older `UsageEvent` entries (then bump `NOTICE_VERSION`, since retention is a change of meaning).
 
 ### [MEDIUM] Inspection notes cannot be saved offline in the browser to send later (frontend) — opened 2026-10-10
 
