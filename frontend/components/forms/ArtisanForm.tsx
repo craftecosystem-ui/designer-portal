@@ -65,7 +65,11 @@ import { EMAIL_PATTERN, emailValidationError } from "@/lib/textFormats";
 import type { AadhaarLookupResult, Artisan, ArtisanIdentityConflict, ArtisanIdentityMatch, RecordStatus } from "@/lib/types";
 import { RequiredMark } from "@/components/ui/RequiredMark";
 import { ActionGroup } from "@/components/ui/ActionGroup";
-import { ArtisanConsentToggle } from "@/components/forms/ArtisanConsentToggle";
+import {
+  ArtisanConsentCreateToggle,
+  ArtisanConsentToggle,
+  artisanCreateConsents
+} from "@/components/forms/ArtisanConsentToggle";
 import { CrossPortalFind, CrossPortalLinkPanel } from "@/components/forms/CrossPortalLookup";
 import {
   keepTypedPehchan,
@@ -600,7 +604,7 @@ export function ArtisanForm({
         label: `Artisan · ${payload.name || "Untitled"}`,
         endpoint: initial ? `/artisans/${initial.id}` : "/artisans",
         method: initial ? "PATCH" : "POST",
-        body: payload,
+        body: initial ? payload : { ...payload, consents: artisanCreateConsents(form) },
         base: initial ?? null,
         media: [
           {
@@ -627,7 +631,7 @@ export function ArtisanForm({
       const saved = outcome.saved;
       if (!initial && crossMatch) {
         try {
-          await linkToFieldRepository(saved.id, crossMatch.remoteArtisanId, fromCard || null);
+          await linkToFieldRepository(saved.id, crossMatch.remoteArtisanId, fromCard || null, crossMatch.consentBasis);
         } catch {
         }
       }
@@ -1000,7 +1004,11 @@ export function ArtisanForm({
               initialNumber={prefill.pehchanCardNumber ?? initial?.pehchanCardNumber}
               onDirty={markDirty}
             />
-            {initial?.id ? <ArtisanConsentToggle artisanId={initial.id} /> : null}
+            {initial?.id ? (
+              <ArtisanConsentToggle artisanId={initial.id} />
+            ) : (
+              <ArtisanConsentCreateToggle onDirty={markDirty} />
+            )}
             {initial?.id ? (
               <CrossPortalLinkPanel artisanId={initial.id} onRefreshed={takeRefreshedArtisan} />
             ) : (
