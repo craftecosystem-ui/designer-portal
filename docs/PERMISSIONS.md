@@ -2127,6 +2127,11 @@ still had. An import counts as authorship for the same reason (§4.8). Unlinking
 roster (`DELETE /api/design-workshop-oversight/{id}/artisans/{artisan_id}`) is refused to them the
 same way: it changes who the report is about.
 
+**OUTCOMES ARE READ HERE AND NEVER RECORDED.** An officer with oversight opens a workshop's
+outcomes page (`GET /api/design-workshops/{id}/outcomes`) through this scope and is refused the
+save (403). Recording follows the stage-write rule, except that an approved or handed-on report does
+not stop it; see [DESIGN_WORKSHOP_OUTCOMES.md](DESIGN_WORKSHOP_OUTCOMES.md).
+
 ### How this section is kept true
 
 Re-check the shape with `ls backend/app/services/design_workshop_oversight.py` and
