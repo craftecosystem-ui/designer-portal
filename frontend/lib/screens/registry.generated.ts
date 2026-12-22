@@ -123,7 +123,9 @@ export const SCREEN_NAMES = [
   "admin.task_assignment",
   "admin.api_keys",
   "users",
-  "settings"
+  "settings",
+  "ask.list",
+  "ask.answer"
 ] as const;
 
 export type ScreenName = (typeof SCREEN_NAMES)[number];
@@ -235,7 +237,9 @@ export const SCREEN_ROUTES: ReadonlyArray<readonly [string, ScreenName]> = [
   ["/settings/tasks", "admin.task_assignment"],
   ["/settings/api-keys", "admin.api_keys"],
   ["/users", "users"],
-  ["/settings", "settings"]
+  ["/settings", "settings"],
+  ["/ask", "ask.list"],
+  ["/ask/[id]", "ask.answer"]
 ];
 
 export const PUBLIC_SCREENS: ReadonlySet<ScreenName> = new Set<ScreenName>([

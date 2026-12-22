@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DesignServices
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FindInPage
+import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Handyman
@@ -225,7 +226,8 @@ enum class NavDestination {
     NOTIFICATIONS,
     SETTINGS,
     GIVE_FEEDBACK,
-    TERMS
+    TERMS,
+    ASK
 }
 
 data class NavEntry(
@@ -268,6 +270,7 @@ val FIELD_NAV_ITEMS: List<NavEntry> = listOf(
     NavEntry(NavDestination.SHARE_DATA_ACCESS, "Share data access", Icons.Filled.Share, NavGroup.BROWSE, everyone, "get_current_user"),
     NavEntry(NavDestination.ASSIGN_TOOLS, "Assign tools to artisans", Icons.Filled.Handyman, NavGroup.BROWSE, FieldPermissions::canCreateRecords, "get_current_user + owner/EDIT-grant/admin per artisan"),
     NavEntry(NavDestination.REVIEW, "Review", Icons.Filled.Visibility, NavGroup.BROWSE, FieldPermissions::canReview, "require_reviewer"),
+    NavEntry(NavDestination.ASK, "Ask the archive", Icons.Filled.FormatQuote, NavGroup.BROWSE, everyone, "get_current_user (GET /archive/answers)"),
 
     NavEntry(NavDestination.SETTINGS_HUB, "Settings hub", Icons.Filled.Tune, NavGroup.ADMIN, FieldPermissions::isAdmin, "require_admin", adminSurface = true),
     NavEntry(NavDestination.MANAGE_USERS, "Manage users", Icons.Filled.ManageAccounts, NavGroup.ADMIN, FieldPermissions::canManageUsers, "require_professor", adminSurface = true),
