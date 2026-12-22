@@ -34,7 +34,7 @@ async function signIn(page: import("@playwright/test").Page) {
   await page.goto("/login");
   await page.locator("#email").fill("waiting@example.org");
   await page.locator("#password").fill("password-that-is-long-enough");
-  await page.getByRole("checkbox", { name: /I agree to the/i }).check();
+  await page.getByRole("checkbox", { name: /I agree to/i }).check();
   await page.getByRole("button", { name: /sign in/i }).first().click();
 }
 
