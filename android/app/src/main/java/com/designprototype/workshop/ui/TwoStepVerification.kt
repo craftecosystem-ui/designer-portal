@@ -75,7 +75,8 @@ import com.designprototype.workshop.data.apiErrorMessage
 import com.designprototype.workshop.data.attempt
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
-import com.designprototype.workshop.analytics.ScreenTracker
+import com.designprototype.workshop.analytics.ScreenAction
+import com.designprototype.workshop.analytics.trackAction
 
 object TwoFactorCode {
     enum class Kind { AUTHENTICATOR, RECOVERY }
@@ -640,7 +641,7 @@ fun TwoStepVerificationCard(repository: WorkshopRepository) {
                                 putExtra(Intent.EXTRA_SUBJECT, "Design Prototype Workshop recovery codes")
                                 putExtra(Intent.EXTRA_TEXT, shown.codes.joinToString("\n"))
                             }
-                            if (attempt { context.startActivity(Intent.createChooser(send, "Save recovery codes")) }.isSuccess) ScreenTracker.action("share")
+                            if (attempt { context.startActivity(Intent.createChooser(send, "Save recovery codes")) }.isSuccess) trackAction(ScreenAction.SHARE)
                         },
                         modifier = Modifier.weight(1f)
                     ) { Text("Share") }

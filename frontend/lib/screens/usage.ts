@@ -14,6 +14,7 @@ export type ScreenClientFigures = Withholding & {
 
 export type ScreenFigures = Withholding & {
   screen: string;
+  label: string;
   views: number | null;
   identifiedUsers: number | null;
   avgDurationMs: number | null;
@@ -25,7 +26,7 @@ export type ScreenFigures = Withholding & {
 
 export type ScreenUsagePage = {
   window: UsageWindow;
-  clientApp: ScreenClientFilter;
+  client: ScreenClientFilter;
   total: number;
   screens: ScreenFigures[];
   nextCursor: string | null;
@@ -38,12 +39,12 @@ export type ActionFigures = Withholding & {
   count: number | null;
   identifiedUsers: number | null;
   byClient: { web: number; android: number } | null;
-  topScreens: Array<{ screen: string; count: number }> | null;
+  topScreens: Array<{ screen: string; label: string; count: number }> | null;
 };
 
 export type ActionUsage = {
   window: UsageWindow;
-  clientApp: ScreenClientFilter;
+  client: ScreenClientFilter;
   actions: ActionFigures[];
   minimumIdentifiedUsers: number;
   notes: string[];
@@ -60,33 +61,33 @@ export type ScreenTimelinePoint = Withholding & {
 export type ScreenTimeline = {
   window: UsageWindow;
   bucket: "day" | "hour";
-  clientApp: ScreenClientFilter;
+  client: ScreenClientFilter;
   screen: string | null;
   series: ScreenTimelinePoint[];
   minimumIdentifiedUsers: number;
   notes: string[];
 };
 
-type Range = { from: string; to: string; clientApp: ScreenClientFilter };
+type Range = { from: string; to: string; client: ScreenClientFilter };
 
-function rangeQuery({ from, to, clientApp }: Range): URLSearchParams {
-  return new URLSearchParams({ from, to, clientApp });
+function rangeQuery({ from, to, client }: Range): URLSearchParams {
+  return new URLSearchParams({ from, to, client });
 }
 
 export function loadScreenUsage(params: Range & { cursor?: string | null }): Promise<ScreenUsagePage> {
   const search = rangeQuery(params);
   if (params.cursor) search.set("cursor", params.cursor);
-  return apiFetch<ScreenUsagePage>(`/usage/app-screens?${search.toString()}`);
+  return apiFetch<ScreenUsagePage>(`/usage/screen-events/screens?${search.toString()}`);
 }
 
 export function loadActionUsage(params: Range): Promise<ActionUsage> {
-  return apiFetch<ActionUsage>(`/usage/app-actions?${rangeQuery(params).toString()}`);
+  return apiFetch<ActionUsage>(`/usage/screen-events/actions?${rangeQuery(params).toString()}`);
 }
 
 export function loadScreenTimeline(params: Range & { bucket: "day" | "hour" }): Promise<ScreenTimeline> {
   const search = rangeQuery(params);
   search.set("bucket", params.bucket);
-  return apiFetch<ScreenTimeline>(`/usage/app-screens/timeline?${search.toString()}`);
+  return apiFetch<ScreenTimeline>(`/usage/screen-events/timeline?${search.toString()}`);
 }
 
 const ACTION_LABELS: Record<string, string> = {
@@ -95,7 +96,7 @@ const ACTION_LABELS: Record<string, string> = {
   upload: "Upload",
   approve: "Approve",
   reject: "Reject",
-  "send-back": "Send back",
+  send_back: "Send back",
   record: "Record",
   export: "Export",
   download: "Download",
@@ -105,14 +106,6 @@ const ACTION_LABELS: Record<string, string> = {
 
 export function actionLabel(action: string): string {
   return ACTION_LABELS[action] ?? action;
-}
-
-export function screenLabel(name: string): string {
-  return name
-    .split(".")
-    .map((part) => part.replace(/-/g, " "))
-    .map((part, index) => (index === 0 ? part.charAt(0).toUpperCase() + part.slice(1) : part))
-    .join(" · ");
 }
 
 export function timeOnScreenText(ms: number | null): string {

@@ -43,7 +43,7 @@ import type {
   User,
   Workshop
 } from "@/lib/types";
-import { trackAction } from "@/lib/analytics/screenTracker";
+import { trackAction } from "@/lib/screens/tracker";
 
 const TIER_LABEL: Record<DataAccessTier, string> = {
   DOWNLOAD: "Download (minimum)",

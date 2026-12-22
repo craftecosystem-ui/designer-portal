@@ -7,7 +7,8 @@ import kotlinx.serialization.Serializable
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
-import com.designprototype.workshop.analytics.ScreenTracker
+import com.designprototype.workshop.analytics.ScreenAction
+import com.designprototype.workshop.analytics.trackAction
 
 @Serializable
 data class DwDictateDto(
@@ -204,7 +205,7 @@ class DwDictationRecorder {
 
         return attempt {
             created.start()
-            ScreenTracker.action("record")
+            trackAction(ScreenAction.RECORD)
             recorder = created
             target = file
             null

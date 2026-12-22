@@ -13,13 +13,12 @@ import java.nio.file.StandardCopyOption
 internal data class StoredScreenEvent(
     val id: String,
     val screen: String,
-    val kind: String,
-    val action: String? = null,
+    val action: String,
     val durationMs: Long? = null,
     val at: String,
     val owner: String? = null,
 ) {
-    fun wire(): ScreenEventDto = ScreenEventDto(id = id, screen = screen, kind = kind, action = action, durationMs = durationMs, at = at)
+    fun wire(): ScreenEventDto = ScreenEventDto(id = id, screen = screen, action = action, durationMs = durationMs, at = at)
 }
 
 internal class ScreenEventStore(private val directory: File) {

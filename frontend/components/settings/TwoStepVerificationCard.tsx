@@ -23,7 +23,7 @@ import {
 import { saveBlobToDevice } from "@/lib/saveToDevice";
 import { leavingSetupDiscards, twoStepSwitchView, type TwoStepPhase } from "@/lib/twoStepSwitch";
 import { ActionGroup } from "@/components/ui/ActionGroup";
-import { trackAction } from "@/lib/analytics/screenTracker";
+import { trackAction } from "@/lib/screens/tracker";
 
 type Step =
   | { kind: "idle" }

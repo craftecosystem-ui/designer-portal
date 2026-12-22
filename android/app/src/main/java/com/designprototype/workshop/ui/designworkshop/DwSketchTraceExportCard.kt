@@ -45,7 +45,8 @@ import com.designprototype.workshop.ui.Text
 import com.designprototype.workshop.ui.field
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import com.designprototype.workshop.analytics.ScreenTracker
+import com.designprototype.workshop.analytics.ScreenAction
+import com.designprototype.workshop.analytics.trackAction
 
 private fun Modifier.heightIn48(): Modifier = this.heightIn(min = 48.dp)
 
@@ -325,7 +326,7 @@ fun DwSketchTraceExportCard(
                                     context.startActivity(
                                         Intent.createChooser(send, "Send the drawing")
                                     )
-                                    ScreenTracker.action("share")
+                                    trackAction(ScreenAction.SHARE)
                                 }.onFailure {
                                     onError(
                                         "Nothing installed on this device offered to send it. It is " +

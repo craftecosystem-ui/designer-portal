@@ -1,5 +1,4 @@
 {
-  "actions": ["save", "submit", "upload", "approve", "reject", "send-back", "record", "export", "download", "share", "delete"],
   "ignoredRequests": [
     {"method": "DELETE", "route": "/media/object"}
   ],
@@ -166,14 +165,14 @@
     {"method": "POST", "route": "/design-workshop-approvals/{id}/approve-and-hand-on", "action": "approve"},
     {"method": "POST", "route": "/design-workshop-approvals/{id}/hand-on", "action": "submit"},
     {"method": "POST", "route": "/design-workshop-approvals/{id}/report", "action": "submit"},
-    {"method": "POST", "route": "/design-workshop-approvals/{id}/revise", "action": "send-back"},
+    {"method": "POST", "route": "/design-workshop-approvals/{id}/revise", "action": "send_back"},
     {"method": "DELETE", "route": "/design-workshop-inspections/{id}/clearance", "action": "delete"},
     {"method": "POST", "route": "/design-workshop-inspections/{id}/clearance", "action": "approve"},
     {"method": "POST", "route": "/design-workshop-inspections/{id}/feedback", "action": "save"},
     {"method": "POST", "route": "/design-workshop-inspections/{id}/feedback/batch", "action": "save"},
     {"method": "PUT", "route": "/design-workshop-inspections/{id}/inspectors", "action": "save"},
-    {"method": "POST", "route": "/design-workshop-inspections/{id}/send-back", "action": "send-back"},
-    {"method": "POST", "route": "/design-workshop-inspections/{id}/send-back/batch", "action": "send-back"},
+    {"method": "POST", "route": "/design-workshop-inspections/{id}/send-back", "action": "send_back"},
+    {"method": "POST", "route": "/design-workshop-inspections/{id}/send-back/batch", "action": "send_back"},
     {"method": "POST", "route": "/design-workshop-oversight/assigned/{id}/feedback", "action": "save"},
     {"method": "POST", "route": "/design-workshop-oversight/assigned/{id}/feedback/batch", "action": "save"},
     {"method": "PUT", "route": "/design-workshop-oversight/{id}", "action": "save"},
@@ -301,7 +300,7 @@
     {"method": "POST", "route": "/review/{id}/{id}/approve", "action": "approve"},
     {"method": "POST", "route": "/review/{id}/{id}/edit", "action": "save"},
     {"method": "POST", "route": "/review/{id}/{id}/reject", "action": "reject"},
-    {"method": "POST", "route": "/review/{id}/{id}/revise", "action": "send-back"},
+    {"method": "POST", "route": "/review/{id}/{id}/revise", "action": "send_back"},
     {"method": "DELETE", "route": "/tools/{id}/artisans/{id}", "action": "delete"},
     {"method": "PATCH", "route": "/transcripts/{id}/turns/{id}", "action": "save"},
     {"method": "DELETE", "route": "/workshops/unmapped/{id}/{id}", "action": "delete"},

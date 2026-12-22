@@ -69,7 +69,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import com.designprototype.workshop.data.attempt
-import com.designprototype.workshop.analytics.ScreenTracker
+import com.designprototype.workshop.analytics.ScreenAction
+import com.designprototype.workshop.analytics.trackAction
 
 private fun Modifier.heightIn48(): Modifier = this.heightIn(min = 48.dp)
 
@@ -191,7 +192,7 @@ internal fun QuestionnaireHandoffCard(
                                 context.startActivity(
                                     Intent.createChooser(send, "Send the questionnaire")
                                 )
-                                ScreenTracker.action("share")
+                                trackAction(ScreenAction.SHARE)
                             },
                             modifier = Modifier.fillMaxWidth().heightIn48(),
                         ) {

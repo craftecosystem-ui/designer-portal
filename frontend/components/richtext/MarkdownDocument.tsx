@@ -8,7 +8,7 @@ import { ActionGroup } from "@/components/ui/ActionGroup";
 import { asciiLeaf, fileName, splitExtension } from "@/lib/naming";
 import { PORTAL } from "@/lib/namingPortal";
 import { saveBlobToDevice } from "@/lib/saveToDevice";
-import { trackAction } from "@/lib/analytics/screenTracker";
+import { trackAction } from "@/lib/screens/tracker";
 
 export function safeDocumentFileName(base: string, extension: string): string {
   const [stem] = splitExtension(base.replace(/-transcript$/i, "").trim());

@@ -14,15 +14,14 @@ import retrofit2.http.Query
 data class ScreenEventDto(
     val id: String,
     val screen: String,
-    val kind: String,
-    val action: String? = null,
+    val action: String,
     val durationMs: Long? = null,
     val at: String,
 )
 
 @Serializable
 data class ScreenEventBatchDto(
-    val clientApp: String,
+    val client: String,
     val appVersion: String? = null,
     val events: List<ScreenEventDto>,
 )
@@ -46,6 +45,7 @@ data class ScreenByClientDto(
 @Serializable
 data class ScreenFiguresDto(
     val screen: String,
+    val label: String = "",
     val views: Int? = null,
     val identifiedUsers: Int? = null,
     val avgDurationMs: Long? = null,
@@ -59,7 +59,7 @@ data class ScreenFiguresDto(
 
 @Serializable
 data class ScreenUsagePageDto(
-    val clientApp: String = "all",
+    val client: String = "all",
     val total: Int = 0,
     val screens: List<ScreenFiguresDto> = emptyList(),
     val nextCursor: String? = null,
@@ -68,7 +68,7 @@ data class ScreenUsagePageDto(
 )
 
 @Serializable
-data class ActionTopScreenDto(val screen: String, val count: Int)
+data class ActionTopScreenDto(val screen: String, val label: String = "", val count: Int)
 
 @Serializable
 data class ActionByClientDto(val web: Int = 0, val android: Int = 0)
@@ -86,7 +86,7 @@ data class ActionFiguresDto(
 
 @Serializable
 data class ActionUsageDto(
-    val clientApp: String = "all",
+    val client: String = "all",
     val actions: List<ActionFiguresDto> = emptyList(),
     val minimumIdentifiedUsers: Int = 5,
     val notes: List<String> = emptyList(),
@@ -94,22 +94,22 @@ data class ActionUsageDto(
 
 interface ScreenEventsApi {
 
-    @POST("usage/app-screens/events")
+    @POST("usage/screen-events")
     suspend fun send(@Body batch: ScreenEventBatchDto): Response<Unit>
 
-    @GET("usage/app-screens")
+    @GET("usage/screen-events/screens")
     suspend fun screens(
         @Query("from") from: String,
         @Query("to") to: String,
-        @Query("clientApp") clientApp: String,
+        @Query("client") client: String,
         @Query("cursor") cursor: String? = null,
     ): ScreenUsagePageDto
 
-    @GET("usage/app-actions")
+    @GET("usage/screen-events/actions")
     suspend fun actions(
         @Query("from") from: String,
         @Query("to") to: String,
-        @Query("clientApp") clientApp: String,
+        @Query("client") client: String,
     ): ActionUsageDto
 }
 

@@ -6,17 +6,17 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 
 internal object RequestActionMatcher {
-    private class Rule(val method: String, val parts: List<Regex>, val action: String)
+    private class Rule(val method: String, val parts: List<Regex>, val action: ScreenAction?)
 
     private val ignored: List<Rule> by lazy {
-        RequestActions.IGNORED.map { (method, route) -> Rule(method, compile(route), "") }
+        RequestActions.IGNORED.map { (method, route) -> Rule(method, compile(route), null) }
     }
 
     private val rules: List<Rule> by lazy {
-        RequestActions.RULES.map { (method, route, action) -> Rule(method, compile(route), action) }
+        RequestActions.RULES.map { (request, action) -> Rule(request.first, compile(request.second), action) }
     }
 
-    fun actionFor(method: String, path: String): String? {
+    fun actionFor(method: String, path: String): ScreenAction? {
         val upper = method.uppercase()
         val parts = segments(path)
         if (ignored.any { it.matches(upper, parts) }) return null

@@ -7,7 +7,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { PageHeader } from "@/components/PageHeader";
 import { readableError } from "@/components/review/reviewErrors";
 import { RestrictedPanel } from "@/components/settings/RestrictedPanel";
-import { ChartFrame, UsageBarRows, UsageLineChart, type BarRow, type LinePoint } from "@/components/settings/usageCharts";
+import { ChartFrame, UsageBarRows, UsageLineChart, type BarRow, type LinePoint } from "@/components/usage/usageCharts";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { CalendarField } from "@/components/ui/CalendarField";
 import { Dropdown } from "@/components/ui/Dropdown";
@@ -17,14 +17,13 @@ import {
   loadActionUsage,
   loadScreenTimeline,
   loadScreenUsage,
-  screenLabel,
   timeOnScreenText,
   type ActionUsage,
   type ScreenClientFilter,
   type ScreenFigures,
   type ScreenTimeline,
   type ScreenUsagePage
-} from "@/lib/analytics/screenUsage";
+} from "@/lib/screens/usage";
 import { isAdmin } from "@/lib/permissions";
 import { bucketTickText, daysAgoIso, nowIso } from "@/lib/usage";
 
@@ -80,7 +79,7 @@ function ScreensTable({ rows }: { rows: ScreenFigures[] }) {
               title={row.withheld ? row.withheldBecause ?? undefined : undefined}
             >
               <th scope="row" className="py-2 pr-3 font-medium text-ink-900">
-                <span className="block">{screenLabel(row.screen)}</span>
+                <span className="block">{row.label}</span>
                 <span className="block font-mono text-xs font-normal text-ink-500">{row.screen}</span>
               </th>
               <td className="py-2 pr-3 text-right tabular-nums text-ink-900">{count(row.views)}</td>
@@ -108,7 +107,7 @@ export default function ScreenUsagePage() {
 
   const [from, setFrom] = useState(() => daysAgoIso(30));
   const [to, setTo] = useState(() => nowIso());
-  const [clientApp, setClientApp] = useState<ScreenClientFilter>("all");
+  const [client, setClient] = useState<ScreenClientFilter>("all");
   const [bucket, setBucket] = useState<"day" | "hour">("day");
 
   const [screens, setScreens] = useState<ScreenUsagePage | null>(null);
@@ -126,36 +125,36 @@ export default function ScreenUsagePage() {
     setScreensError(null);
     setActions(null);
     setActionsError(null);
-    loadScreenUsage({ from, to, clientApp })
+    loadScreenUsage({ from, to, client })
       .then((result) => !cancelled && setScreens(result))
       .catch((err) => !cancelled && setScreensError(readableError(err, "Couldn't load screens. Try again.")));
-    loadActionUsage({ from, to, clientApp })
+    loadActionUsage({ from, to, client })
       .then((result) => !cancelled && setActions(result))
       .catch((err) => !cancelled && setActionsError(readableError(err, "Couldn't load actions. Try again.")));
     return () => {
       cancelled = true;
     };
-  }, [authLoading, permitted, from, to, clientApp]);
+  }, [authLoading, permitted, from, to, client]);
 
   useEffect(() => {
     if (authLoading || !permitted) return;
     let cancelled = false;
     setTimeline(null);
     setTimelineError(null);
-    loadScreenTimeline({ from, to, clientApp, bucket })
+    loadScreenTimeline({ from, to, client, bucket })
       .then((result) => !cancelled && setTimeline(result))
       .catch((err) => !cancelled && setTimelineError(readableError(err, "Couldn't load visits over time. Try again.")));
     return () => {
       cancelled = true;
     };
-  }, [authLoading, permitted, from, to, clientApp, bucket]);
+  }, [authLoading, permitted, from, to, client, bucket]);
 
   async function showMore() {
     if (!screens?.nextCursor) return;
     const asked = screens;
     setLoadingMore(true);
     try {
-      const next = await loadScreenUsage({ from, to, clientApp, cursor: asked.nextCursor });
+      const next = await loadScreenUsage({ from, to, client, cursor: asked.nextCursor });
       setScreens((current) =>
         current === asked ? { ...next, screens: [...current.screens, ...next.screens] } : current
       );
@@ -228,8 +227,8 @@ export default function ScreenUsagePage() {
               </span>
               <FieldLabelProvider value="screens-client-label">
                 <Dropdown
-                  value={clientApp}
-                  onChange={(next) => setClientApp(next === "web" || next === "android" ? next : "all")}
+                  value={client}
+                  onChange={(next) => setClient(next === "web" || next === "android" ? next : "all")}
                   options={CLIENT_OPTIONS}
                   advanceOnSelect={false}
                 />
@@ -294,7 +293,7 @@ export default function ScreenUsagePage() {
                   .map((row) => (
                     <li key={row.action}>
                       <span className="font-medium text-ink-700">{actionLabel(row.action)}:</span>{" "}
-                      {(row.topScreens ?? []).map((top) => `${screenLabel(top.screen)} ${top.count.toLocaleString("en-IN")}`).join(" · ")}
+                      {(row.topScreens ?? []).map((top) => `${top.label} ${top.count.toLocaleString("en-IN")}`).join(" · ")}
                     </li>
                   ))}
               </ul>

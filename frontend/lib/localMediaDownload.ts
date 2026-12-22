@@ -1,7 +1,7 @@
 import { saveBlobToDisk } from "@/lib/fileDownload";
 import { saveUrlToDevice } from "@/lib/saveToDevice";
 import { recordingFilename } from "@/lib/naming";
-import { trackAction } from "@/lib/analytics/screenTracker";
+import { trackAction } from "@/lib/screens/tracker";
 
 const EXTENSION_BY_MIME: Record<string, string> = {
   "audio/webm": "webm",
