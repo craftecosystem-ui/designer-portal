@@ -104,7 +104,7 @@
     {"name": "sketches_and_prototypes", "label": "Sketches and prototypes", "web": ["/sketches-and-prototypes"], "android": true},
     {"name": "design_review", "label": "Design review", "web": ["/design-review"], "android": true},
     {"name": "designer.my_profile", "label": "My designer profile", "web": ["/designers/profile"], "android": true},
-    {"name": "designer.profile", "label": "Designer profile", "web": ["/designers/[userId]/profile"], "android": false},
+    {"name": "designer.profile", "label": "Designer profile", "web": ["/designers/[userId]/profile"], "android": true},
     {"name": "designer.roster", "label": "Designer roster", "web": ["/admin/designers"], "android": true},
     {"name": "annual_plan", "label": "Annual plan", "web": ["/annual-plan"], "android": false},
     {"name": "sanction_orders", "label": "Sanction orders", "web": ["/sanction-orders"], "android": false},
