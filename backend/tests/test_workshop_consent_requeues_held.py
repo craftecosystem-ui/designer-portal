@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from app.services import dictation_consent, questionnaire_transcription
+from app.services import consent_refusal_effects, dictation_consent, questionnaire_transcription
 
 pytestmark = pytest.mark.anyio
 
@@ -55,6 +55,7 @@ async def test_granting_a_workshops_consent_requeues_its_held_recordings_and_a_r
     monkeypatch.setattr(dictation_consent, "workshop_decisions", no_decisions)
     monkeypatch.setattr(questionnaire_transcription, "requeue_held", requeue_held)
     monkeypatch.setattr(routes, "requeue_consent_refused", requeue_refused)
+    monkeypatch.setattr(consent_refusal_effects, "after_scope_refused", nobody)
 
     await routes.record_dictation_consent("w1", routes.DictationConsentIn(decision="REFUSED"), USER)
     assert requeued == [] and cancelled == ["w1"]
