@@ -448,8 +448,7 @@ async def read_identity_card(content: bytes, mime_type: str) -> IdentityOcrResul
     providers = available_providers()
     if not providers:
         raise IdentityOcrUnavailable(
-            "Identity-card scanning isn't available right now. Type the number from the card. "
-            "An administrator can turn it on in Settings."
+            "Identity-card scanning isn't available right now. Type the number from the card."
         )
     return await asyncio.to_thread(
         _sync_read, content, mime_type, providers, settings.timeout_seconds

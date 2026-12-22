@@ -673,7 +673,7 @@ async def _transcribe_one_dictation(
         await dictation_cap.refund(current_user.id, allowance.day)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(result.get("message") or "Transcription is not configured."),
+            detail=str(result.get("message") or "Transcription isn't available right now."),
         )
 
     odia_script.apply_to_result(result, languageHint)

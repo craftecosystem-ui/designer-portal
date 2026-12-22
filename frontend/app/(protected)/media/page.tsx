@@ -48,6 +48,7 @@ import { useAdminView } from "@/components/AdminViewProvider";
 import { useAuth } from "@/components/AuthProvider";
 import { ComboBox, Dropdown, type DropdownOption } from "@/components/ui/Dropdown";
 import { FieldBlock } from "@/components/tasks/TaskPrimitives";
+import { useAiFeatures } from "@/lib/aiFeatures";
 import { apiFetch, listResource } from "@/lib/api";
 import { besideOriginals } from "@/lib/cleanPhoto";
 import { listAllPages } from "@/lib/listAllPages";
@@ -328,6 +329,7 @@ function MediaPageBody() {
     };
   }, [linkedType]);
 
+  const aiFeatures = useAiFeatures();
   const canTranscribe = isContentAdmin(user);
 
   const writable = (item: MediaFile) => adminMode || (canTranscribe && (item.mediaType === "AUDIO" || item.mediaType === "VIDEO"));
@@ -494,7 +496,7 @@ function MediaPageBody() {
         <QrCode className="h-3.5 w-3.5" aria-hidden />
         {codeFor === item.id ? "Hide code" : "Code"}
       </button>
-      {canTranscribe && (item.mediaType === "AUDIO" || item.mediaType === "VIDEO") ? (
+      {canTranscribe && aiFeatures?.transcription && (item.mediaType === "AUDIO" || item.mediaType === "VIDEO") ? (
         <button
           className={rowAction("edit")}
           onClick={() => transcribeNow(item)}

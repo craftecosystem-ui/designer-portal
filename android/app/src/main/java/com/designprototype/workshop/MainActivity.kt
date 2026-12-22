@@ -684,6 +684,7 @@ import com.designprototype.workshop.data.FeedbackVocabularyDto
 import com.designprototype.workshop.data.readableStamp
 import com.designprototype.workshop.data.MEASUREMENT_GRID_PURPOSE
 import com.designprototype.workshop.data.mediaPurposeMetadata
+import com.designprototype.workshop.data.AiFeaturesDto
 import com.designprototype.workshop.data.MediaFileDto
 import com.designprototype.workshop.data.AppSettingUpdateRequest
 import com.designprototype.workshop.data.PendingReviewDto
@@ -10310,6 +10311,8 @@ private fun MediaWithTranscript(
     var transcribing by remember(media.id) { mutableStateOf(false) }
     val status = liveStatus?.uppercase()
     val isAdmin = !readOnly && repository?.cachedUser()?.role in setOf("ADMIN", "MASTER_ADMIN")
+    val aiFeatures = rememberAiFeatures(repository)
+    val mayTranscribeNow = isAdmin && aiFeatures?.transcription == true
 
     fun transcribeNow() {
         val repo = repository ?: return
@@ -10383,7 +10386,7 @@ private fun MediaWithTranscript(
                     actions = if (readOnly) null else repository.transcriptInsightActions
                 )
             }
-            if (repository != null && !readOnly) {
+            if (repository != null && !readOnly && aiFeatures?.refine == true) {
                 TranscriptRefineControls(
                     context = context,
                     media = media,
@@ -10391,7 +10394,7 @@ private fun MediaWithTranscript(
                     onApplied = { newText -> transcriptText = newText }
                 )
             }
-            if (isAdmin && isTimed && repository != null) {
+            if (mayTranscribeNow && isTimed && repository != null) {
                 TranscribeNowButton(transcribing = transcribing, hasExisting = true) { transcribeNow() }
             }
         }
@@ -10403,12 +10406,12 @@ private fun MediaWithTranscript(
         }
         isTimed && status in done -> {
             Text("Transcript complete — no speech detected.", color = Muted, style = MaterialTheme.typography.bodySmall)
-            if (isAdmin && repository != null) {
+            if (mayTranscribeNow && repository != null) {
                 TranscribeNowButton(transcribing = transcribing, hasExisting = false) { transcribeNow() }
             }
         }
         isTimed && status == null -> {
-            if (isAdmin && repository != null) {
+            if (mayTranscribeNow && repository != null) {
                 TranscribeNowButton(transcribing = transcribing, hasExisting = false) { transcribeNow() }
             }
         }
@@ -10418,7 +10421,7 @@ private fun MediaWithTranscript(
                 color = Muted,
                 style = MaterialTheme.typography.bodySmall
             )
-            if (isAdmin && repository != null) {
+            if (mayTranscribeNow && repository != null) {
                 TranscribeNowButton(transcribing = transcribing, hasExisting = false) { transcribeNow() }
             }
         }
@@ -10426,6 +10429,16 @@ private fun MediaWithTranscript(
     Unit
     }
     if (isTimed) TranscriptEntry(mediaId = media.id, audio = null, legacy = legacyTranscript) else legacyTranscript()
+}
+
+@Composable
+private fun rememberAiFeatures(repository: WorkshopRepository?): AiFeaturesDto? {
+    var features by remember(repository) { mutableStateOf(repository?.knownAiFeatures()) }
+    LaunchedEffect(repository) {
+        val repo = repository ?: return@LaunchedEffect
+        features = attempt { repo.aiFeatures() }.getOrElse { AiFeaturesDto() }
+    }
+    return features
 }
 
 @Composable
@@ -10508,7 +10521,7 @@ private fun TranscriptRefineControls(
                 .onSuccess { resp ->
                     when {
                         !resp.refined.isNullOrBlank() -> { refined = resp.refined; refinedTranslated = translate }
-                        resp.available == false -> refineError = resp.message ?: "AI refinement is not configured."
+                        resp.available == false -> refineError = resp.message ?: "Refinement isn't available right now."
                         else -> refineError = resp.message ?: "No transcript content to refine."
                     }
                 }
