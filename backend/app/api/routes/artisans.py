@@ -1,5 +1,5 @@
 import logging
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
@@ -12,10 +12,12 @@ from app.core.deps import (
     get_value,
     require_record_creator,
 )
+from app.questionnaire.schemas import ConsentPost
 from app.schemas.records import ArtisanCreate, ArtisanUpdate, drop_masked_identity_numbers
 from app.services import (
     aadhaar_fingerprint,
     artisan_card,
+    artisan_consent,
     artisan_duplicates,
     artisan_merge,
     identity_probe,
@@ -70,6 +72,7 @@ from app.services.workshop_access import (
     stamp_workshop_submission,
     sync_workshop_artisan,
 )
+from app.transcription import ledger
 
 logger = logging.getLogger("app.artisans")
 
@@ -425,7 +428,7 @@ async def create_artisan(
     request: Request = None,  # type: ignore[assignment]
 ) -> dict[str, Any]:
     acknowledged = payload.duplicateAcknowledged
-    data = clean_data(payload.model_dump(exclude={"duplicateAcknowledged"}))
+    data = clean_data(payload.model_dump(exclude={"duplicateAcknowledged", "consents"}))
     aadhaar = _seal_aadhaar(data)
     _standardise(apply_artisan_values, data)
     assert_form_contract(take_form_contract(data), data)
@@ -442,7 +445,9 @@ async def create_artisan(
     apply_status_policy_create(current_user, data)
     pin_pending_if_late(data, current_user, check=check)
     try:
-        created = await db.artisan.create(data=data, include=INCLUDE)
+        created = await artisan_consent.create_with_answers(
+            db, data, payload.consents, actor_id=str(current_user.id), include=INCLUDE
+        )
     except Exception as exc:
         field = _violated_identity_field(exc)
         if field is None:
@@ -673,35 +678,36 @@ def _standardise(apply: Any, data: dict[str, Any], stored: Any = None) -> None:
 
 
 
-class ArtisanConsentIn(BaseModel):
-    state: str = Field(pattern="^(GRANTED|REFUSED)$")
-    note: str | None = Field(default=None, max_length=2000)
-
-
-async def _artisan_consent(artisan_id: str) -> dict[str, Any]:
+async def _artisan_consent(artisan_id: str, purpose: str = ledger.EXTERNAL_PROCESSING) -> dict[str, Any]:
     from app.services import dictation_consent
 
-    row = (await dictation_consent.artisan_rows([artisan_id])).get(artisan_id) or {}
-    recorded_at: object = row.get("recordedAt")
+    row = (await dictation_consent.artisan_rows([artisan_id], purpose=purpose)).get(artisan_id)
+    recorded_at: object = (row or {}).get("recordedAt")
     return {
         "artisanId": artisan_id,
-        "purpose": "EXTERNAL_PROCESSING",
-        "state": row.get("state") or "NOT_RECORDED",
-        "basis": row.get("basis"),
-        "source": row.get("source"),
+        "purpose": purpose,
+        "state": (row or {}).get("state") or ledger.NOT_RECORDED,
+        "basis": ledger.basis_of(row),
+        "source": (row or {}).get("source"),
         "recordedAt": recorded_at.isoformat() if hasattr(recorded_at, "isoformat") else recorded_at,
     }
 
 
 @router.get("/{artisan_id}/consent")
-async def get_artisan_consent(artisan_id: str, current_user: Any = Depends(get_current_user)) -> dict[str, Any]:
+async def get_artisan_consent(
+    artisan_id: str,
+    current_user: Any = Depends(get_current_user),
+    purpose: Annotated[
+        str, Query(pattern="^(EXTERNAL_PROCESSING|CROSS_PORTAL_SHARING)$")
+    ] = ledger.EXTERNAL_PROCESSING,
+) -> dict[str, Any]:
     await require_record(db.artisan, artisan_id)
-    return await _artisan_consent(artisan_id)
+    return await _artisan_consent(artisan_id, purpose)
 
 
 @router.post("/{artisan_id}/consent", status_code=status.HTTP_201_CREATED)
 async def record_artisan_consent(
-    artisan_id: str, payload: ArtisanConsentIn, current_user: Any = Depends(get_current_user)
+    artisan_id: str, payload: ConsentPost, current_user: Any = Depends(get_current_user)
 ) -> dict[str, Any]:
     from app.services import dictation_consent
     from app.services.access import record_edit_privilege
@@ -716,10 +722,19 @@ async def record_artisan_consent(
         )
     actor_id = str(get_value(current_user, "id"))
     await dictation_consent.record_artisan_consent(
-        artisan_id, state=payload.state, actor_id=actor_id, note=payload.note
+        artisan_id,
+        state=payload.state,
+        actor_id=actor_id,
+        basis=payload.basis,
+        purpose=payload.purpose,
+        note=payload.note,
     )
-    if payload.state == "GRANTED":
+    if (
+        payload.state == ledger.GRANTED
+        and payload.purpose == ledger.EXTERNAL_PROCESSING
+        and payload.basis != ledger.PRETICKED_UNCHANGED
+    ):
         from app.services import questionnaire_transcription
 
         await questionnaire_transcription.requeue_held(artisan_id=artisan_id, requested_by_id=actor_id)
-    return await _artisan_consent(artisan_id)
+    return await _artisan_consent(artisan_id, payload.purpose)

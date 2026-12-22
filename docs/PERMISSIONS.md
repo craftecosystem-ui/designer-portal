@@ -2674,7 +2674,7 @@ extend to, is in [DECISION-ministry-surfaces-web-only.md](DECISION-ministry-surf
 A missing row in a handset's menu is not a permission decision and must never be read as one; the gate is the backend
 dependency in the right-hand column, and it answers a phone exactly as it answers a browser.
 
-**All twenty-nine rules, in the order they are declared, as twenty-seven rows.** Every one of them,
+**All thirty rules, in the order they are declared, as twenty-eight rows.** Every one of them,
 deliberately — see the note under the table about why a partial list here is worse than no list at
 all.
 
@@ -2724,6 +2724,7 @@ are one-liners spread with `RECORD_CREATOR_GUARD` and that pattern does not see 
 | `/questionnaires` (**plural** — see below) | `canRunDesignWorkshops` — the same set, so a **professor is refused** | `can_run_design_workshops` (`_require_designer`) |
 | `/designers/profile` | `canRunDesignWorkshops` | `require_designer` |
 | `/artisans/new`, `/products/new`, `/tools/new` | `canCreateRecords` | `require_record_creator` |
+| `/settings/usage/screens` | `isAdmin` | `require_usage_reader` (`GET /usage/screen-events/screens`, `GET /usage/screen-events/actions`, `GET /usage/screen-events/timeline`). `POST /usage/screen-events` takes signed-out batches for public screens only |
 | `/workshops/setup` | `canCreateWorkshops` — the field-visit setup wizard (§4.1.1), at the rank that opens a workshop: Ministry Admin and above | `workshop_setup.may_set_up` (`require_workshop_opener`'s rank) on every `/workshops/setup` route |
 
 **Every row above that says "a professor is refused" refuses an `INSPECTOR` too — AND THE HALF OF THIS
