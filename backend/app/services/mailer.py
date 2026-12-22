@@ -38,6 +38,7 @@ REPORT_DELIVERY = "REPORT_DELIVERY"
 WEEKLY_DIGEST = "WEEKLY_DIGEST"
 REPORT_SCHEDULE = "REPORT_SCHEDULE"
 MINISTRY_PACKS_READY = "MINISTRY_PACKS_READY"
+OUTCOME_DUE = "OUTCOME_DUE"
 
 KINDS = frozenset(
     {
@@ -54,6 +55,7 @@ KINDS = frozenset(
         WEEKLY_DIGEST,
         REPORT_SCHEDULE,
         MINISTRY_PACKS_READY,
+        OUTCOME_DUE,
     }
 )
 
@@ -478,6 +480,8 @@ def subject_for(kind: str, params: dict[str, Any]) -> str:
         return f"Your weekly report: “{str(params.get('viewName') or 'saved view').strip()}”"
     if kind == MINISTRY_PACKS_READY:
         return f"Ministry packs for {params.get('periodLabel') or 'last month'} are ready"
+    if kind == OUTCOME_DUE:
+        return f"Record the {params.get('checkpointLabel') or 'follow-up'} outcomes of “{title}”"
     raise ValueError(f"Unknown e-mail kind {kind!r}")
 
 
@@ -798,6 +802,10 @@ def _notice_parts(
         lead = "Reports handed in for your review since the last digest:"
         path = "/design-workshop-approvals" if params.get("approver") else "/design-workshop-inspections"
         return lead, None, items, ("Open your queue", path), _WHY_HAND_IN
+    if kind == OUTCOME_DUE:
+        when = str(params.get("checkpointLabel") or "follow-up")
+        lead = f"The {when} follow-up of “{title}” is due. Record what came of the workshop."
+        return lead, None, [], ("Record outcomes", f"{workshop_path}/outcomes"), _WHY_WORKSHOP
     return None
 
 

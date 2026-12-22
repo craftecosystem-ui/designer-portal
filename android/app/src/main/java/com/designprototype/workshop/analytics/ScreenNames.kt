@@ -45,6 +45,7 @@ internal object ScreenNames {
         is Screen.DesignWorkshopInspection -> ScreenId.DESIGN_WORKSHOP_INSPECTION
         is Screen.DesignWorkshopProvenance -> ScreenId.DESIGN_WORKSHOP_PROVENANCE
         is Screen.DesignWorkshopAiLayers -> ScreenId.DESIGN_WORKSHOP_AI_LAYERS
+        is Screen.DesignWorkshopOutcomes -> ScreenId.DESIGN_WORKSHOP_OUTCOMES
         is Screen.DesignerProfile -> if (screen.userId == null) ScreenId.DESIGNER_MY_PROFILE else ScreenId.DESIGNER_PROFILE
         Screen.DesignerRoster -> ScreenId.DESIGNER_ROSTER
         Screen.AccessRoster -> ScreenId.ACCESS_ROSTER

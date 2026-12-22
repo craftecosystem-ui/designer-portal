@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FindInPage
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Search
@@ -78,6 +79,7 @@ import com.designprototype.workshop.data.DW_MAX_HITS
 import com.designprototype.workshop.data.DW_MIN_QUERY_CHARS
 import com.designprototype.workshop.data.DW_PROVENANCE_TITLE
 import com.designprototype.workshop.data.DW_REPORT_HISTORY_TITLE
+import com.designprototype.workshop.data.DW_OUTCOMES_TITLE
 import com.designprototype.workshop.data.DraftConsent
 import com.designprototype.workshop.data.DwConsentMerge
 import com.designprototype.workshop.data.DwDictationRun
@@ -134,6 +136,7 @@ fun StageIndexScreen(
     onOpenAiLayers: (() -> Unit)? = null,
     canDelete: Boolean = false,
     onDeleted: () -> Unit = {},
+    onOpenOutcomes: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val appContext = remember(context) { context.applicationContext }
@@ -276,6 +279,15 @@ fun StageIndexScreen(
                     Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(DW_REPORT_HISTORY_TITLE)
+                }
+            }
+            if (onServer) {
+                onOpenOutcomes?.let { openOutcomes ->
+                    OutlinedButton(onClick = openOutcomes) {
+                        Icon(Icons.Filled.Insights, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(DW_OUTCOMES_TITLE)
+                    }
                 }
             }
             OutlinedButton(onClick = onOpenCodes) {
