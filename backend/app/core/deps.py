@@ -12,8 +12,7 @@ from starlette.requests import HTTPConnection
 from app.core.config import get_settings
 from app.core.db import db
 from app.core.security import CREDENTIAL_CLAIM, decode_access_token
-from app.services import access_roster, credential_links
-from app.services.usage import USAGE_CONSENT_KEY, USAGE_USER_ID_KEY, resolve_consent
+from app.services import access_roster, credential_links, usage
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -466,20 +465,11 @@ async def get_current_user(
 ) -> Any:
     user = await _user_from_bearer(credentials, allowed_scopes=frozenset())
     refuse_while_password_change_pending(user, connection)
-    setattr(connection.state, USAGE_USER_ID_KEY, get_value(user, "id"))
-    setattr(connection.state, USAGE_CONSENT_KEY, resolve_consent(user))
+    usage.stamp_request(connection.state, user)
     from app.services.app_versions import note_user
 
     note_user(connection, getattr(user, "id", None))
     return user
-
-
-async def get_signed_in_user_or_none(
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-) -> Any | None:
-    if credentials is None:
-        return None
-    return await _user_from_bearer(credentials, allowed_scopes=frozenset())
 
 
 async def roster_barred(user: Any) -> bool:

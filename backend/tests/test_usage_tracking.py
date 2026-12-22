@@ -151,7 +151,7 @@ async def test_a_404_records_a_placeholder_and_never_the_url_that_was_asked_for(
     assert WORKSHOP_ID not in " ".join(str(value) for row in rows for value in row.values())
 
 
-async def test_the_default_policy_records_the_request_and_drops_the_name(
+async def test_an_unasked_account_counts_as_agreeing_and_its_rows_say_so(
     table: _UsageEventTable, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def _user(credentials: Any, *, allowed_scopes: Any) -> Any:
@@ -163,10 +163,13 @@ async def test_the_default_policy_records_the_request_and_drops_the_name(
     rows = await _written(table)
 
     assert response.json() == {"id": "u-42"}, "the identity did reach the handler"
-    assert usage.DEFAULT_UNASKED_COLLECTION is usage.UnaskedCollection.ANONYMOUS
+    assert usage.DEFAULT_UNASKED_COLLECTION is usage.UnaskedCollection.ATTRIBUTED
     assert rows[0]["routeTemplate"] == "/design-workshops/{workshop_id}/signed-in"
-    assert rows[0]["userId"] is None
-    assert rows[0]["consentState"] is None
+    assert rows[0]["userId"] == "u-42"
+    assert rows[0]["consentState"] == "GRANTED"
+    assert rows[0]["consentBasis"] == "UNASKED_DEFAULT", (
+        "a grant nobody gave must stay distinguishable from one somebody gave"
+    )
 
 
 async def test_a_recorder_that_throws_cannot_reach_the_client(
