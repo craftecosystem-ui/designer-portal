@@ -468,6 +468,8 @@ import com.designprototype.workshop.ui.NO_FIELD_WORKSHOP
 import com.designprototype.workshop.ui.NO_DESIGN_WORKSHOP
 import com.designprototype.workshop.ui.workshopCapLine
 import com.designprototype.workshop.ui.RecordCodeLookupPanel
+import com.designprototype.workshop.ui.ArtisanConsentChoice
+import com.designprototype.workshop.ui.ArtisanConsentCreateRow
 import com.designprototype.workshop.ui.ArtisanConsentRow
 import com.designprototype.workshop.ui.DesignerScanControls
 import com.designprototype.workshop.ui.TopBarScanSheet
@@ -7210,6 +7212,7 @@ private fun ArtisanForm(
     var pehchanAvailable by remember(editing) { mutableStateOf<Boolean?>(editing?.pehchanCardAvailable) }
     var pehchanNumber by remember(editing) { mutableStateOf(editing?.pehchanCardNumber.orEmpty()) }
     var crossMatch by remember(editing) { mutableStateOf<CrossPortalMatchDto?>(null) }
+    val consentChoice = remember(editing) { ArtisanConsentChoice() }
     var dateOfBirth by remember(editing) {
         mutableStateOf<java.time.LocalDate?>(
             editing?.dateOfBirth?.take(10)?.let { parseFieldDate(it) }
@@ -7280,9 +7283,10 @@ private fun ArtisanForm(
                 "experienceYears" to experienceYears, "experienceMonths" to experienceMonths,
                 "dos" to draftList(dosItems), "donts" to draftList(dontsItems), "craftId" to craftId,
                 "status" to status,
-            ) + media.draftFields("media")
+            ) + consentChoice.draftFields() + media.draftFields("media")
         },
         restore = { v ->
+            consentChoice.restoreDraft(v)
             name = v["name"] ?: name
             localName = v["localName"] ?: localName
             gender = v["gender"] ?: gender
@@ -7446,7 +7450,8 @@ private fun ArtisanForm(
                 recordedAt = if (isEdit) null else Instant.now().toString(),
                 location = locationForBody(isEdit, media.location, editing?.location),
                 formContract = ARTISAN_FORM_CONTRACT,
-                duplicateAcknowledged = if (isEdit) null else PossibleDuplicates.acknowledged(duplicateAcked)
+                duplicateAcknowledged = if (isEdit) null else PossibleDuplicates.acknowledged(duplicateAcked),
+                consents = if (isEdit) null else consentChoice.consents()
             )
             val queuedOffline = attempt {
                 trySaveOffline(repository, context, isEdit, "artisan", offlineFormJson.encodeToString(body),
@@ -7487,7 +7492,7 @@ private fun ArtisanForm(
                 landed = true
                 if (!isEdit) {
                     crossMatch?.let { match ->
-                        val _ = attempt { CrossPortalClient.create(context).createLink(artisanId, match.remoteArtisanId, fromCard) }
+                        val _ = attempt { CrossPortalClient.create(context).createLink(artisanId, match.remoteArtisanId, fromCard, match.consentBasis) }
                     }
                 }
                 uploadAttachments(repository, context, media, "artisan", artisanId, name, "Field media for ${name.trim()}")
@@ -7817,6 +7822,8 @@ private fun ArtisanForm(
         if (isEdit) {
             ArtisanConsentRow(repository = repository, artisanId = editing!!.id)
             RecordMediaSection(repository = repository, context = context, linkedType = "artisan", recordId = editing!!.id, onError = onError)
+        } else {
+            ArtisanConsentCreateRow(consentChoice)
         }
         CompletenessAnchor("photo") {
             CompletenessAnchor("location") {

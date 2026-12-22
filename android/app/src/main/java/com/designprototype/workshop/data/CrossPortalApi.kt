@@ -59,6 +59,7 @@ data class CrossPortalMatchDto(
     val identityFields: List<String> = emptyList(),
     val craft: CrossPortalCraftDto? = null,
     val statedAddress: CrossPortalAddressDto? = null,
+    val consentBasis: String? = null,
 )
 
 @Serializable
@@ -69,6 +70,7 @@ data class CrossPortalLinkRequest(
     val consent: Boolean = true,
     val expectedRemoteArtisanId: String? = null,
     val cardInput: String? = null,
+    val basis: String? = null,
 )
 
 sealed interface CrossPortalCardAnswer {
@@ -141,8 +143,8 @@ class CrossPortalClient(private val api: CrossPortalApi) {
         }
     }
 
-    suspend fun createLink(id: String, expected: String?, cardInput: String? = null): CrossPortalLinkDto =
-        api.createLink(id, CrossPortalLinkRequest(expectedRemoteArtisanId = expected, cardInput = cardInput?.trim()?.ifBlank { null }))
+    suspend fun createLink(id: String, expected: String?, cardInput: String? = null, basis: String? = null): CrossPortalLinkDto =
+        api.createLink(id, CrossPortalLinkRequest(expectedRemoteArtisanId = expected, cardInput = cardInput?.trim()?.ifBlank { null }, basis = basis))
 
     suspend fun refresh(id: String): CrossPortalRefreshDto = api.refresh(id)
 
