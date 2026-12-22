@@ -106,7 +106,9 @@ enum class ScreenId(val wire: String) {
     SETTINGS_USAGE_RECORDING("settings.usage_recording"),
     SETTINGS_TWO_STEP("settings.two_step"),
     SETTINGS_PASSWORD("settings.password"),
-    SETTINGS_AADHAAR("settings.aadhaar")
+    SETTINGS_AADHAAR("settings.aadhaar"),
+    ASK_LIST("ask.list"),
+    ASK_ANSWER("ask.answer")
 }
 
 enum class ScreenAction(val wire: String) {
