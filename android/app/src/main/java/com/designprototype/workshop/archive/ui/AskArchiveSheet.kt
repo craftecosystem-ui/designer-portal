@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -29,6 +30,7 @@ import com.designprototype.workshop.archive.data.ArchiveRepository
 import com.designprototype.workshop.archive.data.ArchiveScope
 import com.designprototype.workshop.archive.data.ArchiveScopeKind
 import com.designprototype.workshop.ui.Text
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,6 +46,8 @@ fun AskArchiveSheet(
     val listed = scope.kind in ArchiveScopeKind.ONE_RECORD && !scope.id.isNullOrBlank()
     val feed = remember(repository, scope.kind, scope.id) { ArchiveFeed(repository, scope.kind, scope.id) }
     var failure by remember(scope) { mutableStateOf<String?>(null) }
+    var notice by remember(scope) { mutableStateOf<String?>(null) }
+    val coroutines = rememberCoroutineScope()
     LaunchedEffect(feed, listed) { if (listed) feed.load() }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -70,11 +74,20 @@ fun AskArchiveSheet(
                 repository = repository,
                 scope = scope,
                 onAsked = { answer -> onOpen(answer.id) },
-                onError = { failure = it },
+                onStillWorking = {
+                    failure = null
+                    notice = ArchiveCopy.STILL_WORKING
+                    if (listed) coroutines.launch { feed.load() }
+                },
+                onError = {
+                    notice = null
+                    failure = it
+                },
             )
             failure?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             }
+            notice?.let { ArchiveNotice(it) }
             if (listed) ArchiveFeedList(feed = feed, onOpen = onOpen)
             Spacer(Modifier.height(24.dp))
         }
