@@ -384,7 +384,14 @@ export const ROUTE_GUARDS: RouteGuard[] = [
   },
   { path: "/artisans/new", ...RECORD_CREATOR_GUARD },
   { path: "/products/new", ...RECORD_CREATOR_GUARD },
-  { path: "/tools/new", ...RECORD_CREATOR_GUARD }
+  { path: "/tools/new", ...RECORD_CREATOR_GUARD },
+  {
+    path: "/workshops/setup",
+    can: canCreateWorkshops,
+    gate: "require_workshop_opener (workshop_setup.may_set_up)",
+    title: "Ministry Admin access required",
+    message: "Ask a Ministry Admin or an admin to set up the visit."
+  }
 ];
 
 function routeMatches(rulePath: string, pathname: string): boolean {

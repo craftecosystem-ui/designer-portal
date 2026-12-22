@@ -718,6 +718,11 @@ import com.designprototype.workshop.ui.FieldCircularProgressIndicator
 import com.designprototype.workshop.ui.TranscriptInsightsCard
 import com.designprototype.workshop.transcript.ui.TranscriptEntry
 import com.designprototype.workshop.ui.FieldProgressDefaults
+import com.designprototype.workshop.workshopsetup.portal.WorkshopSetupPlaceStep
+import com.designprototype.workshop.workshopsetup.portal.WorkshopSetupPortal
+import com.designprototype.workshop.workshopsetup.ui.WorkshopSetupCopy
+import com.designprototype.workshop.workshopsetup.ui.WorkshopSetupEntryCard
+import com.designprototype.workshop.workshopsetup.ui.WorkshopSetupScreen
 
 internal object MainRepositorySeam {
     @Volatile var factory: ((Context) -> WorkshopRepository)? = null
@@ -886,7 +891,7 @@ private val restorableObjects: Map<String, Screen> = listOf(
     Screen.MyAiKeys, Screen.SpeechAndAi, Screen.UsageRecording, Screen.TwoStepVerification,
     Screen.AccountPassword, Screen.Aadhaar, Screen.DataBrowser, Screen.SketchesAndPrototypes,
     Screen.DesignReview, Screen.ScanCode, Screen.ReviewQueue, Screen.DesignWorkshopInspections,
-    Screen.DesignerRoster, Screen.AccessRoster, Screen.Questionnaires
+    Screen.DesignerRoster, Screen.AccessRoster, Screen.Questionnaires, Screen.WorkshopSetup
 ).associateBy { it.toString() }
 
 private fun encodeScreen(screen: Screen): String = when (screen) {
@@ -1076,6 +1081,7 @@ private sealed interface Screen {
     ) : Screen
     data class QuestionnaireAnswers(val questionnaireId: String, val entryId: String) : Screen
     data class RemoteRecord(val type: String, val id: String, val from: Screen? = null) : Screen
+    data object WorkshopSetup : Screen
 }
 
 private typealias OnRecordCreated = (id: String, label: String, hint: String) -> Unit
@@ -2299,6 +2305,7 @@ private fun HomeScreen(
             is Screen.QuestionnaireAnswers -> Screen.QuestionnaireDetail(s.questionnaireId)
             is Screen.RemoteRecord -> s.from ?: Screen.Dashboard
             is Screen.Dashboard -> Screen.Dashboard
+            is Screen.WorkshopSetup -> Screen.Create(EntryMode.WORKSHOP)
         }
         if (leaving is Screen.View || leaving is Screen.Edit || leaving is Screen.DesignWorkshopStages || leaving is Screen.QuestionnaireDetail ||
             leaving is Screen.DesignWorkshopInspection || leaving is Screen.DesignerProfile || leaving is Screen.RemoteRecord ||
@@ -2353,6 +2360,7 @@ private fun HomeScreen(
         } else {
             "Admin tools"
         }
+        is Screen.WorkshopSetup -> WorkshopSetupCopy.TITLE
     }
 
     val currentDestination: NavDestination? = when (val s = screen) {
@@ -2414,6 +2422,7 @@ private fun HomeScreen(
             EntryMode.DATA_BROWSER -> NavDestination.VIEW_DATA
             EntryMode.WORKSHOP_ACCESS -> null
         }
+        is Screen.WorkshopSetup -> NavDestination.RECORD_WORKSHOP
     }
 
     fun searchLocalItems(): List<AppSearchItem> =
@@ -2809,6 +2818,9 @@ private fun HomeScreen(
                     onError = { showError(it) }
                 )
                 EntryMode.WORKSHOP -> if (canCreate(EntryMode.WORKSHOP)) {
+                    if (WorkshopSetupPortal.mayOpen(user)) {
+                        WorkshopSetupEntryCard(onOpen = { attemptExit { message = null; screen = Screen.WorkshopSetup } })
+                    }
                     WorkshopForm(
                         repository = repository,
                         artisans = artisans,
@@ -3270,6 +3282,20 @@ private fun HomeScreen(
             is Screen.Appearance, is Screen.SpeechAndAi, is Screen.MyAiKeys,
             is Screen.UsageRecording, is Screen.TwoStepVerification, is Screen.AccountPassword,
             is Screen.Aadhaar, is Screen.DataBrowser -> Unit
+
+            is Screen.WorkshopSetup -> WorkshopSetupScreen(
+                api = WorkshopSetupPortal.api(LocalContext.current),
+                selfId = user.id,
+                placeStep = { location, onLocation, showError ->
+                    WorkshopSetupPlaceStep(repository, location, onLocation, showError, onMessage = { showMessage(it) })
+                },
+                onOpenWorkshop = { id ->
+                    message = null
+                    refresh()
+                    screen = Screen.View(EntryMode.WORKSHOP, id, from = Screen.Browse(EntryMode.WORKSHOP))
+                },
+                unsavedGuard = { dirty, save -> RegisterUnsavedGuard(dirty, null, save) },
+            )
         }
         } }
 
