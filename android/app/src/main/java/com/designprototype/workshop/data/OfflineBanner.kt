@@ -118,6 +118,9 @@ fun outboxKindLabel(type: String, isUpdate: Boolean): String {
         OFFLINE_QFORM_OP -> "Questionnaire change"
         OFFLINE_FEEDBACK_REPORT -> "Problem or suggestion report"
         OFFLINE_DESIGNER_PROFILE -> "Designer profile"
+        OFFLINE_REVIEW_APPROVE -> "Approval"
+        OFFLINE_REVIEW_REJECT -> "Rejection"
+        OFFLINE_REVIEW_REVISE -> "Sent back for revision"
         else -> type
     }
     return if (isUpdate) "$noun — a correction" else noun

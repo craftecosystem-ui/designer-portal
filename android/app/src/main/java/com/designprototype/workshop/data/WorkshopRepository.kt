@@ -94,6 +94,20 @@ internal const val OFFLINE_FEEDBACK_REPORT = "feedbackReport"
 
 internal const val OFFLINE_DESIGNER_PROFILE = "designerProfile"
 
+internal const val OFFLINE_REVIEW_APPROVE = "reviewApprove"
+
+internal const val OFFLINE_REVIEW_REJECT = "reviewReject"
+
+internal const val OFFLINE_REVIEW_REVISE = "reviewRevise"
+
+sealed interface ReviewSend {
+    data class Sent(val status: String? = null) : ReviewSend
+
+    data object Queued : ReviewSend
+}
+
+const val REVIEW_DECISION_QUEUED = "Saved on this phone. It sends when you're online."
+
 const val STALE_CORRECTION_SENTENCE =
     "Someone changed this record after your edit, so yours wasn't sent. Tap Review changes to compare."
 
@@ -2761,16 +2775,55 @@ class WorkshopRepository(
     suspend fun pendingReviews(pageSize: Int? = null, before: String? = null): PendingReviewListDto =
         api.pendingReviews(pageSize = pageSize, before = before)
 
-    suspend fun approveRecord(recordType: String, recordId: String) {
-        api.approveRecord(recordType, recordId, ReviewActionRequest())
+    suspend fun approveRecord(context: Context, recordType: String, recordId: String, label: String): ReviewSend =
+        sendReviewDecision(context, OFFLINE_REVIEW_APPROVE, QueuedReviewDecision(recordType, recordId), label)
+
+    suspend fun rejectRecord(context: Context, recordType: String, recordId: String, label: String): ReviewSend =
+        sendReviewDecision(context, OFFLINE_REVIEW_REJECT, QueuedReviewDecision(recordType, recordId), label)
+
+    suspend fun reviseRecord(context: Context, recordType: String, recordId: String, label: String, notes: String): ReviewSend =
+        sendReviewDecision(context, OFFLINE_REVIEW_REVISE, QueuedReviewDecision(recordType, recordId, notes), label)
+
+    private suspend fun postReviewDecision(type: String, decision: QueuedReviewDecision, key: String?): JsonElement {
+        val body = ReviewActionRequest(notes = decision.notes?.blankToNull())
+        return when (type) {
+            OFFLINE_REVIEW_APPROVE -> api.approveRecord(decision.recordType, decision.recordId, body, key)
+            OFFLINE_REVIEW_REJECT -> api.rejectRecord(decision.recordType, decision.recordId, body, key)
+            OFFLINE_REVIEW_REVISE -> api.reviseRecord(decision.recordType, decision.recordId, body, key)
+            else -> throw SerializationException("Unknown review decision: $type")
+        }
     }
 
-    suspend fun rejectRecord(recordType: String, recordId: String) {
-        api.rejectRecord(recordType, recordId, ReviewActionRequest())
-    }
-
-    suspend fun reviseRecord(recordType: String, recordId: String, notes: String) {
-        api.reviseRecord(recordType, recordId, ReviewActionRequest(notes = notes))
+    private suspend fun sendReviewDecision(
+        context: Context,
+        type: String,
+        decision: QueuedReviewDecision,
+        label: String
+    ): ReviewSend {
+        val key = java.util.UUID.randomUUID().toString()
+        if (isOnline(context)) {
+            try {
+                val answer = postReviewDecision(type, decision, key) as? JsonObject
+                return ReviewSend.Sent(status = (answer?.get("status") as? JsonPrimitive)?.contentOrNull)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                if (!isTransient(e)) throw e
+            }
+        }
+        OfflineOutbox.enqueue(
+            context,
+            PendingEntry(
+                id = java.util.UUID.randomUUID().toString(),
+                type = type,
+                payloadJson = offlineJson.encodeToString(decision),
+                label = label,
+                createdAt = Instant.now().toString(),
+                ownerUserId = cachedUser()?.id,
+                idempotencyKey = key,
+            )
+        )
+        return ReviewSend.Queued
     }
 
     suspend fun editReviewedRecord(recordType: String, recordId: String, fields: Map<String, String>, note: String?) {
@@ -5011,6 +5064,11 @@ class WorkshopRepository(
         OFFLINE_APP_FEEDBACK -> CreatedRecord(
             api.upsertMyFeedback(offlineJson.decodeFromString<FeedbackUpsertRequest>(entry.payloadJson)).id
         )
+        OFFLINE_REVIEW_APPROVE, OFFLINE_REVIEW_REJECT, OFFLINE_REVIEW_REVISE -> {
+            val decision = offlineJson.decodeFromString<QueuedReviewDecision>(entry.payloadJson)
+            postReviewDecision(entry.type, decision, entry.idempotencyKey)
+            CreatedRecord(decision.recordId)
+        }
         else -> throw IllegalStateException("Unknown offline entry type: ${entry.type}")
     }
 
