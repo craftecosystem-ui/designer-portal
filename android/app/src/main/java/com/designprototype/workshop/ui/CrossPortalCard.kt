@@ -210,7 +210,7 @@ fun CrossPortalLinkCard(artisanId: String, onRefreshed: (CrossPortalFieldsDto, L
         }
     }
     val current = link
-    if (!status.enabled || current == null) return
+    if (!status.enabled || current == null || refused == null) return
 
     fun run(action: suspend () -> Unit) {
         busy = true
@@ -249,7 +249,7 @@ fun CrossPortalLinkCard(artisanId: String, onRefreshed: (CrossPortalFieldsDto, L
             ConsentRow(consent, CrossPortalCopy.consent(status.sharedFields)) { consent = it; touched = true }
             ActionRow {
                 OutlinedButton(
-                    enabled = consent && !busy && refused != null,
+                    enabled = consent && !busy,
                     modifier = Modifier.heightIn(min = 48.dp),
                     onClick = {
                         run {

@@ -87,6 +87,7 @@ class CrossPortalPrefillTest {
         override suspend fun status() = CrossPortalStatusDto(enabled = true)
         override suspend fun lookup(body: CrossPortalLookupRequest) = CrossPortalLookupDto()
         override suspend fun link(id: String) = CrossPortalLinkDto()
+        override suspend fun consent(id: String, purpose: String) = ArtisanConsentDto(artisanId = id)
         override suspend fun createLink(id: String, body: CrossPortalLinkRequest) = CrossPortalLinkDto()
         override suspend fun refresh(id: String) = CrossPortalRefreshDto()
         override suspend fun unlink(id: String) = CrossPortalLinkDto()

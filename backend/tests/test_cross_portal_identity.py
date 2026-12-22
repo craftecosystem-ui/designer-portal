@@ -10,7 +10,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.api.routes import cross_portal as routes
-from app.services import aadhaar_fingerprint, cross_portal, cross_portal_client
+from app.services import aadhaar_fingerprint, cross_portal, cross_portal_client, cross_portal_links
 from app.services.artisan_identity import verhoeff_ok
 
 pytestmark = pytest.mark.anyio
@@ -186,6 +186,9 @@ def world(monkeypatch):
     monkeypatch.setattr(routes, "db", fake)
     monkeypatch.setattr(routes, "get_settings", _settings)
     monkeypatch.setattr(routes, "peer_call", fake_peer)
+    monkeypatch.setattr(cross_portal_links, "db", fake)
+    monkeypatch.setattr(cross_portal_links, "get_settings", _settings)
+    monkeypatch.setattr(cross_portal_links, "peer_call", fake_peer)
     monkeypatch.setattr(routes, "assert_may_write_a_record_filed_under", allowed)
     monkeypatch.setattr(routes, "guard_record_edit", guard)
     clash_checks: list[Any] = []

@@ -111,6 +111,7 @@ def test_a_refusal_withdraws_only_machine_content_drawn_from_the_refused_recordi
             stale = await report(from_refused.id)
             fresh = await report(from_other.id)
 
+            assert await consent_refusal_effects.artisan_media(f"missing-{tag}") == []
             await consent_refusal_effects.withdraw([refused.id])
 
             answers = {a.id: a for a in await db.archiveanswer.find_many(where={"askedById": user.id})}
