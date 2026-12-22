@@ -26,6 +26,7 @@ import com.designprototype.workshop.data.DwTransferMeter
 import com.designprototype.workshop.data.DwTransferPhase
 import com.designprototype.workshop.data.DwTransferReadout
 import com.designprototype.workshop.data.attempt
+import com.designprototype.workshop.data.clientAppInterceptor
 import com.designprototype.workshop.data.dwIsDiskFull
 import com.designprototype.workshop.data.dwParseContentRangeStart
 import com.designprototype.workshop.data.dwPartialFileName
@@ -76,6 +77,7 @@ internal class DwTier2ModelController(
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .callTimeout(3, TimeUnit.HOURS)
+            .addInterceptor(clientAppInterceptor())
             .build()
     }
 
