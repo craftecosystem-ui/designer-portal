@@ -386,6 +386,13 @@ export const ROUTE_GUARDS: RouteGuard[] = [
   { path: "/products/new", ...RECORD_CREATOR_GUARD },
   { path: "/tools/new", ...RECORD_CREATOR_GUARD },
   {
+    path: "/settings/usage/screens",
+    can: isAdmin,
+    gate: "require_usage_reader",
+    title: "Admin access required",
+    message: "Admins only."
+  },
+  {
     path: "/workshops/setup",
     can: canCreateWorkshops,
     gate: "require_workshop_opener (workshop_setup.may_set_up)",
