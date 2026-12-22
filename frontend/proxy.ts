@@ -100,6 +100,7 @@ export const config = {
     "/sharing/:path*",
     "/sketches-and-prototypes/:path*",
     "/tasks/:path*",
+    "/themes/:path*",
     "/tools/:path*",
     "/users/:path*",
     "/workshop-access/:path*",
