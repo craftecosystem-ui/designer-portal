@@ -1302,6 +1302,11 @@ export function RichTextEditor({
   });
   const linkRangeRef = useRef<DocRange | null>(null);
   const linkPanelRef = useRef<HTMLDivElement | null>(null);
+  const linkInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (linkPanel.open) linkInputRef.current?.focus({ preventScroll: true });
+  }, [linkPanel.open]);
 
   const openLinkPanel = useCallback(() => {
     if (propsRef.current.disabled) return;
@@ -2110,7 +2115,7 @@ export function RichTextEditor({
               className="field-input"
               type="text"
               inputMode="url"
-              autoFocus
+              ref={linkInputRef}
               aria-label="Link address"
               placeholder="Web address or email"
               value={linkPanel.url}
@@ -2166,6 +2171,16 @@ export function RichTextEditor({
             >
               {linkPanel.editing ? "Remove link" : "Cancel"}
             </button>
+            {linkPanel.editing ? (
+              <button
+                type="button"
+                aria-label="Close link"
+                className="ml-auto grid h-8 w-8 place-items-center rounded-md border border-line-200 text-ink-700 transition hover:bg-card"
+                onClick={closeLinkPanel}
+              >
+                <X className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            ) : null}
           </div>
         </div>
       ) : null}

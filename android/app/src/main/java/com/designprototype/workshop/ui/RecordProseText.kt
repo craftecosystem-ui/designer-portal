@@ -147,4 +147,4 @@ fun recordStoredKeepingFormat(doc: RichDoc): String? {
 }
 
 const val RECORD_RICH_TEXT_NOTE: String =
-    "Lists and paragraphs are saved; bold, italic and links aren't."
+    "Lists and paragraphs are saved; bold and italic aren't."
