@@ -21,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.designprototype.workshop.analytics.ScreenAction
+import com.designprototype.workshop.analytics.trackAction
 import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.themes.data.TagDecisionBody
 import com.designprototype.workshop.themes.data.TagOut
@@ -77,6 +79,7 @@ internal fun ThemeReviewTab(
                                 scope.launch {
                                     attempt { api.decide(tag.id, TagDecisionBody(decision)) }
                                         .onSuccess {
+                                            trackAction(if (decision == "ACCEPT") ScreenAction.APPROVE else ScreenAction.REJECT)
                                             items = items?.filterNot { it.id == tag.id }
                                             if (items.isNullOrEmpty() && next != null) attemptKey++
                                             onDecided()
