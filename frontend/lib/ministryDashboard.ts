@@ -2,6 +2,7 @@ import { apiFetch, buildQuery } from "@/lib/api";
 import { downloadFile } from "@/lib/fileDownload";
 import type { PageResult } from "@/lib/types";
 import { exportFilename } from "@/lib/naming";
+import type { OutcomeAttention } from "@/lib/outcomes";
 
 export type RegisterKind = "design" | "other";
 
@@ -147,7 +148,7 @@ export type RegisterQuery = {
   state?: string | null;
 };
 
-export type RegisterAttention = "awaitingApproval" | "returned" | "overdue" | "setupIncomplete";
+export type RegisterAttention = "awaitingApproval" | "returned" | "overdue" | "setupIncomplete" | OutcomeAttention;
 
 export const REGISTER_ATTENTION: readonly { value: RegisterAttention; label: string }[] = [
   { value: "awaitingApproval", label: "Awaiting approval" },

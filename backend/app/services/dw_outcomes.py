@@ -26,7 +26,7 @@ from app.services.stage_schema import enum_label
 MEDIA_LINK = "dwOutcome"
 READ_ONLY = "Only the workshop's designers and content admins can record outcomes."
 NO_FOLLOW_UPS = "Add the workshop's end date to plan its follow-ups."
-STALE = "This follow-up changed after you opened it. Reload it and save again."
+STALE = "Someone else saved this follow-up while you were editing."
 UNKNOWN_PROTOTYPE = "A prototype in the list is not one of this workshop's prototypes."
 UNKNOWN_ARTISAN = "An artisan in the list is not in the artisan records."
 PHOTO_NOT_FOUND = "Photo not found."

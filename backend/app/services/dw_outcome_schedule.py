@@ -138,7 +138,7 @@ async def ensure_for_live_workshops() -> int:
     return len(closes)
 
 
-def _ist_day(moment: datetime) -> date:
+def ist_day(moment: datetime) -> date:
     return moment.astimezone(mailer.IST).date()
 
 
@@ -162,7 +162,7 @@ async def _candidates(today: date) -> list[Any]:
 async def send_due_reminders(today: date, now: datetime, settings: Settings) -> int:
     sent = 0
     for row in await _candidates(today):
-        reminded_on = _ist_day(row.remindedAt) if row.remindedAt else None
+        reminded_on = ist_day(row.remindedAt) if row.remindedAt else None
         owed = reminder_owed(
             status=_status(row),
             due_on=day_of(row.dueOn) or today,
@@ -211,7 +211,7 @@ async def _remind(row: Any, people: list[Any], settings: Settings) -> None:
 
 async def run_daily_pass(now: datetime, settings: Settings) -> int:
     await ensure_for_live_workshops()
-    return await send_due_reminders(_ist_day(now), now, settings)
+    return await send_due_reminders(ist_day(now), now, settings)
 
 
 def _next_run_after(moment: datetime) -> datetime:

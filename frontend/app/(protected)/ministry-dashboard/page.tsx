@@ -404,7 +404,7 @@ export default function MinistryDashboardPage() {
           <StateBreakdown rows={summary.designWorkshops.byState} selected={stateFilter} onSelect={chooseState} />
         </>
       ) : null}
-      {summary ? <OutcomeTiles /> : null}
+      {summary ? <OutcomeTiles selected={attention} onSelect={chooseAttention} /> : null}
       {canReadWorkshopAnalytics(user) ? <MinistryAnalyticsPanel /> : null}
 
       <section aria-labelledby="ministry-register-filters" className="mb-4 grid gap-4">

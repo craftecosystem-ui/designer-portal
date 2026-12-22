@@ -7,7 +7,7 @@ import { IncomeRows } from "@/components/outcomes/IncomeRows";
 import { CountField, RupeeField } from "@/components/outcomes/OutcomeInputs";
 import { PrototypeRows } from "@/components/outcomes/PrototypeRows";
 import { Toggle } from "@/components/ui/Toggle";
-import type { OutcomeForm, WorkshopOutcomes } from "@/lib/outcomes";
+import { eventLine, type OutcomeCheckpoint, type OutcomeFollowUp, type OutcomeForm, type WorkshopOutcomes } from "@/lib/outcomes";
 
 export function OutcomeSection({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -25,19 +25,62 @@ export function useOutcomeForm(initial: OutcomeForm) {
     setForm((current) => ({ ...current, [key]: value }));
     setDirty(true);
   };
-  return { form, dirty, change, markSaved: () => setDirty(false), reset: () => { setForm(initial); setDirty(false); } };
+  const replace = (next: OutcomeForm) => {
+    setForm(next);
+    setDirty(false);
+  };
+  return { form, dirty, change, markSaved: () => setDirty(false), reset: () => replace(initial), replace };
+}
+
+function EarlierEvents({
+  earlier,
+  onOpenCheckpoint
+}: {
+  earlier: OutcomeFollowUp[];
+  onOpenCheckpoint?: (checkpoint: OutcomeCheckpoint) => void;
+}) {
+  return (
+    <div className="grid gap-3">
+      {earlier.map((followUp) => (
+        <div key={followUp.id} className="grid gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-medium text-ink-500">Recorded at {followUp.label}</p>
+            {onOpenCheckpoint ? (
+              <button
+                type="button"
+                className="text-sm font-medium text-purple-700 hover:underline dark:text-purple-300"
+                aria-label={`Edit the ${followUp.label} follow-up`}
+                onClick={() => onOpenCheckpoint(followUp.checkpoint)}
+              >
+                Edit
+              </button>
+            ) : null}
+          </div>
+          <ul className="grid gap-1 text-sm text-ink-700">
+            {followUp.events.map((event, index) => (
+              <li key={event.id ?? index}>{eventLine(event)}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export function FollowUpFields({
   form,
   change,
   data,
-  disabled
+  disabled,
+  earlier,
+  onOpenCheckpoint
 }: {
   form: OutcomeForm;
   change: ReturnType<typeof useOutcomeForm>["change"];
   data: WorkshopOutcomes;
   disabled: boolean;
+  earlier: OutcomeFollowUp[];
+  onOpenCheckpoint?: (checkpoint: OutcomeCheckpoint) => void;
 }) {
   return (
     <>
@@ -58,7 +101,8 @@ export function FollowUpFields({
         </div>
       </OutcomeSection>
       <OutcomeSection title="Exhibitions and fairs">
-        <EventRows rows={form.events} disabled={disabled} onChange={(rows) => change("events", rows)} />
+        {earlier.length ? <EarlierEvents earlier={earlier} onOpenCheckpoint={onOpenCheckpoint} /> : null}
+        <EventRows emptyText={earlier.length ? "None since then." : "None recorded."} rows={form.events} disabled={disabled} onChange={(rows) => change("events", rows)} />
       </OutcomeSection>
       <OutcomeSection title="Artisan income">
         <IncomeRows rows={form.incomes} options={data.artisanOptions} disabled={disabled} onChange={(rows) => change("incomes", rows)} />
