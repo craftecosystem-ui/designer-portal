@@ -5,13 +5,12 @@ import {
   SCREEN_ROUTES,
   type ScreenAction,
   type ScreenName
-} from "@/lib/analytics/screenRegistry";
+} from "@/lib/screens/registry.generated";
 
 type ScreenEvent = {
   id: string;
   screen: ScreenName;
-  kind: "VIEW" | "ACTION";
-  action?: ScreenAction;
+  action: ScreenAction;
   durationMs?: number;
   at: string;
   owner: string | null;
@@ -23,11 +22,12 @@ type Visit = {
   owner: string | null;
   startedAt: string;
   visibleSince: number | null;
+  viewed: boolean;
 };
 
-const ENDPOINT = "/usage/app-screens/events";
-const SIGNED_IN_BATCH = 200;
-const SIGNED_OUT_BATCH = 20;
+const ENDPOINT = "/usage/screen-events";
+const SIGNED_IN_BATCH = 100;
+const SIGNED_OUT_BATCH = 10;
 const BEACON_BATCH = 100;
 const FLUSH_AT = 40;
 const FLUSH_AFTER_MS = 30_000;
@@ -112,10 +112,11 @@ function push(event: Omit<ScreenEvent, "id">) {
 function endVisit() {
   if (!visit || visit.visibleSince === null) return;
   const durationMs = Math.round(performance.now() - visit.visibleSince);
-  if (durationMs >= MIN_VIEW_MS) {
-    push({ screen: visit.screen, kind: "VIEW", durationMs, at: visit.startedAt, owner: visit.owner });
+  const counted = durationMs >= MIN_VIEW_MS;
+  if (counted) {
+    push({ screen: visit.screen, action: visit.viewed ? "resume" : "view", durationMs, at: visit.startedAt, owner: visit.owner });
   }
-  visit = { ...visit, visibleSince: null };
+  visit = { ...visit, visibleSince: null, viewed: visit.viewed || counted };
 }
 
 function startVisit() {
@@ -137,7 +138,7 @@ export function enterPlace(place: string) {
   if (visit?.place === place) return;
   endVisit();
   const screen = screenOf(place);
-  visit = screen ? { place, screen, owner, startedAt: new Date(now()).toISOString(), visibleSince: null } : null;
+  visit = screen ? { place, screen, owner, startedAt: new Date(now()).toISOString(), visibleSince: null, viewed: false } : null;
   startVisit();
 }
 
@@ -158,7 +159,8 @@ export function screenShown() {
 
 export function trackAction(action: ScreenAction) {
   if (!visit || visit.visibleSince === null) return;
-  push({ screen: visit.screen, kind: "ACTION", action, at: new Date(now()).toISOString(), owner: visit.owner ?? owner });
+  if (action === "view" || action === "resume") return;
+  push({ screen: visit.screen, action, at: new Date(now()).toISOString(), owner: visit.owner ?? owner });
 }
 
 function nextBatch(limit: number): ScreenEvent[] {
@@ -168,16 +170,9 @@ function nextBatch(limit: number): ScreenEvent[] {
 
 function bodyOf(batch: ScreenEvent[]) {
   return {
-    clientApp: CLIENT_APP,
+    client: CLIENT_APP,
     appVersion: APP_VERSION,
-    events: batch.map(({ id, screen, kind, action, durationMs, at }) => ({
-      id,
-      screen,
-      kind,
-      action: action ?? null,
-      durationMs: durationMs ?? null,
-      at
-    }))
+    events: batch.map(({ id, screen, action, durationMs, at }) => ({ id, screen, action, durationMs: durationMs ?? null, at }))
   };
 }
 

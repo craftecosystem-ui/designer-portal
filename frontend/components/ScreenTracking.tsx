@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 
 import { useAuth } from "@/components/AuthProvider";
-import { enterPlace, flushScreenEvents, screenHidden, screenShown, setScreenOwner } from "@/lib/analytics/screenTracker";
+import { enterPlace, flushScreenEvents, screenHidden, screenShown, setScreenOwner } from "@/lib/screens/tracker";
 
 export function useScreenTracking() {
   const pathname = usePathname();

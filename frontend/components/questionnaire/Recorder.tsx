@@ -8,7 +8,7 @@ import { ButtonRow } from "@/components/ui/ButtonRow";
 import { mintKey } from "@/lib/questionnaire/api";
 import { assembleTake, pickRecorderMime, recorderStore, TIMESLICE_MS, type TakeDraft } from "@/lib/questionnaire/recorderStore";
 import { qs } from "@/lib/questionnaire/qs";
-import { trackAction } from "@/lib/analytics/screenTracker";
+import { trackAction } from "@/lib/screens/tracker";
 
 export type FinishedTake = {
   takeKey: string;

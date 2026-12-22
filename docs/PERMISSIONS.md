@@ -2696,7 +2696,7 @@ are one-liners spread with `RECORD_CREATOR_GUARD` and that pattern does not see 
 | `/questionnaires` (**plural** — see below) | `canRunDesignWorkshops` — the same set, so a **professor is refused** | `can_run_design_workshops` (`_require_designer`) |
 | `/designers/profile` | `canRunDesignWorkshops` | `require_designer` |
 | `/artisans/new`, `/products/new`, `/tools/new` | `canCreateRecords` | `require_record_creator` |
-| `/settings/usage/screens` | `isAdmin` | `require_usage_reader` (`GET /usage/app-screens`, `GET /usage/app-screens/timeline`, `GET /usage/app-actions`). `POST /usage/app-screens/events` takes signed-out batches for public screens only, and `GET /usage/me/app-screens` is the caller's own |
+| `/settings/usage/screens` | `isAdmin` | `require_usage_reader` (`GET /usage/screen-events/screens`, `GET /usage/screen-events/actions`, `GET /usage/screen-events/timeline`). `POST /usage/screen-events` takes signed-out batches for public screens only |
 
 **Every row above that says "a professor is refused" refuses an `INSPECTOR` too — AND THE HALF OF THIS
 PARAGRAPH ABOUT THE DIRECTORATE TIERS WAS TRUE FOR TWO DAYS AND IS NOW THE OPPOSITE.** It read: *"and

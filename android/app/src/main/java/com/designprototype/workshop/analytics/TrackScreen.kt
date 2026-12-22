@@ -4,9 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 
 @Composable
-fun TrackScreen(name: String?) {
-    DisposableEffect(name) {
-        val key = name?.let { ScreenTracker.enter(it) }
+fun TrackScreen(screen: ScreenId?) {
+    DisposableEffect(screen) {
+        val key = screen?.let { ScreenTracker.enter(it) }
         onDispose { key?.let { ScreenTracker.leave(it) } }
     }
 }

@@ -1,8 +1,12 @@
 package com.designprototype.workshop
 
+import com.designprototype.workshop.analytics.Door
+import com.designprototype.workshop.analytics.ScreenAction
+import com.designprototype.workshop.analytics.ScreenId
 import com.designprototype.workshop.analytics.ScreenNames
 import com.designprototype.workshop.analytics.ScreenTracker
 import com.designprototype.workshop.analytics.TrackScreen
+import com.designprototype.workshop.analytics.trackAction
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -816,7 +820,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class DashGroup(
+internal enum class DashGroup(
     val title: String,
     val note: String
 ) {
@@ -853,7 +857,7 @@ private fun DashGroup.accent(): FieldAccent = when (this) {
     DashGroup.ADMIN -> MaterialTheme.field.groupAdmin
 }
 
-private enum class EntryMode(
+internal enum class EntryMode(
     val label: String,
     val actionTitle: String,
     val editable: Boolean = false,
@@ -876,9 +880,7 @@ private enum class EntryMode(
     WORKSHOP_ACCESS("Workshop access", "Request workshop access", group = DashGroup.MISC),
     USERS("Users", "Manage users", group = DashGroup.ADMIN),
     CRAFT("Craft", "Add craft", editable = true, group = DashGroup.RECORDS),
-    WORKSHOP("Workshop", "Record workshop", editable = true, group = DashGroup.RECORDS);
-
-    val analyticsKey: String get() = name
+    WORKSHOP("Workshop", "Record workshop", editable = true, group = DashGroup.RECORDS)
 }
 
 private fun Screen.memoryKey(): Screen = if (this is Screen.DesignWorkshops) Screen.DesignWorkshops() else this
@@ -995,96 +997,94 @@ internal fun restorableScreenSamples(): List<String> = listOf(
     Screen.RemoteRecord("artisan", "a1", from = Screen.Dashboard),
 ).plus(restorableObjects.values).map(::encodeScreen)
 
-private sealed interface Screen {
-    val analyticsName: String
-
-    data object Dashboard : Screen { override val analyticsName = "dashboard" }
+internal sealed interface Screen {
+    data object Dashboard : Screen
     data class Create(
         val mode: EntryMode,
         val prefill: Prefill? = null,
         val searchFocus: String? = null,
         val fromCard: String? = null,
         val from: Screen? = null
-    ) : Screen { override val analyticsName: String get() = ScreenNames.entry("Create", mode.analyticsKey) }
-    data class Browse(val mode: EntryMode) : Screen { override val analyticsName: String get() = ScreenNames.entry("Browse", mode.analyticsKey) }
+    ) : Screen
+    data class Browse(val mode: EntryMode) : Screen
     data class View(
         val mode: EntryMode,
         val recordId: String,
         val from: Screen? = null,
         val section: String? = null
-    ) : Screen { override val analyticsName: String get() = ScreenNames.entry("View", mode.analyticsKey) }
+    ) : Screen
     data class Edit(
         val mode: EntryMode,
         val recordId: String,
         val from: Screen? = null,
         val focus: String? = null
-    ) : Screen { override val analyticsName: String get() = ScreenNames.entry("Edit", mode.analyticsKey) }
-    data object MyActivity : Screen { override val analyticsName = "my-activity" }
-    data object ToolAssign : Screen { override val analyticsName = "tool.assign" }
-    data object Feedback : Screen { override val analyticsName = "feedback" }
-    data object Notifications : Screen { override val analyticsName = "notifications" }
-    data object Appearance : Screen { override val analyticsName = "settings" }
+    ) : Screen
+    data object MyActivity : Screen
+    data object ToolAssign : Screen
+    data object Feedback : Screen
+    data object Notifications : Screen
+    data object Appearance : Screen
 
-    data object MyAiKeys : Screen { override val analyticsName = "settings.my-ai-keys" }
-    data object SpeechAndAi : Screen { override val analyticsName = "settings.speech-and-ai" }
-    data object UsageRecording : Screen { override val analyticsName = "settings.usage" }
-    data object TwoStepVerification : Screen { override val analyticsName = "settings.two-step" }
-    data object AccountPassword : Screen { override val analyticsName = "settings.password" }
-    data object Aadhaar : Screen { override val analyticsName = "settings.aadhaar" }
-    data object DataBrowser : Screen { override val analyticsName = "data.explorer" }
-    data class AdminHub(val section: AdminHubEntry? = null) : Screen { override val analyticsName: String get() = section?.let { ScreenNames.adminHub(it.analyticsKey) } ?: "admin.hub" }
+    data object MyAiKeys : Screen
+    data object SpeechAndAi : Screen
+    data object UsageRecording : Screen
+    data object TwoStepVerification : Screen
+    data object AccountPassword : Screen
+    data object Aadhaar : Screen
+    data object DataBrowser : Screen
+    data class AdminHub(val section: AdminHubEntry? = null) : Screen
 
-    data class DesignWorkshops(val startCreating: Boolean = false, val cluster: String? = null) : Screen { override val analyticsName: String get() = "design-workshop.list" }
+    data class DesignWorkshops(val startCreating: Boolean = false, val cluster: String? = null) : Screen
     data class DesignWorkshopStages(
         val workshopId: String,
         val focusConsent: Boolean = false,
         val from: Screen? = null
-    ) : Screen { override val analyticsName: String get() = "design-workshop.stages" }
+    ) : Screen
     data class DesignWorkshopStage(
         val workshopId: String,
         val stageKey: String,
         val focus: DwStageFocus? = null,
-    ) : Screen { override val analyticsName: String get() = "design-workshop.stage" }
-    data class DesignWorkshopReport(val workshopId: String) : Screen { override val analyticsName: String get() = "design-workshop.report" }
+    ) : Screen
+    data class DesignWorkshopReport(val workshopId: String) : Screen
 
-    data class DesignWorkshopReportHistory(val workshopId: String) : Screen { override val analyticsName: String get() = "design-workshop.report-history" }
+    data class DesignWorkshopReportHistory(val workshopId: String) : Screen
 
-    data object SketchesAndPrototypes : Screen { override val analyticsName = "sketches-and-prototypes" }
+    data object SketchesAndPrototypes : Screen
 
-    data object DesignReview : Screen { override val analyticsName = "design-review" }
+    data object DesignReview : Screen
 
-    data object ScanCode : Screen { override val analyticsName = "scan" }
+    data object ScanCode : Screen
 
-    data object ReviewQueue : Screen { override val analyticsName = "review.queue" }
+    data object ReviewQueue : Screen
 
-    data class DesignWorkshopCodes(val workshopId: String) : Screen { override val analyticsName: String get() = "design-workshop.codes" }
+    data class DesignWorkshopCodes(val workshopId: String) : Screen
 
-    data class DesignWorkshopPhotos(val workshopId: String) : Screen { override val analyticsName: String get() = "design-workshop.photos" }
+    data class DesignWorkshopPhotos(val workshopId: String) : Screen
 
-    data class DesignWorkshopViewers(val workshopId: String) : Screen { override val analyticsName: String get() = "design-workshop.viewers" }
+    data class DesignWorkshopViewers(val workshopId: String) : Screen
 
-    data class DesignWorkshopInspectors(val workshopId: String) : Screen { override val analyticsName: String get() = "design-workshop.inspectors" }
+    data class DesignWorkshopInspectors(val workshopId: String) : Screen
 
-    data object DesignWorkshopInspections : Screen { override val analyticsName = "design-workshop.inspections" }
+    data object DesignWorkshopInspections : Screen
 
-    data class DesignWorkshopInspection(val workshopId: String) : Screen { override val analyticsName: String get() = "design-workshop.inspection" }
+    data class DesignWorkshopInspection(val workshopId: String) : Screen
 
-    data class DesignWorkshopProvenance(val workshopId: String) : Screen { override val analyticsName: String get() = "design-workshop.provenance" }
-    data class DesignWorkshopAiLayers(val workshopId: String) : Screen { override val analyticsName: String get() = "design-workshop.ai-layers" }
+    data class DesignWorkshopProvenance(val workshopId: String) : Screen
+    data class DesignWorkshopAiLayers(val workshopId: String) : Screen
 
-    data class DesignerProfile(val userId: String? = null, val label: String? = null) : Screen { override val analyticsName: String get() = "designer.profile" }
+    data class DesignerProfile(val userId: String? = null, val label: String? = null) : Screen
 
-    data object DesignerRoster : Screen { override val analyticsName = "designer.roster" }
+    data object DesignerRoster : Screen
 
-    data object AccessRoster : Screen { override val analyticsName = "admin.access-roster" }
+    data object AccessRoster : Screen
 
-    data object Questionnaires : Screen { override val analyticsName = "questionnaire.forms" }
+    data object Questionnaires : Screen
     data class QuestionnaireDetail(
         val questionnaireId: String,
         val from: Screen? = null
-    ) : Screen { override val analyticsName: String get() = "questionnaire.form" }
-    data class QuestionnaireAnswers(val questionnaireId: String, val entryId: String) : Screen { override val analyticsName: String get() = "questionnaire.form-answer" }
-    data class RemoteRecord(val type: String, val id: String, val from: Screen? = null) : Screen { override val analyticsName: String get() = "remote-record" }
+    ) : Screen
+    data class QuestionnaireAnswers(val questionnaireId: String, val entryId: String) : Screen
+    data class RemoteRecord(val type: String, val id: String, val from: Screen? = null) : Screen
 }
 
 private typealias OnRecordCreated = (id: String, label: String, hint: String) -> Unit
@@ -1096,7 +1096,7 @@ private data class InlineRecordRequest(
     val onFinished: (DwInlineRecordOutcome) -> Unit,
 )
 
-private data class Prefill(
+internal data class Prefill(
     val artisanId: String? = null,
     val artisanName: String? = null,
     val place: String? = null,
@@ -1411,14 +1411,14 @@ private fun RepositoryApp(
         TrackScreen(
             when {
                 loading -> null
-                user == null && forgotPassword -> ScreenNames.GATE_FORGOT_PASSWORD
-                user == null && redeemingLink -> ScreenNames.GATE_SET_PASSWORD_LINK
-                user == null && twoStepChallenge != null -> ScreenNames.GATE_TWO_STEP
-                user == null -> ScreenNames.GATE_SIGN_IN
-                usageConsentBlocks(user) -> ScreenNames.GATE_USAGE_CONSENT
-                mustChangePasswordBlocks(user) -> ScreenNames.GATE_PASSWORD
+                user == null && forgotPassword -> Door.FORGOT_PASSWORD
+                user == null && redeemingLink -> Door.SET_PASSWORD_LINK
+                user == null && twoStepChallenge != null -> Door.TWO_STEP
+                user == null -> Door.SIGN_IN
+                usageConsentBlocks(user) -> Door.USAGE_CONSENT
+                mustChangePasswordBlocks(user) -> Door.PASSWORD_CHANGE
                 else -> null
-            }
+            }?.let { ScreenNames.of(it) }
         )
         when {
             loading -> Text("Loading…", color = Muted, modifier = Modifier.align(Alignment.Center))
@@ -2722,7 +2722,7 @@ private fun HomeScreen(
             com.designprototype.workshop.ui.LocalAudioExpand provides canDownloadDataset,
             LocalScreenMemory provides screenMemory,
         ) {
-        TrackScreen(screen.analyticsName)
+        TrackScreen(ScreenNames.of(screen))
         ProvideCompletenessFocus((screen as? Screen.Edit)?.focus, key = screen) {
         when (val s = screen) {
             is Screen.Dashboard -> {
@@ -3389,7 +3389,7 @@ private fun HomeScreen(
                 }
 
                 if (showWalkthrough && pendingUpdate == null) {
-                    TrackScreen(ScreenNames.OVERLAY_WALKTHROUGH)
+                    TrackScreen(ScreenId.WALKTHROUGH)
                     WalkthroughDialog(
                         user = user,
                         onFinish = { finishWalkthrough() },
@@ -3401,7 +3401,7 @@ private fun HomeScreen(
                 }
 
                 if (showTerms && pendingUpdate == null) {
-                    TrackScreen(ScreenNames.OVERLAY_TERMS)
+                    TrackScreen(ScreenId.TERMS)
                     TermsMenuDialog(onDismiss = { showTerms = false })
                 }
 
@@ -11337,9 +11337,7 @@ internal enum class AdminHubEntry(
         "Which screens are reached, how often, how fast, and how often broken — aggregated across every account.",
         Icons.Filled.Insights
     ),
-    SETTINGS("Settings", "Transcription output and off-peak processing.", Icons.Filled.Tune, masterOnly = true);
-
-    val analyticsKey: String get() = name
+    SETTINGS("Settings", "Transcription output and off-peak processing.", Icons.Filled.Tune, masterOnly = true)
 }
 
 internal fun adminHubEntriesFor(isMasterAdmin: Boolean, canReview: Boolean): List<AdminHubEntry> =
@@ -15679,7 +15677,7 @@ internal object LegacyMic {
         if (holder != null && holder != owner) stoppers[holder]?.let { stop -> val _ = attempt { stop() } }
         if (!MicLock.acquire(owner)) throw MicBusyException()
         return try {
-            createAudioRecorder(context, file).also { configure(it); it.start(); ScreenTracker.action("record") }
+            createAudioRecorder(context, file).also { configure(it); it.start(); trackAction(ScreenAction.RECORD) }
         } catch (failed: Throwable) {
             MicLock.release(owner)
             throw failed

@@ -108,8 +108,9 @@ import java.time.Instant
 import java.time.LocalDate
 import com.designprototype.workshop.analytics.ScreenNames
 import com.designprototype.workshop.analytics.TrackScreen
+import com.designprototype.workshop.analytics.ScreenId
 
-private sealed interface QRoute {
+internal sealed interface QRoute {
     data object List : QRoute
     data class Workspace(val clientKey: String) : QRoute
     data object Inbox : QRoute
@@ -476,17 +477,7 @@ fun QuestionnaireHome(
     else if (route != QRoute.List) BackHandler { route = QRoute.List; refresh++ }
     else if (onBack != null) BackHandler { onBack() }
 
-    TrackScreen(
-        when (route) {
-            QRoute.List -> if (tab == QuestionnaireTab.FORMS) ScreenNames.QUESTIONNAIRE_FORMS else ScreenNames.QUESTIONNAIRE_SESSIONS
-            is QRoute.Workspace -> ScreenNames.QUESTIONNAIRE_WORKSPACE
-            is QRoute.ReadView -> ScreenNames.QUESTIONNAIRE_READ_VIEW
-            QRoute.Inbox -> ScreenNames.QUESTIONNAIRE_INBOX
-            QRoute.Join -> ScreenNames.QUESTIONNAIRE_JOIN
-            QRoute.Coverage -> ScreenNames.QUESTIONNAIRE_COVERAGE
-            is QRoute.Recordings -> ScreenNames.QUESTIONNAIRE_RECORDINGS
-        }
-    )
+    TrackScreen(ScreenNames.of(route, tab))
     Box(modifier.fillMaxSize()) {
         when (val r = route) {
             QRoute.List -> Column(Modifier.fillMaxSize()) {
@@ -661,7 +652,7 @@ fun QuestionnaireHome(
         }
     }
 
-    TrackScreen(if (starting && listsLoaded) ScreenNames.QUESTIONNAIRE_START_SESSION else null)
+    TrackScreen(if (starting && listsLoaded) ScreenId.QUESTIONNAIRE_SESSION_NEW else null)
     if (starting && listsLoaded) SessionStartSheet(
         v2 = v2, workshops = workshops, forms = forms, artisans = artisans, meId = meId, meName = meName,
         prefillArtisanIds = prefill, prefillFormId = prefillForm, defaultWorkshopId = defaultWorkshop,

@@ -6,7 +6,7 @@ from typing import Any
 
 from app.core.db import db
 from app.services import usage
-from app.services.screen_usage import SCREEN_CLIENTS, VIEW_ACTION, screen_registry
+from app.services.screen_registry import SCREEN_CLIENTS, VIEW_ACTION, screen_registry
 from app.services.usage_reports import (
     MAX_TIMELINE_BUCKETS,
     TIMELINE_BUCKETS,
@@ -39,7 +39,7 @@ CLIENT_METRICS: tuple[str, ...] = ("views", "identifiedUsers", "avgDurationMs", 
 def checked_client(raw: str | None) -> str:
     value = (raw or "all").strip().lower()
     if value not in CLIENT_FILTERS:
-        raise usage.UsageRuleViolation(f"clientApp is one of {', '.join(CLIENT_FILTERS)}; {raw!r} is none of them.")
+        raise usage.UsageRuleViolation(f"client is one of {', '.join(CLIENT_FILTERS)}; {raw!r} is none of them.")
     return value
 
 
@@ -92,51 +92,43 @@ def _visit_numbers(row: Any | None) -> dict[str, Any]:
     }
 
 
-async def _visit_rows(start: str, end: str, user_id: str | None = None) -> list[Any]:
-    params: list[Any] = [VIEW_ACTION, start, end]
-    person = ""
-    if user_id is not None:
-        params.append(user_id)
-        person = f'AND "userId" = ${len(params)}'
+async def _visit_rows(start: str, end: str) -> list[Any]:
     return await db.query_raw(
-        f"""
+        """
         SELECT
           screen                                                            AS screen,
           "clientApp"                                                       AS client,
           GROUPING("clientApp")::int                                        AS all_clients,
           COUNT(*) FILTER (WHERE action = $1)::int                          AS views,
-          COALESCE(SUM("durationMs") FILTER (WHERE action = $1), 0)::bigint AS time_ms,
-          percentile_cont(0.5) WITHIN GROUP (ORDER BY "durationMs")
-            FILTER (WHERE action = $1)                                      AS p50_ms,
+          COALESCE(SUM("durationMs"), 0)::bigint                           AS time_ms,
+          percentile_cont(0.5) WITHIN GROUP (ORDER BY "durationMs")         AS p50_ms,
           COUNT(DISTINCT "userId")::int                                     AS identified_users
         FROM "ScreenEvent"
         WHERE "occurredAt" >= $2::timestamp
           AND "occurredAt" <  $3::timestamp
-          {person}
         GROUP BY GROUPING SETS ((screen, "clientApp"), (screen))
         """,
-        *params,
+        VIEW_ACTION,
+        start,
+        end,
     )
 
 
-async def _action_rows(start: str, end: str, user_id: str | None = None) -> list[Any]:
-    params: list[Any] = [VIEW_ACTION, start, end]
-    person = ""
-    if user_id is not None:
-        params.append(user_id)
-        person = f'AND "userId" = ${len(params)}'
+async def _action_rows(start: str, end: str) -> list[Any]:
     return await db.query_raw(
-        f"""
+        """
         SELECT screen AS screen, action AS action, "clientApp" AS client,
                COUNT(*)::int AS events, COUNT(DISTINCT "userId")::int AS identified_users
         FROM "ScreenEvent"
         WHERE action <> $1
+          AND "durationMs" IS NULL
           AND "occurredAt" >= $2::timestamp
           AND "occurredAt" <  $3::timestamp
-          {person}
         GROUP BY screen, action, "clientApp"
         """,
-        *params,
+        VIEW_ACTION,
+        start,
+        end,
     )
 
 
@@ -206,15 +198,17 @@ async def screens_report(
     visits = await _visit_rows(start, end)
     actions = _action_counts(await _action_rows(start, end), client)
     whole, per_client = _split_visits(visits)
-    vocabulary = screen_registry().actions
+    registry = screen_registry()
+    vocabulary = registry.counted_actions
 
     entries: list[dict[str, Any]] = []
-    for name in screen_registry().names():
+    for name in registry.names():
         main = whole.get(name) if client == "all" else per_client.get((name, client))
         counted = actions.get(name, {})
         entry = _people_guard(
             {
                 "screen": name,
+                "label": registry.label(name),
                 **_visit_numbers(main),
                 "actions": {action: counted.get(action, 0) for action in vocabulary},
             },
@@ -228,7 +222,7 @@ async def screens_report(
     following = cursor + SCREENS_PAGE
     return {
         "window": window_block(since, until),
-        "clientApp": client,
+        "client": client,
         "total": len(entries),
         "screens": page,
         "nextCursor": str(following) if following < len(entries) else None,
@@ -237,41 +231,48 @@ async def screens_report(
     }
 
 
-async def actions_report(since: datetime, until: datetime, *, client: str = "all") -> dict[str, Any]:
+async def actions_report(
+    since: datetime, until: datetime, *, client: str = "all", screen: str | None = None
+) -> dict[str, Any]:
     since, until = _ensure_window(since, until)
     start, end = _sql_window(since, until)
+    params: list[Any] = [VIEW_ACTION, start, end]
+    scope = ""
+    if screen is not None:
+        params.append(screen)
+        scope = f"AND screen = ${len(params)}"
     rows = await db.query_raw(
-        """
+        f"""
         SELECT action AS action, screen AS screen, "clientApp" AS client,
                GROUPING(screen)::int AS all_screens, GROUPING("clientApp")::int AS all_clients,
                COUNT(*)::int AS events, COUNT(DISTINCT "userId")::int AS identified_users
         FROM "ScreenEvent"
         WHERE action <> $1
+          AND "durationMs" IS NULL
           AND "occurredAt" >= $2::timestamp
           AND "occurredAt" <  $3::timestamp
+          {scope}
         GROUP BY GROUPING SETS ((action), (action, "clientApp"), (action, screen))
         """,
-        VIEW_ACTION,
-        start,
-        end,
+        *params,
     )
     filtered: list[Any] = []
     if client != "all":
+        params.append(client)
         filtered = await db.query_raw(
-            """
+            f"""
             SELECT action AS action, screen AS screen, GROUPING(screen)::int AS all_screens,
                    COUNT(*)::int AS events, COUNT(DISTINCT "userId")::int AS identified_users
             FROM "ScreenEvent"
             WHERE action <> $1
-              AND "clientApp" = $4
+              AND "durationMs" IS NULL
+              AND "clientApp" = ${len(params)}
               AND "occurredAt" >= $2::timestamp
               AND "occurredAt" <  $3::timestamp
+              {scope}
             GROUP BY GROUPING SETS ((action), (action, screen))
             """,
-            VIEW_ACTION,
-            start,
-            end,
-            client,
+            *params,
         )
     totals: dict[str, Any] = {}
     by_client: dict[tuple[str, str], Any] = {}
@@ -293,12 +294,13 @@ async def actions_report(since: datetime, until: datetime, *, client: str = "all
             else:
                 by_screen.setdefault(action, []).append(row)
 
+    registry = screen_registry()
     out: list[dict[str, Any]] = []
-    for action in screen_registry().actions:
+    for action in registry.counted_actions:
         row = totals.get(action)
         people = int(row["identified_users"]) if row else 0
         shown = [
-            {"screen": str(item["screen"]), "count": int(item["events"])}
+            {"screen": str(item["screen"]), "label": registry.label(str(item["screen"])), "count": int(item["events"])}
             for item in sorted(by_screen.get(action, []), key=lambda item: (-int(item["events"]), str(item["screen"])))
             if not 0 < int(item["identified_users"]) < usage.MIN_IDENTIFIED_USERS_FOR_ROUTE
         ][:TOP_SCREENS_PER_ACTION]
@@ -317,7 +319,8 @@ async def actions_report(since: datetime, until: datetime, *, client: str = "all
     out.sort(key=lambda entry: (-(entry["count"] or 0), entry["action"]))
     return {
         "window": window_block(since, until),
-        "clientApp": client,
+        "client": client,
+        "screen": screen,
         "actions": out,
         "minimumIdentifiedUsers": usage.MIN_IDENTIFIED_USERS_FOR_ROUTE,
         "notes": _notes(client),
@@ -356,8 +359,8 @@ async def timeline_report(
         SELECT
           to_char(date_trunc($1::text, "occurredAt"), 'YYYY-MM-DD"T"HH24:MI:SS"Z"')   AS bucket,
           COUNT(*) FILTER (WHERE action = $2)::int                                    AS views,
-          COALESCE(SUM("durationMs") FILTER (WHERE action = $2), 0)::bigint           AS time_ms,
-          COUNT(*) FILTER (WHERE action <> $2)::int                                   AS actions,
+          COALESCE(SUM("durationMs"), 0)::bigint                                      AS time_ms,
+          COUNT(*) FILTER (WHERE action <> $2 AND "durationMs" IS NULL)::int          AS actions,
           COUNT(DISTINCT "userId")::int                                               AS identified_users
         FROM "ScreenEvent"
         WHERE "occurredAt" >= $3::timestamp
@@ -387,30 +390,9 @@ async def timeline_report(
     return {
         "window": window_block(since, until),
         "bucket": unit,
-        "clientApp": client,
+        "client": client,
         "screen": screen,
         "series": series,
         "minimumIdentifiedUsers": usage.MIN_IDENTIFIED_USERS_FOR_ROUTE,
         "notes": _notes(client),
-    }
-
-
-async def my_screens(user_id: str, since: datetime, until: datetime) -> dict[str, Any]:
-    since, until = _ensure_window(since, until)
-    start, end = _sql_window(since, until)
-    visits = await _visit_rows(start, end, user_id)
-    actions = _action_counts(await _action_rows(start, end, user_id), "all")
-    whole, _ = _split_visits(visits)
-    names = sorted(set(whole) | set(actions), key=lambda name: (-int(whole[name]["views"]) if name in whole else 0, name))
-    return {
-        "window": window_block(since, until),
-        "screens": [
-            {
-                "screen": name,
-                "views": int(whole[name]["views"]) if name in whole else 0,
-                "timeMs": int(whole[name]["time_ms"]) if name in whole else 0,
-                "actions": actions.get(name, {}),
-            }
-            for name in names
-        ],
     }

@@ -6,7 +6,7 @@ private val ACTION_LABELS: Map<String, String> = mapOf(
     "upload" to "Upload",
     "approve" to "Approve",
     "reject" to "Reject",
-    "send-back" to "Send back",
+    "send_back" to "Send back",
     "record" to "Record",
     "export" to "Export",
     "download" to "Download",
@@ -15,12 +15,6 @@ private val ACTION_LABELS: Map<String, String> = mapOf(
 )
 
 fun actionLabel(action: String): String = ACTION_LABELS[action] ?: action
-
-fun screenLabel(name: String): String = name
-    .split(".")
-    .map { it.replace('-', ' ') }
-    .mapIndexed { index, part -> if (index == 0) part.replaceFirstChar { it.uppercaseChar() } else part }
-    .joinToString(" · ")
 
 fun timeOnScreenText(ms: Long?): String {
     if (ms == null) return "—"

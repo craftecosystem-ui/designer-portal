@@ -31,16 +31,17 @@ object ScreenTracker {
     const val MAX_VIEW_MS: Long = 30L * 60 * 1000
     private const val FLUSH_EVERY_MS: Long = 60_000
     private const val PERSIST_AFTER_MS: Long = 2_000
-    private const val SIGNED_IN_BATCH = 200
-    private const val SIGNED_OUT_BATCH = 20
+    private const val SIGNED_IN_BATCH = 100
+    private const val SIGNED_OUT_BATCH = 10
     private const val BATCHES_PER_FLUSH = 5
     private const val WORK_NAME = "screen-events"
     private const val DIRECTORY = "analytics"
 
     enum class Delivery { SENT, NOTHING, HELD, RETRY }
 
-    private class Visit(val key: Long, val screen: String, val owner: String?, var startedAt: Instant, var shownSince: Long?) {
+    private class Visit(val key: Long, val screen: ScreenId, val owner: String?, var startedAt: Instant, var shownSince: Long?) {
         var shownMs: Long = 0
+        var viewed: Boolean = false
 
         fun pause(now: Long) {
             shownSince?.let { shownMs += now - it }
@@ -80,7 +81,7 @@ object ScreenTracker {
         AppScope.io.launch { created.load() }
     }
 
-    fun enter(screen: String): Long = synchronized(lock) {
+    fun enter(screen: ScreenId): Long = synchronized(lock) {
         val now = SystemClock.elapsedRealtime()
         visits.lastOrNull()?.pause(now)
         val visit = Visit(++nextKey, screen, currentOwner(), wallClock(), if (foreground) now else null)
@@ -100,19 +101,18 @@ object ScreenTracker {
         }
     }
 
-    fun currentScreen(): String? = synchronized(lock) { if (foreground) visits.lastOrNull()?.screen else null }
+    fun currentScreen(): ScreenId? = synchronized(lock) { if (foreground) visits.lastOrNull()?.screen else null }
 
-    fun action(action: String) = actionOn(currentScreen(), action)
+    fun action(action: ScreenAction) = actionOn(currentScreen(), action)
 
-    fun actionOn(screen: String?, action: String) {
-        if (screen == null || action !in RequestActions.ACTIONS) return
+    fun actionOn(screen: ScreenId?, action: ScreenAction) {
+        if (screen == null || action == ScreenAction.VIEW || action == ScreenAction.RESUME) return
         val events = store ?: return
         events.add(
             StoredScreenEvent(
                 id = UUID.randomUUID().toString(),
-                screen = screen,
-                kind = "ACTION",
-                action = action,
+                screen = screen.wire,
+                action = action.wire,
                 at = wallClock().toString(),
                 owner = currentOwner(),
             )
@@ -134,7 +134,7 @@ object ScreenTracker {
             }
             val code = attempt {
                 ScreenEventsClient.of(app).send(
-                    ScreenEventBatchDto(clientApp = CLIENT_APP_NAME, appVersion = BuildConfig.VERSION_NAME, events = batch.map { it.wire() })
+                    ScreenEventBatchDto(client = CLIENT_APP_NAME, appVersion = BuildConfig.VERSION_NAME, events = batch.map { it.wire() })
                 ).code()
             }.getOrNull()
             when {
@@ -200,11 +200,13 @@ object ScreenTracker {
     private fun record(visit: Visit) {
         if (visit.shownMs < MIN_VIEW_MS) return
         val events = store ?: return
+        val action = if (visit.viewed) ScreenAction.RESUME else ScreenAction.VIEW
+        visit.viewed = true
         events.add(
             StoredScreenEvent(
                 id = UUID.randomUUID().toString(),
-                screen = visit.screen,
-                kind = "VIEW",
+                screen = visit.screen.wire,
+                action = action.wire,
                 durationMs = visit.shownMs.coerceAtMost(MAX_VIEW_MS),
                 at = visit.startedAt.toString(),
                 owner = visit.owner,
@@ -237,6 +239,8 @@ object ScreenTracker {
 
     private fun wallClock(): Instant = Instant.ofEpochMilli(System.currentTimeMillis() + ClientClock.offsetMs())
 }
+
+fun trackAction(action: ScreenAction) = ScreenTracker.action(action)
 
 class ScreenEventsWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {

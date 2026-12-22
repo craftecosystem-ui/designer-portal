@@ -8,7 +8,7 @@ import { formatBytes } from "@/lib/dataExplorer/plan";
 import { overSelectionLimit, type Selection } from "@/lib/dataExplorer/selection";
 
 import type { Sized } from "@/components/dataExplorer/FolderHeader";
-import { trackAction } from "@/lib/analytics/screenTracker";
+import { trackAction } from "@/lib/screens/tracker";
 
 export function selectionSummary(count: number, sized: Sized | null): string {
   const base = `${count.toLocaleString("en-IN")} selected`;

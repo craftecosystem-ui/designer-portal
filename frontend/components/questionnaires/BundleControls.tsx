@@ -20,7 +20,7 @@ import { prompts } from "@/lib/questionnaire/prompts";
 import { qs } from "@/lib/questionnaire/qs";
 import { BUNDLE_EXTENSION, formHref, PORTAL } from "@/lib/questionnairePortal";
 import { createQuestion, createQuestionnaire, createSection, type QForm, type QFormKind } from "@/lib/questionnaireForms";
-import { trackAction } from "@/lib/analytics/screenTracker";
+import { trackAction } from "@/lib/screens/tracker";
 
 export async function importBundle(bundle: QuestionnaireBundle): Promise<string> {
   const already = importedBundles()[bundle.bundleId];

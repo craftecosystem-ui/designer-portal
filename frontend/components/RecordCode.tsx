@@ -15,7 +15,7 @@ import {
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { fileName as namingFileName } from "@/lib/naming";
 import { saveBlobToDevice } from "@/lib/saveToDevice";
-import { trackAction } from "@/lib/analytics/screenTracker";
+import { trackAction } from "@/lib/screens/tracker";
 
 const ECC_LEVEL = "Q" as const;
 

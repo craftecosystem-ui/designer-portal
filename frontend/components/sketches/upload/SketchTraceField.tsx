@@ -102,7 +102,7 @@ import { ActionGroup } from "@/components/ui/ActionGroup";
 import { LearnedModelDownload } from "./LearnedModelDownload";
 import { LEARNED_EDGE_ENGINE, edgeEngineOptions, edgeEngineValue, learnedEdgePatch, learnedEdgeProvenance } from "./learnedModels";
 import { useLearnedModel, type LearnedModelState } from "./useLearnedModel";
-import { trackAction } from "@/lib/analytics/screenTracker";
+import { trackAction } from "@/lib/screens/tracker";
 
 const PREVIEW_BOX_PX = 420;
 

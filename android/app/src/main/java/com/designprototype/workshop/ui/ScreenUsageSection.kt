@@ -31,7 +31,6 @@ import com.designprototype.workshop.analytics.ActionFiguresDto
 import com.designprototype.workshop.analytics.ScreenEventsClient
 import com.designprototype.workshop.analytics.ScreenFiguresDto
 import com.designprototype.workshop.analytics.actionLabel
-import com.designprototype.workshop.analytics.screenLabel
 import com.designprototype.workshop.analytics.timeOnScreenText
 import com.designprototype.workshop.data.ConnectivityObserver
 import com.designprototype.workshop.data.attempt
@@ -45,7 +44,7 @@ import kotlinx.coroutines.launch
 fun ScreenUsageSection(windowDays: Long, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var clientApp by rememberSaveable { mutableStateOf(SCREEN_APPS.first().first) }
+    var client by rememberSaveable { mutableStateOf(SCREEN_APPS.first().first) }
     var actions by remember { mutableStateOf<List<ActionFiguresDto>>(emptyList()) }
     var actionsRead by remember { mutableStateOf<UsageReadState>(UsageReadState.Loading) }
     var screens by remember { mutableStateOf<List<ScreenFiguresDto>>(emptyList()) }
@@ -59,7 +58,7 @@ fun ScreenUsageSection(windowDays: Long, modifier: Modifier = Modifier) {
 
     suspend fun loadActions() {
         actionsRead = UsageReadState.Loading
-        val answer = attempt { ScreenEventsClient.of(context).actions(window.first, window.second, clientApp) }.getOrNull()
+        val answer = attempt { ScreenEventsClient.of(context).actions(window.first, window.second, client) }.getOrNull()
         actions = answer?.actions.orEmpty()
         actionsRead = if (answer == null) UsageReadState.Failed else UsageReadState.Answered(answer.actions.size)
     }
@@ -67,7 +66,7 @@ fun ScreenUsageSection(windowDays: Long, modifier: Modifier = Modifier) {
     suspend fun loadScreens(cursor: String?) {
         if (cursor == null) screensRead = UsageReadState.Loading else loadingMore = true
         online = ConnectivityObserver.isOnline(context)
-        val answer = attempt { ScreenEventsClient.of(context).screens(window.first, window.second, clientApp, cursor) }.getOrNull()
+        val answer = attempt { ScreenEventsClient.of(context).screens(window.first, window.second, client, cursor) }.getOrNull()
         loadingMore = false
         if (answer == null) {
             if (cursor == null) screensRead = UsageReadState.Failed
@@ -80,7 +79,7 @@ fun ScreenUsageSection(windowDays: Long, modifier: Modifier = Modifier) {
         screensRead = UsageReadState.Answered(screens.size)
     }
 
-    LaunchedEffect(windowDays, clientApp) {
+    LaunchedEffect(windowDays, client) {
         window = usageWindowStart(windowDays) to usageNowStamp()
         launch { loadActions() }
         loadScreens(null)
@@ -103,7 +102,7 @@ fun ScreenUsageSection(windowDays: Long, modifier: Modifier = Modifier) {
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SCREEN_APPS.forEach { (value, label) ->
-                    FilterChip(selected = clientApp == value, onClick = { clientApp = value }, label = { Text(label) })
+                    FilterChip(selected = client == value, onClick = { client = value }, label = { Text(label) })
                 }
             }
         }
@@ -124,7 +123,7 @@ fun ScreenUsageSection(windowDays: Long, modifier: Modifier = Modifier) {
                 FigureRow(
                     label = actionLabel(entry.action),
                     value = if (entry.withheld) "—" else usageCount(entry.count ?: 0),
-                    detail = entry.topScreens?.takeIf { it.isNotEmpty() }?.joinToString(" · ") { screenLabel(it.screen) }
+                    detail = entry.topScreens?.takeIf { it.isNotEmpty() }?.joinToString(" · ") { it.label.ifBlank { it.screen } }
                 )
             }
         }
@@ -148,7 +147,7 @@ fun ScreenUsageSection(windowDays: Long, modifier: Modifier = Modifier) {
             }
             screens.forEach { entry ->
                 FigureRow(
-                    label = screenLabel(entry.screen),
+                    label = entry.label.ifBlank { entry.screen },
                     value = if (entry.withheld) "—" else usageCount(entry.views ?: 0),
                     detail = if (entry.withheld) null else "Average ${timeOnScreenText(entry.avgDurationMs)}"
                 )
