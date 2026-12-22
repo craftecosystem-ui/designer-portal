@@ -554,6 +554,7 @@ import com.designprototype.workshop.ui.GrantAccessFields
 import com.designprototype.workshop.ui.RequestAccessFields
 import com.designprototype.workshop.ui.TaskAdminScreen
 import com.designprototype.workshop.ui.TaskStatusTrail
+import com.designprototype.workshop.ui.RecordStatusBadge
 import com.designprototype.workshop.ui.field
 import com.designprototype.workshop.ui.Muted
 import com.designprototype.workshop.ui.resolveDarkTheme
@@ -10139,6 +10140,7 @@ private fun MediaWithTranscript(
             style = MaterialTheme.typography.bodySmall
         )
     }
+    media.status?.takeIf { it.isNotBlank() }?.let { RecordStatusBadge(it) }
     com.designprototype.workshop.questionnaire.ui.RecordingChips(media.questionnaireChips, onChip = QuestionnaireV2Nav::openRecordings)
     val scope = rememberCoroutineScope()
     val isAudio = media.mediaType.equals("AUDIO", ignoreCase = true)

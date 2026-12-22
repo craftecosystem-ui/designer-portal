@@ -15,6 +15,7 @@ import {
   type HeldPostRefusal
 } from "@/components/designworkshop/HeldPostNotice";
 import { MediaCardGrid } from "@/components/media/MediaCardGrid";
+import { MediaDecisionBadge } from "@/components/media/MediaDecisionBadge";
 import { MediaLightbox, MediaPreviewTile, type PreviewMedia } from "@/components/media/MediaLightbox";
 import { TranscriptBlock } from "@/components/media/TranscriptBlock";
 import { MultiSelectDropdown, type DropdownOption } from "@/components/ui/Dropdown";
@@ -270,6 +271,7 @@ export function ExistingMedia({
                 <div className="text-xs text-ink-muted">
                   Uploaded by {media.uploadedBy?.name ?? "Unknown"} · {formatDateTime(media.createdAt)}
                 </div>
+                {readOnly ? <MediaDecisionBadge status={media.status} /> : null}
                 <TranscriptBlock
                   media={media}
                   readOnly={readOnly}
