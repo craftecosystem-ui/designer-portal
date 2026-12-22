@@ -3004,6 +3004,10 @@ private fun HomeScreen(
                 onOpenLink = { link ->
                     val workshopId = notificationWorkshopId(link)
                     when {
+                        workshopId != null && link.substringBefore('?').endsWith("/outcomes") -> {
+                            message = null
+                            screen = Screen.DesignWorkshopOutcomes(workshopId)
+                        }
                         workshopId != null -> { message = null; screen = workshopIndex(workshopId) }
                         link == "/settings" -> screen = Screen.Appearance
                         WeeklyDigestSwitch.isDigestLink(link) -> Unit

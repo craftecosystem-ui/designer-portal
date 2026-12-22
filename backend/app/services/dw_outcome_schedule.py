@@ -172,18 +172,19 @@ async def send_due_reminders(today: date, now: datetime, settings: Settings) -> 
         )
         if owed is None:
             continue
+        people = await email_outbox.workshop_designers(row.designWorkshop)
         claimed = await db.dwoutcomefollowup.update_many(
             where={"id": row.id, "status": DUE, "reminderCount": row.reminderCount},
             data={"reminderCount": {"increment": 1}, "remindedAt": now},
         )
         if not claimed:
             continue
-        await _remind(row, settings)
+        await _remind(row, people, settings)
         sent += 1
     return sent
 
 
-async def _remind(row: Any, settings: Settings) -> None:
+async def _remind(row: Any, people: list[Any], settings: Settings) -> None:
     record = row.designWorkshop
     checkpoint = _checkpoint(row)
     title = str(getattr(record, "title", "") or "your design workshop")
@@ -195,7 +196,7 @@ async def _remind(row: Any, settings: Settings) -> None:
         "checkpointLabel": CHECKPOINT_ADJECTIVES.get(checkpoint, ""),
         "dueOn": due.isoformat() if due else "",
     }
-    for person in await email_outbox.workshop_designers(record):
+    for person in people:
         await notifications.notify(
             person,
             mailer.OUTCOME_DUE,
