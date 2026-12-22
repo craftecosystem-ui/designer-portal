@@ -78,6 +78,7 @@ enum class ScreenId(val wire: String) {
     DESIGN_WORKSHOP_INSPECTORS("design_workshop.inspectors"),
     DESIGN_WORKSHOP_PROVENANCE("design_workshop.provenance"),
     DESIGN_WORKSHOP_AI_LAYERS("design_workshop.ai_layers"),
+    DESIGN_WORKSHOP_OUTCOMES("design_workshop.outcomes"),
     DESIGN_WORKSHOP_INSPECTIONS("design_workshop.inspections"),
     DESIGN_WORKSHOP_INSPECTION("design_workshop.inspection"),
     SKETCHES_AND_PROTOTYPES("sketches_and_prototypes"),
