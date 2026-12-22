@@ -504,6 +504,7 @@ def test_a_cross_portal_rename_withdraws_the_aadhaar_verification(monkeypatch):
     monkeypatch.setattr(routes, "require_record", required)
     monkeypatch.setattr(routes, "_assert_may_edit", nothing)
     monkeypatch.setattr(routes, "peer_call", peer)
+    monkeypatch.setattr(routes.cross_portal_links, "sharing_refused", nothing)
     monkeypatch.setattr(routes, "guard_record_edit", nothing)
     monkeypatch.setattr(routes, "merge_field_provenance", lambda *_a, **_k: None)
     monkeypatch.setattr(routes, "resubmit_status", lambda *_a, **_k: None)

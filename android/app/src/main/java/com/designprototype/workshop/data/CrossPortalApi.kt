@@ -7,6 +7,7 @@ import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 @Serializable
 data class CrossPortalStatusDto(
@@ -105,6 +106,9 @@ interface CrossPortalApi {
     @GET("cross-portal/artisans/{id}/link")
     suspend fun link(@Path("id") id: String): CrossPortalLinkDto
 
+    @GET("artisans/{id}/consent")
+    suspend fun consent(@Path("id") id: String, @Query("purpose") purpose: String): ArtisanConsentDto
+
     @POST("cross-portal/artisans/{id}/link")
     suspend fun createLink(@Path("id") id: String, @Body body: CrossPortalLinkRequest): CrossPortalLinkDto
 
@@ -133,6 +137,9 @@ class CrossPortalClient(private val api: CrossPortalApi) {
 
     suspend fun link(id: String): CrossPortalLinkDto = api.link(id)
 
+    suspend fun sharingRefused(id: String): Boolean =
+        attempt { api.consent(id, SHARING_PURPOSE) }.map { it.state == REFUSED }.getOrDefault(true)
+
     suspend fun lookupByCard(cardInput: String): CrossPortalCardAnswer {
         val answer = api.resolveCard(ResolveCardRequest(cardInput.trim(), consent = true))
         return when {
@@ -151,6 +158,9 @@ class CrossPortalClient(private val api: CrossPortalApi) {
     suspend fun unlink(id: String): CrossPortalLinkDto = api.unlink(id)
 
     companion object {
+        private const val SHARING_PURPOSE = "CROSS_PORTAL_SHARING"
+        private const val REFUSED = "REFUSED"
+
         fun create(context: Context): CrossPortalClient =
             CrossPortalClient(ApiClient.retrofit(TokenStore(context.applicationContext)).create(CrossPortalApi::class.java))
     }

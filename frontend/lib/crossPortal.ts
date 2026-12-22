@@ -85,6 +85,20 @@ export function getCrossPortalLink(artisanId: string): Promise<CrossPortalLink> 
   return apiFetch(`/cross-portal/artisans/${encodeURIComponent(artisanId)}/link`);
 }
 
+export type SharingConsent = { state: "GRANTED" | "REFUSED" | "NOT_RECORDED" };
+
+export function getSharingConsent(artisanId: string): Promise<SharingConsent> {
+  return apiFetch(`/artisans/${encodeURIComponent(artisanId)}/consent?purpose=CROSS_PORTAL_SHARING`);
+}
+
+export async function sharingRefused(artisanId: string): Promise<boolean> {
+  try {
+    return (await getSharingConsent(artisanId)).state === "REFUSED";
+  } catch {
+    return true;
+  }
+}
+
 export function linkToFieldRepository(
   artisanId: string,
   expectedRemoteArtisanId?: string | null,

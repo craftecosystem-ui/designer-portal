@@ -42,6 +42,7 @@ import com.designprototype.workshop.data.answeredBasis
 import com.designprototype.workshop.data.apiRefusal
 import com.designprototype.workshop.data.attempt
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
 data class CrossPortalUiState(val enabled: Boolean = false, val sharedFields: String? = null)
 
@@ -189,16 +190,27 @@ fun CrossPortalLinkCard(artisanId: String, onRefreshed: (CrossPortalFieldsDto, L
     val (status, client) = rememberCrossPortal()
     val scope = rememberCoroutineScope()
     var link by remember(artisanId) { mutableStateOf<CrossPortalLinkDto?>(null) }
-    var consent by remember { mutableStateOf(true) }
-    var touched by remember { mutableStateOf(false) }
+    var refused by remember(artisanId) { mutableStateOf<Boolean?>(null) }
+    var consent by remember(artisanId) { mutableStateOf(false) }
+    var touched by remember(artisanId) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
     var confirmUnlink by remember { mutableStateOf(false) }
+
+    fun startFrom(refusedNow: Boolean) {
+        refused = refusedNow
+        consent = !refusedNow
+        touched = false
+    }
+
     LaunchedEffect(status.enabled, artisanId) {
-        if (status.enabled) link = attempt { client.link(artisanId) }.getOrDefault(CrossPortalLinkDto())
+        if (status.enabled) {
+            link = attempt { client.link(artisanId) }.getOrDefault(CrossPortalLinkDto())
+            startFrom(client.sharingRefused(artisanId))
+        }
     }
     val current = link
-    if (!status.enabled || current == null) return
+    if (!status.enabled || current == null || refused == null) return
 
     fun run(action: suspend () -> Unit) {
         busy = true
@@ -239,7 +251,16 @@ fun CrossPortalLinkCard(artisanId: String, onRefreshed: (CrossPortalFieldsDto, L
                 OutlinedButton(
                     enabled = consent && !busy,
                     modifier = Modifier.heightIn(min = 48.dp),
-                    onClick = { run { link = client.createLink(artisanId, null, basis = answeredBasis(touched)) } },
+                    onClick = {
+                        run {
+                            try {
+                                link = client.createLink(artisanId, null, basis = answeredBasis(touched))
+                            } catch (refusal: HttpException) {
+                                if (refusal.code() == 409) startFrom(client.sharingRefused(artisanId))
+                                throw refusal
+                            }
+                        }
+                    },
                 ) { Text(CrossPortalCopy.LINK) }
             }
         } else {
@@ -250,7 +271,15 @@ fun CrossPortalLinkCard(artisanId: String, onRefreshed: (CrossPortalFieldsDto, L
                     modifier = Modifier.heightIn(min = 48.dp),
                     onClick = {
                         run {
-                            val answer = client.refresh(artisanId)
+                            val answer = try {
+                                client.refresh(artisanId)
+                            } catch (refusal: HttpException) {
+                                if (refusal.code() == 409) {
+                                    startFrom(client.sharingRefused(artisanId))
+                                    link = attempt { client.link(artisanId) }.getOrDefault(CrossPortalLinkDto())
+                                }
+                                throw refusal
+                            }
                             link = answer.link
                             note = if (answer.changed.isNotEmpty()) CrossPortalCopy.UPDATED else CrossPortalCopy.UP_TO_DATE
                             val artisan = answer.artisan
