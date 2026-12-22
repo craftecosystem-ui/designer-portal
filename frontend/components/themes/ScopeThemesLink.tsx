@@ -8,7 +8,7 @@ import { canCreateRecords } from "@/lib/permissions";
 import { buildQuery } from "@/lib/api";
 import type { ThemeScopeKind } from "@/lib/themes/api";
 
-export function ScopeThemesLink({ scope, scopeId, label }: { scope: ThemeScopeKind; scopeId: string; label: string }) {
+export function ScopeThemesLink({ scope, scopeId, label }: { scope: ThemeScopeKind; scopeId: string; label?: string }) {
   const { user } = useAuth();
   if (!canCreateRecords(user)) return null;
   return (
