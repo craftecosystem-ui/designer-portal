@@ -158,7 +158,18 @@ def world(monkeypatch):
         craft=Table([{"id": "c-local", "name": "Bandhej", "craftCode": "bandhani"}]),
         crossportalartisanlink=Table(),
         crossportalaccesslog=Table(),
+        consents=[],
     )
+
+    async def execute_raw(_sql, *args):
+        fake.consents.append(args[1:6])
+        return 1
+
+    async def query_raw(_sql, *_args):
+        return []
+
+    fake.execute_raw = execute_raw
+    fake.query_raw = query_raw
 
     @asynccontextmanager
     async def tx():
@@ -213,7 +224,7 @@ async def test_everything_is_404_until_the_url_and_secrets_are_set(world, monkey
 
 async def test_lookup_needs_the_artisans_agreement_and_a_number(world):
     with pytest.raises(HTTPException) as exc:
-        await routes.lookup_artisan(routes.LookupIn(aadhaarNumber=AADHAAR), OWNER)
+        await routes.lookup_artisan(routes.LookupIn(aadhaarNumber=AADHAAR, consent=False), OWNER)
     assert exc.value.status_code == 422
     with pytest.raises(HTTPException) as exc:
         await routes.lookup_artisan(routes.LookupIn(consent=True), OWNER)
@@ -263,7 +274,7 @@ async def test_link_refuses_a_mismatch_and_a_missing_agreement(world):
         await routes.link_artisan("dp1", routes.LinkIn(consent=True, expectedRemoteArtisanId="other"), OWNER)
     assert exc.value.status_code == 409
     with pytest.raises(HTTPException) as exc:
-        await routes.link_artisan("dp1", routes.LinkIn(), OWNER)
+        await routes.link_artisan("dp1", routes.LinkIn(consent=False), OWNER)
     assert exc.value.status_code == 422
     assert world.db.crossportalartisanlink.rows == []
 
