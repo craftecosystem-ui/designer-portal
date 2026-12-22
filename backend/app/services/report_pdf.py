@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import os
+import unicodedata
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import replace
@@ -66,6 +67,12 @@ class _Face:
         self.bold_index = bold_index
 
 
+def _bundled(stem: str) -> _Face:
+    from app.services.datareport.pdf_summary import FONT_DIR
+
+    return _Face(stem, str(FONT_DIR / f"{stem}-Regular.ttf"), str(FONT_DIR / f"{stem}-Bold.ttf"))
+
+
 def _vera_paths() -> tuple[str, str]:
     import reportlab
 
@@ -80,6 +87,7 @@ def _candidates() -> list[_Face]:
         bold = os.environ.get("REPORT_PDF_FONT_BOLD") or override
         faces.append(_Face("ReportCustom", override, bold))
     faces += [
+        _bundled("NotoSans"),
         _Face("NirmalaUI", "C:/Windows/Fonts/Nirmala.ttc", "C:/Windows/Fonts/NirmalaB.ttf"),
         _Face("NirmalaUI", "C:/Windows/Fonts/Nirmala.ttf", "C:/Windows/Fonts/NirmalaB.ttf"),
         _Face(
@@ -143,10 +151,12 @@ def _script_candidates(script: Script) -> list[_Face]:
         faces.append(_Face("DejaVuSansWin", "C:/Windows/Fonts/DejaVuSans.ttf"))
         faces.append(_Face("SegoeUISymbol", "C:/Windows/Fonts/seguisym.ttf"))
         return faces
+    stem = _NOTO_STEM.get(script)
+    if stem:
+        faces.append(_bundled(stem))
     faces += list(_NIRMALA)
     if script is Script.DEVANAGARI:
         faces.append(_Face("Mangal", "C:/Windows/Fonts/mangal.ttf"))
-    stem = _NOTO_STEM.get(script)
     if stem:
         faces.append(
             _Face(
@@ -185,6 +195,32 @@ def _drawable(font_name: str, character: str) -> bool | None:
 
 _INDIC = frozenset(_NOTO_STEM)
 
+_JOINERS = frozenset({"\u200c", "\u200d"})
+
+
+def _shaping() -> bool:
+    from app.services.datareport.pdf_summary import shaping
+
+    return shaping()
+
+
+def _joins_previous(ch: str) -> bool:
+    return ch in _JOINERS or unicodedata.category(ch) in ("Mn", "Mc", "Me")
+
+
+def _is_virama(ch: str) -> bool:
+    return unicodedata.category(ch) == "Mn" and "VIRAMA" in unicodedata.name(ch, "")
+
+
+def _clusters(text: str) -> list[str]:
+    out: list[str] = []
+    for ch in text:
+        if out and (_joins_previous(ch) or _is_virama(out[-1][-1]) or out[-1][-1] in _JOINERS):
+            out[-1] += ch
+        else:
+            out.append(ch)
+    return out
+
 
 class FontSet:
     def __init__(self, regular: str, bold: str, by_script: dict[Script, tuple[str, str]]) -> None:
@@ -192,6 +228,9 @@ class FontSet:
         self.bold = bold
         self.by_script = by_script
         self.covers_indic = bool(_INDIC & set(by_script))
+        self.shaped_faces: frozenset[str] = frozenset(
+            name for script, pair in by_script.items() if script in _INDIC for name in pair
+        )
         self.missing_scripts: list[Script] = sorted(
             (s for s in _INDIC if s not in by_script), key=lambda s: s.value
         )
@@ -406,7 +445,7 @@ class PdfRenderer:
                     if w > width:
                         buf = ""
                         buf_w = 0.0
-                        for ch in piece:
+                        for ch in _clusters(piece):
                             cw = self._string_width(ch, font, run_size)
                             if buf and buf_w + cw > width:
                                 cur.append(
@@ -610,7 +649,7 @@ class PdfRenderer:
                 )
             self.c.setFont(font, size)
             self.c.setFillColorRGB(*_rgb(color or default_color))
-            self.c.drawString(cursor, piece_baseline, text)
+            self._draw_text(cursor, piece_baseline, text, font)
             if (underline or strike) and text.strip():
                 self.c.setStrokeColorRGB(*_rgb(color or default_color))
                 self.c.setLineWidth(max(0.4, size * 0.05))
@@ -629,6 +668,15 @@ class PdfRenderer:
                         piece_baseline + size * 0.26,
                     )
             cursor += advance
+
+    def _draw_text(self, x: float, baseline: float, text: str, font: str) -> None:
+        if font in self.fonts.shaped_faces and _shaping():
+            try:
+                self.c.drawString(x, baseline, text, direction="LTR", shaping=True)
+                return
+            except Exception:  # noqa: BLE001 - an unshapeable run is drawn unshaped, never dropped
+                logger.warning("report_pdf: shaping failed for a run in %s; drawing it unshaped", font)
+        self.c.drawString(x, baseline, text)
 
     def _draw_lines(
         self, lines: list[_Line], x: float, width: float, align: Align, default_color: str
@@ -1439,7 +1487,7 @@ class PdfRenderer:
         self.c.setTitle(meta.title)
         self.c.setSubject(meta.subtitle)
         self.c.setAuthor(meta.author or meta.organisation)
-        self.c.setCreator("Design Prototype Workshop")
+        self.c.setCreator(_application())
         self.dropped_images = []
         self._image_cache.clear()
         self._run_pass(drawing=True)
@@ -1457,6 +1505,19 @@ class PdfRenderer:
                 self._total_pages,
             )
         return buffer.getvalue()
+
+
+def _application() -> str:
+    from app.services.datareport.portal import current as current_portal
+
+    return current_portal().name
+
+
+def page_count(blob: bytes) -> int | None:
+    count = blob.count(b"/Type /Page") + blob.count(b"/Type/Page")
+    pages_obj = blob.count(b"/Type /Pages") + blob.count(b"/Type/Pages")
+    total = count - pages_obj
+    return total if total > 0 else None
 
 
 def render_pdf(document: ReportDocument, load_image: ImageLoader) -> tuple[bytes, list[str]]:

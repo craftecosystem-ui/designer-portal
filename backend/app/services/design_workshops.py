@@ -49,6 +49,7 @@ from app.services.report_model import ImageRef, PageSize, ReportMeta
 from app.services.questionnaire_forms import visible_questionnaire_where
 
 from app.services.questionnaire_kinds import label_for as questionnaire_kind_label
+from app.services.report_pdf import page_count as pdf_page_count
 from app.services.report_pdf import render_pdf
 from app.services.report_questionnaires import attach_questionnaires, questionnaire_warnings
 
@@ -3017,7 +3018,7 @@ def render_report(
 
     if fmt == "PDF":
         blob, dropped = render_pdf(document, resolver.blob)
-        page_count = _pdf_page_count(blob)
+        page_count = pdf_page_count(blob)
     else:
         blob, dropped = render_docx(document, resolver.blob)
         page_count = None
@@ -3083,13 +3084,6 @@ def _dropped_warnings(dropped: list[str]) -> list[str]:
     if photographs:
         said.append(f"{count_noun(photographs, 'photograph')} could not be included in the file.")
     return said
-
-
-def _pdf_page_count(blob: bytes) -> int | None:
-    count = blob.count(b"/Type /Page") + blob.count(b"/Type/Page")
-    pages_obj = blob.count(b"/Type /Pages") + blob.count(b"/Type/Pages")
-    total = count - pages_obj
-    return total if total > 0 else None
 
 
 async def attach_district_anchors(data: WorkshopData) -> int:
