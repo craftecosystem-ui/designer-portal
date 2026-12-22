@@ -46,6 +46,19 @@ class ArtisanConsentChoice {
     }
 
     fun consents(): List<ArtisanConsentAnswer> = listOf(ArtisanConsentCopy.createAnswer(on, touched))
+
+    fun draftFields(): Map<String, String> = mapOf(DRAFT_ON to on.toString(), DRAFT_TOUCHED to touched.toString())
+
+    fun restoreDraft(values: Map<String, String>) {
+        val restoredOn = values[DRAFT_ON]?.toBooleanStrictOrNull() ?: return
+        on = restoredOn
+        touched = !restoredOn || values[DRAFT_TOUCHED] == "true"
+    }
+
+    private companion object {
+        const val DRAFT_ON = "consentOn"
+        const val DRAFT_TOUCHED = "consentTouched"
+    }
 }
 
 @Composable
