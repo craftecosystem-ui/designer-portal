@@ -18,6 +18,7 @@ from app.services import (
     media_queue,
     ministry_exports,
     transcript_backfill,
+    usage,
 )
 from app.services.aadhaar import log_retention as aadhaar_log_retention
 from app.services.archive import engine as archive_engine
@@ -121,6 +122,10 @@ async def drain_pass(settings: Any, *, recover: bool, search: bool) -> bool:
         await dw_outcome_schedule.maybe_run(settings)
     except Exception:
         logger.exception("Outcome follow-up pass failed; it runs again within the hour")
+    try:
+        await usage.purge_expired()
+    except Exception:
+        logger.exception("Usage retention purge failed; it runs again later")
     return swept or not recover
 
 
