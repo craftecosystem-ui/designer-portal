@@ -5,11 +5,12 @@ import { History, ShieldCheck } from "lucide-react";
 
 import { useAuth } from "@/components/AuthProvider";
 import { useConfirm } from "@/components/dialogs/ConfirmDialog";
-import { UsageConsentDisclosure } from "@/components/settings/UsageConsentNotice";
+import { UsageConsentDisclosure } from "@/components/usage/UsageConsentNotice";
 import { useToast } from "@/components/ui/Toast";
 import {
   consentBasisText,
   consentMoment,
+  consentStateText,
   durationText,
   loadMyUsageConsent,
   loadMyUsageTrail,
@@ -29,7 +30,7 @@ function AnswerChip({ state }: { state: string }) {
   const copy: Record<string, { label: string; className: string }> = {
     GRANTED: { label: "Agreed", className: "border-success-600/30 bg-success-100 text-success-600" },
     REFUSED: { label: "Declined", className: "border-line-200 bg-surface-50 text-ink-700" },
-    NOT_RECORDED: { label: "Not answered", className: "border-amber-500/40 bg-amber-100 text-amber-900" }
+    NOT_RECORDED: { label: "Not answered, counted as agreeing", className: "border-amber-500/40 bg-amber-100 text-amber-900" }
   };
   const chosen = copy[state] ?? { label: state, className: "border-line-200 bg-surface-50 text-ink-700" };
   return (
@@ -37,19 +38,20 @@ function AnswerChip({ state }: { state: string }) {
   );
 }
 
+function joined(parts: Array<string | null>): string {
+  return parts.filter((part): part is string => Boolean(part)).join(" · ");
+}
+
 function DecisionRow({ row }: { row: UsageConsentDecision }) {
   return (
     <li className="grid gap-0.5 border-b border-line-200 py-2 last:border-0">
-      <div className="flex flex-wrap items-center gap-2">
-        <AnswerChip state={row.decision ?? "NOT_RECORDED"} />
-        <span className="text-sm text-ink-900">{consentMoment(row.createdAt)}</span>
-        {row.recordedAt && row.recordedAt !== row.createdAt ? (
-          <span className="text-xs text-ink-500">answered on the device at {consentMoment(row.recordedAt)}</span>
-        ) : null}
-      </div>
-      <p className="text-xs leading-5 text-ink-500">
-        {consentBasisText(row.basis)}
-        {row.noticeVersion ? ` · notice ${row.noticeVersion}` : ""}
+      <p className="text-sm leading-6 text-ink-900">
+        {joined([
+          consentStateText(row.decision),
+          consentBasisText(row.basis),
+          consentMoment(row.createdAt),
+          row.noticeVersion ? `notice ${row.noticeVersion}` : null
+        ])}
       </p>
       {row.note ? <p className="text-xs leading-5 text-ink-700">{row.note}</p> : null}
     </li>
@@ -226,9 +228,8 @@ export function UsageConsentCard() {
   async function withdraw() {
     if (!state) return;
     const ok = await confirm({
-      title: "Stop recording, and delete what is stored?",
-      body: "Recording stops straight away, and everything already recorded about you is deleted.",
-      note: "It does not sign you out or stop you using anything. Your earlier answers stay listed below.",
+      title: "Withdraw?",
+      body: "Stops recording now and deletes what's stored. It does not sign you out and nothing else changes.",
       confirmLabel: "Withdraw",
       tone: "danger"
     });
@@ -278,14 +279,7 @@ export function UsageConsentCard() {
             <Skeleton className="mt-1 h-6 w-full max-w-lg" />
           </div>
         </div>
-        <div className="mt-4 grid gap-2 text-sm sm:grid-cols-3" aria-hidden>
-          {["Answered", "Circumstance", "Notice you answered"].map((label) => (
-            <div key={label}>
-              <span className="field-label block">{label}</span>
-              <Skeleton className="mt-0.5 h-5 w-32" />
-            </div>
-          ))}
-        </div>
+        <Skeleton className="mt-3 h-6 w-full max-w-md" />
         <Skeleton className="mt-4 h-11" />
         <div className="mt-4 grid gap-2">
           <Skeleton className="h-10 w-64 max-w-full" />
@@ -300,6 +294,8 @@ export function UsageConsentCard() {
   }
 
   const granted = state.consent.state === "GRANTED";
+  const counted = state.consent.state !== "REFUSED";
+  const basis = state.consent.basis ?? (state.consent.state === "NOT_RECORDED" ? "UNANSWERED_DEFAULT" : null);
 
   const showAgree = state.gate.required || !granted;
 
@@ -316,47 +312,37 @@ export function UsageConsentCard() {
         </div>
       </div>
 
-      <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-3">
-        <div>
-          <dt className="field-label">Answered</dt>
-          <dd className="mt-0.5 text-ink-900">{consentMoment(state.consent.at)}</dd>
-        </div>
-        <div>
-          <dt className="field-label">Circumstance</dt>
-          <dd className="mt-0.5 text-ink-900">{consentBasisText(state.consent.basis)}</dd>
-        </div>
-        <div>
-          <dt className="field-label">Notice you answered</dt>
-          <dd className="mt-0.5 font-mono text-xs text-ink-900">
-            {state.consent.version ?? "—"}
-            {state.consent.version && state.consent.version !== state.gate.noticeVersion ? (
-              <span className="ml-1 font-sans text-ink-500">(current is {state.gate.noticeVersion})</span>
-            ) : null}
-          </dd>
-        </div>
-      </dl>
+      <p className="mt-3 text-sm leading-6 text-ink-700">
+        {joined([
+          state.consent.at ? `Recorded ${consentMoment(state.consent.at)}` : null,
+          consentBasisText(basis),
+          state.consent.version ? `notice ${state.consent.version}` : null
+        ])}
+      </p>
 
       <div className="mt-4">
         <UsageConsentDisclosure notice={state.notice} />
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <ActionGroup className="max-sm:w-full">{showAgree ? (
-          <button type="button" className="field-button" onClick={agree} disabled={busy}>
-            {busy ? "Working…" : granted ? "Agree to the updated notice" : "Agree to be recorded"}
-          </button>
-        ) : null}
-        {granted ? (
-          <button
-            type="button"
-            data-danger className="field-danger disabled:cursor-not-allowed disabled:opacity-60"
-            onClick={withdraw}
-            disabled={busy}
-          >
-            {busy ? "Working…" : "Withdraw, and delete what is stored"}
-          </button>
-        ) : null}
-</ActionGroup>
+        <ActionGroup className="max-sm:w-full">
+          {showAgree ? (
+            <button type="button" className="field-button" onClick={agree} disabled={busy}>
+              {busy ? "Working…" : granted ? "Agree to the updated notice" : "Agree to be recorded"}
+            </button>
+          ) : null}
+          {counted ? (
+            <button
+              type="button"
+              data-danger
+              className="field-danger disabled:cursor-not-allowed disabled:opacity-60"
+              onClick={withdraw}
+              disabled={busy}
+            >
+              {busy ? "Working…" : "Withdraw, and delete what is stored"}
+            </button>
+          ) : null}
+        </ActionGroup>
         <p className="w-full text-xs leading-5 text-ink-500">{state.notice.withdrawal.costsNothing}</p>
       </div>
 
@@ -369,9 +355,7 @@ export function UsageConsentCard() {
             <h3 className="text-sm font-medium text-ink-900">Your decisions</h3>
           </div>
           {state.decisions.length === 0 ? (
-            <p className="mt-1 text-sm text-ink-500">
-              You haven&apos;t answered yet.
-            </p>
+            <p className="mt-1 text-sm text-ink-500">No answers yet. Each answer and its date appears here.</p>
           ) : (
             <ul className="mt-1">
               {state.decisions.map((row) => (

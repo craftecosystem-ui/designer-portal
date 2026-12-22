@@ -1,7 +1,10 @@
 package com.designprototype.workshop.ui
 
+import com.designprototype.workshop.data.USAGE_BASIS_CHOSEN_AT_SIGN_IN
 import com.designprototype.workshop.data.USAGE_BASIS_OFFERED_IN_SETTINGS
+import com.designprototype.workshop.data.USAGE_BASIS_PRETICKED_UNCHANGED
 import com.designprototype.workshop.data.USAGE_BASIS_REQUIRED_AT_SIGN_IN
+import com.designprototype.workshop.data.USAGE_BASIS_UNANSWERED_DEFAULT
 import com.designprototype.workshop.data.USAGE_CONSENT_GRANTED
 import com.designprototype.workshop.data.USAGE_CONSENT_NOT_RECORDED
 import com.designprototype.workshop.data.USAGE_CONSENT_REFUSED
@@ -18,6 +21,8 @@ sealed interface UsageReadState {
     data class Answered(val count: Int) : UsageReadState
 }
 
+internal fun usageLoadingLine(noun: String): String = "Looking for your $noun…"
+
 internal fun usageOfflineLine(noun: String): String =
     "Offline — the $noun aren't kept on this phone, so there's nothing to show until it connects."
 
@@ -30,50 +35,61 @@ internal fun usageReadNotice(
     online: Boolean,
     emptyLine: String,
 ): String? = when (state) {
-    UsageReadState.Loading -> loadingListLine(noun)
+    UsageReadState.Loading -> usageLoadingLine(noun)
     UsageReadState.Failed -> if (online) usageCouldNotReadLine(noun) else usageOfflineLine(noun)
     is UsageReadState.Answered -> if (state.count == 0) emptyLine else null
 }
 
-internal const val USAGE_AGREE_LABEL: String = "I agree to the"
+internal const val USAGE_AGREE_LABEL: String = "I agree to usage recording"
 
-internal const val USAGE_TERMS_LINK: String = "terms and conditions"
+internal const val USAGE_TERMS_LINK: String = "Terms and conditions"
 
-internal const val USAGE_TICK_TO_SIGN_IN: String = "Tick the box to sign in."
+internal const val USAGE_DOOR_LINE: String =
+    "The box starts ticked. Untick it to decline; you can sign in either way. Withdraw any time in Settings."
 
-internal const val USAGE_TICK_TO_CONTINUE: String = "Tick the box to continue."
+internal const val USAGE_GATE_LINE: String =
+    "The box starts ticked. Untick it to decline; you continue either way. Withdraw any time in Settings."
 
 internal const val USAGE_NOTICE_NOT_FILED_LINE: String =
     "Notice unavailable, so this answer is not filed yet. You'll be asked again after signing in."
 
-internal fun usageDoorHint(
-    agreed: Boolean,
-    noticeReady: Boolean,
-    stillFetching: Boolean,
-): String? = when {
-    !agreed -> USAGE_TICK_TO_SIGN_IN
-    noticeReady || stillFetching -> null
-    else -> USAGE_NOTICE_NOT_FILED_LINE
+internal fun usageDoorHint(noticeReady: Boolean, stillFetching: Boolean): String =
+    if (noticeReady || stillFetching) USAGE_DOOR_LINE else USAGE_NOTICE_NOT_FILED_LINE
+
+internal fun usageGateButtonLabel(agreed: Boolean, sending: Boolean): String = when {
+    sending -> "Recording your answer…"
+    agreed -> "Agree and continue"
+    else -> "Decline and continue"
 }
 
 internal const val USAGE_NOTICE_EXPANDER: String = "What is recorded, and what is not"
 
+internal fun usageBasisLabel(basis: String?): String? = when (basis) {
+    USAGE_BASIS_REQUIRED_AT_SIGN_IN -> "Required at sign-in"
+    USAGE_BASIS_PRETICKED_UNCHANGED -> "Left ticked at sign-in"
+    USAGE_BASIS_CHOSEN_AT_SIGN_IN -> "Chosen at sign-in"
+    USAGE_BASIS_OFFERED_IN_SETTINGS -> "Chosen in Settings"
+    USAGE_BASIS_UNANSWERED_DEFAULT -> "Not answered, counted as agreeing"
+    else -> null
+}
+
+internal fun usageAgreesNow(state: String): Boolean =
+    state == USAGE_CONSENT_GRANTED || state == USAGE_CONSENT_NOT_RECORDED
+
 internal fun usageConsentHeading(state: String): String = when (state) {
     USAGE_CONSENT_GRANTED -> "You have agreed to this being recorded"
     USAGE_CONSENT_REFUSED -> "You declined; nothing is recorded"
-    else -> "Nobody has asked you about this yet"
+    else -> "Not answered, counted as agreeing"
 }
 
 internal fun usageConsentDetail(record: UsageConsentRecordDto): String? {
     val moment = usageMoment(record.at) ?: return null
-    val circumstance = when (record.basis) {
-        USAGE_BASIS_REQUIRED_AT_SIGN_IN ->
-            " — at sign-in, as a condition of using the platform"
-        USAGE_BASIS_OFFERED_IN_SETTINGS -> " — freely, from this settings screen"
-        else -> ""
-    }
-    val version = record.version?.takeIf { it.isNotBlank() }?.let { ", against notice $it" } ?: ""
-    return "Recorded $moment$circumstance$version."
+    val parts = listOfNotNull(
+        "Recorded $moment",
+        usageBasisLabel(record.basis),
+        record.version?.takeIf { it.isNotBlank() }?.let { "notice $it" },
+    )
+    return parts.joinToString(" · ")
 }
 
 internal fun usageDecisionLine(row: UsageConsentDecisionDto): String {
@@ -83,30 +99,26 @@ internal fun usageDecisionLine(row: UsageConsentDecisionDto): String {
         USAGE_CONSENT_NOT_RECORDED -> "Not recorded"
         else -> row.decision.ifBlank { "Recorded" }
     }
-    val where = when (row.basis) {
-        USAGE_BASIS_REQUIRED_AT_SIGN_IN -> " at sign-in"
-        USAGE_BASIS_OFFERED_IN_SETTINGS -> " in settings"
-        else -> ""
-    }
     val ticked = usageMoment(row.recordedAt)
     val heard = usageMoment(row.createdAt)
-    val when_ = when {
-        ticked != null && heard != null && ticked != heard ->
-            " on $ticked (received on $heard)"
-        ticked != null -> " on $ticked"
-        heard != null -> " on $heard"
-        else -> ""
+    val moment = when {
+        ticked != null && heard != null && ticked != heard -> "$ticked (received $heard)"
+        else -> ticked ?: heard
     }
-    val version = row.noticeVersion?.takeIf { it.isNotBlank() }?.let { ", notice $it" } ?: ""
-    return "$answer$where$when_$version."
+    return listOfNotNull(
+        answer,
+        usageBasisLabel(row.basis),
+        moment,
+        row.noticeVersion?.takeIf { it.isNotBlank() }?.let { "notice $it" },
+    ).joinToString(" · ")
 }
 
 internal const val USAGE_NO_DECISIONS_LINE: String =
-    "Nothing yet — you have not been asked. Your answers and their dates appear here."
+    "No answers yet. Each answer and its date appears here."
 
 internal const val USAGE_WITHDRAW_LABEL: String = "Withdraw and delete what is stored"
 
 internal const val USAGE_WITHDRAW_CONFIRM: String =
-    "Stops recording now and deletes what's stored. It does not sign you out and nothing else changes. Your earlier agreement stays in your own log."
+    "Stops recording now and deletes what's stored. It does not sign you out and nothing else changes."
 
 internal const val USAGE_REGRANT_LABEL: String = "Agree again"

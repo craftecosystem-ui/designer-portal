@@ -33,6 +33,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.designprototype.workshop.analytics.ScreenAction
+import com.designprototype.workshop.analytics.trackAction
 import com.designprototype.workshop.archive.data.ArchiveAnswer
 import com.designprototype.workshop.archive.data.ArchiveLimits
 import com.designprototype.workshop.archive.data.ArchiveRepository
@@ -67,11 +69,13 @@ internal fun AskQuestionForm(
                 asking = true
                 attempt { repository.ask(question, scope) }
                     .onSuccess { answer ->
+                        trackAction(ScreenAction.SUBMIT)
                         question = ""
                         onAsked(answer)
                     }
                     .onFailure { failure ->
                         if (failure is ArchiveStillWorking) {
+                            trackAction(ScreenAction.SUBMIT)
                             question = ""
                             onStillWorking()
                         } else {

@@ -1104,9 +1104,9 @@ export function dictationConsentSentence(consent: string | null | undefined): st
 }
 
 export const DW_CONSENT_QUESTION =
-  "On by default: recordings and dictation may be sent to an online transcription service. Dictated audio is " +
-  "not kept — only the words. Attached recordings stay with the workshop. Tell the artisan, and switch this " +
-  "off if they say no.";
+  "On by default: recordings and dictation from this workshop may be sent to a transcription service. A clip " +
+  "dictated into a field is not kept; attached audio is kept with the workshop. Tell the artisan whose voice it " +
+  "is, and switch this off if they say no.";
 
 export const DW_CONSENT_SWITCH_LABEL = "Recordings may be transcribed";
 
