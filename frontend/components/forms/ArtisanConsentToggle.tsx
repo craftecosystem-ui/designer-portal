@@ -16,7 +16,7 @@ export type ArtisanConsent = {
 
 export type AnsweredBasis = Extract<ConsentBasis, "VERBAL_RECORDED" | "PRETICKED_UNCHANGED">;
 
-export type ArtisanCreateConsent = {
+export type ArtisanConsentAnswer = {
   purpose: "EXTERNAL_PROCESSING";
   state: "GRANTED" | "REFUSED";
   basis: AnsweredBasis;
@@ -47,11 +47,11 @@ export function artisanConsentStatus(consent: Pick<ArtisanConsent, "state" | "ba
   return `${head}${when ? ` on ${when}` : ""}${by}`;
 }
 
-export function artisanCreateConsent(on: boolean, touched: boolean): ArtisanCreateConsent {
+export function artisanCreateConsent(on: boolean, touched: boolean): ArtisanConsentAnswer {
   return { purpose: "EXTERNAL_PROCESSING", state: on ? "GRANTED" : "REFUSED", basis: answeredBasis(touched || !on) };
 }
 
-export function artisanCreateConsents(form: FormData): ArtisanCreateConsent[] {
+export function artisanCreateConsents(form: FormData): ArtisanConsentAnswer[] {
   return [artisanCreateConsent(form.get(CREATE_ON_FIELD) !== "off", form.has(CREATE_TOUCHED_FIELD))];
 }
 
