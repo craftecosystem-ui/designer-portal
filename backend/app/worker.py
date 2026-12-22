@@ -28,6 +28,7 @@ from app.services.search_indexer import (
     drain as drain_search_index,
     embed_pending as embed_search_documents,
 )
+from app.services.themes import suggest as theme_suggestions
 from app.services.weekly_digest import run_weekly_digests
 from app.transcription import workdir
 
@@ -112,6 +113,10 @@ async def drain_pass(settings: Any, *, recover: bool, search: bool) -> bool:
         await ministry_exports.maybe_run(settings)
     except Exception:
         logger.exception("Ministry export iteration failed; backing off")
+    try:
+        await theme_suggestions.drain(recover_stale=recover)
+    except Exception:
+        logger.exception("Theme suggestion pass failed; backing off")
     return swept or not recover
 
 
