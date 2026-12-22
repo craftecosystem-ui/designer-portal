@@ -59,6 +59,7 @@ internal object ScreenNames {
         Screen.Themes -> ScreenId.THEME_CODEBOOKS
         is Screen.ThemeCodebook -> ScreenId.THEME_CODEBOOK
         is Screen.ThemeMatrix -> ScreenId.THEME_MATRIX
+        is Screen.WorkshopReport -> ScreenId.WORKSHOP_REPORT
     }
 
     fun of(entry: AdminHubEntry): ScreenId = when (entry) {

@@ -977,7 +977,7 @@ class DocxWriter:
             z.writestr("word/header1.xml", self._header_xml())
             z.writestr("word/footer1.xml", self._footer_xml())
             z.writestr("docProps/core.xml", self._core_xml())
-            z.writestr("docProps/app.xml", _APP_XML)
+            z.writestr("docProps/app.xml", _app_xml())
             for name, data, _mime, _rid in self._media:
                 z.writestr(f"word/media/{name}", data)
             for index, (chart_xml, workbook) in enumerate(self._charts, start=1):
@@ -1235,12 +1235,15 @@ _ROOT_RELS = (
     "</Relationships>"
 )
 
-_APP_XML = (
-    f'{_XML_DECL}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/'
-    'extended-properties">'
-    "<Application>Design Prototype Workshop</Application>"
-    "</Properties>"
-)
+def _app_xml() -> str:
+    from app.services.datareport.portal import current as current_portal
+
+    return (
+        f'{_XML_DECL}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/'
+        'extended-properties">'
+        f"<Application>{_esc(current_portal().name)}</Application>"
+        "</Properties>"
+    )
 
 _SETTINGS_XML = (
     f'{_XML_DECL}<w:settings xmlns:w="{_NS_W}">'

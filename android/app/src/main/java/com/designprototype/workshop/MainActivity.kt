@@ -948,6 +948,7 @@ private fun encodeScreen(screen: Screen): String = when (screen) {
     is Screen.ThemeCodebook -> screenTokens("themeCodebook", screen.codebookId)
     is Screen.ThemeMatrix -> screenTokens("themeMatrix", screen.codebookId)
     is Screen.Themes -> screenTokens("themes")
+    is Screen.WorkshopReport -> screenTokens("workshopReport", screen.workshopId, screen.from?.let(::encodeScreen))
     else -> restorableObjects.entries.firstOrNull { it.value == screen }?.let { screenTokens("object", it.key) } ?: "home"
 }
 
@@ -992,6 +993,7 @@ private fun decodeScreenTokens(t: List<String?>): Screen? {
         "outcomes" -> Screen.DesignWorkshopOutcomes(id(1))
         "ask" -> Screen.Ask
         "askAnswer" -> Screen.AskAnswer(id(1), from = from(2))
+        "workshopReport" -> Screen.WorkshopReport(id(1), from = from(2))
         else -> null
     }
 }
@@ -1030,6 +1032,7 @@ internal fun restorableScreenSamples(): List<String> = listOf(
     Screen.ThemeCodebook("c1"),
     Screen.ThemeMatrix("c1"),
     Screen.Themes,
+    Screen.WorkshopReport("w1", from = Screen.Dashboard),
 ).plus(restorableObjects.values).map(::encodeScreen)
 
 internal sealed interface Screen {
@@ -1127,6 +1130,7 @@ internal sealed interface Screen {
     data object Themes : Screen
     data class ThemeCodebook(val codebookId: String) : Screen
     data class ThemeMatrix(val codebookId: String) : Screen
+    data class WorkshopReport(val workshopId: String, val from: Screen? = null) : Screen
 }
 
 private typealias OnRecordCreated = (id: String, label: String, hint: String) -> Unit
@@ -2371,6 +2375,7 @@ private fun HomeScreen(
             is Screen.Themes -> Screen.Dashboard
             is Screen.ThemeCodebook -> Screen.Themes
             is Screen.ThemeMatrix -> Screen.ThemeCodebook(s.codebookId)
+            is Screen.WorkshopReport -> s.from ?: Screen.Dashboard
         }
         if (leaving is Screen.View || leaving is Screen.Edit || leaving is Screen.DesignWorkshopStages || leaving is Screen.QuestionnaireDetail ||
             leaving is Screen.DesignWorkshopInspection || leaving is Screen.DesignerProfile || leaving is Screen.RemoteRecord ||
@@ -2431,6 +2436,7 @@ private fun HomeScreen(
         is Screen.Ask -> com.designprototype.workshop.archive.ui.ArchiveCopy.TITLE
         is Screen.AskAnswer -> null
         is Screen.WorkshopSetup -> WorkshopSetupCopy.TITLE
+        is Screen.WorkshopReport -> null
     }
 
     val currentDestination: NavDestination? = when (val s = screen) {
@@ -2496,6 +2502,7 @@ private fun HomeScreen(
         is Screen.Ask, is Screen.AskAnswer -> NavDestination.ASK
         is Screen.WorkshopSetup -> NavDestination.RECORD_WORKSHOP
         is Screen.Themes, is Screen.ThemeCodebook, is Screen.ThemeMatrix -> NavDestination.THEMES
+        is Screen.WorkshopReport -> null
     }
 
     fun searchLocalItems(): List<AppSearchItem> =
@@ -2783,6 +2790,7 @@ private fun HomeScreen(
             com.designprototype.workshop.ui.LocalAudioExpand provides canDownloadDataset,
             LocalScreenMemory provides screenMemory,
             com.designprototype.workshop.archive.ui.LocalAskArchiveOpen provides { id -> message = null; screen = Screen.AskAnswer(id, from = screen) },
+                com.designprototype.workshop.fieldvisitreport.ui.LocalFieldVisitReportOpen provides { id -> message = null; screen = Screen.WorkshopReport(id, from = screen) },
         ) {
         TrackScreen(ScreenNames.of(screen))
         ProvideCompletenessFocus((screen as? Screen.Edit)?.focus, key = screen) {
@@ -3394,6 +3402,11 @@ private fun HomeScreen(
             is Screen.AskAnswer -> com.designprototype.workshop.archive.ui.AskAnswerScreen(
                 answerId = s.answerId,
                 onDeleted = { message = null; screen = s.from ?: Screen.Ask },
+                onError = { showError(it) }
+            )
+
+            is Screen.WorkshopReport -> com.designprototype.workshop.fieldvisitreport.ui.WorkshopReportScreen(
+                workshopId = s.workshopId,
                 onError = { showError(it) }
             )
 
@@ -12672,6 +12685,7 @@ private fun ViewDataDetail(
                 DetailRow("Artisans", v.artisans.mapNotNull { it.artisan?.name }.joinToString(", ").ifBlank { null })
                 RecordMediaSection(repository, context, mode.linkedRecordType(), recordId, onError, readOnly)
                 com.designprototype.workshop.archive.ui.AskArchiveButton(mode.name, recordId, v.title)
+                com.designprototype.workshop.fieldvisitreport.ui.FieldVisitReportButton(recordId)
             }
         }
         EntryMode.CRAFT -> {
