@@ -393,22 +393,28 @@ item is a conclusion somebody will otherwise draw.
 
 ## 8. Retention
 
-**There is no retention policy, and this sentence exists so that its absence is not mistaken for a
-decision that was made.** Nothing deletes these rows on a schedule. Two things do delete them:
+**Request rows and screen events are kept for one year** (`usage.RETENTION`, 366 days, the same as
+`MAX_RANGE_DAYS`, so the widest report window is always whole). `usage.purge_expired()` deletes
+`UsageEvent` rows whose `createdAt` and `ScreenEvent` rows whose `occurredAt` is older than that. It
+runs at most once a day per process and is called from the worker's drain pass. It is the only thing
+that removes rows recorded with nobody signed in, which no withdrawal can reach.
 
-* deleting an account deletes its usage rows (`onDelete: Cascade` on `UsageEvent.user`) — chosen over
-  `SetNull` because NULL already means "nobody was signed in", and letting it also mean "the person
-  has since been deleted" would make every count of unauthenticated traffic quietly include
-  ex-colleagues' requests;
+Two things delete rows sooner:
+
+* deleting an account deletes its usage rows (`onDelete: Cascade` on `UsageEvent.user` and
+  `ScreenEvent.user`) — chosen over `SetNull` because NULL already means "nobody was signed in", and
+  letting it also mean "the person has since been deleted" would make every count of unauthenticated
+  traffic quietly include ex-colleagues' requests;
 * **withdrawing consent** deletes that account's stored rows and drops its buffered ones —
   `POST /api/usage/consent/withdraw` → `usage.record_consent` → `usage.withdraw`, with the one
   remaining gap (a batch already handed to Prisma) named in §6.
 
-Whoever sets a retention period should set it beside the consent notice, because the notice a person
-already agreed to says there is not one — `usage.retention_note()` is the single sentence both the
-notice and `GET /api/usage/collection` publish, so setting a period means editing that function and
-moving `usage.NOTICE_VERSION`, which asks the whole fleet again. That is the intended cost: how long
-something is kept is part of what somebody agreed to.
+`usage.retention_note()` is the single sentence both the notice and `GET /api/usage/collection`
+publish, and it says the same: kept for one year, deleted sooner on withdrawal or account deletion.
+The period arrived with notice version `2026-12-22.1`, so everyone is asked again with it in the
+notice. Changing `RETENTION` later means editing that sentence and moving `usage.NOTICE_VERSION`,
+which asks the whole fleet again. That is the intended cost: how long something is kept is part of
+what somebody agreed to.
 
 ## 9. Where to look
 
@@ -461,7 +467,7 @@ status banner); either client starting to send `x-client-app` (§1, §6); a new 
 (§4, §5); **any new read route at all** (§4, and `usage.readable_by()`, which is part of the notice a
 person already agreed to), or a `?userId=` on any existing one (§4 — and see the paragraph there
 before adding one); a change to `usage.NOTICE_VERSION`, which asks the whole fleet again (§3); any
-retention or deletion job (§8, and it means editing the notice); client-side instrumentation on either client
+change to `usage.RETENTION` (§8, and it means editing the notice); client-side instrumentation on either client
 (§7.1 and §7.5, which are the two limitations that exist *because* everything here is server-side).
 
 **Known unverified.** The 756 ms round trip and the 40 kB/s field link are quoted from
