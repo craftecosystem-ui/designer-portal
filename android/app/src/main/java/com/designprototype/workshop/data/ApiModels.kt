@@ -1736,13 +1736,7 @@ data class TaskDto(
     val recordType: String? = null,
     val recordId: String? = null,
     val statusChange: TaskStatusChangeDto? = null,
-    val sentBack: TaskSentBackDto? = null
-)
-
-@Serializable
-data class TaskActorDto(
-    val id: String,
-    val name: String = ""
+    val sentBack: TaskStatusChangeDto? = null
 )
 
 @Serializable
@@ -1750,13 +1744,7 @@ data class TaskStatusChangeDto(
     val fromStatus: String = "",
     val toStatus: String = "",
     val at: String? = null,
-    val by: TaskActorDto? = null
-)
-
-@Serializable
-data class TaskSentBackDto(
-    val at: String? = null,
-    val by: TaskActorDto? = null,
+    val by: TaskUserDto? = null,
     val reason: String? = null
 )
 
@@ -1764,7 +1752,7 @@ data class TaskSentBackDto(
 data class TaskUpdateBody(
     val status: String? = null,
     val progressCount: Int? = null,
-    val reason: String? = null
+    val statusReason: String? = null
 )
 
 @Serializable
