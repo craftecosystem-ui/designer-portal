@@ -198,6 +198,7 @@ async def withdraw(user_id: str) -> Withdrawal:
     ran = False
     try:
         deleted = await db.usageevent.delete_many(where={"userId": user_id})
+        deleted += await db.screenevent.delete_many(where={"userId": user_id})
         ran = True
     except Exception as exc:  # noqa: BLE001 - see the docstring: the answer outranks the cleanup
         logger.warning(
@@ -285,6 +286,9 @@ READ_ROUTE_READERS: dict[str, str] = {
     "/usage/latency": READER_ADMINS,
     "/usage/clients": READER_ADMINS,
     "/usage/screens": READER_ADMINS,
+    "/usage/screen-events/screens": READER_ADMINS,
+    "/usage/screen-events/actions": READER_ADMINS,
+    "/usage/screen-events/timeline": READER_ADMINS,
     "/usage/collection": READER_ADMINS,
     "/usage/accounts/{user_id}/trail": READER_MASTER_ADMIN,
 }
@@ -942,7 +946,7 @@ async def run_flush_worker() -> None:
 
 
 
-def _ensure_window(since: datetime, until: datetime) -> tuple[datetime, datetime]:
+def ensure_window(since: datetime, until: datetime) -> tuple[datetime, datetime]:
     for label, value in (("since", since), ("until", until)):
         if not isinstance(value, datetime):
             raise UsageRuleViolation(f"{label} must be a datetime.")
@@ -1000,7 +1004,7 @@ def _fold_status(groups: Sequence[Any], key: str) -> dict[str, dict[str, Any]]:
 
 
 async def usage_for_user(user_id: str, since: datetime, until: datetime) -> dict[str, Any]:
-    since, until = _ensure_window(since, until)
+    since, until = ensure_window(since, until)
     if not user_id:
         raise UsageRuleViolation(
             "usage_for_user needs an account id; there is no 'everybody' form."
@@ -1030,7 +1034,7 @@ async def usage_for_user(user_id: str, since: datetime, until: datetime) -> dict
 async def usage_for_routes(
     templates: Sequence[str], since: datetime, until: datetime
 ) -> dict[str, Any]:
-    since, until = _ensure_window(since, until)
+    since, until = ensure_window(since, until)
     wanted = [ensure_route_template(value) for value in templates]
     if not wanted:
         raise UsageRuleViolation(
@@ -1122,7 +1126,7 @@ LATENCY_PERCENTILES: tuple[float, ...] = (0.5, 0.95, 0.99)
 MAX_TRAIL_ROWS = 200
 
 
-def _sql_window(since: datetime, until: datetime) -> tuple[str, str]:
+def sql_window(since: datetime, until: datetime) -> tuple[str, str]:
     return (
         since.astimezone(UTC).replace(tzinfo=None).isoformat(sep=" ", timespec="milliseconds"),
         until.astimezone(UTC).replace(tzinfo=None).isoformat(sep=" ", timespec="milliseconds"),
@@ -1144,19 +1148,19 @@ def _checked_templates(templates: Sequence[str]) -> list[str]:
     return wanted
 
 
-def _withheld_because(what: str) -> str:
+def withheld_because(what: str) -> str:
     return (
         f"Fewer than {MIN_IDENTIFIED_USERS_FOR_ROUTE} people are behind {what}, so it is hidden to "
         f"keep anyone from being singled out."
     )
 
 
-def _withhold(entry: dict[str, Any], keys: Sequence[str], *, what: str) -> dict[str, Any]:
+def withhold(entry: dict[str, Any], keys: Sequence[str], *, what: str) -> dict[str, Any]:
     blanked = dict(entry)
     for key in keys:
         blanked[key] = None
     blanked["withheld"] = True
-    blanked["withheldBecause"] = _withheld_because(what)
+    blanked["withheldBecause"] = withheld_because(what)
     return blanked
 
 
@@ -1174,7 +1178,7 @@ async def usage_timeline(
     *,
     bucket: str = "day",
 ) -> dict[str, Any]:
-    since, until = _ensure_window(since, until)
+    since, until = ensure_window(since, until)
     wanted = _checked_templates(templates)
     unit = str(bucket or "").strip().lower()
     if unit not in TIMELINE_BUCKETS:
@@ -1183,14 +1187,14 @@ async def usage_timeline(
             f"neither. There is deliberately no finer bucket: below an hour, a series over a screen "
             f"a few people use is one person's afternoon on a page labelled aggregates."
         )
-    expected = _expected_buckets(since, until, unit)
+    expected = expected_buckets(since, until, unit)
     if expected > MAX_TIMELINE_BUCKETS:
         raise UsageRuleViolation(
             f"That period would need {expected} points at one per {unit}, and a chart can show at "
             f"most {MAX_TIMELINE_BUCKETS}. Choose a shorter period, or choose One per day."
         )
 
-    start, end = _sql_window(since, until)
+    start, end = sql_window(since, until)
     rows = await db.query_raw(
         """
         SELECT
@@ -1216,7 +1220,7 @@ async def usage_timeline(
     by_bucket = {str(row["bucket"]): row for row in rows}
     metrics = ("requests", "ok", "clientErrors", "serverErrors", "errorRate", "identifiedUsers")
     series: list[dict[str, Any]] = []
-    for label in _bucket_labels(since, until, unit):
+    for label in bucket_labels(since, until, unit):
         row = by_bucket.get(label)
         if row is None:
             series.append(
@@ -1246,7 +1250,7 @@ async def usage_timeline(
             "withheld": False,
         }
         if 0 < people < MIN_IDENTIFIED_USERS_FOR_ROUTE:
-            entry = _withhold(entry, metrics, what=f"this {unit}")
+            entry = withhold(entry, metrics, what=f"this {unit}")
         series.append(entry)
 
     return {
@@ -1260,24 +1264,24 @@ async def usage_timeline(
     }
 
 
-def _expected_buckets(since: datetime, until: datetime, unit: str) -> int:
+def expected_buckets(since: datetime, until: datetime, unit: str) -> int:
     step = timedelta(hours=1) if unit == "hour" else timedelta(days=1)
-    first = _floor_to(since, unit)
+    first = floor_to(since, unit)
     span = until - first
     return max(1, -(-int(span.total_seconds()) // int(step.total_seconds())))
 
 
-def _floor_to(moment: datetime, unit: str) -> datetime:
+def floor_to(moment: datetime, unit: str) -> datetime:
     at_utc = moment.astimezone(UTC)
     if unit == "hour":
         return at_utc.replace(minute=0, second=0, microsecond=0)
     return at_utc.replace(hour=0, minute=0, second=0, microsecond=0)
 
 
-def _bucket_labels(since: datetime, until: datetime, unit: str) -> list[str]:
+def bucket_labels(since: datetime, until: datetime, unit: str) -> list[str]:
     step = timedelta(hours=1) if unit == "hour" else timedelta(days=1)
     labels: list[str] = []
-    cursor = _floor_to(since, unit)
+    cursor = floor_to(since, unit)
     while cursor < until and len(labels) <= MAX_TIMELINE_BUCKETS:
         labels.append(cursor.strftime("%Y-%m-%dT%H:%M:%SZ"))
         cursor += step
@@ -1287,9 +1291,9 @@ def _bucket_labels(since: datetime, until: datetime, unit: str) -> list[str]:
 async def usage_latency(
     templates: Sequence[str], since: datetime, until: datetime
 ) -> dict[str, Any]:
-    since, until = _ensure_window(since, until)
+    since, until = ensure_window(since, until)
     wanted = _checked_templates(templates)
-    start, end = _sql_window(since, until)
+    start, end = sql_window(since, until)
 
     rows = await db.query_raw(
         """
@@ -1337,13 +1341,13 @@ async def usage_latency(
             "requests": int(row["requests"] or 0),
             "identifiedUsers": people,
             "withheld": False,
-            "p50Ms": _round_ms(row["p50"]),
-            "p95Ms": _round_ms(row["p95"]),
-            "p99Ms": _round_ms(row["p99"]),
+            "p50Ms": round_ms(row["p50"]),
+            "p95Ms": round_ms(row["p95"]),
+            "p99Ms": round_ms(row["p99"]),
             "maxDurationMs": int(row["max_ms"] or 0),
         }
         if 0 < people < MIN_IDENTIFIED_USERS_FOR_ROUTE:
-            entry = _withhold(entry, metrics, what="this screen in this period")
+            entry = withhold(entry, metrics, what="this screen in this period")
         out.append(entry)
 
     return {
@@ -1355,7 +1359,7 @@ async def usage_latency(
     }
 
 
-def _round_ms(value: Any) -> int | None:
+def round_ms(value: Any) -> int | None:
     if value is None:
         return None
     return round(float(value))
@@ -1364,9 +1368,9 @@ def _round_ms(value: Any) -> int | None:
 async def usage_clients(
     templates: Sequence[str], since: datetime, until: datetime
 ) -> dict[str, Any]:
-    since, until = _ensure_window(since, until)
+    since, until = ensure_window(since, until)
     wanted = _checked_templates(templates)
-    start, end = _sql_window(since, until)
+    start, end = sql_window(since, until)
 
     rows = await db.query_raw(
         """
@@ -1429,11 +1433,11 @@ async def usage_clients(
                 row["requests"], row["client_errors"], row["server_errors"]
             ),
             "identifiedUsers": people,
-            "avgDurationMs": _round_ms(row["avg_ms"]),
+            "avgDurationMs": round_ms(row["avg_ms"]),
             "withheld": False,
         }
         if 0 < people < MIN_IDENTIFIED_USERS_FOR_ROUTE:
-            entry = _withhold(entry, metrics, what="this client in this period")
+            entry = withhold(entry, metrics, what="this client in this period")
         out.append(entry)
 
     return {
@@ -1454,7 +1458,7 @@ async def trail_for_user(
     limit: int = MAX_TRAIL_ROWS,
     offset: int = 0,
 ) -> dict[str, Any]:
-    since, until = _ensure_window(since, until)
+    since, until = ensure_window(since, until)
     if not user_id:
         raise UsageRuleViolation(
             "trail_for_user needs an account id; there is no 'everybody' form, and there is no "
