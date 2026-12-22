@@ -651,6 +651,13 @@ data class ReviewActionRequest(
 )
 
 @Serializable
+data class QueuedReviewDecision(
+    val recordType: String,
+    val recordId: String,
+    val notes: String? = null
+)
+
+@Serializable
 data class ReviewEditRequest(
     val fields: Map<String, String>,
     val note: String? = null,

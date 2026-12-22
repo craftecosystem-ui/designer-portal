@@ -5,6 +5,8 @@ import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.insert
 import com.designprototype.workshop.data.attempt
+import com.designprototype.workshop.data.REVIEW_DECISION_QUEUED
+import com.designprototype.workshop.data.ReviewSend
 import com.designprototype.workshop.questionnaire.portal.sessionLocationCard
 import com.designprototype.workshop.questionnaire.ui.LocalSessionLocationCard
 import com.designprototype.workshop.transcript.data.SpokenLanguageChoices
@@ -11819,6 +11821,17 @@ private fun PendingReviewRow(
         }
     }
 
+    val context = LocalContext.current
+    fun decide(done: String, send: suspend () -> ReviewSend) {
+        scope.launch {
+            busy = true
+            attempt { send() }
+                .onSuccess { onResolved(if (it is ReviewSend.Queued) REVIEW_DECISION_QUEUED else done) }
+                .onFailure { onError(it.apiErrorMessage("That review action didn't go through")) }
+            busy = false
+        }
+    }
+
     LaunchedEffect(panel) {
         if (panel != "edit" || original != null || fields.isEmpty()) return@LaunchedEffect
         attempt { loadReviewRecordValues(repository, item.recordType, item.id) }
@@ -11866,7 +11879,11 @@ private fun PendingReviewRow(
             }
             ActionRow {
                 Button(
-                    onClick = { act("Approved ${item.label}", resolves = true) { repository.approveRecord(item.recordType, item.id) } },
+                    onClick = {
+                        decide("Approved ${item.label}.") {
+                            repository.approveRecord(context, item.recordType, item.id, item.label)
+                        }
+                    },
                     enabled = !busy,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
                 ) { Text(if (busy) "Working…" else "Approve", maxLines = 1, style = MaterialTheme.typography.labelLarge) }
@@ -11905,8 +11922,8 @@ private fun PendingReviewRow(
                         enabled = !busy && reviseNote.isNotBlank(),
                         modifier = Modifier.fillMaxWidth(),
                         onClick = {
-                            act("Sent ${item.label} back for revision", resolves = true) {
-                                repository.reviseRecord(item.recordType, item.id, reviseNote.trim())
+                            decide("Sent ${item.label} back for revision.") {
+                                repository.reviseRecord(context, item.recordType, item.id, item.label, reviseNote.trim())
                             }
                         }
                     ) { Text(if (busy) "Sending…" else "Send back with comments") }
@@ -12002,8 +12019,8 @@ private fun PendingReviewRow(
             confirmButton = {
                 TextButton(onClick = {
                     confirmReject = false
-                    act("Rejected ${item.label}", resolves = true) {
-                        repository.rejectRecord(item.recordType, item.id)
+                    decide("Rejected ${item.label}.") {
+                        repository.rejectRecord(context, item.recordType, item.id, item.label)
                     }
                 }) { Text("Reject record", color = MaterialTheme.colorScheme.error) }
             },
