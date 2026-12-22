@@ -514,61 +514,21 @@ model User {
   /// are what the SYSTEM noticed about a person rather than anything the person entered, so an
   /// account deletion must take them with it and must never be blocked by them. See UsageEvent.
   usageEvents                 UsageEvent[]                @relation("UsageEventUser")
-
-  /// ── WHETHER THIS ACCOUNT AGREED TO BE OBSERVED, AND UNDER WHAT CIRCUMSTANCES ──────────────
-  ///
-  /// THE COLUMN NAME IS NOT FREE. `app/services/usage.py::CONSENT_ATTRIBUTE` is the literal
-  /// `"usageConsent"`, written down as a constant a year before this column existed precisely so
-  /// that the day it landed there was one line to change and one grep to find it. `resolve_consent`
-  /// reads it off the `User` row the dependency layer has ALREADY loaded to authenticate the
-  /// request, so the whole consent lookup costs no extra round trip on the hot path. Rename this
-  /// column and that function silently answers NOT_RECORDED for everybody — which is to say
-  /// collection quietly reverts to anonymous for the entire fleet with no test going red.
-  ///
-  /// THREE STATES AND NOT A BOOLEAN, and its own enum rather than `DwDictationConsent`, for the
-  /// reason `UsageEvent.consentState` already sets out: that one is scoped to an ARTISAN'S AUDIO
-  /// leaving a device in a named workshop, and filing a designer's browsing consent and an artisan's
-  /// recording consent as one fact means the day either meaning moves the other moves with it.
-  /// NOT_RECORDED is the default and it is what every account already in the database carries: a
-  /// boolean would have had to default to false for all of them, making every never-asked colleague
-  /// indistinguishable from a refusal nobody ever made.
-  usageConsent       UsageConsent       @default(NOT_RECORDED)
-  /// WHEN THE PERSON ANSWERED — the device's clock where one reported it, this server's where the
-  /// answer was given straight against it. `DesignWorkshop.dictationConsentAt`'s exact shape and
-  /// exact argument: when the server HEARD it is the decision row's own `createdAt`, and collapsing
-  /// the two fabricates one of them.
-  usageConsentAt     DateTime?
-  /// **THE COLUMN THAT KEEPS THE RECORD HONEST, AND THE ONLY ONE HERE WITHOUT A PRECEDENT.**
-  ///
-  /// The sign-in gate makes agreeing a CONDITION OF ACCESS: a person who will not agree cannot use
-  /// the product. Under GDPR Art. 7(4) and the DPDP-style regimes this deployment sits under, that
-  /// is not freely-given consent — consent is not free where performance of the service is made
-  /// conditional on it and the processing is not necessary for the service. Storing GRANTED for such
-  /// an answer and nothing else would be this schema forging exactly the distinction the three-state
-  /// enum above exists to preserve: it would record nine thousand turnstiles as nine thousand free
-  /// choices, and no later reader — a colleague, an ethics board, a methods section — could tell
-  /// them apart.
-  ///
-  /// So the CIRCUMSTANCE is stored beside the answer, on this row and on every decision-log row.
-  /// REQUIRED_AT_SIGN_IN is the turnstile; OFFERED_IN_SETTINGS is the free choice, which is where
-  /// every WITHDRAWAL is made and which is what stops the turnstile from being indefensible: the
-  /// gate makes you agree to get in, and the settings card lets you take it back and keep working.
-  /// A fourth `UsageConsent` member was the alternative and it is refused — it would break
-  /// `usage.collection_plan`'s three-way rule and the documented meaning of `UsageEvent.consentState`
-  /// at the same time. NULL where nobody has answered at all.
-  usageConsentBasis  UsageConsentBasis?
-  /// WHICH VERSION OF THE TEXT THIS ACCOUNT AGREED TO. `usage.NOTICE_VERSION` mints it.
-  ///
-  /// A consent record that cannot say WHAT WAS AGREED TO is worse than none, because it invites the
-  /// one claim it cannot support: that the people on file agreed to whatever the notice says today.
-  /// Reword the notice, bump the version, and this column is what separates the accounts who saw the
-  /// new wording from the accounts who saw the old — and `usage.consent_gate` is what asks the
-  /// second group again. NULL where nobody has answered.
-  usageConsentVersion String?
-  /// The append-only history. See `UsageConsentDecision` — a withdrawal must not erase the answer
-  /// the collection was made under, which is the same argument `DwWorkshopConsentDecision` carries
-  /// one consent question over.
+  usageConsent          UsageConsent           @default(NOT_RECORDED)
+  usageConsentAt        DateTime?
+  usageConsentBasis     UsageConsentBasis?
+  usageConsentVersion   String?
   usageConsentDecisions UsageConsentDecision[] @relation("UsageConsentDecisionUser")
+  taskStatusChanges          TaskStatusChange[]   @relation("TaskStatusChangeActor")
+  screenEvents               ScreenEvent[]        @relation("ScreenEventUser")
+  archiveAnswers             ArchiveAnswer[]      @relation("ArchiveAnswersAsked")
+  themeCodebooksCreated      ThemeCodebook[]      @relation("ThemeCodebookCreatedBy")
+  themesCreated              Theme[]              @relation("ThemeCreatedBy")
+  themeTagsCreated           ThemeTag[]           @relation("ThemeTagCreatedBy")
+  themeTagsDecided           ThemeTag[]           @relation("ThemeTagDecidedBy")
+  themeSuggestionRuns        ThemeSuggestionRun[] @relation("ThemeSuggestionRunRequestedBy")
+  fieldVisitReportsRequested FieldVisitReport[]   @relation("FieldVisitReportRequestedBy")
+  dwOutcomeFollowUpsRecorded DwOutcomeFollowUp[]  @relation("DwOutcomeRecordedBy")
   designerRosterEntries  DesignerRoster[] @relation("DesignerRosterAddedBy")
   designerProfile        DesignerProfile? @relation("DesignerProfileUser")
   /// Sanction orders this account is NAMED ON — the designer the ministry issued the order to.
@@ -682,11 +642,27 @@ model AssignedTask {
   createdBy   User      @relation("TaskCreator", fields: [createdById], references: [id], onDelete: Cascade)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+  statusChanges TaskStatusChange[] @relation("TaskStatusChanges")
 
   @@index([assigneeId, status])
   @@index([createdById])
   @@index([workshopId])
   @@index([batchId])
+}
+
+model TaskStatusChange {
+  id         String       @id @default(cuid())
+  taskId     String
+  task       AssignedTask @relation("TaskStatusChanges", fields: [taskId], references: [id], onDelete: Cascade)
+  fromStatus String
+  toStatus   String
+  reason     String?
+  actorId    String?
+  actor      User?        @relation("TaskStatusChangeActor", fields: [actorId], references: [id], onDelete: SetNull)
+  createdAt  DateTime     @default(now())
+
+  @@index([taskId, createdAt])
+  @@index([actorId])
 }
 
 /// ONE SATISFACTION SURVEY PER USER — a quantitative rating (1–5) plus per-aspect sub-ratings and
@@ -1468,6 +1444,8 @@ model Artisan {
   // every text search in this app is a case-insensitive `contains`, which Postgres runs as ILIKE
   // '%…%' and no btree can answer. That is why `place` and the denormalised name columns on
   // Product/Tool carry no index — see the migration notes in 20260726200000_index_coverage.
+  isPlaceholder Boolean @default(false)
+  outcomeIncomes DwOutcomeIncome[] @relation("DwOutcomeIncomeArtisan")
   @@index([name])
   @@index([craftId])
   @@index([createdById])
@@ -1565,6 +1543,7 @@ model Workshop {
   // `startDate` is both the list's primary sort key and the column its date-range filter reads;
   // `date` is what the task-assignment picker orders by. `endDate` is only ever read off a row that
   // has already been fetched, so it is not indexed.
+  fieldVisitReports FieldVisitReport[] @relation("FieldVisitReportWorkshop")
   @@index([date])
   @@index([startDate])
   @@index([createdById])
@@ -1907,6 +1886,7 @@ model MediaFile {
   transcriptSpend          TranscriptSpend[]            @relation("MediaTranscriptSpend")
   transcriptGlossary       TranscriptGlossarySighting[] @relation("MediaTranscriptGlossary")
   transcriptDraftCitations TranscriptDraftCitation[]    @relation("MediaTranscriptDraftCitations")
+  themeTags ThemeTag[] @relation("ThemeTagMedia")
 
   @@index([mediaType])
   @@index([uploadedById])
@@ -2457,6 +2437,8 @@ model Questionnaire {
   designWorkshop DesignWorkshop? @relation("DesignWorkshopQuestionnaires", fields: [designWorkshopId], references: [id], onDelete: SetNull)
   sections QuestionnaireFormSection[]
   entries  QuestionnaireFormEntry[]
+  themeCodebooks    ThemeCodebook[]    @relation("ThemeCodebookSeed")
+  fieldVisitReports FieldVisitReport[] @relation("FieldVisitReportQuestionnaire")
 
   @@index([ownerId, createdAt])
   @@index([designWorkshopId])
@@ -3416,6 +3398,7 @@ model DesignWorkshop {
   annualPlanEntry   AnnualPlanEntry?            @relation("AnnualPlanEntryWorkshop")
 
   // The list's default order, and the two filters a researcher reaches for first.
+  outcomeFollowUps DwOutcomeFollowUp[] @relation("DwOutcomeFollowUps")
   @@index([createdAt])
   @@index([startDate])
   @@index([createdById])
@@ -4550,6 +4533,7 @@ model DwStageEntry {
   /// What designers thought of this row, when it is a sketch or a prototype. Empty for the other
   /// forty-one entity kinds, which are not rated by anybody. See DwReviewRating.
   reviewRatings  DwReviewRating[] @relation("DwStageEntryReviewRatings")
+  outcomePrototypes DwOutcomePrototype[] @relation("DwOutcomePrototypeEntry")
 
   /// The read pattern: every row of one stage of one workshop, in order.
   @@index([designWorkshopId, stageKey, ordinal])
@@ -5181,6 +5165,8 @@ enum ConsentBasis {
   VERBAL_WITNESSED
   SIGNED_FORM
   OWNER_ATTESTATION
+  PRETICKED_UNCHANGED
+  UNASKED_DEFAULT
 }
 
 /// THE ONE CONSENT STORE (owner decision, 19 Oct 2026), append-only; the same model, the same
@@ -6576,344 +6562,52 @@ model AccessRoster {
 // Usage: which screens the people using this app actually reach, and how long it took
 // ======================================================================================
 
-/// ONE SERVED REQUEST, RECORDED AS A ROUTE RATHER THAN AS A PATH.
-///
-/// The requirement is to understand how designers move through the platform and where it is slow,
-/// and today nothing in this system can answer either half. There is no page-view, screen-view,
-/// session or navigation record anywhere — no table, no endpoint, and no client code on web or on
-/// Android. The things that look like they might be are all records of somebody CHANGING
-/// something: `RecordRevision` and `ReviewLog` audit writes, `DwReportExport` counts one feature,
-/// the two daily-usage meters count AI spend, and `/activity` is a live re-query of six list
-/// endpoints rather than a feed. Not one of them records anybody LOOKING at anything, which is the
-/// whole of what navigation is.
-///
-/// ── NOT `Analytics*`, AND THE COLLISION IS THE REASON ───────────────────────────────────────
-///
-/// That word is taken, at every layer, by something this is not. `/analytics/design-workshops` is a
-/// cross-workshop CONTENT comparison — adoption rates, follow-up at 3, 6 and 12 months,
-/// cost-to-price ratios — the web route is `/admin/analytics`, the route guard and the nav label
-/// ("Cross-workshop analytics") say the same, and that module's own docstring is careful that "it
-/// issues three SELECTs and writes nothing". A second, unrelated meaning of the same word would put
-/// a table that records PEOPLE next to a feature that compares CRAFT OUTCOMES and leave every
-/// future reader to work out which one a name meant. The prefix here is `Usage`; the route is
-/// `/usage`.
-///
-/// ── THE ROUTE TEMPLATE, NEVER THE INTERPOLATED PATH ─────────────────────────────────────────
-///
-/// "/design-workshops/{workshop_id}/stages/{stage_key}", and never
-/// "/design-workshops/3f9c…/stages/sketches". Two reasons, both load-bearing:
-///
-///   1. A RAW PATH IS A SHADOW COPY OF WHO LOOKED AT WHOSE FIELDWORK. Every record id in this API
-///      travels in the path, so a table of raw paths is a per-designer reading list of other
-///      people's artisans, sketches and interviews — assembled with no access check, kept for ever,
-///      and readable by anybody who can query this table. `access.REVISION_REDACTED_FIELDS` exists
-///      because "a retraction which copies the retracted value into an append-only table is not a
-///      retraction"; the same discipline here refuses the id BEFORE it is written, which is stronger
-///      than redacting it after. There is no query-string column either, and for the same reason:
-///      `?q=` carries whatever somebody typed into a search box.
-///   2. WITHOUT IT NOTHING AGGREGATES. A million distinct paths group into a million groups of one.
-///      The template is the only form in which "which screens do designers actually reach" is a
-///      question with an answer.
-///
-/// ── SHAPED SO THE WRITES CAN BE BATCHED, BECAUSE A ROW PER REQUEST WOULD FIGHT THE POOL ─────
-///
-/// `DATABASE_CONNECTION_LIMIT` is 10 and was deliberately cut to it from 40; `gather_reads` is
-/// already bounded by that width, and the dashboard route carries a written warning not to raise it
-/// to fit something new in. So an INSERT inside the request path is not affordable — and NOTHING
-/// BELOW FORCES ONE. There is no unique constraint, so no upsert; no counter, so no
-/// read-modify-write; no `@updatedAt`, so no row is ever revisited; and the id is a cuid the client
-/// library generates without asking the database for anything. A buffer in the worker and one
-/// `create_many` per flush is the intended writer, and every column below is a value the middleware
-/// already holds at the moment the response is finished.
-///
-/// A DAILY ROLLUP IS THE OBVIOUS NEXT TABLE AND IS DELIBERATELY NOT THIS ONE. A
-/// `@@id([userId, istDay, routeTemplate])` in `DwDictationDailyUsage`'s shape would be cheaper to
-/// write and smaller to keep, and it cannot answer the question that was actually asked: in what
-/// ORDER somebody moved through the app. A rollup is derivable from these rows; these rows are not
-/// derivable from a rollup.
-///
-/// ── CONSENT: ANSWERED 2026-08-30, AND THE NULLs BELOW STAY LOAD-BEARING ─────────────────────
-///
-/// OBSERVING DESIGNERS IS A NEW CATEGORY OF PERSONAL DATA IN THIS REPOSITORY. Everything else it
-/// holds about a person is something that person typed in; this is something the system noticed
-/// about them without being asked. The codebase already models consent explicitly wherever it
-/// collects a recording — `DwDictationConsent` is three states and not a boolean precisely so that
-/// "not asked" can never be read as "no", and `DwWorkshopConsentDecision` keeps every answer for
-/// ever because a withdrawal must not erase the answer that earlier sends were made under.
-///
-/// THAT EQUIVALENT NOW EXISTS: `User.usageConsent` / `usageConsentAt` / `usageConsentBasis` /
-/// `usageConsentVersion` plus the append-only `UsageConsentDecision` log below, wired to a gate at
-/// sign-in. `consentState` on this model is still what it always was — somewhere to RECORD the
-/// answer this row was collected under — and its rules have not moved an inch:
-///
-///   * NULL still means NOBODY WAS ASKED. Every row written before 2026-08-30 carries it, and that
-///     is the ONLY thing that keeps those rows findable and deletable as a set. **THE CONSENT FLOW
-///     DOES NOT BACKFILL THEM AND MUST NOT.** Whether they are deleted on the day the flow ships is
-///     a decision for the owner, recorded as an open item in
-///     `docs/DECISION-usage-consent-at-sign-in.md`.
-///   * The token "GRANTED" is still written in exactly one circumstance: an account whose recorded
-///     answer is GRANTED. It is not a default and never an optimistic guess.
-///   * A REFUSED account still produces no row at all, so "REFUSED" never appears here — there is no
-///     row to put it on.
-///
-/// STILL A String AND STILL NOT AN FK to `UsageConsentDecision`, although that log now exists. A
-/// foreign key would put a per-row lookup into the highest-write table in this schema to store a
-/// value that is one of two tokens, and — decisively — it would make deleting a decision row a
-/// referential problem on a hundred million observations. What a reader wants from this column is
-/// "was this row collected under an agreement", and one token answers that; WHICH agreement is
-/// answerable from the log by account and date, which is what the log is for.
 model UsageEvent {
-  /// A surrogate id, unlike the two daily meters' composite keys, and for the opposite reason to
-  /// theirs: nothing about a request identifies it, two requests can agree on every column below,
-  /// and a generated cuid is exactly what lets a whole batch be inserted without the database being
-  /// consulted first.
-  id String @id @default(cuid())
-
-  /// WHO, when there was a who. NULL is a first-class answer here and not a gap: an unauthenticated
-  /// request still has a route, a status and a duration, and "the sign-in page is slow for the
-  /// people who cannot get in" is precisely the kind of thing this table should be able to show.
-  ///
-  /// It cannot be filled in by the middleware that fills in everything else, because a pure-ASGI
-  /// middleware never decodes the token — the identity attaches at the dependency layer, and the
-  /// two halves have to be stitched together through `scope["state"]`. See the relation at the foot
-  /// of the model for what happens to this column when an account is deleted.
-  userId String?
-
-  /// WHAT: the matched route's TEMPLATE, e.g. "/design-workshops/{workshop_id}/stages/{stage_key}".
-  /// Read off the route AFTER the handler has run — the router is what populates `scope["route"]` —
-  /// and never from `scope["path"]`, which is the interpolated one. This is the column the whole
-  /// model is arranged around; the docstring above says why, twice over.
-  ///
-  /// A request that matched no route records a fixed placeholder and NOT the path it wanted. A 404
-  /// on "/artisans/3f9c…" would otherwise smuggle a record id back in through the one door nobody
-  /// thinks to guard, and unmatched paths are also where a scanner's junk lands.
+  id            String   @id @default(cuid())
+  userId        String?
   routeTemplate String
+  method        String
+  statusCode    Int
+  durationMs    Int
+  clientApp     String
+  consentState  String?
+  consentBasis  String?
+  createdAt     DateTime @default(now())
 
-  /// "GET", "POST", "PATCH", "DELETE". A String and not an enum, on `DwAiVerbDailyUsage.verb`'s
-  /// reasoning: this is a meter label rather than something printed in a document, so a wrong value
-  /// costs a wrong breakdown line and nothing more. An enum would turn a method nobody enumerated
-  /// into a failed INSERT — which, on a batched writer, discards the whole flush and not one row.
-  method String
-
-  /// The status the client actually received. It is what makes "where is it slow" and "where is it
-  /// breaking" one query instead of two, and it is the reason a 401 storm on one route is visible
-  /// at all.
-  statusCode Int
-
-  /// Wall-clock milliseconds from the middleware entering to the response being finished. An Int,
-  /// because sub-millisecond precision answers no question anybody has asked and a Float invites an
-  /// average printed to three decimal places that reads as far more exact than the thing it
-  /// measured.
-  ///
-  /// IT MEASURES THE SERVER AND NOTHING ELSE. No network time, no render time, nothing a person
-  /// actually waited for. A reader who forgets that will conclude the app is fast while a designer
-  /// watches a spinner on a 2G connection in a courtyard, which is the misreading this paragraph
-  /// exists to prevent.
-  durationMs Int
-
-  /// WHICH CLIENT: "web", "android" or "api". Taken from a header the client sets, normalised in
-  /// exactly one place, and falling back to "api" for anything that does not say. A String and not
-  /// an enum for `method`'s reason, doubled — this value is CLIENT-SUPPLIED, so an enum would let
-  /// one handset shipping a typo in its header fail the INSERT of a whole batch of unrelated rows.
-  ///
-  /// It exists because "how do they navigate" has two different answers on a laptop and on a handset
-  /// that runs offline for a fortnight at a time, and without this column the two are averaged into
-  /// a designer who does not exist. Nothing else in this schema attaches a platform to a REQUEST, and
-  /// the three columns that come closest — counted 2026-08-29, and it is three rather than the two an
-  /// earlier draft of this paragraph claimed — are `DwReportExport.generatedOnDevice`,
-  /// `RecordAccessTokenRedemption.scannedAtClient` and, on a second model that is easy to miss
-  /// because the column is spelled identically, `DesignWorkshopProvisionalMember.scannedAtClient`.
-  /// NOT ONE OF THEM NAMES A CLIENT. The first says whether a report was built on the handset or on
-  /// the server; the other two are a clock the client supplied, kept as EVIDENCE beside a
-  /// `serverArrivedAt` that is the authority — read that column's own comment before treating either
-  /// as a platform. All three describe an ACT. This one describes the thing that made the request,
-  /// which is why it is a new column rather than a fourth reading of one of those.
-  clientApp String
-
-  /// THE CONSENT THIS ROW WAS COLLECTED UNDER, once there is an answer to record. NULL means NOBODY
-  /// WAS ASKED — the honest state of every row written before a consent flow exists, and the reason
-  /// this is nullable rather than defaulted to anything at all. A default would make rows gathered
-  /// without consent indistinguishable from rows gathered with it, and being the NULL ones is the
-  /// only way they can be found and deleted on the day somebody decides they should be.
-  ///
-  /// A String and NOT the `DwDictationConsent` enum, whose three states are otherwise the right
-  /// shape. That enum is scoped to an ARTISAN'S AUDIO leaving a device in a named workshop; reusing
-  /// it would file a designer's browsing consent and an artisan's recording consent as one fact, and
-  /// the day either meaning moves the other moves with it. The flow shipped on 2026-08-30 with its
-  /// OWN enum for exactly that reason — `UsageConsent` — and this column carries that enum's tokens
-  /// as text.
-  ///
-  /// IT STAYED A String, AND BECAME NEITHER THE ENUM NOR AN FK. This comment used to offer both as
-  /// the settlement; both were weighed when the flow landed and both were refused, so the offer is
-  /// withdrawn here rather than left standing as an instruction to a later reader. Retyping to
-  /// `UsageConsent` would force a decision about what the existing NULLs become, in the very
-  /// migration that introduced the type — and those NULLs are the only handle anyone has on the rows
-  /// gathered before a person could be asked, which is the whole point of the paragraph above. An FK
-  /// to `UsageConsentDecision` would put a lookup, and a row that must already exist, in front of
-  /// every insert into the highest-write table in this schema — on the one path that is batched
-  /// precisely because it cannot afford a round trip per row.
-  ///
-  /// IN PRACTICE IT HOLDS ONLY "GRANTED" OR NULL, and that is not a gap in the tokens. A REFUSED
-  /// account is not recorded at all, so it never writes a row for the token to sit on;
-  /// `usage.collection_plan` is the only writer and is where that rule is stated.
-  consentState String?
-
-  /// WHEN. The only clock this table has, deliberately — there is no `updatedAt`, because a row here
-  /// is never revisited. An append-only observation, as `ReviewLog` and `RecordRevision` are.
-  createdAt DateTime @default(now())
-
-  /// CASCADE, joining the two daily meters rather than the decision ledgers, and for a sharper
-  /// version of their reason. A meter reading is not a record of anybody taking responsibility for
-  /// anything; a usage row is not even that — it is an observation OF a person. It must never become
-  /// a new reason an admin cannot delete an account, and when an account does go, what the system
-  /// noticed about that person goes with it. While the consent question above is unsettled, that is
-  /// the only defensible answer.
-  ///
-  /// NOT SetNull, although the column is already nullable and SetNull would keep the rows as
-  /// anonymous aggregate. It would make NULL mean two things in one column — "nobody was signed in"
-  /// and "the person has since been deleted" — so every count of unauthenticated traffic would
-  /// quietly include ex-colleagues' requests. One column with two answers is the exact failure the
-  /// `Location` model above was rewritten to end, and the aggregate is worth less than the column
-  /// meaning one thing.
   user User? @relation("UsageEventUser", fields: [userId], references: [id], onDelete: Cascade)
 
-  /// THE TWO QUESTIONS ANYBODY ACTUALLY ASKS, and both have the same shape: one thing held constant,
-  /// over a range of dates. Equality column first and the range last, which is the only order a
-  /// btree serves both halves of — the same shape, for the same reason, as
-  /// `DwReportExport.@@index([designWorkshopId, generatedAt])` and
-  /// `DwWorkshopConsentDecision.@@index([designWorkshopId, createdAt])`.
-  ///
-  /// "What did this designer do last week." It is also the index Postgres probes for the CASCADE
-  /// above, so deleting an account costs nothing beyond the delete itself.
   @@index([userId, createdAt])
-  /// "Which screens get used, and which of them are slow." The template leads because it is the
-  /// thing held constant while the dates vary.
-  ///
-  /// THERE IS DELIBERATELY NO INDEX ON `createdAt` ALONE. A whole-window scan across every user and
-  /// every route is a report nobody has asked for, and it would be paid for on every insert into
-  /// what will be by far the highest-write table in this schema — `DwDictationDailyUsage`'s argument
-  /// about an index nothing probes, made at the one place in this file where the write rate makes it
-  /// expensive rather than merely untidy.
   @@index([routeTemplate, createdAt])
 }
 
-/// Whether ONE ACCOUNT has agreed to have its own navigation recorded. Three states, never a
-/// boolean, and deliberately NOT `DwDictationConsent`.
-///
-/// **THE TOKENS READ THE SAME AS `DwDictationConsent`'s AND THE FACT IS DIFFERENT.** That enum is
-/// scoped to an ARTISAN'S AUDIO leaving a device in a named workshop; this one is a DESIGNER'S
-/// BROWSING of the platform they work in. Filing the two as one enum would mean the day either
-/// meaning moves — a fourth state, a rename, a semantic tightening — the other moves with it, and
-/// the two are decided by different people for different reasons. `UsageEvent.consentState` already
-/// records that refusal in prose; this is the same refusal as a type.
-///
-/// NOT_RECORDED IS THE DEFAULT AND IT IS WHAT EVERY PRE-EXISTING ROW CARRIES. It means NOBODY HAS
-/// ASKED, which is a third fact and not a shading of "no": the next move for a NOT_RECORDED account
-/// is to ask it, and the next move for a REFUSED one is nothing at all, because it has already
-/// answered. A boolean would have had to default to false for every account already in the database,
-/// making every never-asked colleague indistinguishable from a refusal nobody ever made.
-///
-/// REFUSED IS ALSO HOW A CONSENT IS WITHDRAWN — another decision, another log row, and the gate
-/// closes on the next request. There is deliberately NO route that un-records an answer back to
-/// NOT_RECORDED, exactly as there is none for the audio path and for the same reason: a gate cannot
-/// tell a withdrawn consent from an account nobody has opened if the two are stored the same way.
 enum UsageConsent {
   NOT_RECORDED
   GRANTED
   REFUSED
 }
 
-/// UNDER WHAT CIRCUMSTANCES an answer was given. **The column that stops this system from recording
-/// a turnstile as a free choice.**
-///
-/// The requirement is a blocking agreement at sign-in: refuse and you cannot use the product. That
-/// is a CONDITION OF ACCESS, and under GDPR Art. 7(4) and the DPDP-style regimes this deployment
-/// sits under, consent obtained that way is not freely given — consent is not free where performance
-/// of the service is made conditional on it and the processing is not necessary for the service.
-///
-/// The requirement is not refused; it is recorded HONESTLY. A row that says GRANTED and nothing else
-/// invites precisely the claim it cannot support. With this column, a later reader can see that the
-/// nine thousand grants on file were a turnstile and that the withdrawals in settings were the free
-/// choices — which is the difference between a consent record and a consent-shaped one.
-///
-/// A FOURTH `UsageConsent` MEMBER WAS THE OBVIOUS ALTERNATIVE AND IS REFUSED. It would break
-/// `usage.collection_plan`'s three-way rule (the whole of the collection policy, in one function)
-/// and the documented meaning of `UsageEvent.consentState` in the same edit. The circumstance is a
-/// second fact about one answer, so it is a second column.
 enum UsageConsentBasis {
-  /// The blocking agreement at the door. The account could not proceed without it.
   REQUIRED_AT_SIGN_IN
-  /// Answered or changed on the account's own settings screen, where saying no costs nothing. Every
-  /// WITHDRAWAL is one of these, and the asymmetry is what makes the turnstile above defensible.
   OFFERED_IN_SETTINGS
+  PRETICKED_AT_SIGN_IN
+  UNASKED_DEFAULT
+  PRETICKED_UNCHANGED
+  CHOSEN_AT_SIGN_IN
+  UNANSWERED_DEFAULT
 }
 
-/// The append-only history of one account's answers about being observed.
-///
-/// **WHY A LOG AND NOT ONLY THE FOUR COLUMNS ON `User`.** `DwWorkshopConsentDecision`'s argument,
-/// transferred without alteration: consent can be WITHDRAWN, and a withdrawal would erase the answer
-/// the collection was made under. A designer agrees on the 3rd, four weeks of navigation is recorded
-/// and read back into a methods section, they change their mind on the 9th — with columns alone the
-/// database now says this account never permitted anything, and nothing is left that explains the
-/// figures already quoted. "Granted on the 3rd, withdrawn on the 9th" is only answerable from a log.
-///
-/// It matters MORE here than it does for the audio path, not less, because `usage.withdraw()`
-/// DELETES the stored rows. After a withdrawal the observations are gone; this log is then the only
-/// surviving evidence that they were ever collected with an agreement behind them.
-///
-/// **THE SUBJECT IS THE ACTOR, WHICH IS THE ONE STRUCTURAL DIFFERENCE FROM THE AUDIO LOG.** There,
-/// a designer records an ARTISAN'S answer, so `actorId` names somebody other than the subject and is
-/// RESTRICT — the row says a named person took responsibility for somebody else's voice leaving a
-/// device. Here the person answering is the person being observed, so there is exactly one account
-/// on the row and no responsibility is being taken on anyone else's behalf. There is deliberately no
-/// route by which an administrator records somebody else's usage consent: a consent an admin can
-/// enter for a colleague is not a consent.
 model UsageConsentDecision {
-  id     String @id @default(cuid())
-  userId String
-
-  /// GRANTED or REFUSED. NOT_RECORDED is refused as a decision by `usage.consent_decision_plan` —
-  /// it is the absence of an answer, and "somebody deliberately recorded that nobody has been asked"
-  /// is not a state a person can be in.
-  decision UsageConsent
-  /// The turnstile or the free choice. See `UsageConsentBasis` — this is the column that makes the
-  /// record honest, and it is on EVERY row rather than only on the `User` cache so that a history
-  /// read can tell which of a person's answers were freely given.
-  basis    UsageConsentBasis
-  /// WHICH TEXT WAS ON SCREEN. `usage.NOTICE_VERSION` at the moment of the answer.
-  ///
-  /// Not derivable from the date afterwards: a deployment can be rolled back, two versions can be
-  /// live at once behind a CDN, and a handset can hold a cached notice for a fortnight. Storing what
-  /// the client says it showed is the only way this row can answer "what did they agree to" without
-  /// a reader reconstructing a release timeline.
+  id            String            @id @default(cuid())
+  userId        String
+  decision      UsageConsent
+  basis         UsageConsentBasis
   noticeVersion String
-  /// Why, or under what circumstances. Optional. A grant at the door needs no note; a withdrawal
-  /// often has a reason worth keeping.
   note          String?
+  recordedAt    DateTime?
+  createdAt     DateTime          @default(now())
 
-  /// WHAT THE CLIENT SAID, as distinct from when this server heard it — `DwWorkshopConsentDecision`
-  /// `.recordedAt`, same shape, same argument. Android signs people in offline-capable contexts and
-  /// syncs later, so the moment the box was ticked and the moment the row appeared can differ by a
-  /// fortnight. NULL when the answer was recorded straight against the server, where `createdAt` is
-  /// the same moment and repeating it here would add nothing — and where a copy would later read as
-  /// "a device reported this", which would be false.
-  recordedAt DateTime?
-  createdAt  DateTime  @default(now())
-
-  /// CASCADE, joining `UsageEvent` rather than `DwWorkshopConsentDecision`, and the split is
-  /// deliberate. That log is RESTRICT because it records one person taking responsibility for
-  /// ANOTHER person's data; deleting the actor would leave a record saying an artisan's recordings
-  /// were cleared for export by nobody. This log records a person's answer about THEMSELVES. When
-  /// the account goes, `UsageEvent` takes every observation with it (CASCADE, argued at length on
-  /// that model), and a surviving consent row would then be a statement about data that no longer
-  /// exists, attached to a person who no longer exists — while adding one more permanently
-  /// unclearable reason an admin cannot delete an account (`_undeletable_detail` in
-  /// api/routes/users.py names that failure mode).
   user User @relation("UsageConsentDecisionUser", fields: [userId], references: [id], onDelete: Cascade)
 
-  /// One account's answers, in order — which is the only read this table has, and the index Postgres
-  /// probes for the CASCADE above. Equality column first, range last, the same shape and the same
-  /// reason as `UsageEvent`'s two.
   @@index([userId, createdAt])
 }
 
@@ -7426,18 +7120,6 @@ model RegionalDirectorState {
 // E-mail: the outbox the queue worker drains, and the send log
 // ======================================================================================
 
-/// ONE ROW PER E-MAIL THIS PRODUCT HAS QUEUED — the outbox the queue worker drains
-/// (`app/services/email_outbox.py`) and, once drained, the send log: who it went to, what kind of
-/// message it was, when it went, SES's message id, or why it did not.
-///
-/// THE BODY IS NEVER STORED. `kind` + `params` are what the template renders at send time, and
-/// `params` holds only what is safe to keep (a workshop's title, an inspector's name and note).
-/// A credential — the set-password link — travels in `sealed`, Fernet-encrypted with the key
-/// `managed_secrets` uses, and `sealed` is set to NULL the moment the row reaches SENT or FAILED,
-/// so the table never goes on holding a usable link once the message has been dealt with.
-///
-/// `status` is a plain string (QUEUED | SENDING | SENT | FAILED) rather than an enum, so a later
-/// state is a code change and not a migration.
 model EmailMessage {
   id                String    @id @default(cuid())
   kind              String
@@ -7456,14 +7138,11 @@ model EmailMessage {
   sentAt            DateTime?
   providerMessageId String?
   error             String?
-  /// What the message is about, for the screens that show whether it went (2026-10-18):
-  /// `sanction:<orderId>` for a sign-in link, `remind:<orderId>` for a setup reminder,
-  /// `delivery:<deliveryId>` for a report e-mailed to the office. NULL for everything else.
   topic             String?
+  dedupeKey         String?   @unique
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
-  /// The drain's read: queued rows that are due, oldest first.
   @@index([status, runAfter, createdAt])
   @@index([recipientId])
   @@index([topic, createdAt])
@@ -8532,6 +8211,7 @@ model TranscriptVersion {
 
   mediaFile MediaFile        @relation("MediaTranscriptVersions", fields: [mediaFileId], references: [id], onDelete: Cascade)
   turns     TranscriptTurn[]
+  themeTags ThemeTag[]        @relation("ThemeTagVersion")
 
   @@unique([mediaFileId, version])
   @@index([mediaFileId, supersededAt])
@@ -8569,6 +8249,8 @@ model TranscriptTurn {
 
   version TranscriptVersion    @relation(fields: [versionId], references: [id], onDelete: Cascade)
   edits   TranscriptTurnEdit[]
+  themeTagsStarting ThemeTag[] @relation("ThemeTagStartTurn")
+  themeTagsEnding   ThemeTag[] @relation("ThemeTagEndTurn")
 
   @@unique([versionId, position])
   @@index([mediaFileId])
@@ -8854,4 +8536,346 @@ model FieldVoiceGoneMark {
   watermark BigInt?
   resets    Int      @default(0)
   passedAt  DateTime @default(now())
+}
+
+model ScreenEvent {
+  id           String   @id
+  userId       String?
+  screen       String
+  action       String
+  clientApp    String
+  appVersion   String?
+  durationMs   Int?
+  consentState String?
+  consentBasis String?
+  occurredAt   DateTime
+  createdAt    DateTime @default(now())
+
+  user User? @relation("ScreenEventUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([screen, occurredAt])
+  @@index([userId, occurredAt])
+}
+
+model ArchiveAnswer {
+  id             String    @id @default(cuid())
+  askedById      String
+  scopeKind      String
+  scopeId        String?
+  scopeIds       String[]  @default([])
+  scopeLabel     String    @default("")
+  sectionId      String?
+  question       String
+  status         String    @default("QUEUED")
+  covered        Boolean   @default(false)
+  answer         String    @default("")
+  citations      Json      @default("[]")
+  sourceMediaIds String[]  @default([])
+  recordingCount Int       @default(0)
+  passageCount   Int       @default(0)
+  withheldCount  Int       @default(0)
+  truncated      Boolean   @default(false)
+  retrieval      String?
+  model          String?
+  costUsd        Float     @default(0)
+  error          String?
+  attempts       Int       @default(0)
+  shared         Boolean   @default(false)
+  startedAt      DateTime?
+  finishedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  askedBy User @relation("ArchiveAnswersAsked", fields: [askedById], references: [id], onDelete: Cascade)
+
+  @@index([askedById, createdAt(sort: Desc)])
+  @@index([scopeKind, scopeId, createdAt(sort: Desc)])
+  @@index([status, createdAt])
+}
+
+enum QueuedJobStatus {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+}
+
+enum ThemeScope {
+  REPOSITORY
+  WORKSHOP
+  DESIGN_WORKSHOP
+  CRAFT
+}
+
+enum ThemeTagOrigin {
+  RESEARCHER
+  SUGGESTION
+}
+
+enum ThemeTagStatus {
+  SUGGESTED
+  ACCEPTED
+  REJECTED
+}
+
+model ThemeCodebook {
+  id                  String     @id @default(cuid())
+  title               String
+  description         String?
+  scope               ThemeScope
+  scopeId             String?
+  seedQuestionnaireId String?
+  createdById         String?
+  archivedAt          DateTime?
+  version             Int        @default(0)
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  seedQuestionnaire Questionnaire?       @relation("ThemeCodebookSeed", fields: [seedQuestionnaireId], references: [id], onDelete: SetNull)
+  createdBy         User?                @relation("ThemeCodebookCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  themes            Theme[]
+  suggestionRuns    ThemeSuggestionRun[]
+
+  @@index([scope, scopeId])
+  @@index([seedQuestionnaireId])
+  @@index([createdById])
+}
+
+model Theme {
+  id              String    @id @default(cuid())
+  codebookId      String
+  parentId        String?
+  name            String
+  description     String?
+  colour          String?
+  sortOrder       Int       @default(0)
+  sourceSectionId String?
+  createdById     String?
+  retiredAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  codebook  ThemeCodebook @relation(fields: [codebookId], references: [id], onDelete: Cascade)
+  parent    Theme?        @relation("ThemeParent", fields: [parentId], references: [id], onDelete: SetNull)
+  children  Theme[]       @relation("ThemeParent")
+  createdBy User?         @relation("ThemeCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  tags      ThemeTag[]
+
+  @@unique([codebookId, name])
+  @@index([parentId])
+  @@index([createdById])
+}
+
+model ThemeTag {
+  id               String         @id @default(cuid())
+  themeId          String
+  origin           ThemeTagOrigin
+  status           ThemeTagStatus
+  mediaFileId      String?
+  versionId        String?
+  startTurnId      String?
+  endTurnId        String?
+  startMs          Int?
+  endMs            Int?
+  quote            String?
+  answerId         String?
+  answerRevisionId String?
+  suggestionRunId  String?
+  confidence       Float?
+  rationale        String?
+  note             String?
+  createdById      String?
+  decidedById      String?
+  decidedAt        DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  theme         Theme               @relation(fields: [themeId], references: [id], onDelete: Cascade)
+  mediaFile     MediaFile?          @relation("ThemeTagMedia", fields: [mediaFileId], references: [id], onDelete: Cascade)
+  version       TranscriptVersion?  @relation("ThemeTagVersion", fields: [versionId], references: [id], onDelete: SetNull)
+  startTurn     TranscriptTurn?     @relation("ThemeTagStartTurn", fields: [startTurnId], references: [id], onDelete: SetNull)
+  endTurn       TranscriptTurn?     @relation("ThemeTagEndTurn", fields: [endTurnId], references: [id], onDelete: SetNull)
+  suggestionRun ThemeSuggestionRun? @relation("ThemeTagSuggestionRun", fields: [suggestionRunId], references: [id], onDelete: SetNull)
+  createdBy     User?               @relation("ThemeTagCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  decidedBy     User?               @relation("ThemeTagDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([themeId, status])
+  @@index([mediaFileId])
+  @@index([versionId])
+  @@index([startTurnId])
+  @@index([endTurnId])
+  @@index([answerId])
+  @@index([answerRevisionId])
+  @@index([suggestionRunId])
+  @@index([createdById])
+  @@index([decidedById])
+  @@index([status, createdAt])
+}
+
+model ThemeSuggestionRun {
+  id            String          @id @default(cuid())
+  codebookId    String
+  mediaFileIds  String[]        @default([])
+  status        QueuedJobStatus @default(QUEUED)
+  suggested     Int             @default(0)
+  withheld      Int             @default(0)
+  model         String?
+  costUsd       Float           @default(0)
+  error         String?
+  attempts      Int             @default(0)
+  runAfter      DateTime        @default(now())
+  lockedAt      DateTime?
+  lockedBy      String?
+  clientKey     String?
+  requestedById String?
+  createdAt     DateTime        @default(now())
+  startedAt     DateTime?
+  finishedAt    DateTime?
+  updatedAt     DateTime        @updatedAt
+
+  codebook    ThemeCodebook @relation(fields: [codebookId], references: [id], onDelete: Cascade)
+  requestedBy User?         @relation("ThemeSuggestionRunRequestedBy", fields: [requestedById], references: [id], onDelete: SetNull)
+  tags        ThemeTag[]    @relation("ThemeTagSuggestionRun")
+
+  @@unique([requestedById, clientKey])
+  @@index([codebookId, createdAt])
+  @@index([status, runAfter, createdAt])
+}
+
+model FieldVisitReport {
+  id               String          @id @default(cuid())
+  workshopId       String
+  status           QueuedJobStatus @default(QUEUED)
+  questionnaireId  String?
+  fileName         String?
+  storageKey       String?
+  fileSizeBytes    Int?
+  pageCount        Int?
+  checksumSha256   String?
+  inputFingerprint String?
+  sections         Json?
+  coverage         Json?
+  warnings         String[]        @default([])
+  model            String?
+  costUsd          Float           @default(0)
+  error            String?
+  attempts         Int             @default(0)
+  runAfter         DateTime        @default(now())
+  lockedAt         DateTime?
+  lockedBy         String?
+  clientKey        String?
+  requestedById    String?
+  createdAt        DateTime        @default(now())
+  startedAt        DateTime?
+  finishedAt       DateTime?
+  updatedAt        DateTime        @updatedAt
+
+  workshop      Workshop       @relation("FieldVisitReportWorkshop", fields: [workshopId], references: [id], onDelete: Cascade)
+  questionnaire Questionnaire? @relation("FieldVisitReportQuestionnaire", fields: [questionnaireId], references: [id], onDelete: SetNull)
+  requestedBy   User?          @relation("FieldVisitReportRequestedBy", fields: [requestedById], references: [id], onDelete: SetNull)
+
+  @@unique([requestedById, clientKey])
+  @@index([workshopId, createdAt])
+  @@index([status, runAfter, createdAt])
+  @@index([questionnaireId])
+}
+
+enum DwOutcomeCheckpoint {
+  MONTH_3
+  MONTH_6
+  MONTH_12
+}
+
+enum DwOutcomeStatus {
+  DUE
+  RECORDED
+  UNREACHABLE
+}
+
+enum DwOutcomeEventKind {
+  EXHIBITION
+  FAIR
+}
+
+model DwOutcomeFollowUp {
+  id               String              @id @default(cuid())
+  designWorkshopId String
+  checkpoint       DwOutcomeCheckpoint
+  dueOn            DateTime            @db.Date
+  status           DwOutcomeStatus     @default(DUE)
+  prototypeAdopted Boolean?
+  unitsMade        Int?
+  ordersCount      Int?
+  ordersValue      Decimal?            @db.Decimal(14, 2)
+  notes            String?
+  recordedById     String?
+  recordedAt       DateTime?
+  remindedAt       DateTime?
+  reminderCount    Int                 @default(0)
+  version          Int                 @default(0)
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  designWorkshop DesignWorkshop       @relation("DwOutcomeFollowUps", fields: [designWorkshopId], references: [id], onDelete: Cascade)
+  recordedBy     User?                @relation("DwOutcomeRecordedBy", fields: [recordedById], references: [id], onDelete: SetNull)
+  prototypes     DwOutcomePrototype[]
+  events         DwOutcomeEvent[]
+  incomes        DwOutcomeIncome[]
+
+  @@unique([designWorkshopId, checkpoint])
+  @@index([status, dueOn])
+  @@index([recordedById])
+}
+
+model DwOutcomePrototype {
+  id           String   @id @default(cuid())
+  followUpId   String
+  stageEntryId String?
+  name         String
+  adopted      Boolean
+  unitsMade    Int?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  followUp   DwOutcomeFollowUp @relation(fields: [followUpId], references: [id], onDelete: Cascade)
+  stageEntry DwStageEntry?     @relation("DwOutcomePrototypeEntry", fields: [stageEntryId], references: [id], onDelete: SetNull)
+
+  @@unique([followUpId, stageEntryId])
+  @@index([stageEntryId])
+}
+
+model DwOutcomeEvent {
+  id          String             @id @default(cuid())
+  followUpId  String
+  kind        DwOutcomeEventKind
+  name        String
+  place       String?
+  startsOn    DateTime?          @db.Date
+  endsOn      DateTime?          @db.Date
+  ordersCount Int?
+  salesValue  Decimal?           @db.Decimal(14, 2)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  followUp DwOutcomeFollowUp @relation(fields: [followUpId], references: [id], onDelete: Cascade)
+
+  @@index([followUpId])
+}
+
+model DwOutcomeIncome {
+  id                  String   @id @default(cuid())
+  followUpId          String
+  artisanId           String?
+  artisanName         String
+  monthlyIncomeBefore Decimal? @db.Decimal(12, 2)
+  monthlyIncomeNow    Decimal? @db.Decimal(12, 2)
+  note                String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  followUp DwOutcomeFollowUp @relation(fields: [followUpId], references: [id], onDelete: Cascade)
+  artisan  Artisan?          @relation("DwOutcomeIncomeArtisan", fields: [artisanId], references: [id], onDelete: SetNull)
+
+  @@unique([followUpId, artisanId])
+  @@index([artisanId])
 }
