@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 
 import { useConfirm } from "@/components/dialogs/ConfirmDialog";
+import { answeredBasis } from "@/components/forms/ArtisanConsentToggle";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { ApiError } from "@/lib/api";
 import { cardShortCode, parseArtisanCard } from "@/lib/artisanCard";
@@ -74,7 +75,8 @@ export function CrossPortalFind({
 }) {
   const { enabled, consent: consentText } = useCrossPortal();
   const consentId = useId();
-  const [consent, setConsent] = useState(false);
+  const [consent, setConsent] = useState(true);
+  const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [match, setMatch] = useState<CrossPortalMatch | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -138,7 +140,10 @@ export function CrossPortalFind({
           type="checkbox"
           className="mt-0.5 h-4 w-4 accent-purple-700"
           checked={consent}
-          onChange={(event) => setConsent(event.target.checked)}
+          onChange={(event) => {
+            setConsent(event.target.checked);
+            setTouched(true);
+          }}
         />
         <span>{consentText}</span>
       </label>
@@ -146,7 +151,12 @@ export function CrossPortalFind({
         <div className="grid gap-2">
           <p className="text-sm text-ink-900">Found: {matchSummary(match)}</p>
           <ActionGroup align="start">
-            <button type="button" className="field-button" onClick={() => onFill(match)}>
+            <button
+              type="button"
+              className="field-button"
+              disabled={!consent}
+              onClick={() => onFill({ ...match, consentBasis: answeredBasis(touched) })}
+            >
               Fill the form
             </button>
             <button type="button" className="field-button-secondary" onClick={() => setMatch(null)}>
@@ -194,7 +204,8 @@ export function CrossPortalLinkPanel({
   const confirm = useConfirm();
   const consentId = useId();
   const [link, setLink] = useState<CrossPortalLink | null>(null);
-  const [consent, setConsent] = useState(false);
+  const [consent, setConsent] = useState(true);
+  const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
@@ -237,7 +248,10 @@ export function CrossPortalLinkPanel({
             type="checkbox"
             className="mt-0.5 h-4 w-4 accent-purple-700"
             checked={consent}
-            onChange={(event) => setConsent(event.target.checked)}
+            onChange={(event) => {
+              setConsent(event.target.checked);
+              setTouched(true);
+            }}
           />
           <span>{consentText}</span>
         </label>
@@ -247,7 +261,10 @@ export function CrossPortalLinkPanel({
             className="field-button-secondary"
             disabled={!consent || busy}
             onClick={() =>
-              void run(async () => setLink(await linkToFieldRepository(artisanId)), "Couldn't link. Try again.")
+              void run(
+                async () => setLink(await linkToFieldRepository(artisanId, null, null, answeredBasis(touched))),
+                "Couldn't link. Try again."
+              )
             }
           >
             {busy ? "Linking…" : "Link"}
