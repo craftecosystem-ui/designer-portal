@@ -277,6 +277,7 @@ async def run_export(row: Any) -> None:
     from app.api.routes.ministry_dashboard import _design_where
     from app.core.deps import can_see_ministry_dashboard
     from app.services import ministry_dashboard as register
+    from app.services.dw_outcome_tiles import register_filter
 
     user = await db.user.find_unique(where={"id": row.requestedById}) if row.requestedById else None
     if user is None or not can_see_ministry_dashboard(user):
@@ -305,6 +306,9 @@ async def run_export(row: Any) -> None:
             )
         )
         where.setdefault("AND", []).append({"id": {"in": ids}})
+    outcome_clause = await register_filter(user, filters.get("attention"))
+    if outcome_clause is not None:
+        where.setdefault("AND", []).append(outcome_clause)
     total = await db.designworkshop.count(where=where)
     records = await db.designworkshop.find_many(
         where=where, order=[{"updatedAt": "desc"}, {"id": "asc"}], take=MAX_EXPORT_WORKSHOPS

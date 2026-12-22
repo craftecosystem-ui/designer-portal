@@ -94,7 +94,7 @@ export function FollowUpEditor({
       const current = fresh.followUps.find((f) => f.checkpoint === followUp.checkpoint);
       return current ? { fresh, current } : null;
     } catch (error) {
-      setProblem(error instanceof ApiError ? error.message : "The saved version didn't load. Try again.");
+      toast({ title: error instanceof ApiError ? error.message : "The saved version didn't load. Try again.", tone: "error" });
       return null;
     }
   }
