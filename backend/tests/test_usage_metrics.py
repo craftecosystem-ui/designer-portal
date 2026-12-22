@@ -234,7 +234,7 @@ async def test_the_account_trail_refuses_every_rank_below_master_admin(
     ("state", "phrase"),
     [
         ("REFUSED", "declined to have their use of the platform recorded"),
-        ("NOT_RECORDED", "hasn't answered yet"),
+        ("SOMETHING_UNREADABLE", "declined to have their use of the platform recorded"),
     ],
 )
 async def test_the_account_trail_refuses_a_non_consenting_subject_with_a_sentence(

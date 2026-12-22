@@ -15,34 +15,11 @@ from app.core.deps import (
     require_usage_reader,
 )
 from app.schemas.common import APIModel
-from app.services import usage
+from app.services import usage, usage_portal, usage_reports
 from app.services.pagination import normalize_pagination, page_payload
 
 router = APIRouter(prefix="/usage", tags=["usage"])
 logger = logging.getLogger(__name__)
-
-
-USAGE_READ_TEMPLATES: frozenset[str] = frozenset(
-    {
-        "/usage/me",
-        "/usage/me/trail",
-        "/usage/routes",
-        "/usage/timeline",
-        "/usage/latency",
-        "/usage/clients",
-        "/usage/screens",
-        "/usage/collection",
-        "/usage/consent",
-        "/usage/consent/notice",
-        "/usage/consent/withdraw",
-        "/usage/accounts/{user_id}/trail",
-    }
-)
-
-
-UNRECORDED_TEMPLATES: frozenset[str] = (
-    frozenset({"/health", "/health/ready"}) | USAGE_READ_TEMPLATES
-)
 
 
 def _as_utc(moment: datetime) -> datetime:
@@ -90,7 +67,7 @@ async def my_usage(
     since, until = _window(raw_from, raw_to)
     user_id = str(get_value(current_user, "id") or "")
     try:
-        report = await usage.usage_for_user(user_id, since, until)
+        report = await usage_reports.usage_for_user(user_id, since, until)
     except usage.UsageRuleViolation as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
@@ -132,7 +109,7 @@ async def usage_by_route(
                 ),
             )
     else:
-        wanted = sorted(usage.known_templates() - UNRECORDED_TEMPLATES)
+        wanted = sorted(usage.known_templates() - usage.UNRECORDED_TEMPLATES)
         source = "mounted"
 
     clean_page, clean_size, skip = normalize_pagination(page, pageSize)
@@ -141,7 +118,7 @@ async def usage_by_route(
     routes: list[dict[str, Any]] = []
     if window:
         try:
-            report = await usage.usage_for_routes(window, since, until)
+            report = await usage_reports.usage_for_routes(window, since, until)
         except usage.UsageRuleViolation as exc:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
         routes = report["routes"]
@@ -155,7 +132,7 @@ async def usage_by_route(
         "minimumIdentifiedUsers": usage.MIN_IDENTIFIED_USERS_FOR_ROUTE,
     }
     payload["totalsForThisPage"] = _page_totals(routes)
-    payload["notMeasured"] = sorted(UNRECORDED_TEMPLATES)
+    payload["notMeasured"] = sorted(usage.UNRECORDED_TEMPLATES)
     payload["notes"] = [
         (
             f"A screen used by fewer than {usage.MIN_IDENTIFIED_USERS_FOR_ROUTE} people in this "
@@ -209,7 +186,7 @@ async def collection_method(_: Any = Depends(require_usage_reader)) -> dict[str,
     return {
         "collects": _collects(),
         "doesNotCollect": usage.does_not_collect(),
-        "notMeasured": sorted(UNRECORDED_TEMPLATES),
+        "notMeasured": sorted(usage.UNRECORDED_TEMPLATES),
         "consent": {
             "unaskedPolicy": usage.DEFAULT_UNASKED_COLLECTION.value,
             "options": [option.value for option in usage.UnaskedCollection],
@@ -218,31 +195,38 @@ async def collection_method(_: Any = Depends(require_usage_reader)) -> dict[str,
             "bases": [option.value for option in usage.UsageConsentBasis],
             "askedAt": (
                 "Everyone is asked when they sign in, on the website and the Android app, and again "
-                "whenever the notice changes. Agreeing is required to sign in, so each answer is "
-                "saved with where it was given: at sign-in, or by choice in Settings."
+                "whenever the notice changes. The box starts ticked and can be unticked to decline "
+                "without losing access, so each answer is saved with how it was given: left ticked, "
+                "chosen at sign-in, or chosen in Settings. Accounts that have not answered yet count "
+                "as agreeing."
             ),
             "withdrawalCosts": (
                 "Withdrawing costs nothing: it does not sign anyone out or take anything away."
             ),
             "explanation": _collection_summary()["explanation"],
             "consentStateWritten": (
-                "Each entry is marked with the answer it was recorded under. Entries recorded "
-                "before a person agreed are marked as unanswered."
+                "Each entry is marked with the answer it was recorded under and how that answer was "
+                "given. Entries from accounts that had not answered yet are marked as agreed by "
+                "default, so figures can leave them out."
             ),
             "refusalCost": (
                 "People who decline are not recorded at all, not even without a name. These figures "
                 "therefore cover only people who did not decline; say so when you quote them."
             ),
-            "document": "docs/DECISION-usage-consent-at-sign-in.md",
-            "priorDocument": "docs/DECISION-usage-consent-default.md",
+            "document": usage_portal.CONSENT_DOCUMENT,
+            **(
+                {"priorDocument": usage_portal.PRIOR_CONSENT_DOCUMENT}
+                if usage_portal.PRIOR_CONSENT_DOCUMENT
+                else {}
+            ),
         },
         "readableBy": usage.readable_by(),
         "limits": {
             "maxWindowDays": usage.MAX_RANGE_DAYS,
             "maxRoutesPerRequest": usage.MAX_TEMPLATES_PER_QUERY,
             "minimumIdentifiedUsers": usage.MIN_IDENTIFIED_USERS_FOR_ROUTE,
-            "maxTimelineBuckets": usage.MAX_TIMELINE_BUCKETS,
-            "maxTrailRows": usage.MAX_TRAIL_ROWS,
+            "maxTimelineBuckets": usage_reports.MAX_TIMELINE_BUCKETS,
+            "maxTrailRows": usage_reports.MAX_TRAIL_ROWS,
             "rowsPerWrite": usage.FLUSH_ROWS,
             "flushIntervalSeconds": usage.FLUSH_INTERVAL_SECONDS,
             "bufferCeiling": usage.BUFFER_CEILING,
@@ -271,20 +255,18 @@ async def collection_method(_: Any = Depends(require_usage_reader)) -> dict[str,
             "the field.",
             "A screen here is not a feature: one page a person sees can count as more than one "
             "screen.",
-            "The count of people includes only people who agreed to be recorded and were signed "
-            "in, so it is a minimum and never a headcount.",
-            "Recording started on 30 August 2026. There is nothing from before then.",
+            "The count of people includes only signed-in people who had not withdrawn, so it is a "
+            "minimum and never a headcount.",
+            *usage_portal.RECORDING_HISTORY,
             "Only requests that reached us are counted. Pages opened from the device's memory and "
             "work saved offline are not.",
             "Requests for addresses that do not exist are counted under '<unmatched>' and are not "
             "listed as a screen.",
-            "Entries recorded before 30 August 2026 are marked as unanswered, because nobody had "
-            "been asked yet. Figures that span that date mix the two.",
             "A person's activity is deleted when they withdraw, so figures that included it can "
             "change afterwards.",
         ],
         "retention": usage.retention_note(),
-        "document": "docs/METHODOLOGY-usage-instrumentation.md",
+        "document": usage_portal.METHODOLOGY_DOCUMENT,
     }
 
 
@@ -442,7 +424,7 @@ def _requested_templates(template: list[str] | None) -> list[str]:
                 ),
             )
         return wanted
-    mounted = sorted(usage.known_templates() - UNRECORDED_TEMPLATES)[
+    mounted = sorted(usage.known_templates() - usage.UNRECORDED_TEMPLATES)[
         : usage.MAX_TEMPLATES_PER_QUERY
     ]
     if not mounted:
@@ -456,7 +438,7 @@ def _requested_templates(template: list[str] | None) -> list[str]:
 
 
 def _template_block(wanted: list[str], named: bool) -> dict[str, Any]:
-    mounted = usage.known_templates() - UNRECORDED_TEMPLATES
+    mounted = usage.known_templates() - usage.UNRECORDED_TEMPLATES
     return {
         "templates": wanted,
         "source": "requested" if named else "mounted",
@@ -489,7 +471,7 @@ async def usage_over_time(
     since, until = _window(raw_from, raw_to)
     wanted = _requested_templates(template)
     try:
-        report = await usage.usage_timeline(wanted, since, until, bucket=bucket)
+        report = await usage_reports.usage_timeline(wanted, since, until, bucket=bucket)
     except usage.UsageRuleViolation as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
@@ -500,7 +482,7 @@ async def usage_over_time(
         "series": report["series"],
         "limits": {
             "maxWindowDays": usage.MAX_RANGE_DAYS,
-            "maxBuckets": usage.MAX_TIMELINE_BUCKETS,
+            "maxBuckets": usage_reports.MAX_TIMELINE_BUCKETS,
             "maxRoutesPerRequest": usage.MAX_TEMPLATES_PER_QUERY,
             "minimumIdentifiedUsers": usage.MIN_IDENTIFIED_USERS_FOR_ROUTE,
         },
@@ -526,7 +508,7 @@ async def usage_latency(
     since, until = _window(raw_from, raw_to)
     wanted = _requested_templates(template)
     try:
-        report = await usage.usage_latency(wanted, since, until)
+        report = await usage_reports.usage_latency(wanted, since, until)
     except usage.UsageRuleViolation as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
@@ -561,7 +543,7 @@ async def usage_by_client(
     since, until = _window(raw_from, raw_to)
     wanted = _requested_templates(template)
     try:
-        report = await usage.usage_clients(wanted, since, until)
+        report = await usage_reports.usage_clients(wanted, since, until)
     except usage.UsageRuleViolation as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
@@ -613,7 +595,7 @@ async def busiest_and_slowest_screens(
     since, until = _window(raw_from, raw_to)
     wanted = _requested_templates(template)
     try:
-        report = await usage.usage_for_routes(wanted, since, until)
+        report = await usage_reports.usage_for_routes(wanted, since, until)
     except usage.UsageRuleViolation as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
@@ -665,7 +647,8 @@ def _trail_notes() -> list[str]:
         "This is a list of requests in the order they arrived, not a total.",
         "Only requests that reached us are here. Pages opened from the device's memory and work "
         "saved offline are not, so an empty list does not mean nothing was done.",
-        "Requests are listed only from when the person agreed to be recorded.",
+        "Requests are listed from when the person counted as agreeing, by their own answer or by "
+        "not having answered yet.",
         _SERVER_TIME_NOTE,
     ]
 
@@ -674,14 +657,14 @@ def _trail_notes() -> list[str]:
 async def my_trail(
     raw_from: datetime = Query(..., alias="from"),
     raw_to: datetime = Query(..., alias="to"),
-    limit: int = Query(usage.MAX_TRAIL_ROWS, ge=1, le=usage.MAX_TRAIL_ROWS),
+    limit: int = Query(usage_reports.MAX_TRAIL_ROWS, ge=1, le=usage_reports.MAX_TRAIL_ROWS),
     offset: int = Query(0, ge=0),
     current_user: Any = Depends(get_current_user),
 ) -> dict[str, Any]:
     since, until = _window(raw_from, raw_to)
     user_id = str(get_value(current_user, "id") or "")
     try:
-        report = await usage.trail_for_user(
+        report = await usage_reports.trail_for_user(
             user_id, since, until, limit=limit, offset=offset
         )
     except usage.UsageRuleViolation as exc:
@@ -692,7 +675,7 @@ async def my_trail(
         "window": _window_block(since, until),
         "limit": report["limit"],
         "offset": report["offset"],
-        "maxRows": usage.MAX_TRAIL_ROWS,
+        "maxRows": usage_reports.MAX_TRAIL_ROWS,
         "events": report["events"],
         "consent": usage.consent_record(current_user),
         "collection": _collection_summary(),
@@ -706,7 +689,7 @@ async def account_trail(
     user_id: str,
     raw_from: datetime = Query(..., alias="from"),
     raw_to: datetime = Query(..., alias="to"),
-    limit: int = Query(usage.MAX_TRAIL_ROWS, ge=1, le=usage.MAX_TRAIL_ROWS),
+    limit: int = Query(usage_reports.MAX_TRAIL_ROWS, ge=1, le=usage_reports.MAX_TRAIL_ROWS),
     offset: int = Query(0, ge=0),
     reader: Any = Depends(require_person_usage_reader),
 ) -> dict[str, Any]:
@@ -719,7 +702,7 @@ async def account_trail(
             detail=f"No account with id {subject_id!r}.",
         )
 
-    state = usage.resolve_consent(subject)
+    state = usage.effective_consent(subject)
     if state is not usage.UsageConsent.GRANTED:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -737,7 +720,7 @@ async def account_trail(
         )
 
     try:
-        report = await usage.trail_for_user(
+        report = await usage_reports.trail_for_user(
             subject_id, since, until, limit=limit, offset=offset
         )
     except usage.UsageRuleViolation as exc:
@@ -757,13 +740,13 @@ async def account_trail(
         "window": _window_block(since, until),
         "limit": report["limit"],
         "offset": report["offset"],
-        "maxRows": usage.MAX_TRAIL_ROWS,
+        "maxRows": usage_reports.MAX_TRAIL_ROWS,
         "events": report["events"],
         "subjectConsent": usage.consent_record(subject),
         "readBy": get_value(reader, "id"),
         "notes": [
             "This is one person's activity, not a total. Only the master admin can see it, and "
-            "only while that person agrees to be recorded. Each view is logged with who looked, "
+            "only while that person counts as agreeing. Each view is logged with who looked, "
             "whose activity it was and the period.",
             "Each entry shows the answer it was recorded under, which can differ from the person's "
             "answer today.",
