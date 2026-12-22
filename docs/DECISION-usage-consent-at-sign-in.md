@@ -1,18 +1,20 @@
 # Asking for usage consent at the door: what is stored, and why a turnstile is recorded as one
 
-> ## OWNER DECISION, 2026-12-22: THE BOX STARTS TICKED, AND A GRANT NOBODY GAVE SAYS SO.
+> ## OWNER DECISION, 2026-12-22: THE BOX STARTS TICKED, THE TURNSTILE IS GONE, AND A GRANT NOBODY GAVE SAYS SO.
 >
-> * **The sign-in box starts ticked** on the web and on Android, and must stay ticked to sign in,
->   as before. A grant from the box left as it was is stored with basis `PRETICKED_AT_SIGN_IN`;
->   unticking and ticking it again is `REQUIRED_AT_SIGN_IN`. Installed Android builds still post
->   `REQUIRED_AT_SIGN_IN`, which reads as before.
+> * **The sign-in box starts ticked** on the web and on Android. **Unticking it declines and the
+>   person still signs in,** so agreeing is no longer a condition of access and the argument below
+>   about the turnstile describes the answers given before this date.
+> * **New bases.** The box left ticked is stored as `PRETICKED_UNCHANGED`; a box the person touched
+>   is `CHOSEN_AT_SIGN_IN`, whether they agreed or declined. `REQUIRED_AT_SIGN_IN` stays on the
+>   earlier answers and on those from installed Android builds that still send it.
 > * **An account that has not answered counts as `GRANTED`.** Its requests are recorded with its id
->   and `consentBasis = "UNASKED_DEFAULT"`; the master admin's trail admits it
+>   and `consentBasis = "UNANSWERED_DEFAULT"`; the master admin's trail admits it
 >   (`usage.effective_consent`). The gate still asks it at the next sign-in.
 > * **`DEFAULT_UNASKED_COLLECTION` is `ATTRIBUTED`.** The section below headed "UNCHANGED" records the
 >   2026-08-30 reasoning and is superseded by this banner.
 > * **`usage.NOTICE_VERSION` is `2026-12-22.1`**, so every account is asked once more, with the
->   notice saying what now happens.
+>   notice saying what now happens. The web asks a signed-in person too, not only at the login form.
 > * **Withdrawal stays one tap in Settings and costs nothing.**
 > * The same flow now runs in documentation-portal, with the same service and routes.
 
@@ -243,7 +245,7 @@ code.** What has to stay true is the status banner.
 
 | Claim | How to check |
 |---|---|
-| Agreeing is a condition of access, and the record says so | `usage.UsageConsentBasis`, and `GET /api/usage/collection` → `consent.askedAt` |
+| ~~Agreeing is a condition of access~~ **Until 2026-12-22** agreeing was a condition of access, and the record says so | `usage.UsageConsentBasis` (`REQUIRED_AT_SIGN_IN` on those answers), and `GET /api/usage/collection` → `consent.askedAt` |
 | The gate admits rather than refuses | `auth.login` returns a token for a `NOT_RECORDED` account. Pinned by `test_the_sign_in_gate_admits_rather_than_refuses_so_the_answer_can_be_given` |
 | The break-glass master admin cannot be locked out by it | `test_the_sign_in_gate_cannot_lock_out_the_break_glass_master_admin` |
 | Withdrawing costs nothing and deletes what was stored | `usage.record_consent`'s REFUSED branch → `usage.withdraw`. `test_a_withdrawal_stops_collection_empties_the_buffer_and_deletes_what_was_stored` |
