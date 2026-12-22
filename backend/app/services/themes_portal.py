@@ -8,6 +8,7 @@ from app.core.db import db
 from app.core.deps import can_run_design_workshops, is_content_admin
 from app.services import design_workshops, dictation_consent
 from app.services.questionnaire_forms import visible_questionnaire_where
+from app.services.records import contains
 
 DESIGN_WORKSHOP = "DESIGN_WORKSHOP"
 SCOPE_KINDS: tuple[str, ...] = (DESIGN_WORKSHOP,)
@@ -88,7 +89,7 @@ async def scope_options(kind: str, text: str, limit: int, viewer: Any) -> list[d
         return []
     where = _visible_where(viewer)
     if text:
-        where = {"AND": [where, {"title": {"contains": text, "mode": "insensitive"}}]}
+        where = {"AND": [where, {"title": contains(text)}]}
     rows = await db.designworkshop.find_many(where=where, order=[{"startDate": "desc"}, {"title": "asc"}], take=limit)
     return [{"id": r.id, "label": r.title, "sub": r.workshopCode or r.clusterName} for r in rows]
 
@@ -96,7 +97,7 @@ async def scope_options(kind: str, text: str, limit: int, viewer: Any) -> list[d
 async def questionnaire_options(text: str, limit: int, viewer: Any) -> list[dict[str, Any]]:
     where: dict[str, Any] = {"deletedAt": None}
     if text:
-        where["title"] = {"contains": text, "mode": "insensitive"}
+        where["title"] = contains(text)
     if not is_content_admin(viewer):
         where = {"AND": [where, visible_questionnaire_where(viewer)]}
     rows = await db.questionnaire.find_many(where=where, order=[{"sortOrder": "asc"}, {"title": "asc"}], take=limit)

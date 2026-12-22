@@ -113,6 +113,7 @@ def store(monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:
         ):
             monkeypatch.setattr(module, "db", fake_db)
 
+    monkeypatch.setattr(usage, "_WITHDRAWAL_HOOKS", [])
     usage.reset_buffer()
     usage.register_known_templates(())
     yield SimpleNamespace(users=users, decisions=decisions, events=events, db=fake_db)
