@@ -1,5 +1,21 @@
 # Recording how designers use the platform: what is collected before anybody has been asked
 
+> ## OWNER DECISION, 2026-12-22: AN ACCOUNT THAT HAS NOT ANSWERED COUNTS AS AGREEING.
+>
+> * **`DEFAULT_UNASKED_COLLECTION` is now `ATTRIBUTED`, under `GRANTED`.** A signed-in account that
+>   has not answered is recorded with its id, `consentState = "GRANTED"` and
+>   `consentBasis = "UNANSWERED_DEFAULT"`. This extends D30, the opt-out rule for artisan recordings
+>   (2026-10-19), to usage analytics, in both portals.
+> * **Requests with no session stay unnamed**, so the 2026-08-30 argument about the sign-in page
+>   still holds for them. An unreadable stored answer records nothing.
+> * **Honest records.** A grant nobody gave is stored with its own basis (`UNANSWERED_DEFAULT`, or
+>   `PRETICKED_UNCHANGED` for the box left ticked), distinct from `CHOSEN_AT_SIGN_IN` (an answer the
+>   person gave by touching the box). Behaviour does not depend on it; figures and research data can say which was which.
+> * **Withdrawal is unchanged:** one tap in Settings, free, and it deletes what was recorded.
+> * The argument below is the 2026-08-29 record and the banner after this one is the 2026-08-30
+>   status; both stay as written. Where they say `ANONYMOUS` is in force, this banner supersedes them.
+>   The running rule is `usage.collection_plan`, and `docs/METHODOLOGY-usage-instrumentation.md` §3.
+
 > ## STATUS, 2026-08-30: THE FLOW SHIPPED. THE DEFAULT BELOW IS UNCHANGED AND ITS REASON IS NOT.
 >
 > **This banner was rewritten on 2026-08-30. Everything below it is the 2026-08-29 argument and is
@@ -214,9 +230,9 @@ exactly as it was, including whichever case it lost.
 
 | Claim | How to check |
 |---|---|
-| `ANONYMOUS` is in force | `usage.DEFAULT_UNASKED_COLLECTION`, and `GET /api/usage/collection` on the running box. Pinned by `test_the_default_policy_records_the_request_and_drops_the_name` in `backend/tests/test_usage_tracking.py` |
+| ~~`ANONYMOUS` is in force~~ **`ATTRIBUTED` is in force since 2026-12-22** | `usage.DEFAULT_UNASKED_COLLECTION`, and `GET /api/usage/collection` on the running box. Pinned by `test_an_unasked_account_counts_as_agreeing_and_its_rows_say_so` in `backend/tests/test_usage_tracking.py` |
 | A refusal produces no row, not an anonymous one | `usage.collection_plan` — the `REFUSED` branch returns `record=False` |
-| `GRANTED` is written in one circumstance only | the same function: it is the only branch that sets `consent_state` at all |
+| `GRANTED` is written for a recorded grant and, since 2026-12-22, for an account that has not answered | the same function; the two are told apart by `consent_basis` (`UNANSWERED_DEFAULT` for the second) |
 | ~~No consent flow exists~~ **A consent flow exists, since 2026-08-30** | `grep -n "usageConsent" backend/prisma/schema.prisma` now returns hits, which this row said would be "the day this whole document needs re-reading" — it was, and the banner above is the result. `usage.resolve_consent` reads `CONSENT_ATTRIBUTE` off the `User` row and the column is there. `GET /api/usage/collection` → `consent.flowExists` is `true`, and `backend/tests/test_usage_consent.py` pins the column names against the generated Prisma model |
 | A withdrawal empties the buffer as well as the table | `usage.withdraw`, and the filter in `usage.flush` that runs again in the moment before the write. **Since 2026-08-30 that function is the in-process half only** — `usage.record_consent` is the door, and it writes the durable answer and the log row before calling it |
 | The route path literals checked against the shape rules | re-run the count: `grep -rEoh '@router\.(get\|post\|put\|patch\|delete)\(\s*"[^"]*"' backend/app/api/routes/*.py \| wc -l` (271 on 2026-08-29; 176 distinct). The number moves whenever a route is added, so the claim that matters is that no literal is *rejected* — `test_building_the_app_installs_the_real_route_table_as_an_allow_list` asserts that over the live route table rather than over a count |
