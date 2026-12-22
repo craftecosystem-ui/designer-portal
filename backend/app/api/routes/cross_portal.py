@@ -23,6 +23,7 @@ from app.services import (
     artisan_card,
     artisan_card_store as card_store,
     cross_portal,
+    cross_portal_links,
     dictation_consent,
     workshop_access,
 )
@@ -31,6 +32,7 @@ from app.services.access import guard_record_edit, record_edit_privilege
 from app.services.artisan_identity import normalize_pehchan, validate_aadhaar
 from app.services.coverage import coverage_peer_active
 from app.services.cross_portal_client import PeerUnavailable, peer_call
+from app.services.cross_portal_links import log_access as _log
 from app.services.record_design_workshop import assert_may_write_a_record_filed_under
 from app.services.records import (
     merge_field_provenance,
@@ -48,6 +50,8 @@ NO_MATCH = "No shared record in the Field Repository for this artisan."
 CONSENT_NEEDED = "Confirm the artisan agreed to share their details between the portals."
 CONSENT_WITHDRAWN = "The artisan no longer shares their details from the Field Repository."
 NO_LONGER_SHARED = "The Field Repository no longer shares this artisan."
+SHARING_REFUSED = "This artisan said no to sharing their details. Tick the box only if they now agree."
+SHARING_REFUSED_UNLINKED = "This artisan said no to sharing their details, so the link was removed."
 TOO_MANY = "Too many lookups in the last hour. Try again later, or fill the form yourself."
 CARD_BAD_CHECK = "Check the code. One character is wrong."
 CARD_OWN = "That card is from this portal. Scan the Field Repository card."
@@ -70,27 +74,6 @@ def _settings_or_404() -> Any:
     if not cross_portal.active(settings, needs_url=True):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
     return settings
-
-
-async def _log(
-    user: Any,
-    action: str,
-    outcome: str,
-    *,
-    artisan_id: str | None = None,
-    remote_artisan_id: str | None = None,
-    matched_by: str | None = None,
-) -> None:
-    await db.crossportalaccesslog.create(
-        data={
-            "userId": get_value(user, "id"),
-            "action": action,
-            "outcome": outcome,
-            "artisanId": artisan_id,
-            "remoteArtisanId": remote_artisan_id,
-            "matchedBy": matched_by,
-        }
-    )
 
 
 async def _assert_under_lookup_limit(user: Any) -> None:
@@ -397,6 +380,9 @@ async def link_artisan_record(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=CONSENT_NEEDED)
     artisan = await require_record(db.artisan, artisan_id)
     await _assert_may_edit(artisan, current_user)
+    if basis == ledger.PRETICKED_UNCHANGED and await cross_portal_links.sharing_refused(artisan_id):
+        await _log(current_user, ACTION_LINK, "REFUSED", artisan_id=artisan_id)
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=SHARING_REFUSED)
     from_card = bool(card_input and card_input.strip())
     if from_card:
         try:
@@ -504,6 +490,11 @@ async def refresh_artisan(
     else:
         await assert_may_write_a_record_filed_under(getattr(artisan, "designWorkshopId", None), current_user)
         await workshop_access.assert_workshop_access(current_user, getattr(artisan, "workshopId", None), "CONTRIBUTE")
+    if await cross_portal_links.sharing_refused(artisan_id):
+        await cross_portal_links.unlink(
+            artisan_id, user=current_user, action=ACTION_REFRESH, outcome=cross_portal_links.OUTCOME_REFUSED
+        )
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=SHARING_REFUSED_UNLINKED)
     if link.remoteAcknowledgedAt is None:
         code, answer = await _tell_peer_about_link(
             settings, artisan_id, link.remoteArtisanId, link.matchedBy, current_user
@@ -611,26 +602,8 @@ async def refresh_artisan(
 async def unlink_artisan(
     artisan_id: str, current_user: Any = Depends(get_current_user)
 ) -> dict[str, Any]:
-    settings = _settings_or_404()
+    _settings_or_404()
     artisan = await require_record(db.artisan, artisan_id)
     await _assert_may_edit(artisan, current_user)
-    link = await db.crossportalartisanlink.find_unique(where={"artisanId": artisan_id})
-    if link is not None:
-        try:
-            await peer_call(
-                settings,
-                "DELETE",
-                f"/artisans/{link.remoteArtisanId}/links/{artisan_id}",
-                requested_by=get_value(current_user, "id"),
-            )
-        except PeerUnavailable:
-            pass
-        await db.crossportalartisanlink.delete(where={"artisanId": artisan_id})
-        await _log(
-            current_user,
-            ACTION_UNLINK,
-            "UNLINKED",
-            artisan_id=artisan_id,
-            remote_artisan_id=link.remoteArtisanId,
-        )
+    await cross_portal_links.unlink(artisan_id, user=current_user, action=ACTION_UNLINK, outcome="UNLINKED")
     return {"linked": False}

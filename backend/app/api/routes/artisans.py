@@ -729,6 +729,10 @@ async def record_artisan_consent(
         purpose=payload.purpose,
         note=payload.note,
     )
+    if payload.state == ledger.REFUSED and payload.purpose == ledger.CROSS_PORTAL_SHARING:
+        from app.services import cross_portal_links
+
+        await cross_portal_links.after_sharing_refused(artisan_id, current_user)
     if (
         payload.state == ledger.GRANTED
         and payload.purpose == ledger.EXTERNAL_PROCESSING
