@@ -891,7 +891,7 @@ private val restorableObjects: Map<String, Screen> = listOf(
     Screen.MyAiKeys, Screen.SpeechAndAi, Screen.UsageRecording, Screen.TwoStepVerification,
     Screen.AccountPassword, Screen.Aadhaar, Screen.DataBrowser, Screen.SketchesAndPrototypes,
     Screen.DesignReview, Screen.ScanCode, Screen.ReviewQueue, Screen.DesignWorkshopInspections,
-    Screen.DesignerRoster, Screen.AccessRoster, Screen.Questionnaires, Screen.Themes
+    Screen.DesignerRoster, Screen.AccessRoster, Screen.Questionnaires
 ).associateBy { it.toString() }
 
 private fun encodeScreen(screen: Screen): String = when (screen) {
@@ -923,6 +923,7 @@ private fun encodeScreen(screen: Screen): String = when (screen) {
     is Screen.RemoteRecord -> screenTokens("remote", screen.type, screen.id, screen.from?.let(::encodeScreen))
     is Screen.ThemeCodebook -> screenTokens("themeCodebook", screen.codebookId)
     is Screen.ThemeMatrix -> screenTokens("themeMatrix", screen.codebookId)
+    is Screen.Themes -> screenTokens("themes")
     else -> restorableObjects.entries.firstOrNull { it.value == screen }?.let { screenTokens("object", it.key) } ?: "home"
 }
 
@@ -962,6 +963,7 @@ private fun decodeScreenTokens(t: List<String?>): Screen? {
         "remote" -> Screen.RemoteRecord(id(1), id(2), from = from(3))
         "themeCodebook" -> Screen.ThemeCodebook(id(1))
         "themeMatrix" -> Screen.ThemeMatrix(id(1))
+        "themes" -> Screen.Themes
         "object" -> restorableObjects[id(1)]
         else -> null
     }
@@ -997,6 +999,7 @@ internal fun restorableScreenSamples(): List<String> = listOf(
     Screen.RemoteRecord("artisan", "a1", from = Screen.Dashboard),
     Screen.ThemeCodebook("c1"),
     Screen.ThemeMatrix("c1"),
+    Screen.Themes,
 ).plus(restorableObjects.values).map(::encodeScreen)
 
 private sealed interface Screen {
@@ -2318,10 +2321,11 @@ private fun HomeScreen(
             is Screen.ThemeCodebook -> Screen.Themes
             is Screen.ThemeMatrix -> Screen.ThemeCodebook(s.codebookId)
         }
-        if (leaving is Screen.ThemeCodebook || leaving is Screen.View || leaving is Screen.Edit || leaving is Screen.DesignWorkshopStages || leaving is Screen.QuestionnaireDetail ||
+        if (leaving is Screen.View || leaving is Screen.Edit || leaving is Screen.DesignWorkshopStages || leaving is Screen.QuestionnaireDetail ||
             leaving is Screen.DesignWorkshopInspection || leaving is Screen.DesignerProfile || leaving is Screen.RemoteRecord ||
             (leaving is Screen.Create && leaving.from != null)
         ) restoreScrollFor = screen
+        if (leaving is Screen.ThemeCodebook) restoreScrollFor = screen
     }
 
     val headerTitle: String? = when (val s = screen) {
