@@ -117,6 +117,9 @@
     "DwTranslateBody": {
       "sourceLayerId": null,
       "text": "The artisan carves the block by hand."
+    },
+    "SetupQuestionnaireBody": {
+      "build": null
     }
   },
   "neverBlank": [

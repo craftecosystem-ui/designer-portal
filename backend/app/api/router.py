@@ -81,6 +81,7 @@ from app.api.routes import (
     two_factor,
     usage,
     users,
+    workshop_setup,
     workshop_types,
     workshops,
 )
@@ -175,3 +176,4 @@ api_router.include_router(reference.router)
 api_router.include_router(public.router)
 api_router.include_router(report_deliveries.router)
 api_router.include_router(dw_outcomes.router)
+api_router.include_router(workshop_setup.router)
