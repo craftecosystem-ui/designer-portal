@@ -38,6 +38,7 @@ import com.designprototype.workshop.data.CrossPortalFieldsDto
 import com.designprototype.workshop.data.CrossPortalLinkDto
 import com.designprototype.workshop.data.CrossPortalMatchDto
 import com.designprototype.workshop.data.CrossPortalPrefill
+import com.designprototype.workshop.data.answeredBasis
 import com.designprototype.workshop.data.apiRefusal
 import com.designprototype.workshop.data.attempt
 import kotlinx.coroutines.launch
@@ -99,7 +100,8 @@ fun CrossPortalFindCard(
 ) {
     val (status, client) = rememberCrossPortal()
     val scope = rememberCoroutineScope()
-    var consent by remember { mutableStateOf(false) }
+    var consent by remember { mutableStateOf(true) }
+    var touched by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var match by remember { mutableStateOf<CrossPortalMatchDto?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
@@ -111,12 +113,16 @@ fun CrossPortalFindCard(
     }
     CardFrame {
         Text(cardInput?.let(CrossPortalCopy::cardHeading) ?: CrossPortalCopy.HEADING, fontWeight = FontWeight.SemiBold)
-        ConsentRow(consent, CrossPortalCopy.consent(status.sharedFields)) { consent = it }
+        ConsentRow(consent, CrossPortalCopy.consent(status.sharedFields)) { consent = it; touched = true }
         val found = match
         if (found != null) {
             Text(CrossPortalCopy.found(CrossPortalPrefill.summary(found)), style = MaterialTheme.typography.bodyMedium)
             ActionRow {
-                Button(onClick = { onFill(found) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(CrossPortalCopy.FILL) }
+                Button(
+                    enabled = consent,
+                    onClick = { onFill(found.copy(consentBasis = answeredBasis(touched))) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(CrossPortalCopy.FILL) }
                 OutlinedButton(onClick = { match = null }, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(CrossPortalCopy.NOT_THIS)
                 }
@@ -183,7 +189,8 @@ fun CrossPortalLinkCard(artisanId: String, onRefreshed: (CrossPortalFieldsDto, L
     val (status, client) = rememberCrossPortal()
     val scope = rememberCoroutineScope()
     var link by remember(artisanId) { mutableStateOf<CrossPortalLinkDto?>(null) }
-    var consent by remember { mutableStateOf(false) }
+    var consent by remember { mutableStateOf(true) }
+    var touched by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
     var confirmUnlink by remember { mutableStateOf(false) }
@@ -227,12 +234,12 @@ fun CrossPortalLinkCard(artisanId: String, onRefreshed: (CrossPortalFieldsDto, L
     CardFrame {
         if (!current.linked) {
             Text("Field Repository", fontWeight = FontWeight.SemiBold)
-            ConsentRow(consent, CrossPortalCopy.consent(status.sharedFields)) { consent = it }
+            ConsentRow(consent, CrossPortalCopy.consent(status.sharedFields)) { consent = it; touched = true }
             ActionRow {
                 OutlinedButton(
                     enabled = consent && !busy,
                     modifier = Modifier.heightIn(min = 48.dp),
-                    onClick = { run { link = client.createLink(artisanId, null) } },
+                    onClick = { run { link = client.createLink(artisanId, null, basis = answeredBasis(touched)) } },
                 ) { Text(CrossPortalCopy.LINK) }
             }
         } else {
