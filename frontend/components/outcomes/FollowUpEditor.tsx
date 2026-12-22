@@ -15,6 +15,7 @@ import {
   formFrom,
   formProblem,
   saveOutcome,
+  seedHint,
   seedSource,
   type OutcomeFollowUp,
   type WorkshopOutcomes
@@ -73,7 +74,7 @@ export function FollowUpEditor({
 
   return (
     <div className="grid gap-4">
-      {seed && data.canRecord ? <p className="text-sm text-ink-500">Filled from the {seed.label} record.</p> : null}
+      {seed && data.canRecord ? <p className="text-sm text-ink-500">{seedHint(seed)}</p> : null}
       <FollowUpFields form={form} change={change} data={data} disabled={disabled} />
       <OutcomeSection title="Photos">
         <OutcomePhotos workshopId={data.workshopId} checkpoint={followUp.checkpoint} followUpId={followUp.id} canRecord={data.canRecord} />

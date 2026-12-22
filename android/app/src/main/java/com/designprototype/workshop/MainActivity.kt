@@ -494,6 +494,7 @@ import com.designprototype.workshop.ui.designworkshop.DwInlineSeed
 import com.designprototype.workshop.ui.designworkshop.DwInlineRecordOutcome
 import com.designprototype.workshop.ui.designworkshop.DwProvenanceScreen
 import com.designprototype.workshop.ui.designworkshop.DwAiLayersScreen
+import com.designprototype.workshop.ui.designworkshop.OutcomesScreen
 import com.designprototype.workshop.ui.designworkshop.InspectionAwaitingSection
 import com.designprototype.workshop.ui.designworkshop.InspectionDetailScreen
 import com.designprototype.workshop.ui.designworkshop.InspectionListScreen
@@ -916,6 +917,7 @@ private fun encodeScreen(screen: Screen): String = when (screen) {
     is Screen.QuestionnaireDetail -> screenTokens("questionnaire", screen.questionnaireId, screen.from?.let(::encodeScreen))
     is Screen.QuestionnaireAnswers -> screenTokens("answers", screen.questionnaireId, screen.entryId)
     is Screen.RemoteRecord -> screenTokens("remote", screen.type, screen.id, screen.from?.let(::encodeScreen))
+    is Screen.DesignWorkshopOutcomes -> screenTokens("outcomes", screen.workshopId)
     else -> restorableObjects.entries.firstOrNull { it.value == screen }?.let { screenTokens("object", it.key) } ?: "home"
 }
 
@@ -954,6 +956,7 @@ private fun decodeScreenTokens(t: List<String?>): Screen? {
         "answers" -> Screen.QuestionnaireAnswers(id(1), id(2))
         "remote" -> Screen.RemoteRecord(id(1), id(2), from = from(3))
         "object" -> restorableObjects[id(1)]
+        "outcomes" -> Screen.DesignWorkshopOutcomes(id(1))
         else -> null
     }
 }
@@ -986,6 +989,7 @@ internal fun restorableScreenSamples(): List<String> = listOf(
     Screen.QuestionnaireDetail("q1", from = Screen.Questionnaires),
     Screen.QuestionnaireAnswers("q1", "e1"),
     Screen.RemoteRecord("artisan", "a1", from = Screen.Dashboard),
+    Screen.DesignWorkshopOutcomes("w1"),
 ).plus(restorableObjects.values).map(::encodeScreen)
 
 private sealed interface Screen {
@@ -1076,6 +1080,7 @@ private sealed interface Screen {
     ) : Screen
     data class QuestionnaireAnswers(val questionnaireId: String, val entryId: String) : Screen
     data class RemoteRecord(val type: String, val id: String, val from: Screen? = null) : Screen
+    data class DesignWorkshopOutcomes(val workshopId: String) : Screen
 }
 
 private typealias OnRecordCreated = (id: String, label: String, hint: String) -> Unit
@@ -2299,6 +2304,7 @@ private fun HomeScreen(
             is Screen.QuestionnaireAnswers -> Screen.QuestionnaireDetail(s.questionnaireId)
             is Screen.RemoteRecord -> s.from ?: Screen.Dashboard
             is Screen.Dashboard -> Screen.Dashboard
+            is Screen.DesignWorkshopOutcomes -> workshopIndex(s.workshopId)
         }
         if (leaving is Screen.View || leaving is Screen.Edit || leaving is Screen.DesignWorkshopStages || leaving is Screen.QuestionnaireDetail ||
             leaving is Screen.DesignWorkshopInspection || leaving is Screen.DesignerProfile || leaving is Screen.RemoteRecord ||
@@ -2353,6 +2359,7 @@ private fun HomeScreen(
         } else {
             "Admin tools"
         }
+        is Screen.DesignWorkshopOutcomes -> null
     }
 
     val currentDestination: NavDestination? = when (val s = screen) {
@@ -2414,6 +2421,7 @@ private fun HomeScreen(
             EntryMode.DATA_BROWSER -> NavDestination.VIEW_DATA
             EntryMode.WORKSHOP_ACCESS -> null
         }
+        is Screen.DesignWorkshopOutcomes -> NavDestination.DESIGN_WORKSHOPS
     }
 
     fun searchLocalItems(): List<AppSearchItem> =
@@ -3057,6 +3065,7 @@ private fun HomeScreen(
                 onError = { showError(it) },
                 canDelete = canDelete,
                 onDeleted = { message = "Design workshop deleted"; screen = Screen.DesignWorkshops() },
+                onOpenOutcomes = { message = null; screen = Screen.DesignWorkshopOutcomes(s.workshopId) },
             )
 
             is Screen.DesignWorkshopStage -> StageScreen(
@@ -3270,6 +3279,13 @@ private fun HomeScreen(
             is Screen.Appearance, is Screen.SpeechAndAi, is Screen.MyAiKeys,
             is Screen.UsageRecording, is Screen.TwoStepVerification, is Screen.AccountPassword,
             is Screen.Aadhaar, is Screen.DataBrowser -> Unit
+
+            is Screen.DesignWorkshopOutcomes -> OutcomesScreen(
+                repository = repository,
+                workshopId = s.workshopId,
+                onMessage = { showMessage(it) },
+                onError = { showError(it) }
+            )
         }
         } }
 
