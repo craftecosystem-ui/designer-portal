@@ -9,6 +9,7 @@ import { CollabDialog } from "@/components/CollabDialog";
 import { ApiErrorState } from "@/components/DeadEnd";
 import { FieldVoicesPanel } from "@/components/fieldVoices/FieldVoicesPanel";
 import { CleanedCopyChips } from "@/components/media/CleanedCopyChips";
+import { MediaDecisionBadge } from "@/components/media/MediaDecisionBadge";
 import { MediaCardGrid } from "@/components/media/MediaCardGrid";
 import { MediaLightbox, MediaPreviewTile, type PreviewMedia } from "@/components/media/MediaLightbox";
 import { TranscriptBlock } from "@/components/media/TranscriptBlock";
@@ -198,6 +199,7 @@ export function ReadOnlyMediaGallery({ title, items, empty }: { title: string; i
                 <div className="text-xs text-ink-muted">
                   Uploaded by {media.uploadedBy?.name ?? "Unknown"} · {formatDateTime(media.createdAt)}
                 </div>
+                <MediaDecisionBadge status={media.status} />
                 <CleanedCopyChips media={media} className="mt-1" />
                 <TranscriptBlock media={media} readOnly />
               </div>
