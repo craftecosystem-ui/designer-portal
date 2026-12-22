@@ -113,18 +113,47 @@ private fun incomeRow(income: DwOutcomeIncomeDto) = OutcomeIncomeRow(
 @Stable
 class OutcomeFormState(
     source: DwOutcomeFollowUpDto,
-    notes: String?,
+    savedNotes: String?,
     options: List<DwOutcomePrototypeOptionDto>,
+    ownEvents: List<DwOutcomeEventDto> = source.events,
 ) {
-    var prototypeAdopted by mutableStateOf(source.prototypeAdopted == true)
-    val prototypes = mutableStateListOf<OutcomePrototypeRow>().apply { addAll(prototypeRows(source, options)) }
-    var unitsMade by mutableStateOf(source.unitsMade?.toString().orEmpty())
-    var ordersCount by mutableStateOf(source.ordersCount?.toString().orEmpty())
-    var ordersValue by mutableStateOf(source.ordersValue.orEmpty())
-    val events = mutableStateListOf<OutcomeEventRow>().apply { addAll(source.events.map(::eventRow)) }
-    val incomes = mutableStateListOf<OutcomeIncomeRow>().apply { addAll(source.incomes.map(::incomeRow)) }
-    var notes by mutableStateOf(notes.orEmpty())
-    private val baseline: DwOutcomeSaveRequest = request(DW_OUTCOME_RECORDED, 0)
+    var prototypeAdopted by mutableStateOf(false)
+    val prototypes = mutableStateListOf<OutcomePrototypeRow>()
+    var unitsMade by mutableStateOf("")
+    var ordersCount by mutableStateOf("")
+    var ordersValue by mutableStateOf("")
+    val events = mutableStateListOf<OutcomeEventRow>()
+    val incomes = mutableStateListOf<OutcomeIncomeRow>()
+    var notes by mutableStateOf("")
+    private var baseline by mutableStateOf(DwOutcomeSaveRequest(version = 0, status = DW_OUTCOME_RECORDED))
+
+    init {
+        load(source, savedNotes, options, ownEvents)
+    }
+
+    fun load(
+        source: DwOutcomeFollowUpDto,
+        savedNotes: String?,
+        options: List<DwOutcomePrototypeOptionDto>,
+        ownEvents: List<DwOutcomeEventDto> = source.events,
+    ) {
+        prototypeAdopted = source.prototypeAdopted == true
+        prototypes.clear()
+        prototypes.addAll(prototypeRows(source, options))
+        unitsMade = source.unitsMade?.toString().orEmpty()
+        ordersCount = source.ordersCount?.toString().orEmpty()
+        ordersValue = source.ordersValue.orEmpty()
+        events.clear()
+        events.addAll(ownEvents.map(::eventRow))
+        incomes.clear()
+        incomes.addAll(source.incomes.map(::incomeRow))
+        notes = savedNotes.orEmpty()
+        markSaved()
+    }
+
+    fun markSaved() {
+        baseline = request(DW_OUTCOME_RECORDED, 0)
+    }
 
     fun dirty(): Boolean = request(DW_OUTCOME_RECORDED, 0) != baseline
 

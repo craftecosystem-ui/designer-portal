@@ -78,6 +78,19 @@ fun dwOutcomeSeedSource(followUps: List<DwOutcomeFollowUpDto>, selected: DwOutco
     return ordered.take(index).lastOrNull { it.status == DW_OUTCOME_RECORDED }
 }
 
+fun dwOutcomeEarlierEvents(followUps: List<DwOutcomeFollowUpDto>, selected: DwOutcomeFollowUpDto): List<DwOutcomeFollowUpDto> {
+    val ordered = dwOutcomeOrdered(followUps)
+    val index = ordered.indexOfFirst { it.id == selected.id }
+    if (index <= 0) return emptyList()
+    return ordered.take(index).filter { it.status == DW_OUTCOME_RECORDED && it.events.isNotEmpty() }
+}
+
+fun dwOutcomeEventLine(event: DwOutcomeEventDto): String = listOfNotNull(
+    if (event.kind == DW_OUTCOME_FAIR) "Fair" else "Exhibition",
+    listOfNotNull(event.name.ifBlank { null }, event.place?.ifBlank { null }).joinToString(", ").ifBlank { null },
+    dwOutcomeDayText(event.startsOn),
+).joinToString(" · ")
+
 fun dwOutcomeSeedHint(source: DwOutcomeFollowUpDto): String {
     val months = CHECKPOINT_ORDER.indexOf(source.checkpoint).takeIf { it >= 0 }?.let { CHECKPOINT_MONTHS[it] }
     val label = months?.let { "$it-month" } ?: source.label

@@ -25,8 +25,10 @@ import androidx.compose.ui.unit.dp
 import com.designprototype.workshop.data.DW_OUTCOME_EXHIBITION
 import com.designprototype.workshop.data.DW_OUTCOME_FAIR
 import com.designprototype.workshop.data.DwOutcomeArtisanOptionDto
+import com.designprototype.workshop.data.DwOutcomeFollowUpDto
 import com.designprototype.workshop.data.dwCountTyped
 import com.designprototype.workshop.data.dwOutcomeDayText
+import com.designprototype.workshop.data.dwOutcomeEventLine
 import com.designprototype.workshop.data.dwRupeeTyped
 import com.designprototype.workshop.questionnaire.ui.SegmentedChoice
 import com.designprototype.workshop.ui.ActionRow
@@ -42,6 +44,7 @@ import com.designprototype.workshop.ui.toIsoLocalDate
 
 private const val TYPED_ARTISAN = "typed:"
 private const val NONE_RECORDED = "None recorded."
+private const val NONE_SINCE = "None since then."
 private val EVENT_KINDS = listOf(SelectOption(DW_OUTCOME_EXHIBITION, "Exhibition"), SelectOption(DW_OUTCOME_FAIR, "Fair"))
 
 @Composable
@@ -210,9 +213,15 @@ fun OutcomeProductionSection(form: OutcomeFormState, enabled: Boolean) {
 }
 
 @Composable
-fun OutcomeEventsSection(form: OutcomeFormState, enabled: Boolean) {
+fun OutcomeEventsSection(
+    form: OutcomeFormState,
+    enabled: Boolean,
+    earlier: List<DwOutcomeFollowUpDto>,
+    onOpenCheckpoint: ((String) -> Unit)?,
+) {
     OutcomeSection("Exhibitions and fairs") {
-        if (form.events.isEmpty()) OutcomeHint(NONE_RECORDED)
+        earlier.forEach { past -> OutcomeEarlierEvents(past, onOpenCheckpoint) }
+        if (form.events.isEmpty()) OutcomeHint(if (earlier.isEmpty()) NONE_RECORDED else NONE_SINCE)
         form.events.forEachIndexed { index, row ->
             key(row.key) {
                 HorizontalDivider(color = MaterialTheme.field.hairline)
@@ -225,6 +234,24 @@ fun OutcomeEventsSection(form: OutcomeFormState, enabled: Boolean) {
             }
         }
         if (enabled) AddRowButton("Add an exhibition or fair", form::addEvent)
+    }
+}
+
+@Composable
+private fun OutcomeEarlierEvents(past: DwOutcomeFollowUpDto, onOpenCheckpoint: ((String) -> Unit)?) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Recorded at ${past.label}",
+                color = MaterialTheme.field.muted,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.weight(1f),
+            )
+            onOpenCheckpoint?.let { open -> TextButton(onClick = { open(past.checkpoint) }) { Text("Edit") } }
+        }
+        past.events.forEach { event ->
+            Text(dwOutcomeEventLine(event), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 

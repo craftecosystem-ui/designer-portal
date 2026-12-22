@@ -26,9 +26,11 @@ const BLANK: OutcomeEvent = {
 export function EventRows({
   rows,
   disabled,
+  emptyText,
   onChange
 }: {
   rows: OutcomeEvent[];
+  emptyText: string;
   disabled: boolean;
   onChange: (rows: OutcomeEvent[]) => void;
 }) {
@@ -87,7 +89,7 @@ export function EventRows({
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-ink-500">None recorded.</p>
+        <p className="text-sm text-ink-500">{emptyText}</p>
       )}
       {disabled ? null : (
         <ActionGroup align="start">
