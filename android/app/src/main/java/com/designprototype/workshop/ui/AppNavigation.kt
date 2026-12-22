@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AccountTree
@@ -137,6 +138,8 @@ object FieldPermissions {
 
     fun canCreateRecords(user: UserDto): Boolean = rank(user.role) >= RANK_RESEARCHER
 
+    fun canCodeThemes(user: UserDto): Boolean = rank(user.role) >= RANK_RESEARCHER
+
     fun canManageCrafts(user: UserDto): Boolean = rank(user.role) >= RANK_PROFESSOR
 
     fun canManageWorkshops(user: UserDto): Boolean = rank(user.role) >= RANK_PROFESSOR
@@ -225,7 +228,8 @@ enum class NavDestination {
     NOTIFICATIONS,
     SETTINGS,
     GIVE_FEEDBACK,
-    TERMS
+    TERMS,
+    THEMES
 }
 
 data class NavEntry(
@@ -268,6 +272,7 @@ val FIELD_NAV_ITEMS: List<NavEntry> = listOf(
     NavEntry(NavDestination.SHARE_DATA_ACCESS, "Share data access", Icons.Filled.Share, NavGroup.BROWSE, everyone, "get_current_user"),
     NavEntry(NavDestination.ASSIGN_TOOLS, "Assign tools to artisans", Icons.Filled.Handyman, NavGroup.BROWSE, FieldPermissions::canCreateRecords, "get_current_user + owner/EDIT-grant/admin per artisan"),
     NavEntry(NavDestination.REVIEW, "Review", Icons.Filled.Visibility, NavGroup.BROWSE, FieldPermissions::canReview, "require_reviewer"),
+    NavEntry(NavDestination.THEMES, "Themes", Icons.AutoMirrored.Filled.Label, NavGroup.BROWSE, FieldPermissions::canCodeThemes, "require_coder (RESEARCHER and above)"),
 
     NavEntry(NavDestination.SETTINGS_HUB, "Settings hub", Icons.Filled.Tune, NavGroup.ADMIN, FieldPermissions::isAdmin, "require_admin", adminSurface = true),
     NavEntry(NavDestination.MANAGE_USERS, "Manage users", Icons.Filled.ManageAccounts, NavGroup.ADMIN, FieldPermissions::canManageUsers, "require_professor", adminSurface = true),

@@ -403,6 +403,9 @@ import com.designprototype.workshop.ui.UsageConsentDoor
 import com.designprototype.workshop.ui.UsageConsentGateScreen
 import com.designprototype.workshop.ui.UsageDoorState
 import com.designprototype.workshop.ui.UsageRecordingScreen
+import com.designprototype.workshop.themes.ui.ThemeCodebookScreen
+import com.designprototype.workshop.themes.ui.ThemeMatrixScreen
+import com.designprototype.workshop.themes.ui.ThemesScreen
 import com.designprototype.workshop.ui.TwoStepChallengeForm
 import com.designprototype.workshop.ui.TwoStepVerificationScreen
 import com.designprototype.workshop.ui.AccountPasswordScreen
@@ -888,7 +891,7 @@ private val restorableObjects: Map<String, Screen> = listOf(
     Screen.MyAiKeys, Screen.SpeechAndAi, Screen.UsageRecording, Screen.TwoStepVerification,
     Screen.AccountPassword, Screen.Aadhaar, Screen.DataBrowser, Screen.SketchesAndPrototypes,
     Screen.DesignReview, Screen.ScanCode, Screen.ReviewQueue, Screen.DesignWorkshopInspections,
-    Screen.DesignerRoster, Screen.AccessRoster, Screen.Questionnaires
+    Screen.DesignerRoster, Screen.AccessRoster, Screen.Questionnaires, Screen.Themes
 ).associateBy { it.toString() }
 
 private fun encodeScreen(screen: Screen): String = when (screen) {
@@ -918,6 +921,8 @@ private fun encodeScreen(screen: Screen): String = when (screen) {
     is Screen.QuestionnaireDetail -> screenTokens("questionnaire", screen.questionnaireId, screen.from?.let(::encodeScreen))
     is Screen.QuestionnaireAnswers -> screenTokens("answers", screen.questionnaireId, screen.entryId)
     is Screen.RemoteRecord -> screenTokens("remote", screen.type, screen.id, screen.from?.let(::encodeScreen))
+    is Screen.ThemeCodebook -> screenTokens("themeCodebook", screen.codebookId)
+    is Screen.ThemeMatrix -> screenTokens("themeMatrix", screen.codebookId)
     else -> restorableObjects.entries.firstOrNull { it.value == screen }?.let { screenTokens("object", it.key) } ?: "home"
 }
 
@@ -955,6 +960,8 @@ private fun decodeScreenTokens(t: List<String?>): Screen? {
         "questionnaire" -> Screen.QuestionnaireDetail(id(1), from = from(2))
         "answers" -> Screen.QuestionnaireAnswers(id(1), id(2))
         "remote" -> Screen.RemoteRecord(id(1), id(2), from = from(3))
+        "themeCodebook" -> Screen.ThemeCodebook(id(1))
+        "themeMatrix" -> Screen.ThemeMatrix(id(1))
         "object" -> restorableObjects[id(1)]
         else -> null
     }
@@ -988,6 +995,8 @@ internal fun restorableScreenSamples(): List<String> = listOf(
     Screen.QuestionnaireDetail("q1", from = Screen.Questionnaires),
     Screen.QuestionnaireAnswers("q1", "e1"),
     Screen.RemoteRecord("artisan", "a1", from = Screen.Dashboard),
+    Screen.ThemeCodebook("c1"),
+    Screen.ThemeMatrix("c1"),
 ).plus(restorableObjects.values).map(::encodeScreen)
 
 private sealed interface Screen {
@@ -1078,6 +1087,9 @@ private sealed interface Screen {
     ) : Screen
     data class QuestionnaireAnswers(val questionnaireId: String, val entryId: String) : Screen
     data class RemoteRecord(val type: String, val id: String, val from: Screen? = null) : Screen
+    data object Themes : Screen
+    data class ThemeCodebook(val codebookId: String) : Screen
+    data class ThemeMatrix(val codebookId: String) : Screen
 }
 
 private typealias OnRecordCreated = (id: String, label: String, hint: String) -> Unit
@@ -2243,6 +2255,7 @@ private fun HomeScreen(
             NavDestination.SETTINGS -> screen = Screen.Appearance
             NavDestination.GIVE_FEEDBACK -> screen = Screen.Feedback
             NavDestination.NOTIFICATIONS -> screen = Screen.Notifications
+            NavDestination.THEMES -> screen = Screen.Themes
         }
     }
 
@@ -2301,8 +2314,11 @@ private fun HomeScreen(
             is Screen.QuestionnaireAnswers -> Screen.QuestionnaireDetail(s.questionnaireId)
             is Screen.RemoteRecord -> s.from ?: Screen.Dashboard
             is Screen.Dashboard -> Screen.Dashboard
+            is Screen.Themes -> Screen.Dashboard
+            is Screen.ThemeCodebook -> Screen.Themes
+            is Screen.ThemeMatrix -> Screen.ThemeCodebook(s.codebookId)
         }
-        if (leaving is Screen.View || leaving is Screen.Edit || leaving is Screen.DesignWorkshopStages || leaving is Screen.QuestionnaireDetail ||
+        if (leaving is Screen.ThemeCodebook || leaving is Screen.View || leaving is Screen.Edit || leaving is Screen.DesignWorkshopStages || leaving is Screen.QuestionnaireDetail ||
             leaving is Screen.DesignWorkshopInspection || leaving is Screen.DesignerProfile || leaving is Screen.RemoteRecord ||
             (leaving is Screen.Create && leaving.from != null)
         ) restoreScrollFor = screen
@@ -2350,6 +2366,7 @@ private fun HomeScreen(
         is Screen.QuestionnaireDetail -> null
         is Screen.QuestionnaireAnswers -> null
         is Screen.RemoteRecord -> null
+        is Screen.Themes, is Screen.ThemeCodebook, is Screen.ThemeMatrix -> null
         is Screen.AdminHub -> if (s.section == AdminHubEntry.REVIEWS && !(isAdmin && adminChrome)) {
             AdminHubEntry.REVIEWS.label
         } else {
@@ -2416,6 +2433,7 @@ private fun HomeScreen(
             EntryMode.DATA_BROWSER -> NavDestination.VIEW_DATA
             EntryMode.WORKSHOP_ACCESS -> null
         }
+        is Screen.Themes, is Screen.ThemeCodebook, is Screen.ThemeMatrix -> NavDestination.THEMES
     }
 
     fun searchLocalItems(): List<AppSearchItem> =
@@ -3267,6 +3285,23 @@ private fun HomeScreen(
             )
 
             is Screen.RemoteRecord -> RemoteRecordScreen(repository = repository, type = s.type, id = s.id)
+
+            is Screen.Themes -> ThemesScreen(
+                onOpen = { id -> message = null; screen = Screen.ThemeCodebook(id) }
+            )
+
+            is Screen.ThemeCodebook -> ThemeCodebookScreen(
+                codebookId = s.codebookId,
+                onOpenMatrix = { message = null; screen = Screen.ThemeMatrix(s.codebookId) },
+                onMessage = { showMessage(it) },
+                onError = { showError(it) }
+            )
+
+            is Screen.ThemeMatrix -> ThemeMatrixScreen(
+                codebookId = s.codebookId,
+                onOpenInterview = { id -> message = null; QuestionnaireV2Nav.openServerSession.value = id },
+                onError = { showError(it) }
+            )
 
             is Screen.Appearance, is Screen.SpeechAndAi, is Screen.MyAiKeys,
             is Screen.UsageRecording, is Screen.TwoStepVerification, is Screen.AccountPassword,
