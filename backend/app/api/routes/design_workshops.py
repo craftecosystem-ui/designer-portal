@@ -850,6 +850,10 @@ async def record_dictation_consent(
     decision = dictation_consent.DictationConsent(payload.decision)
     if decision is dictation_consent.DictationConsent.REFUSED:
         await dictation_consent.cancel_pending_transcriptions(workshop_id)
+        from app.services import consent_refusal_effects
+        from app.services.archive.scope import DESIGN_WORKSHOP, Scope
+
+        await consent_refusal_effects.after_scope_refused(Scope(DESIGN_WORKSHOP, workshop_id))
     elif decision is dictation_consent.DictationConsent.GRANTED:
         try:
             await questionnaire_transcription.requeue_held(

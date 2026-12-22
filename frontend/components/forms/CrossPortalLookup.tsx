@@ -19,6 +19,7 @@ import {
   lookupInFieldRepository,
   matchSummary,
   refreshFromFieldRepository,
+  sharingRefused,
   unlinkFromFieldRepository,
   type CrossPortalLink,
   type CrossPortalMatch
@@ -204,10 +205,17 @@ export function CrossPortalLinkPanel({
   const confirm = useConfirm();
   const consentId = useId();
   const [link, setLink] = useState<CrossPortalLink | null>(null);
-  const [consent, setConsent] = useState(true);
+  const [refused, setRefused] = useState<boolean | null>(null);
+  const [consent, setConsent] = useState(false);
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+
+  function startFrom(refusedNow: boolean) {
+    setRefused(refusedNow);
+    setConsent(!refusedNow);
+    setTouched(false);
+  }
 
   useEffect(() => {
     if (!enabled) return;
@@ -219,12 +227,27 @@ export function CrossPortalLinkPanel({
       .catch(() => {
         if (!cancelled) setLink({ linked: false });
       });
+    void sharingRefused(artisanId).then((refusedNow) => {
+      if (cancelled) return;
+      setRefused(refusedNow);
+      setConsent(!refusedNow);
+      setTouched(false);
+    });
     return () => {
       cancelled = true;
     };
   }, [artisanId, enabled]);
 
-  if (!enabled || !link) return null;
+  if (!enabled || !link || refused === null) return null;
+
+  async function linkNow() {
+    try {
+      setLink(await linkToFieldRepository(artisanId, null, null, answeredBasis(touched)));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) startFrom(await sharingRefused(artisanId));
+      throw error;
+    }
+  }
 
   async function run(action: () => Promise<void>, failure: string) {
     setBusy(true);
@@ -260,12 +283,7 @@ export function CrossPortalLinkPanel({
             type="button"
             className="field-button-secondary"
             disabled={!consent || busy}
-            onClick={() =>
-              void run(
-                async () => setLink(await linkToFieldRepository(artisanId, null, null, answeredBasis(touched))),
-                "Couldn't link. Try again."
-              )
-            }
+            onClick={() => void run(linkNow, "Couldn't link. Try again.")}
           >
             {busy ? "Linking…" : "Link"}
           </button>
@@ -291,10 +309,18 @@ export function CrossPortalLinkPanel({
           disabled={busy}
           onClick={() =>
             void run(async () => {
-              const answer = await refreshFromFieldRepository(artisanId);
-              setLink(answer.link);
-              setNote(answer.changed.length ? "Updated from the Field Repository." : "Already up to date.");
-              if (answer.changed.length) onRefreshed(answer.artisan ?? null, answer.changed);
+              try {
+                const answer = await refreshFromFieldRepository(artisanId);
+                setLink(answer.link);
+                setNote(answer.changed.length ? "Updated from the Field Repository." : "Already up to date.");
+                if (answer.changed.length) onRefreshed(answer.artisan ?? null, answer.changed);
+              } catch (error) {
+                if (error instanceof ApiError && error.status === 409) {
+                  startFrom(await sharingRefused(artisanId));
+                  setLink(await getCrossPortalLink(artisanId).catch((): CrossPortalLink => ({ linked: false })));
+                }
+                throw error;
+              }
             }, "Couldn't refresh. Try again.")
           }
         >

@@ -1304,6 +1304,7 @@ private fun RepositoryApp(
                             user = held
                         } else {
                             repository.logout(appContext)
+                            consentDoor.reset()
                             user = null
                             refusal = AccessRefusal.NOT_REFUSED
                             error = err.signInErrorMessage()
@@ -1311,12 +1312,14 @@ private fun RepositoryApp(
                     }
                     SessionVerdict.REFUSED -> {
                         repository.logout(appContext)
+                        consentDoor.reset()
                         user = null
                         refusal = err.accessRefusal()
                         error = err.signInErrorMessage()
                     }
                     SessionVerdict.EXPIRED -> {
                         repository.logout(appContext)
+                        consentDoor.reset()
                         user = null
                         refusal = AccessRefusal.NOT_REFUSED
                         error = SESSION_ENDED_SENTENCE
