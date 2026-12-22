@@ -47,6 +47,7 @@ from app.api.routes import (
     dw_outcomes,
     export,
     feedback,
+    field_visit_reports,
     field_voices_admin,
     idempotency_keys,
     map_coverage,
@@ -176,6 +177,7 @@ api_router.include_router(tasks.router)
 api_router.include_router(reference.router)
 api_router.include_router(public.router)
 api_router.include_router(report_deliveries.router)
+api_router.include_router(field_visit_reports.router)
 api_router.include_router(dw_outcomes.router)
 api_router.include_router(workshop_setup.router)
 api_router.include_router(themes.router)
