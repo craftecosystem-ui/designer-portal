@@ -523,9 +523,12 @@ async def update_artisan(
         await aadhaar_records.withdraw_for_identity_edit(artisan, current_user, data, client=tx)
         if workshop_setup.completes_placeholder(artisan, contract):
             data["isPlaceholder"] = False
+        await workshop_setup.refuse_second_placeholder(artisan, data, client=tx)
         try:
             updated = await tx.artisan.update(where={"id": artisan_id}, data=data, include=INCLUDE)
         except Exception as exc:
+            if workshop_setup.placeholder_clash(exc):
+                raise workshop_setup.placeholder_taken() from exc
             field = _violated_identity_field(exc)
             if field is None:
                 raise
