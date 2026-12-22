@@ -165,7 +165,7 @@ no key is skipped wherever it sits.
 
 | Surface | Files | Cases | Runner |
 |---|---|---|---|
-| Backend unit (`backend/tests/`) | 457 | 2749 `def test_` | `python -m pytest -rf --durations=15` from `backend/` |
+| Backend unit (`backend/tests/`) | 458 | 2750 `def test_` | `python -m pytest -rf --durations=15` from `backend/` |
 | Web end-to-end (`frontend/e2e/`) | 250 | 995 `test(` | Playwright, `frontend/playwright.config.ts` |
 | Android unit (`android/app/src/test/`) | 345 | 1235 `@Test` | `./gradlew :app:testDebugUnitTest` from `android/` |
 | Android instrumented (`android/app/src/androidTest/`) | 30 | 92 `@Test` | needs a device; on demand only (`.github/workflows/android-emulator.yml`), never a gate |
@@ -193,11 +193,11 @@ and this one asserted an absence it had never looked for.
 
 | Area | Tracked files | Tracked lines | Tree files | Tree lines |
 |---|---|---|---|---|
-| `backend/app` | 565 | 176,729 | 565 | 176,729 |
+| `backend/app` | 565 | 176,883 | 565 | 176,883 |
 | `frontend/app` | 150 | 37,204 | 150 | 37,204 |
-| `frontend/components` | 580 | 123,271 | 580 | 123,271 |
-| `frontend/lib` | 324 | 74,372 | 324 | 74,372 |
-| `android/app/src/main/java` | 626 | 197,094 | 626 | 197,094 |
+| `frontend/components` | 580 | 123,336 | 580 | 123,336 |
+| `frontend/lib` | 324 | 74,381 | 324 | 74,381 |
+| `android/app/src/main/java` | 626 | 197,192 | 626 | 197,192 |
 
 Two columns because the two numbers get quoted interchangeably and disagree by however much work is
 uncommitted. **Tracked** is `git ls-files`, which is the figure to use in a write-up — it is
