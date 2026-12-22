@@ -19,7 +19,7 @@ import { aiLayerProblem } from "@/lib/aiLayers";
 import { canRunDesignWorkshops } from "@/lib/permissions";
 
 const NOT_YOURS_TO_RECORD =
-  "Only this workshop's designer or an admin can record this.";
+  "Only the workshop's designer or an admin can record this.";
 
 export type DictationConsentCardProps = {
   draftLocalId: string | null;

@@ -2,7 +2,7 @@
 
 import { useId, type ReactNode } from "react";
 
-import { axisTop, labelStride, statedRuns, tickText } from "@/components/settings/usageChartMath";
+import { axisTop, labelStride, statedRuns, tickText } from "@/components/usage/usageChartMath";
 import { isWithheldRoute } from "@/lib/usage";
 
 const COUNT = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
