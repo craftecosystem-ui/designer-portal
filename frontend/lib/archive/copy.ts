@@ -38,6 +38,7 @@ export const ASK_COPY = {
   askAnother: "Ask another",
   answersAbout: (label: string) => `Answers about ${label}`,
   yourAnswers: "Your answers",
+  thisRecord: "This record",
   clearScope: "All your answers",
   showAll: (total: number) => `Show all ${total.toLocaleString("en-IN")}`
 } as const;

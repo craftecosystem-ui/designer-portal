@@ -52,7 +52,7 @@ export function AskHome() {
         {scopeKind && scopeId ? (
           <div className="grid gap-1">
             <span className="field-label">{ASK_COPY.scope}</span>
-            <span className="text-sm font-medium text-ink-900">{label || ASK_COPY.everything}</span>
+            <span className="text-sm font-medium text-ink-900">{label || ASK_COPY.thisRecord}</span>
           </div>
         ) : (
           <div className="grid gap-3">

@@ -32,6 +32,7 @@ SECTION_QUESTION = "What did people say about {title}?"
 BUDGET_SPENT = "This month's transcription budget is used up."
 INTERRUPTED = "The answer was interrupted. Ask again."
 GONE = "The asker's account is gone."
+UNAVAILABLE = "Answers can't be found right now. Try again later."
 
 
 class ArchiveRefused(Exception):
@@ -61,7 +62,7 @@ async def spend_gate() -> list[ApiKey]:
         raise ArchiveRefused("BUDGET_PAUSED", BUDGET_SPENT, 409)
     keys = await pipeline.gemini_keys()
     if not keys:
-        raise ArchiveRefused("AI_UNAVAILABLE", gemini.MESSAGES[gemini.UNAVAILABLE], 503)
+        raise ArchiveRefused("AI_UNAVAILABLE", UNAVAILABLE, 503)
     return keys
 
 
@@ -132,7 +133,8 @@ async def answer(
     try:
         return await asyncio.to_thread(archive_prompt.answer, question, plan, keys=keys, post=post)
     except gemini.GeminiError as exc:
-        raise ArchiveRefused("AI_UNAVAILABLE", str(exc), 503) from None
+        logger.warning("archive answer failed: %s", exc)
+        raise ArchiveRefused("AI_UNAVAILABLE", UNAVAILABLE, 503) from None
 
 
 async def compose(
