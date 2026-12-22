@@ -8,7 +8,13 @@ from typing import Any
 from app.core.db import db
 from app.services import ministry_dashboard as register
 from app.services.concurrency import gather_reads
-from app.services.dw_outcome_schedule import CHECKPOINT_MONTHS, DUE, REMINDER_GAP, stored_day
+from app.services.dw_outcome_schedule import (
+    CHECKPOINT_MONTHS,
+    DUE,
+    REMINDER_GAP,
+    day_of,
+    stored_day,
+)
 from app.services.dw_outcomes import money_text
 
 RECORDED = "RECORDED"
@@ -46,6 +52,24 @@ def _units(row: Any) -> int:
     return sum(int(p.unitsMade or 0) for p in row.prototypes or [] if p.adopted)
 
 
+def _event_key(workshop_id: str, event: Any) -> tuple[str, str, str, str]:
+    starts = day_of(event.startsOn)
+    return (
+        workshop_id,
+        _enum_text(event.kind),
+        " ".join(str(event.name or "").split()).casefold(),
+        starts.isoformat() if starts else "",
+    )
+
+
+def distinct_event_kinds(rows: list[Any]) -> list[str]:
+    kinds: dict[tuple[str, str, str, str], str] = {}
+    for row in rows:
+        for event in row.events or []:
+            kinds.setdefault(_event_key(row.designWorkshopId, event), _enum_text(event.kind))
+    return list(kinds.values())
+
+
 def income_changes(rows: list[Any]) -> list[float]:
     changes = []
     for row in rows:
@@ -60,7 +84,7 @@ def income_changes(rows: list[Any]) -> list[float]:
 def summarise(rows: list[Any]) -> dict[str, Any]:
     latest = latest_recorded(rows)
     adopted = sum(1 for row in latest if _adopted(row))
-    events = [e for row in latest for e in row.events or []]
+    events = distinct_event_kinds(rows)
     changes = income_changes(latest)
     return {
         "adoption": {
@@ -74,8 +98,8 @@ def summarise(rows: list[Any]) -> dict[str, Any]:
             "value": money_text(sum((Decimal(row.ordersValue or 0) for row in latest), Decimal(0))),
         },
         "events": {
-            "exhibitions": sum(1 for e in events if _enum_text(e.kind) == "EXHIBITION"),
-            "fairs": sum(1 for e in events if _enum_text(e.kind) == "FAIR"),
+            "exhibitions": events.count("EXHIBITION"),
+            "fairs": events.count("FAIR"),
         },
         "income": {
             "artisans": len(changes),

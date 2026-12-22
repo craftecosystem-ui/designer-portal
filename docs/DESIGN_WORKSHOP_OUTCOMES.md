@@ -38,9 +38,10 @@ Ministry dashboard (web only).
 - **Who records.** The creator, the workshop's designers (viewer grants) and content admins, through
   `load_workshop_or_404(for_edit=True, allow_when_frozen=True)`: an approved or handed-on report does
   not stop it, a supervisory post holder and a deleted workshop do. Officers with oversight read.
-- **Figures are cumulative.** Units made, orders and order value are totals since the workshop
-  closed, so a later follow-up restates and extends an earlier one. A follow-up that has never been
-  saved opens filled from the latest earlier recorded one.
+- **Figures are cumulative** (owner's decision, 2026-12-22). Units made, orders and order value are
+  totals since the workshop closed, so a later follow-up restates and extends an earlier one, and
+  the form labels say "since the workshop". Nothing adds checkpoints together. A follow-up that has
+  never been saved opens filled from the latest earlier recorded one.
 - **Photos.** An approved workshop refuses `designWorkshopId` on `/media/complete`, so a client
   uploads with `linkedRecordType "dwOutcome"` and the follow-up id only, then calls the photos route,
   which checks the caller uploaded each file and stamps `designWorkshopId`.
@@ -65,14 +66,17 @@ The queue worker calls `dw_outcome_schedule.maybe_run` on every drain. It runs o
 
 ## Tiles
 
-Each workshop counts once, through its latest recorded follow-up.
+Each workshop counts once, through its latest recorded follow-up, except for events: an exhibition
+or fair counts once if it appears on any recorded follow-up of the workshop, matched on kind, name
+(ignoring case and spacing) and start date. An event recorded at 3 months still counts after a
+6-month record that leaves it out.
 
 | Tile | Meaning |
 |---|---|
 | Adoption | Workshops whose latest record says a prototype was adopted, over workshops with a record |
 | Units made | Units made since the workshops |
 | Orders | Count and value |
-| Exhibitions and fairs | Events listed on the latest records |
+| Exhibitions and fairs | Distinct events across all recorded follow-ups |
 | Income change | Median of (now − before) / before across artisans with both amounts |
 | Follow-ups overdue | `DUE` more than 14 days after the due date; the note gives those due now and those recorded |
 
@@ -80,8 +84,8 @@ Each workshop counts once, through its latest recorded follow-up.
 
 Stage 22 (`POST_WORKSHOP_FOLLOWUP`) also records 3, 6 and 12-month follow-ups, per final product. It
 stays in the report unchanged. The outcomes page shows its rows read-only, matched to a checkpoint by
-interval (`M3`, `M6`, `M12`); `AD_HOC` rows are listed apart. The two are not merged; that is an open
-question for the owner.
+interval (`M3`, `M6`, `M12`); `AD_HOC` rows are listed apart. The two stay separate and are not
+merged (owner's decision, 2026-12-22).
 
 ## How this document is kept true
 
