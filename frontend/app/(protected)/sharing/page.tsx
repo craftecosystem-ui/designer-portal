@@ -43,6 +43,7 @@ import type {
   User,
   Workshop
 } from "@/lib/types";
+import { trackAction } from "@/lib/analytics/screenTracker";
 
 const TIER_LABEL: Record<DataAccessTier, string> = {
   DOWNLOAD: "Download (minimum)",
@@ -719,6 +720,7 @@ export default function SharingPage() {
       const blob = await zip.generateAsync({ type: "blob" });
       const { exportFilename } = await import("@/lib/naming");
       saveBlobToDevice(blob, exportFilename("Shared-Data", "Export", "zip", { subject: ownerLabel }));
+      trackAction("export");
     }, "Download ready.");
     if (capped) {
       setMessage(

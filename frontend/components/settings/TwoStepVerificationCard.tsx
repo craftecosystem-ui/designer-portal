@@ -23,6 +23,7 @@ import {
 import { saveBlobToDevice } from "@/lib/saveToDevice";
 import { leavingSetupDiscards, twoStepSwitchView, type TwoStepPhase } from "@/lib/twoStepSwitch";
 import { ActionGroup } from "@/components/ui/ActionGroup";
+import { trackAction } from "@/lib/analytics/screenTracker";
 
 type Step =
   | { kind: "idle" }
@@ -134,6 +135,7 @@ export function TwoStepVerificationCard() {
     const { exportFilename } = await import("@/lib/naming");
     const blob = new Blob([recoveryCodesFileText(codes, user?.email ?? "")], { type: "text/plain" });
     saveBlobToDevice(blob, exportFilename("Account", "Recovery-Codes", "txt"));
+    trackAction("download");
   }
 
   async function startSetup() {

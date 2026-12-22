@@ -102,6 +102,7 @@ import { ActionGroup } from "@/components/ui/ActionGroup";
 import { LearnedModelDownload } from "./LearnedModelDownload";
 import { LEARNED_EDGE_ENGINE, edgeEngineOptions, edgeEngineValue, learnedEdgePatch, learnedEdgeProvenance } from "./learnedModels";
 import { useLearnedModel, type LearnedModelState } from "./useLearnedModel";
+import { trackAction } from "@/lib/analytics/screenTracker";
 
 const PREVIEW_BOX_PX = 420;
 
@@ -741,6 +742,7 @@ export function SketchTraceField({
         return;
       }
       saveBlobToDisk(outcome.file, outcome.file.name);
+      trackAction("export");
       setSaved(
         `Saved ${outcome.file.name} to this device.` +
           (outcome.note ? ` ${outcome.note}` : "")

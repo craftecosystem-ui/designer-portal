@@ -8,6 +8,7 @@ import { ActionGroup } from "@/components/ui/ActionGroup";
 import { asciiLeaf, fileName, splitExtension } from "@/lib/naming";
 import { PORTAL } from "@/lib/namingPortal";
 import { saveBlobToDevice } from "@/lib/saveToDevice";
+import { trackAction } from "@/lib/analytics/screenTracker";
 
 export function safeDocumentFileName(base: string, extension: string): string {
   const [stem] = splitExtension(base.replace(/-transcript$/i, "").trim());
@@ -71,6 +72,7 @@ export function MarkdownDocument({
       new Blob([text], { type: "text/markdown;charset=utf-8" }),
       safeDocumentFileName(filenameBase, "md")
     );
+    trackAction("export");
   }, [text, filenameBase]);
 
   return (

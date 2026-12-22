@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Activity, ClipboardCheck, KeyRound, Settings as SettingsIcon, UsersRound, type LucideIcon } from "lucide-react";
+import { Activity, ClipboardCheck, KeyRound, MonitorSmartphone, Settings as SettingsIcon, UsersRound, type LucideIcon } from "lucide-react";
 
 import { PageHeader } from "@/components/PageHeader";
 import { adminChromeVisible, useAdminView } from "@/components/AdminViewProvider";
@@ -59,6 +59,13 @@ const ADMIN_LINKS: AdminLink[] = [
     description: "Screen usage, speed and errors.",
     href: "/settings/usage",
     icon: Activity,
+    visible: isAdmin
+  },
+  {
+    label: "Screens",
+    description: "Views, time on screen and actions.",
+    href: "/settings/usage/screens",
+    icon: MonitorSmartphone,
     visible: isAdmin
   }
 ];

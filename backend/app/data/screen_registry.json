@@ -1,0 +1,557 @@
+{
+  "actions": [
+    "save",
+    "submit",
+    "upload",
+    "approve",
+    "reject",
+    "send-back",
+    "record",
+    "export",
+    "download",
+    "share",
+    "delete"
+  ],
+  "screens": [
+    {
+      "name": "admin.access-roster",
+      "public": false
+    },
+    {
+      "name": "admin.api-keys",
+      "public": false
+    },
+    {
+      "name": "admin.duplicate",
+      "public": false
+    },
+    {
+      "name": "admin.duplicates",
+      "public": false
+    },
+    {
+      "name": "admin.feedback",
+      "public": false
+    },
+    {
+      "name": "admin.hub",
+      "public": false
+    },
+    {
+      "name": "admin.recovered-recordings",
+      "public": false
+    },
+    {
+      "name": "admin.tasks",
+      "public": false
+    },
+    {
+      "name": "admin.transcription",
+      "public": false
+    },
+    {
+      "name": "admin.usage",
+      "public": false
+    },
+    {
+      "name": "admin.workshop-analytics",
+      "public": false
+    },
+    {
+      "name": "admin.workshop-assignments",
+      "public": false
+    },
+    {
+      "name": "admin.workshop-types",
+      "public": false
+    },
+    {
+      "name": "annual-plan",
+      "public": false
+    },
+    {
+      "name": "artisan.edit",
+      "public": false
+    },
+    {
+      "name": "artisan.list",
+      "public": false
+    },
+    {
+      "name": "artisan.new",
+      "public": false
+    },
+    {
+      "name": "artisan.view",
+      "public": false
+    },
+    {
+      "name": "craft.edit",
+      "public": false
+    },
+    {
+      "name": "craft.list",
+      "public": false
+    },
+    {
+      "name": "craft.new",
+      "public": false
+    },
+    {
+      "name": "craft.view",
+      "public": false
+    },
+    {
+      "name": "dashboard",
+      "public": false
+    },
+    {
+      "name": "data.entry",
+      "public": false
+    },
+    {
+      "name": "data.explorer",
+      "public": false
+    },
+    {
+      "name": "data.media-download-link",
+      "public": false
+    },
+    {
+      "name": "data.media-preview",
+      "public": false
+    },
+    {
+      "name": "data.open-link",
+      "public": false
+    },
+    {
+      "name": "data.transcript-download-link",
+      "public": false
+    },
+    {
+      "name": "design-review",
+      "public": false
+    },
+    {
+      "name": "design-workshop.ai-layers",
+      "public": false
+    },
+    {
+      "name": "design-workshop.approval",
+      "public": false
+    },
+    {
+      "name": "design-workshop.approvals",
+      "public": false
+    },
+    {
+      "name": "design-workshop.codes",
+      "public": false
+    },
+    {
+      "name": "design-workshop.custom-sections",
+      "public": false
+    },
+    {
+      "name": "design-workshop.edit",
+      "public": false
+    },
+    {
+      "name": "design-workshop.inspection",
+      "public": false
+    },
+    {
+      "name": "design-workshop.inspections",
+      "public": false
+    },
+    {
+      "name": "design-workshop.inspectors",
+      "public": false
+    },
+    {
+      "name": "design-workshop.list",
+      "public": false
+    },
+    {
+      "name": "design-workshop.photos",
+      "public": false
+    },
+    {
+      "name": "design-workshop.provenance",
+      "public": false
+    },
+    {
+      "name": "design-workshop.readiness",
+      "public": false
+    },
+    {
+      "name": "design-workshop.report",
+      "public": false
+    },
+    {
+      "name": "design-workshop.report-history",
+      "public": false
+    },
+    {
+      "name": "design-workshop.sketches",
+      "public": false
+    },
+    {
+      "name": "design-workshop.stage",
+      "public": false
+    },
+    {
+      "name": "design-workshop.stages",
+      "public": false
+    },
+    {
+      "name": "design-workshop.viewers",
+      "public": false
+    },
+    {
+      "name": "designer.profile",
+      "public": false
+    },
+    {
+      "name": "designer.roster",
+      "public": false
+    },
+    {
+      "name": "diagnostics.fault",
+      "public": true
+    },
+    {
+      "name": "diagnostics.shell-fault",
+      "public": false
+    },
+    {
+      "name": "digest",
+      "public": false
+    },
+    {
+      "name": "feedback",
+      "public": false
+    },
+    {
+      "name": "landing",
+      "public": true
+    },
+    {
+      "name": "map",
+      "public": false
+    },
+    {
+      "name": "media.edit",
+      "public": false
+    },
+    {
+      "name": "media.list",
+      "public": false
+    },
+    {
+      "name": "media.upload",
+      "public": false
+    },
+    {
+      "name": "media.view",
+      "public": false
+    },
+    {
+      "name": "ministry.dashboard",
+      "public": false
+    },
+    {
+      "name": "ministry.exports",
+      "public": false
+    },
+    {
+      "name": "my-activity",
+      "public": false
+    },
+    {
+      "name": "notifications",
+      "public": false
+    },
+    {
+      "name": "officer.monitored",
+      "public": false
+    },
+    {
+      "name": "officer.monitored-workshop",
+      "public": false
+    },
+    {
+      "name": "officer.oversight",
+      "public": false
+    },
+    {
+      "name": "password.change-required",
+      "public": false
+    },
+    {
+      "name": "password.forgot",
+      "public": true
+    },
+    {
+      "name": "password.set-link",
+      "public": true
+    },
+    {
+      "name": "process.edit",
+      "public": false
+    },
+    {
+      "name": "process.list",
+      "public": false
+    },
+    {
+      "name": "process.new",
+      "public": false
+    },
+    {
+      "name": "process.view",
+      "public": false
+    },
+    {
+      "name": "product.edit",
+      "public": false
+    },
+    {
+      "name": "product.list",
+      "public": false
+    },
+    {
+      "name": "product.new",
+      "public": false
+    },
+    {
+      "name": "product.view",
+      "public": false
+    },
+    {
+      "name": "questionnaire.consolidated",
+      "public": false
+    },
+    {
+      "name": "questionnaire.consolidated-artisan",
+      "public": false
+    },
+    {
+      "name": "questionnaire.coverage",
+      "public": false
+    },
+    {
+      "name": "questionnaire.form",
+      "public": false
+    },
+    {
+      "name": "questionnaire.form-answer",
+      "public": false
+    },
+    {
+      "name": "questionnaire.forms",
+      "public": false
+    },
+    {
+      "name": "questionnaire.inbox",
+      "public": false
+    },
+    {
+      "name": "questionnaire.interview",
+      "public": false
+    },
+    {
+      "name": "questionnaire.interviews",
+      "public": false
+    },
+    {
+      "name": "questionnaire.join",
+      "public": false
+    },
+    {
+      "name": "questionnaire.recordings",
+      "public": false
+    },
+    {
+      "name": "questionnaire.session",
+      "public": false
+    },
+    {
+      "name": "questionnaire.session-new",
+      "public": false
+    },
+    {
+      "name": "questionnaire.session-view",
+      "public": false
+    },
+    {
+      "name": "questionnaire.sessions",
+      "public": false
+    },
+    {
+      "name": "records.browse",
+      "public": false
+    },
+    {
+      "name": "remote-record",
+      "public": false
+    },
+    {
+      "name": "report-schedule.unsubscribe",
+      "public": true
+    },
+    {
+      "name": "report-schedule.view",
+      "public": false
+    },
+    {
+      "name": "report.download-link",
+      "public": true
+    },
+    {
+      "name": "report.shared-link",
+      "public": true
+    },
+    {
+      "name": "review.queue",
+      "public": false
+    },
+    {
+      "name": "sanction-orders",
+      "public": false
+    },
+    {
+      "name": "scan",
+      "public": false
+    },
+    {
+      "name": "search",
+      "public": false
+    },
+    {
+      "name": "session-ended",
+      "public": true
+    },
+    {
+      "name": "settings",
+      "public": false
+    },
+    {
+      "name": "settings.aadhaar",
+      "public": false
+    },
+    {
+      "name": "settings.my-ai-keys",
+      "public": false
+    },
+    {
+      "name": "settings.password",
+      "public": false
+    },
+    {
+      "name": "settings.speech-and-ai",
+      "public": false
+    },
+    {
+      "name": "settings.two-step",
+      "public": false
+    },
+    {
+      "name": "settings.usage",
+      "public": false
+    },
+    {
+      "name": "settings.usage.screens",
+      "public": false
+    },
+    {
+      "name": "sharing",
+      "public": false
+    },
+    {
+      "name": "sign-in",
+      "public": true
+    },
+    {
+      "name": "sign-in.two-step",
+      "public": true
+    },
+    {
+      "name": "sign-in.usage-consent",
+      "public": false
+    },
+    {
+      "name": "sketches-and-prototypes",
+      "public": false
+    },
+    {
+      "name": "tasks",
+      "public": false
+    },
+    {
+      "name": "terms",
+      "public": true
+    },
+    {
+      "name": "tool.assign",
+      "public": false
+    },
+    {
+      "name": "tool.edit",
+      "public": false
+    },
+    {
+      "name": "tool.list",
+      "public": false
+    },
+    {
+      "name": "tool.new",
+      "public": false
+    },
+    {
+      "name": "tool.view",
+      "public": false
+    },
+    {
+      "name": "transcript.view",
+      "public": false
+    },
+    {
+      "name": "users",
+      "public": false
+    },
+    {
+      "name": "walkthrough",
+      "public": false
+    },
+    {
+      "name": "workshop-access",
+      "public": false
+    },
+    {
+      "name": "workshop-access.manage",
+      "public": false
+    },
+    {
+      "name": "workshop-access.request",
+      "public": false
+    },
+    {
+      "name": "workshop.edit",
+      "public": false
+    },
+    {
+      "name": "workshop.list",
+      "public": false
+    },
+    {
+      "name": "workshop.new",
+      "public": false
+    },
+    {
+      "name": "workshop.view",
+      "public": false
+    }
+  ]
+}
