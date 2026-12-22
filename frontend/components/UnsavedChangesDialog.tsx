@@ -10,13 +10,17 @@ export function UnsavedChangesDialog({
   saving,
   onKeepEditing,
   onDiscard,
-  onSave
+  onSave,
+  saveLabel = "Save",
+  description = "You have unsaved changes, including any recordings or media you just captured. Save them before leaving, or discard them?"
 }: {
   open: boolean;
   saving?: boolean;
   onKeepEditing: () => void;
   onDiscard: () => void;
   onSave: () => void;
+  saveLabel?: string;
+  description?: string;
 }) {
   const keepEditingRef = useRef<HTMLButtonElement | null>(null);
 
@@ -32,7 +36,7 @@ export function UnsavedChangesDialog({
       dismissOnBackdrop
       initialFocusRef={keepEditingRef}
       title="Unsaved changes"
-      description="You have unsaved changes, including any recordings or media you just captured. Save them before leaving, or discard them?"
+      description={description}
       footer={
         <>
           <button
@@ -48,7 +52,7 @@ export function UnsavedChangesDialog({
             Discard
           </button>
           <button type="button" className="field-button" disabled={saving} onClick={onSave}>
-            {saving ? "Saving…" : "Save"}
+            {saving ? "Saving…" : saveLabel}
           </button>
         </>
       }
