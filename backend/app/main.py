@@ -33,6 +33,7 @@ from app.scale import install_rate_limit
 from app.services import aadhaar_fingerprint, two_factor, usage
 from app.services.account_provisioning import EXISTING_ACCOUNT_HEADER
 from app.services.app_versions import AppVersionMiddleware
+from app.services.archive.cap import install_handler as install_archive_cap_handler
 from app.services.design_workshop_review_aids import purge_expired_snapshots
 from app.services.email_outbox import process_next_email_jobs
 from app.services.media_queue import acquire_queue_worker_lock, process_next_media_jobs
@@ -533,6 +534,7 @@ def create_app() -> FastAPI:
     )
     install_validation_handler(app)
     install_cap_unavailable_handler(app)
+    install_archive_cap_handler(app)
     cors_origins = settings.cors_origins
     allow_credentials = settings.cors_allow_credentials
     if not allow_credentials:
