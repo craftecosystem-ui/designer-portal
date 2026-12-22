@@ -15,6 +15,7 @@ import {
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { fileName as namingFileName } from "@/lib/naming";
 import { saveBlobToDevice } from "@/lib/saveToDevice";
+import { trackAction } from "@/lib/screens/tracker";
 
 const ECC_LEVEL = "Q" as const;
 
@@ -81,6 +82,7 @@ async function savePng(entry: Extract<Rendered, { ok: true }>): Promise<void> {
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("Couldn't save a picture. Download the SVG.");
   saveBlobToDevice(blob, fileName(entry.code, "png"));
+  trackAction("export");
 }
 
 function CodeSymbol({ entry, label, className }: { entry: Extract<Rendered, { ok: true }>; label: string; className?: string }) {
@@ -135,7 +137,10 @@ function DownloadButtons({
       <button
         type="button"
         className="field-button-secondary"
-        onClick={() => saveBlobToDevice(new Blob([svgSource(entry)], { type: "image/svg+xml" }), fileName(entry.code, "svg"))}
+        onClick={() => {
+          saveBlobToDevice(new Blob([svgSource(entry)], { type: "image/svg+xml" }), fileName(entry.code, "svg"));
+          trackAction("export");
+        }}
       >
         <Download className="h-4 w-4" aria-hidden />
         SVG

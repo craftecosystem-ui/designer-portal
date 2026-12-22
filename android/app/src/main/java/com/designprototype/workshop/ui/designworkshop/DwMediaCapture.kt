@@ -97,6 +97,8 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.time.Instant
 import com.designprototype.workshop.data.attempt
+import com.designprototype.workshop.analytics.ScreenAction
+import com.designprototype.workshop.analytics.trackAction
 
 private enum class DwCaptureRoute { PHOTO, VIDEO, AUDIO, GALLERY, FILES }
 
@@ -276,7 +278,12 @@ internal fun DwMediaCaptureCard(
         val file = pendingCapture
         pendingCapture = null
         if (file == null) return@rememberLauncherForActivityResult
-        if (ok) adopt(listOf(dwCaptureUri(context, file)), listOf(file)) else { val _ = attempt { file.delete() } }
+        if (ok) {
+            trackAction(ScreenAction.RECORD)
+            adopt(listOf(dwCaptureUri(context, file)), listOf(file))
+        } else {
+            val _ = attempt { file.delete() }
+        }
     }
 
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
@@ -363,6 +370,7 @@ internal fun DwMediaCaptureCard(
         val file = media.newCaptureFile(".m4a")
         attempt {
             recorder = dwAudioRecorder(context, file).also { it.start() }
+            trackAction(ScreenAction.RECORD)
             recordingFile = file
             recording = true
             onMessage("Recording…")

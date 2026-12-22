@@ -1,4 +1,4 @@
-import { API_BASE, ApiError, assertApiConfigured, describeApiDetail } from "@/lib/api";
+import { API_BASE, ApiError, assertApiConfigured, describeApiDetail, noteRequestSucceeded } from "@/lib/api";
 import { saveBlobToDevice } from "@/lib/saveToDevice";
 
 export { isSafeDownloadUrl, saveBlobToDevice as saveBlobToDisk } from "@/lib/saveToDevice";
@@ -63,6 +63,7 @@ export async function fetchFile(
     );
   }
 
+  noteRequestSucceeded(post ? "POST" : "GET", path);
   return {
     blob: await response.blob(),
     fileName: fileNameFromDisposition(response.headers.get("content-disposition")) ?? fallbackName

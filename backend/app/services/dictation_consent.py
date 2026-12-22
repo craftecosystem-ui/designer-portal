@@ -625,8 +625,12 @@ UNREADABLE = (
 )
 
 
-async def artisan_rows(artisan_ids: list[str], *, client: Any = None) -> dict[str, dict[str, Any]]:
-    return await ledger.current_states(client if client is not None else db, ledger.ARTISAN, artisan_ids)
+async def artisan_rows(
+    artisan_ids: list[str], *, purpose: str = ledger.EXTERNAL_PROCESSING, client: Any = None
+) -> dict[str, dict[str, Any]]:
+    return await ledger.current_states(
+        client if client is not None else db, ledger.ARTISAN, artisan_ids, purpose=purpose
+    )
 
 
 async def interview_verdict(interview: Any, *, send: Send = DRAFTING) -> SendVerdict:
@@ -683,13 +687,14 @@ async def record_artisan_consent(
     state: str,
     actor_id: str,
     basis: str = ledger.VERBAL_RECORDED,
+    purpose: str = ledger.EXTERNAL_PROCESSING,
     note: str | None = None,
     recorded_at: datetime | None = None,
     client: Any = None,
 ) -> dict[str, Any]:
     written = await ledger.append(
         client if client is not None else db, subject_type=ledger.ARTISAN, subject_id=artisan_id,
-        state=state, basis=basis, actor_id=actor_id, note=note, recorded_at=recorded_at,
+        state=state, basis=basis, actor_id=actor_id, purpose=purpose, note=note, recorded_at=recorded_at,
     )
     return written or {}
 

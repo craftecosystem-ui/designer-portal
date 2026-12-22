@@ -158,7 +158,6 @@ interface WorkshopRepositoryApi {
         @Query("createdBy") createdBy: String? = null,
         @Query("completeness") completeness: String? = null,
         @Query("search") search: String? = null,
-        @Header("X-Client-App") clientApp: String = "android",
     ): PageResponse<ArtisanDto>
 
     @GET("crafts")
@@ -179,7 +178,6 @@ interface WorkshopRepositoryApi {
     suspend fun createArtisan(
         @Body body: ArtisanCreateRequest,
         @Header("Idempotency-Key") idempotencyKey: String? = null,
-        @Header("X-Client-App") clientApp: String = "android",
     ): ArtisanDto
 
     @POST("artisan-duplicates/check")

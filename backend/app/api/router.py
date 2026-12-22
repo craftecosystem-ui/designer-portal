@@ -66,6 +66,7 @@ from app.api.routes import (
     report_deliveries,
     review,
     sanction_orders,
+    screen_events,
     search,
     secrets,
     settings,
@@ -136,6 +137,7 @@ api_router.include_router(ministry_exports.router)
 api_router.include_router(dashboard.router)
 api_router.include_router(analytics.router)
 api_router.include_router(usage.router)
+api_router.include_router(screen_events.router)
 api_router.include_router(search.router)
 api_router.include_router(map_coverage.router)
 api_router.include_router(map_points.router)
