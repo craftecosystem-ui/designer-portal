@@ -50,6 +50,7 @@ import { isUnreachable } from "@/lib/failureTriage";
 import { canApproveDesignWorkshops, canManageMinistryExports, canReadWorkshopAnalytics, canSeeMinistryDashboard, roleLabel } from "@/lib/permissions";
 import { registerRowHref } from "@/lib/reviewAids";
 import { AttentionCards, MinistryAnalyticsPanel, StageDataExportPanel, StateBreakdown } from "./MinistryInsights";
+import { OutcomeTiles } from "./OutcomeTiles";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { workshopDisplayTitle } from "@/lib/workshopTitle";
 
@@ -403,6 +404,7 @@ export default function MinistryDashboardPage() {
           <StateBreakdown rows={summary.designWorkshops.byState} selected={stateFilter} onSelect={chooseState} />
         </>
       ) : null}
+      {summary ? <OutcomeTiles /> : null}
       {canReadWorkshopAnalytics(user) ? <MinistryAnalyticsPanel /> : null}
 
       <section aria-labelledby="ministry-register-filters" className="mb-4 grid gap-4">

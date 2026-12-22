@@ -5,6 +5,8 @@ import android.media.MediaRecorder
 import android.os.Build
 import com.designprototype.workshop.data.attempt
 import java.io.File
+import com.designprototype.workshop.analytics.ScreenAction
+import com.designprototype.workshop.analytics.trackAction
 
 class AdtsRecorder(private val context: Context, private val output: File, private val onEnded: (String) -> Unit) {
     private var recorder: MediaRecorder? = null
@@ -28,6 +30,7 @@ class AdtsRecorder(private val context: Context, private val output: File, priva
         r.prepare()
         r.start()
         recorder = r
+        trackAction(ScreenAction.RECORD)
     }
 
     fun amplitude(): Int = recorder?.let { attempt { it.maxAmplitude }.getOrDefault(0) } ?: 0

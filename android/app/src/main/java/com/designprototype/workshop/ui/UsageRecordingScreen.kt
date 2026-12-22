@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.designprototype.workshop.data.ConnectivityObserver
 import com.designprototype.workshop.data.USAGE_BASIS_OFFERED_IN_SETTINGS
 import com.designprototype.workshop.data.USAGE_CONSENT_GRANTED
 import com.designprototype.workshop.data.USAGE_CONSENT_REFUSED
@@ -50,7 +51,6 @@ import com.designprototype.workshop.data.UsageMineDto
 import com.designprototype.workshop.data.UsageTrailDto
 import com.designprototype.workshop.data.UsageWithdrawBody
 import com.designprototype.workshop.data.UsageWithdrawalOutcomeDto
-import com.designprototype.workshop.data.WorkshopRepository
 import com.designprototype.workshop.data.apiErrorMessage
 import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.usageCount
@@ -63,7 +63,6 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UsageRecordingScreen(
-    repository: WorkshopRepository,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -84,11 +83,11 @@ fun UsageRecordingScreen(
     var confirmWithdraw by remember { mutableStateOf(false) }
     var noticeOpen by remember { mutableStateOf(false) }
 
-    var online by remember { mutableStateOf(repository.isOnline(context)) }
+    var online by remember { mutableStateOf(ConnectivityObserver.isOnline(context)) }
 
     suspend fun loadConsent() {
         consentRead = UsageReadState.Loading
-        online = repository.isOnline(context)
+        online = ConnectivityObserver.isOnline(context)
         val answer = attempt { UsageClient.of(context).myConsent() }.getOrNull()
         consent = answer
         consentRead = if (answer == null) UsageReadState.Failed else UsageReadState.Answered(1)
@@ -96,7 +95,7 @@ fun UsageRecordingScreen(
 
     suspend fun loadRecord() {
         recordRead = UsageReadState.Loading
-        online = repository.isOnline(context)
+        online = ConnectivityObserver.isOnline(context)
         val from = usageWindowStart(RECORD_WINDOW_DAYS)
         val to = usageNowStamp()
         val api = UsageClient.of(context)
@@ -220,7 +219,7 @@ fun UsageRecordingScreen(
                             )
                         }
 
-                        if (record.consent.state == USAGE_CONSENT_GRANTED) {
+                        if (usageAgreesNow(record.consent.state)) {
                             OutlinedButton(
                                 enabled = !busy,
                                 onClick = { confirmWithdraw = true },
@@ -334,7 +333,7 @@ fun UsageRecordingScreen(
                         ) {
                             FieldCircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
                             Text(
-                                loadingListLine("recorded requests"),
+                                usageLoadingLine("recorded requests"),
                                 color = MaterialTheme.field.muted,
                                 style = MaterialTheme.typography.bodySmall
                             )

@@ -4,7 +4,7 @@ import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { BadgeCheck, DraftingCompass, FileClock, FileText, Images, Layers, ListChecks, ListPlus, Loader2, QrCode, Send, SquarePen, Undo2, GitCompareArrows} from "lucide-react";
+import { BadgeCheck, DraftingCompass, FileClock, FileText, Images, Layers, ListChecks, ListPlus, Loader2, QrCode, Send, SquarePen, Undo2, GitCompareArrows, TrendingUp} from "lucide-react";
 
 import { AskArchiveButton } from "@/components/archive/AskArchiveButton";
 import { useAuth } from "@/components/AuthProvider";
@@ -868,6 +868,10 @@ export default function DesignWorkshopStagesPage({ params }: { params: Promise<{
             <Link href={`/design-workshops/${id}/report/history`} className="field-button-secondary">
               <FileClock className="h-4 w-4" aria-hidden />
               Report history
+            </Link>
+            <Link href={`/design-workshops/${id}/outcomes`} className="field-button-secondary">
+              <TrendingUp className="h-4 w-4" aria-hidden />
+              Outcomes
             </Link>
             {isAdmin(user) ? (
               <Link href={`/design-workshops/${id}/provenance`} className="field-button-secondary">

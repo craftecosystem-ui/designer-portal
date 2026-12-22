@@ -19,6 +19,7 @@ import { ErrorPanel } from "@/components/ErrorPanel";
 import { FirstPasswordGate } from "@/components/FirstPasswordGate";
 import { useAppReducedMotion } from "@/components/guide/useAppReducedMotion";
 import { PageSelvedge } from "@/components/PageSelvedge";
+import { UsageConsentPrompt } from "@/components/usage/UsageConsentGate";
 import { WorkshopLogo } from "@/components/WorkshopLogo";
 import { isAdmin, ministrySurface, routeGuardFor } from "@/lib/permissions";
 import { browserOffline } from "@/lib/errorKind";
@@ -79,6 +80,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </a>
       <DynamicIslandNav />
       <PageSelvedge />
+      <UsageConsentPrompt />
       <motion.main
         id="main-content"
         tabIndex={-1}

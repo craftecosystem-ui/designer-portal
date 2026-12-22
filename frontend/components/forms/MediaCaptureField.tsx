@@ -27,6 +27,7 @@ import {
 import { useEagerStaging } from "@/lib/uploads";
 import type { MediaType } from "@/lib/types";
 import { recordingFilename } from "@/lib/naming";
+import { trackAction } from "@/lib/screens/tracker";
 
 const imageAccept = "image/*,.jpg,.jpeg,.png,.gif,.webp,.heic,.heif,.tif,.tiff,.bmp,.avif,.svg";
 const audioAccept = "audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.webm,.flac,.amr";
@@ -279,6 +280,7 @@ export function MediaCaptureField({
     setElapsedMs(0);
     elapsedTimerRef.current = window.setInterval(() => setElapsedMs(Date.now() - startedAt), 250);
     recorder.start();
+    trackAction("record");
     setStream(liveStream);
     setRecording(true);
   }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -49,8 +50,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.designprototype.workshop.data.USAGE_BASIS_REQUIRED_AT_SIGN_IN
+import com.designprototype.workshop.data.USAGE_BASIS_CHOSEN_AT_SIGN_IN
+import com.designprototype.workshop.data.USAGE_BASIS_PRETICKED_UNCHANGED
 import com.designprototype.workshop.data.USAGE_CONSENT_GRANTED
+import com.designprototype.workshop.data.USAGE_CONSENT_REFUSED
 import com.designprototype.workshop.data.ConnectivityObserver
 import com.designprototype.workshop.data.UsageClient
 import com.designprototype.workshop.data.UsageConsentBody
@@ -58,7 +61,6 @@ import com.designprototype.workshop.data.UsageConsentStateDto
 import com.designprototype.workshop.data.UsageNoticeDto
 import com.designprototype.workshop.data.UsageNoticeStore
 import com.designprototype.workshop.data.UserDto
-import com.designprototype.workshop.data.WorkshopRepository
 import com.designprototype.workshop.data.apiErrorMessage
 import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.usageNowStamp
@@ -73,26 +75,23 @@ class UsageDoorState internal constructor(private val store: UsageNoticeStore) {
     var fetching by mutableStateOf(false)
         private set
 
-    var agreed by mutableStateOf(false)
+    var agreed by mutableStateOf(true)
         private set
 
-    var agreedAt by mutableStateOf<String?>(null)
+    var answeredAt by mutableStateOf<String?>(null)
         private set
 
     val noticeReady: Boolean
         get() = notice?.isUsable == true
 
-    val mayProceed: Boolean
-        get() = agreed
-
     fun agree(next: Boolean) {
         agreed = next
-        agreedAt = if (next) usageNowStamp() else null
+        answeredAt = usageNowStamp()
     }
 
     fun reset() {
-        agreed = false
-        agreedAt = null
+        agreed = true
+        answeredAt = null
     }
 
     internal fun seedFromDevice() {
@@ -103,7 +102,7 @@ class UsageDoorState internal constructor(private val store: UsageNoticeStore) {
         fetching = notice == null
         val fresh = attempt { UsageClient.of(context).consentNotice() }.getOrNull()
         if (fresh != null && fresh.isUsable) {
-            if (fresh.version != notice?.version) agree(false)
+            if (fresh.version != notice?.version && agreed) reset()
             notice = fresh
             store.write(fresh)
         }
@@ -121,29 +120,30 @@ fun rememberUsageDoorState(): UsageDoorState {
 
 fun usageConsentBlocks(user: UserDto?): Boolean = user?.usageConsentGate?.required == true
 
+internal fun usageSignInAnswer(agreed: Boolean, answeredAt: String?, noticeVersion: String): UsageConsentBody =
+    UsageConsentBody(
+        decision = if (agreed) USAGE_CONSENT_GRANTED else USAGE_CONSENT_REFUSED,
+        basis = if (answeredAt != null || !agreed) USAGE_BASIS_CHOSEN_AT_SIGN_IN else USAGE_BASIS_PRETICKED_UNCHANGED,
+        noticeVersion = noticeVersion,
+        recordedAt = answeredAt,
+    )
+
 suspend fun usageAnswerAtTheDoor(
     context: Context,
-    repository: WorkshopRepository,
+    refreshUser: suspend () -> UserDto,
     user: UserDto,
     door: UsageDoorState,
 ): UserDto {
     val gate = user.usageConsentGate ?: return user
-    if (!gate.required) return user
-    if (!door.agreed) return user
+    val changesAnswer = door.answeredAt != null && door.agreed == (gate.state == USAGE_CONSENT_REFUSED)
+    if (!gate.required && !changesAnswer) return user
     val version = door.notice?.version?.takeIf { it.isNotBlank() } ?: return user
 
     val recorded = attempt {
-        UsageClient.of(context).recordConsent(
-            UsageConsentBody(
-                decision = USAGE_CONSENT_GRANTED,
-                basis = USAGE_BASIS_REQUIRED_AT_SIGN_IN,
-                noticeVersion = version,
-                recordedAt = door.agreedAt,
-            )
-        )
+        UsageClient.of(context).recordConsent(usageSignInAnswer(door.agreed, door.answeredAt, version))
     }.getOrNull() ?: return user
 
-    return attempt { repository.refreshUser() }
+    return attempt { refreshUser() }
         .getOrElse { user.copy(usageConsentGate = recorded.gate, usageConsent = recorded.consent.state) }
 }
 
@@ -307,23 +307,23 @@ private fun UsageAgreeRow(
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodyMedium,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.toggleable(
-                value = agreed,
-                role = Role.Checkbox,
-                onValueChange = onAgree
-            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .toggleable(
+                    value = agreed,
+                    role = Role.Checkbox,
+                    onValueChange = onAgree
+                ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             FieldCheckbox(checked = agreed, onCheckedChange = null)
             Text(
                 USAGE_AGREE_LABEL,
+                modifier = Modifier.weight(1f),
                 color = MaterialTheme.colorScheme.onSurface,
                 style = style
             )
@@ -331,7 +331,6 @@ private fun UsageAgreeRow(
         Text(
             USAGE_TERMS_LINK,
             modifier = Modifier
-                .weight(1f)
                 .clickable(
                     role = Role.Button,
                     onClickLabel = "Read the terms and conditions"
@@ -353,11 +352,7 @@ fun UsageConsentDoor(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showTerms by remember { mutableStateOf(false) }
-    val hint = usageDoorHint(
-        agreed = door.agreed,
-        noticeReady = door.noticeReady,
-        stillFetching = door.fetching
-    )
+    val hint = usageDoorHint(noticeReady = door.noticeReady, stillFetching = door.fetching)
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         UsageAgreeRow(
@@ -365,15 +360,13 @@ fun UsageConsentDoor(
             onAgree = { door.agree(it) },
             onOpenTerms = { showTerms = true }
         )
-        if (hint != null) {
-            Text(
-                hint,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                color = MaterialTheme.field.muted,
-                style = MaterialTheme.typography.bodySmall,
-                lineHeight = 17.sp
-            )
-        }
+        Text(
+            hint,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            color = MaterialTheme.field.muted,
+            style = MaterialTheme.typography.bodySmall,
+            lineHeight = 17.sp
+        )
     }
 
     if (showTerms) {
@@ -387,7 +380,7 @@ fun UsageConsentDoor(
 
 @Composable
 fun UsageConsentGateScreen(
-    repository: WorkshopRepository,
+    refreshUser: suspend () -> UserDto,
     user: UserDto,
     onSatisfied: (UserDto) -> Unit,
     onSignOut: () -> Unit,
@@ -397,8 +390,8 @@ fun UsageConsentGateScreen(
     val online = ConnectivityObserver.isOnline(context)
     var state by remember { mutableStateOf<UsageConsentStateDto?>(null) }
     var read by remember { mutableStateOf<UsageReadState>(UsageReadState.Loading) }
-    var agreed by remember { mutableStateOf(false) }
-    var agreedAt by remember { mutableStateOf<String?>(null) }
+    var agreed by remember { mutableStateOf(true) }
+    var answeredAt by remember { mutableStateOf<String?>(null) }
     var sending by remember { mutableStateOf(false) }
     var sendError by remember { mutableStateOf<String?>(null) }
     var showTerms by remember { mutableStateOf(false) }
@@ -444,7 +437,7 @@ fun UsageConsentGateScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 FieldCircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                Text(loadingListLine("recording notice"), color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
+                Text(usageLoadingLine("recording notice"), color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
             }
 
             read is UsageReadState.Failed -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -473,20 +466,18 @@ fun UsageConsentGateScreen(
                         agreed = agreed,
                         onAgree = {
                             agreed = it
-                            agreedAt = if (it) usageNowStamp() else null
+                            answeredAt = usageNowStamp()
                         },
                         onOpenTerms = { showTerms = true },
                         style = MaterialTheme.typography.bodyLarge
                     )
 
-                    if (!agreed) {
-                        Text(
-                            USAGE_TICK_TO_CONTINUE,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            color = MaterialTheme.field.muted,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
+                    Text(
+                        USAGE_GATE_LINE,
+                        color = MaterialTheme.field.muted,
+                        style = MaterialTheme.typography.bodySmall,
+                        lineHeight = 17.sp
+                    )
                     sendError?.let {
                         Text(
                             it,
@@ -498,22 +489,17 @@ fun UsageConsentGateScreen(
                     }
 
                     Button(
-                        enabled = agreed && !sending,
+                        enabled = !sending,
                         onClick = {
                             scope.launch {
                                 sending = true
                                 sendError = null
                                 attempt {
                                     UsageClient.of(context).recordConsent(
-                                        UsageConsentBody(
-                                            decision = USAGE_CONSENT_GRANTED,
-                                            basis = USAGE_BASIS_REQUIRED_AT_SIGN_IN,
-                                            noticeVersion = notice.version,
-                                            recordedAt = agreedAt,
-                                        )
+                                        usageSignInAnswer(agreed, answeredAt, notice.version)
                                     )
                                 }.onSuccess { recorded ->
-                                    val refreshed = attempt { repository.refreshUser() }
+                                    val refreshed = attempt { refreshUser() }
                                         .getOrElse {
                                             user.copy(
                                                 usageConsentGate = recorded.gate,
@@ -535,7 +521,7 @@ fun UsageConsentGateScreen(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(if (sending) "Recording your answer…" else "Agree and continue")
+                        Text(usageGateButtonLabel(agreed = agreed, sending = sending))
                     }
                 }
             }
