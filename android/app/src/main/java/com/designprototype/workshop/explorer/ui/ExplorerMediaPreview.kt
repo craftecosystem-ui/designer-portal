@@ -89,6 +89,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.designprototype.workshop.analytics.ScreenTracker
 
 private enum class PreviewTab { TRANSCRIPT, ENGLISH, DETAILS }
 
@@ -270,7 +271,7 @@ private fun ColumnScope.MediaPane(
             onShare = if (ready != null) ({
                 val text = turns.joinToString("\n") { "[${ExplorerUiText.clock(it.startMs / 1000.0)}] ${it.speakerName}: ${it.text}" }
                 val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_SUBJECT, entry.name); putExtra(Intent.EXTRA_TEXT, text) }
-                val _ = runCatching { context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                if (runCatching { context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) ScreenTracker.action("share")
             }) else null,
         )
     }

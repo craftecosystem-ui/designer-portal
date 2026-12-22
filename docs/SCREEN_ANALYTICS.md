@@ -52,7 +52,21 @@ accepted becomes an action through the first rule whose method and route match
 listed in `ignoredRequests`. The web client matches in `apiFetch` and in the download helpers; the
 Android client matches in an OkHttp interceptor. A replayed outbox save is counted once, when it
 is queued. Only three actions are sent by hand: `record` when a recorder starts, `share` when the
-system share sheet completes, and `export` or `download` for a file built on the device.
+share sheet completes on the web or opens on Android, and `export` or `download` for a file built
+or saved on the device.
+
+## Delivery
+
+| | Web | Android |
+|---|---|---|
+| Held in | memory | `filesDir/analytics/screen-events.json`, at most 1,000 events |
+| Sent | every 30 s, and with `sendBeacon` when the tab is hidden | every 60 s while open, and when the app goes to the background |
+| A failed send | stays queued for the next round | offline, 5xx, 408 and 429 wait for a connection in the `screen-events` WorkManager job |
+
+A batch carries at most 200 events signed in and 20 signed out. Every event belongs to the
+account that was signed in when it happened; events of another account are dropped, never sent
+under the one now signed in. Android tracks the current screen with `TrackScreen(name)` and its
+`ScreenTracker`; the web with `useScreenTracking` in the root layout.
 
 ## Adding a screen
 
@@ -80,8 +94,8 @@ system share sheet completes, and `export` or `download` for a file built on the
 ## Reading it
 
 `/settings/usage/screens` (admins) shows visits over time, every action with the screens it
-happened on, and every registered screen busiest first, split by app. Android shows the same under
-Usage. A figure with one to four named people behind it is hidden, and when one app's share of a
+happened on, and every registered screen busiest first, split by app. Android shows the actions and
+every screen at the end of Usage. A figure with one to four named people behind it is hidden, and when one app's share of a
 screen is hidden the other app's is hidden too, so it cannot be worked out by subtraction.
 
 | Route | Who |

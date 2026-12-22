@@ -52,6 +52,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.io.File
+import com.designprototype.workshop.analytics.ScreenNames
+import com.designprototype.workshop.analytics.TrackScreen
 
 private sealed interface PreviewLoad {
     data object Resolving : PreviewLoad
@@ -62,6 +64,7 @@ private sealed interface PreviewLoad {
 
 @Composable
 internal fun ExplorerPreviewDialog(entry: ExplorerEntry, onSave: (() -> Unit)?, onDismiss: () -> Unit, onOpenRecord: (() -> Unit)? = null) {
+    TrackScreen(ScreenNames.EXPLORER_MEDIA_PREVIEW)
     val context = LocalContext.current
     var load by remember(entry.key) { mutableStateOf<PreviewLoad>(PreviewLoad.Resolving) }
     LaunchedEffect(entry.key) {
