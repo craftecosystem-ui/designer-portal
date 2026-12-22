@@ -6,6 +6,8 @@ import com.designprototype.workshop.ui.RecordDangerZone
 import com.designprototype.workshop.ui.RecordDangerZoneCard
 import com.designprototype.workshop.ui.AppToggle
 import com.designprototype.workshop.data.userMessage
+import com.designprototype.workshop.archive.data.ArchiveScopeKind
+import com.designprototype.workshop.archive.ui.AskArchiveButton
 
 import android.content.Context
 import androidx.compose.foundation.background
@@ -263,6 +265,7 @@ fun StageIndexScreen(
         frozenNote?.let { Text(it, color = MaterialTheme.field.warning, style = MaterialTheme.typography.bodyMedium) }
 
         serverWorkshopId?.let { id -> DwWorkshopRecordings(id) }
+        serverWorkshopId?.let { id -> AskArchiveButton(ArchiveScopeKind.DESIGN_WORKSHOP, id, title) }
 
         val mayAdminister = mayAdministerViewers(viewer)
         ActionRow {

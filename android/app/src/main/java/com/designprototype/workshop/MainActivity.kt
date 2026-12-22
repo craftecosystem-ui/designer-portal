@@ -916,6 +916,8 @@ private fun encodeScreen(screen: Screen): String = when (screen) {
     is Screen.QuestionnaireDetail -> screenTokens("questionnaire", screen.questionnaireId, screen.from?.let(::encodeScreen))
     is Screen.QuestionnaireAnswers -> screenTokens("answers", screen.questionnaireId, screen.entryId)
     is Screen.RemoteRecord -> screenTokens("remote", screen.type, screen.id, screen.from?.let(::encodeScreen))
+    Screen.Ask -> screenTokens("ask")
+    is Screen.AskAnswer -> screenTokens("askAnswer", screen.answerId, screen.from?.let(::encodeScreen))
     else -> restorableObjects.entries.firstOrNull { it.value == screen }?.let { screenTokens("object", it.key) } ?: "home"
 }
 
@@ -954,6 +956,8 @@ private fun decodeScreenTokens(t: List<String?>): Screen? {
         "answers" -> Screen.QuestionnaireAnswers(id(1), id(2))
         "remote" -> Screen.RemoteRecord(id(1), id(2), from = from(3))
         "object" -> restorableObjects[id(1)]
+        "ask" -> Screen.Ask
+        "askAnswer" -> Screen.AskAnswer(id(1), from = from(2))
         else -> null
     }
 }
@@ -986,6 +990,8 @@ internal fun restorableScreenSamples(): List<String> = listOf(
     Screen.QuestionnaireDetail("q1", from = Screen.Questionnaires),
     Screen.QuestionnaireAnswers("q1", "e1"),
     Screen.RemoteRecord("artisan", "a1", from = Screen.Dashboard),
+    Screen.Ask,
+    Screen.AskAnswer("x1", from = Screen.Ask),
 ).plus(restorableObjects.values).map(::encodeScreen)
 
 private sealed interface Screen {
@@ -1076,6 +1082,8 @@ private sealed interface Screen {
     ) : Screen
     data class QuestionnaireAnswers(val questionnaireId: String, val entryId: String) : Screen
     data class RemoteRecord(val type: String, val id: String, val from: Screen? = null) : Screen
+    data object Ask : Screen
+    data class AskAnswer(val answerId: String, val from: Screen? = null) : Screen
 }
 
 private typealias OnRecordCreated = (id: String, label: String, hint: String) -> Unit
@@ -2241,6 +2249,7 @@ private fun HomeScreen(
             NavDestination.SETTINGS -> screen = Screen.Appearance
             NavDestination.GIVE_FEEDBACK -> screen = Screen.Feedback
             NavDestination.NOTIFICATIONS -> screen = Screen.Notifications
+            NavDestination.ASK -> screen = Screen.Ask
         }
     }
 
@@ -2299,6 +2308,8 @@ private fun HomeScreen(
             is Screen.QuestionnaireAnswers -> Screen.QuestionnaireDetail(s.questionnaireId)
             is Screen.RemoteRecord -> s.from ?: Screen.Dashboard
             is Screen.Dashboard -> Screen.Dashboard
+            is Screen.Ask -> Screen.Dashboard
+            is Screen.AskAnswer -> s.from ?: Screen.Ask
         }
         if (leaving is Screen.View || leaving is Screen.Edit || leaving is Screen.DesignWorkshopStages || leaving is Screen.QuestionnaireDetail ||
             leaving is Screen.DesignWorkshopInspection || leaving is Screen.DesignerProfile || leaving is Screen.RemoteRecord ||
@@ -2353,6 +2364,8 @@ private fun HomeScreen(
         } else {
             "Admin tools"
         }
+        is Screen.Ask -> com.designprototype.workshop.archive.ui.ArchiveCopy.TITLE
+        is Screen.AskAnswer -> null
     }
 
     val currentDestination: NavDestination? = when (val s = screen) {
@@ -2414,6 +2427,7 @@ private fun HomeScreen(
             EntryMode.DATA_BROWSER -> NavDestination.VIEW_DATA
             EntryMode.WORKSHOP_ACCESS -> null
         }
+        is Screen.Ask, is Screen.AskAnswer -> NavDestination.ASK
     }
 
     fun searchLocalItems(): List<AppSearchItem> =
@@ -2701,6 +2715,7 @@ private fun HomeScreen(
             LocalMayDelete provides canDelete,
             com.designprototype.workshop.ui.LocalAudioExpand provides canDownloadDataset,
             LocalScreenMemory provides screenMemory,
+            com.designprototype.workshop.archive.ui.LocalAskArchiveOpen provides { id -> message = null; screen = Screen.AskAnswer(id, from = screen) },
         ) {
         ProvideCompletenessFocus((screen as? Screen.Edit)?.focus, key = screen) {
         when (val s = screen) {
@@ -3270,6 +3285,17 @@ private fun HomeScreen(
             is Screen.Appearance, is Screen.SpeechAndAi, is Screen.MyAiKeys,
             is Screen.UsageRecording, is Screen.TwoStepVerification, is Screen.AccountPassword,
             is Screen.Aadhaar, is Screen.DataBrowser -> Unit
+
+            is Screen.Ask -> com.designprototype.workshop.archive.ui.AskScreen(
+                onOpen = { id -> message = null; screen = Screen.AskAnswer(id, from = s) },
+                onError = { showError(it) }
+            )
+
+            is Screen.AskAnswer -> com.designprototype.workshop.archive.ui.AskAnswerScreen(
+                answerId = s.answerId,
+                onDeleted = { message = null; screen = s.from ?: Screen.Ask },
+                onError = { showError(it) }
+            )
         }
         } }
 
@@ -12436,6 +12462,7 @@ private fun ViewDataDetail(
                 NumberedListDisplay("Don'ts", v.donts)
                 DetailRow("Status", v.status)
                 RecordMediaSection(repository, context, mode.linkedRecordType(), recordId, onError, readOnly)
+                com.designprototype.workshop.archive.ui.AskArchiveButton(mode.name, recordId, v.name)
             }
             CompletionMatrixCard(repository = repository, artisanId = recordId, canEdit = canOverrideCompletion, onError = onError)
             ArtisanQuestionnaireData(repository = repository, artisanId = recordId, focusSection = focusSection)
@@ -12495,6 +12522,7 @@ private fun ViewDataDetail(
                 DetailRow("Status", v.status)
                 DetailRow("Artisans", v.artisans.mapNotNull { it.artisan?.name }.joinToString(", ").ifBlank { null })
                 RecordMediaSection(repository, context, mode.linkedRecordType(), recordId, onError, readOnly)
+                com.designprototype.workshop.archive.ui.AskArchiveButton(mode.name, recordId, v.title)
             }
         }
         EntryMode.CRAFT -> {
@@ -12508,6 +12536,7 @@ private fun ViewDataDetail(
                 DetailRow("Place", v.place)
                 DetailRow("Description", v.description)
                 RecordMediaSection(repository, context, mode.linkedRecordType(), recordId, onError, readOnly)
+                com.designprototype.workshop.archive.ui.AskArchiveButton(mode.name, recordId, v.name)
             }
         }
         EntryMode.QUESTIONNAIRE -> {
