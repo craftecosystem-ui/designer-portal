@@ -49,6 +49,7 @@ async def _media(db: Any, owner: Any) -> Any:
 def test_a_refusal_withdraws_only_machine_content_drawn_from_the_refused_recording() -> None:
     from app.core.db import db
     from app.services import consent_refusal_effects
+    from app.services.archive.scope import DESIGN_WORKSHOP, Scope
     from prisma import Json
 
     async def scenario() -> None:
@@ -88,6 +89,7 @@ def test_a_refusal_withdraws_only_machine_content_drawn_from_the_refused_recordi
                 )
 
             pending = await tag_on(refused.id, "SUGGESTION", "SUGGESTED")
+            rejected = await tag_on(refused.id, "SUGGESTION", "REJECTED")
             accepted = await tag_on(refused.id, "SUGGESTION", "ACCEPTED")
             written = await tag_on(refused.id, "RESEARCHER", "ACCEPTED")
             elsewhere = await tag_on(other.id, "SUGGESTION", "SUGGESTED")
@@ -112,6 +114,7 @@ def test_a_refusal_withdraws_only_machine_content_drawn_from_the_refused_recordi
             fresh = await report(from_other.id)
 
             assert await consent_refusal_effects.artisan_media(f"missing-{tag}") == []
+            assert await consent_refusal_effects.scope_media(Scope(DESIGN_WORKSHOP, f"missing-{tag}")) == []
             await consent_refusal_effects.withdraw([refused.id])
 
             answers = {a.id: a for a in await db.archiveanswer.find_many(where={"askedById": user.id})}
@@ -119,7 +122,7 @@ def test_a_refusal_withdraws_only_machine_content_drawn_from_the_refused_recordi
             assert answers[from_other.id].status == "DONE"
 
             left = {t.id for t in await db.themetag.find_many(where={"themeId": theme.id})}
-            assert pending.id not in left, "a pending machine suggestion on a refused recording survived"
+            assert not {pending.id, rejected.id} & left, "a machine suggestion on a refused recording survived"
             assert {accepted.id, written.id, elsewhere.id} <= left, "a tag a person kept was deleted"
 
             regenerating = await db.fieldvisitreport.find_unique(where={"id": stale.id})
