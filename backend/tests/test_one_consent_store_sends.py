@@ -165,8 +165,14 @@ async def test_the_artisan_consent_route_appends_an_artisan_row_and_reads_it_bac
     async def not_a_post_holder(*_a, **_k):
         return None
 
+    async def nothing_to_withdraw(_artisan_id):
+        return None
+
+    from app.services import consent_refusal_effects
+
     monkeypatch.setattr(routes, "require_record", required)
     monkeypatch.setattr(routes, "assert_may_write_a_record_filed_under", not_a_post_holder)
+    monkeypatch.setattr(consent_refusal_effects, "after_artisan_refused", nothing_to_withdraw)
     assert (await routes.get_artisan_consent("a1", USER))["state"] == "NOT_RECORDED"
     out = await routes.record_artisan_consent("a1", routes.ConsentPost(state="REFUSED"), USER)
     assert out["state"] == "REFUSED"
