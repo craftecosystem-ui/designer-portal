@@ -8,14 +8,22 @@ import {
   CheckCircle2,
   ClipboardList,
   HelpCircle,
+  MessageSquareWarning,
   Minus,
+  ShieldCheck,
   TriangleAlert,
   type LucideIcon
 } from "lucide-react";
 
 import { progressGap } from "@/components/tasks/scope";
 import { FieldLabelProvider } from "@/components/ui/fieldLabel";
-import type { TaskArtisanRef, TaskSectionRef, TaskStatus, TaskUserBrief } from "@/components/tasks/types";
+import type {
+  TaskArtisanRef,
+  TaskSectionRef,
+  TaskStatus,
+  TaskStatusChange,
+  TaskUserBrief
+} from "@/components/tasks/types";
 import { formatDate } from "@/lib/format";
 import { roleLabel } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
@@ -219,6 +227,60 @@ export function ProgressGapMeter({
         <p className="text-xs text-ink-500">No target count on this task — the bars compare the two figures to each other.</p>
       ) : null}
     </div>
+  );
+}
+
+function statusChangeVerb(change: TaskStatusChange): string | null {
+  const back = change.toStatus === "OPEN" || change.toStatus === "IN_PROGRESS";
+  if (change.toStatus === "DONE") return change.fromStatus === "SUBMITTED" ? "Approved" : "Marked done";
+  if (change.toStatus === "CANCELLED") return "Cancelled";
+  if (back && change.fromStatus === "SUBMITTED") return "Sent back";
+  if (back && change.fromStatus === "DONE") return "Reopened";
+  return null;
+}
+
+export function statusChangeLine(
+  change: TaskStatusChange | null | undefined,
+  task: { status: TaskStatus; assigneeId: string }
+): string | null {
+  if (!change || change.toStatus !== task.status || change.by?.id === task.assigneeId) return null;
+  const verb = statusChangeVerb(change);
+  if (!verb) return null;
+  const who = change.by?.name?.trim();
+  return `${who ? `${verb} by ${who}` : verb} · ${formatDate(change.at)}`;
+}
+
+export function TaskStatusTrail({
+  task
+}: {
+  task: {
+    status: TaskStatus;
+    assigneeId: string;
+    statusChange?: TaskStatusChange | null;
+    sentBack?: TaskStatusChange | null;
+  };
+}) {
+  const returned = task.sentBack ? statusChangeLine(task.sentBack, task) : null;
+  if (returned && task.sentBack) {
+    return (
+      <div className="flex items-start gap-2 rounded-md border border-purple-200 bg-purple-50 px-3 py-2 text-purple-900">
+        <MessageSquareWarning className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+        <div className="min-w-0">
+          <p className="text-xs font-semibold">{returned}</p>
+          {task.sentBack.reason ? (
+            <p className="mt-1 whitespace-pre-line break-words text-sm">{task.sentBack.reason}</p>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+  const line = statusChangeLine(task.statusChange, task);
+  if (!line) return null;
+  return (
+    <p className="inline-flex items-center gap-1.5 text-xs text-ink-500">
+      <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      {line}
+    </p>
   );
 }
 
