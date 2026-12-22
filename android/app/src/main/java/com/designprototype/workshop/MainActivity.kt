@@ -739,6 +739,7 @@ import com.designprototype.workshop.transcript.ui.TranscriptEntry
 import com.designprototype.workshop.ui.FieldProgressDefaults
 import com.designprototype.workshop.workshopsetup.portal.WorkshopSetupPlaceStep
 import com.designprototype.workshop.workshopsetup.portal.WorkshopSetupPortal
+import com.designprototype.workshop.workshopsetup.ui.PlaceholderBadge
 import com.designprototype.workshop.workshopsetup.ui.WorkshopSetupCopy
 import com.designprototype.workshop.workshopsetup.ui.WorkshopSetupEntryCard
 import com.designprototype.workshop.workshopsetup.ui.WorkshopSetupScreen
@@ -12609,6 +12610,7 @@ private fun ViewDataDetail(
             LaunchedEffect(recordId, loadAttempt) { loadFailed = null; attempt { repository.artisan(recordId) }.onSuccess { d = it; onCompleteness(it.completeness) }.onFailure { loadFailed = it.recordLoadFailure("artisan") } }
             val v = d ?: return run { LoadingCard(mode, loadFailed) { loadAttempt++ } }
             RecordCard(title = v.name.ifBlank { "Artisan" }) {
+                if (v.isPlaceholder) PlaceholderBadge()
                 if (showProvenance) ProvenanceSection(meta = v.extraMetadata, createdByName = v.createdBy?.name)
                 DetailRow("Craft", v.craft?.name)
                 DetailRow("Place", v.place)

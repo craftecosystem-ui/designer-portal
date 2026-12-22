@@ -121,6 +121,7 @@ data class ArtisanDto(
     val card: ArtisanCardWireDto? = null,
     val aadhaarLast4: String? = null,
     val linkedCardCodes: List<String> = emptyList(),
+    val isPlaceholder: Boolean = false,
 )
 
 @Serializable
@@ -1011,6 +1012,7 @@ data class ArtisanDetailDto(
     val extraMetadata: JsonObject? = null,
     val updatedAt: String? = null,
     val editAccess: String? = null,
+    val isPlaceholder: Boolean = false,
 )
 
 @Serializable
