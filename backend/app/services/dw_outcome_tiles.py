@@ -13,6 +13,7 @@ from app.services.dw_outcome_schedule import (
     DUE,
     REMINDER_GAP,
     day_of,
+    ist_day,
     stored_day,
 )
 from app.services.dw_outcomes import money_text
@@ -108,10 +109,39 @@ def summarise(rows: list[Any]) -> dict[str, Any]:
     }
 
 
+def _overdue_before(now: datetime | None) -> datetime:
+    return stored_day(ist_day(now or datetime.now(UTC)) - REMINDER_GAP)
+
+
+async def _adopted_workshops(user: Any) -> dict[str, Any]:
+    rows = await db.dwoutcomefollowup.find_many(
+        where={**_workshop_scope(user), "status": RECORDED}, include={"prototypes": True}
+    )
+    return {"id": {"in": sorted(row.designWorkshopId for row in latest_recorded(list(rows)) if _adopted(row))}}
+
+
+async def register_filter(user: Any, key: str | None, *, now: datetime | None = None) -> dict[str, Any] | None:
+    clean = (key or "").strip()
+    if clean == "outcomesAdopted":
+        return await _adopted_workshops(user)
+    recorded: dict[str, Any] = {"status": RECORDED}
+    some = {
+        "outcomesUnits": {
+            **recorded,
+            "OR": [{"unitsMade": {"gt": 0}}, {"prototypes": {"some": {"unitsMade": {"gt": 0}}}}],
+        },
+        "outcomesOrders": {**recorded, "ordersCount": {"gt": 0}},
+        "outcomesEvents": {**recorded, "events": {"some": {}}},
+        "outcomesIncome": {**recorded, "incomes": {"some": {}}},
+        "outcomesOverdue": {"status": DUE, "dueOn": {"lt": _overdue_before(now)}},
+    }.get(clean)
+    return {"outcomeFollowUps": {"some": some}} if some is not None else None
+
+
 async def outcome_tiles(user: Any, *, now: datetime | None = None) -> dict[str, Any]:
     scoped = _workshop_scope(user)
-    today = (now or datetime.now(UTC)).astimezone(UTC).date()
-    overdue_before = stored_day(today - REMINDER_GAP)
+    today = ist_day(now or datetime.now(UTC))
+    overdue_before = _overdue_before(now)
     due, overdue, recorded, rows = await gather_reads(
         db.dwoutcomefollowup.count(
             where={**scoped, "status": DUE, "dueOn": {"lte": stored_day(today), "gte": overdue_before}}

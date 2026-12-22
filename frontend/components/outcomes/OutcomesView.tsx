@@ -3,14 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 
+import { ApiErrorState } from "@/components/DeadEnd";
 import { useConfirm } from "@/components/dialogs";
 import { EmptyState } from "@/components/EmptyState";
 import { FollowUpEditor } from "@/components/outcomes/FollowUpEditor";
 import { ReportFollowUps } from "@/components/outcomes/ReportFollowUps";
 import { Badge } from "@/components/ui/Badge";
 import { SegmentedChoice } from "@/components/ui/SegmentedChoice";
-import { ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { istToday } from "@/lib/naming";
 import {
   STANDING_LABELS,
   defaultCheckpoint,
@@ -20,10 +21,6 @@ import {
   type OutcomeFollowUp,
   type WorkshopOutcomes
 } from "@/lib/outcomes";
-
-function todayIso(): string {
-  return new Date().toLocaleDateString("en-CA");
-}
 
 function FollowUpHeading({ followUp, today }: { followUp: OutcomeFollowUp; today: string }) {
   const standing = standingOf(followUp, today);
@@ -42,11 +39,11 @@ function FollowUpHeading({ followUp, today }: { followUp: OutcomeFollowUp; today
 
 export function OutcomesView({ workshopId }: { workshopId: string }) {
   const [data, setData] = useState<WorkshopOutcomes | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<unknown>(null);
   const [checkpoint, setCheckpoint] = useState<OutcomeCheckpoint | null>(null);
   const generation = useRef(0);
   const dirty = useRef(false);
-  const today = useMemo(() => todayIso(), []);
+  const today = useMemo(() => istToday(), []);
   const confirm = useConfirm();
   const trackDirty = useCallback((value: boolean) => {
     dirty.current = value;
@@ -72,10 +69,10 @@ export function OutcomesView({ workshopId }: { workshopId: string }) {
       const fetched = await fetchOutcomes(workshopId);
       if (mine !== generation.current) return;
       setData(fetched);
-      setError(null);
+      setFailure(null);
       setCheckpoint((current) => current ?? defaultCheckpoint(fetched.followUps, today));
     } catch (err) {
-      if (mine === generation.current) setError(err instanceof ApiError ? err.message : "The outcomes didn't load.");
+      if (mine === generation.current) setFailure(err);
     }
   }, [workshopId, today]);
 
@@ -83,7 +80,7 @@ export function OutcomesView({ workshopId }: { workshopId: string }) {
     void load();
   }, [load]);
 
-  if (error && !data) return <p role="alert" className="panel p-5 text-sm text-error-600">{error}</p>;
+  if (failure && !data) return <ApiErrorState error={failure} noun="outcomes" onRetry={() => void load()} />;
   if (!data) {
     return (
       <p className="panel flex items-center gap-2 p-5 text-sm text-ink-500">
@@ -107,11 +104,12 @@ export function OutcomesView({ workshopId }: { workshopId: string }) {
         <FollowUpHeading followUp={selected} today={today} />
       </div>
       <FollowUpEditor
-        key={`${selected.id}-${selected.version}`}
+        key={selected.id}
         data={data}
         followUp={selected}
         onSaved={() => void load()}
         onDirtyChange={trackDirty}
+        onOpenCheckpoint={(next) => void choose(next)}
       />
       <ReportFollowUps rows={data.fromReport} checkpoint={selected.checkpoint} />
     </div>

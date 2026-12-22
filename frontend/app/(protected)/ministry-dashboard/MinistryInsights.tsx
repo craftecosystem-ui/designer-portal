@@ -26,7 +26,7 @@ function message(error: unknown, fallback: string): string {
   return error instanceof ApiError && error.message ? error.message : fallback;
 }
 
-const cardClass = (selected: boolean) =>
+export const cardClass = (selected: boolean) =>
   selected
     ? "flex h-full w-full flex-col items-start gap-1 rounded-md border border-ministry-600 bg-ministry-50 p-4 text-left transition-shadow hover:shadow-md dark:bg-ministry-950/40"
     : "flex h-full w-full flex-col items-start gap-1 rounded-md border border-line-200 bg-card p-4 text-left transition-shadow hover:border-ministry-300 hover:shadow-md";
