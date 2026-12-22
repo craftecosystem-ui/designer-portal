@@ -3376,7 +3376,8 @@ private fun HomeScreen(
                 codebookId = s.codebookId,
                 onOpenMatrix = { message = null; screen = Screen.ThemeMatrix(s.codebookId) },
                 onMessage = { showMessage(it) },
-                onError = { showError(it) }
+                onError = { showError(it) },
+                onBack = { message = null; screen = Screen.Themes }
             )
 
             is Screen.ThemeMatrix -> ThemeMatrixScreen(
