@@ -54,6 +54,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.designprototype.workshop.data.attempt
+import com.designprototype.workshop.analytics.ScreenAction
+import com.designprototype.workshop.analytics.trackAction
 
 data class SavedMediaDownload(val uri: Uri, val name: String, val mimeType: String)
 
@@ -72,7 +74,10 @@ class MediaDownloader internal constructor(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             scope.launch {
                 attempt { withContext(Dispatchers.IO) { saveToDownloads(context, source, name, mime) } }
-                    .onSuccess { saved = SavedMediaDownload(it, name, mime) }
+                    .onSuccess {
+                        saved = SavedMediaDownload(it, name, mime)
+                        trackAction(ScreenAction.DOWNLOAD)
+                    }
                     .onFailure { failed(it) }
             }
         } else {

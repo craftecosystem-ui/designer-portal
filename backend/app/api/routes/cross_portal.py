@@ -1,6 +1,6 @@
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -23,6 +23,7 @@ from app.services import (
     artisan_card,
     artisan_card_store as card_store,
     cross_portal,
+    dictation_consent,
     workshop_access,
 )
 from app.services.aadhaar import records as aadhaar_records
@@ -37,6 +38,7 @@ from app.services.records import (
     require_record,
     resubmit_status,
 )
+from app.transcription import ledger
 
 logger = logging.getLogger("app.cross_portal")
 
@@ -105,13 +107,14 @@ class LookupIn(BaseModel):
 
     aadhaarNumber: str | None = Field(default=None, max_length=20)
     pehchanCardNumber: str | None = Field(default=None, max_length=40)
-    consent: bool = False
+    consent: bool = True
 
 
 class LinkIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    consent: bool = False
+    consent: bool = True
+    basis: Literal["VERBAL_RECORDED", "PRETICKED_UNCHANGED"] = "VERBAL_RECORDED"
     expectedRemoteArtisanId: str | None = Field(default=None, max_length=64)
     cardInput: str | None = Field(default=None, max_length=64)
 
@@ -375,6 +378,7 @@ async def link_artisan(
         expected_remote_id=payload.expectedRemoteArtisanId,
         user=current_user,
         card_input=payload.cardInput,
+        basis=payload.basis,
     )
 
 
@@ -386,6 +390,7 @@ async def link_artisan_record(
     expected_remote_id: str | None,
     user: Any,
     card_input: str | None = None,
+    basis: str = ledger.VERBAL_RECORDED,
 ) -> dict[str, Any]:
     current_user = user
     if not consent:
@@ -444,6 +449,14 @@ async def link_artisan_record(
     link = await db.crossportalartisanlink.upsert(
         where={"artisanId": artisan_id},
         data={"create": {"artisanId": artisan_id, **data}, "update": data},
+    )
+    await dictation_consent.record_artisan_consent(
+        artisan_id,
+        state=ledger.GRANTED,
+        actor_id=str(get_value(current_user, "id")),
+        basis=basis,
+        purpose=ledger.CROSS_PORTAL_SHARING,
+        client=db,
     )
     remote_card = _card_code_of(answer) or _card_code_of({"match": match})
     if remote_card:

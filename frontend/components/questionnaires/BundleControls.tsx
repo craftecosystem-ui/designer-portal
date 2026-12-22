@@ -20,6 +20,7 @@ import { prompts } from "@/lib/questionnaire/prompts";
 import { qs } from "@/lib/questionnaire/qs";
 import { BUNDLE_EXTENSION, formHref, PORTAL } from "@/lib/questionnairePortal";
 import { createQuestion, createQuestionnaire, createSection, type QForm, type QFormKind } from "@/lib/questionnaireForms";
+import { trackAction } from "@/lib/screens/tracker";
 
 export async function importBundle(bundle: QuestionnaireBundle): Promise<string> {
   const already = importedBundles()[bundle.bundleId];
@@ -127,7 +128,10 @@ export function DownloadBundleButton({
           PORTAL
         );
         void bundleBlob(bundle)
-          .then((blob) => saveBlobToDisk(blob, bundleFileName(bundle, BUNDLE_EXTENSION)))
+          .then((blob) => {
+            saveBlobToDisk(blob, bundleFileName(bundle, BUNDLE_EXTENSION));
+            trackAction("export");
+          })
           .finally(() => setBusy(false));
       }}
     >
