@@ -210,7 +210,9 @@ async def legacy_beneficiary_counts(workshop_ids: list[str]) -> dict[str, int]:
     if not workshop_ids:
         return {}
     groups = await db.workshopartisan.group_by(
-        by=["workshopId"], count=True, where={"workshopId": {"in": workshop_ids}}
+        by=["workshopId"],
+        count=True,
+        where={"workshopId": {"in": workshop_ids}, "artisan": {"is": {"isPlaceholder": False}}},
     )
     out: dict[str, int] = {}
     for row in groups:
