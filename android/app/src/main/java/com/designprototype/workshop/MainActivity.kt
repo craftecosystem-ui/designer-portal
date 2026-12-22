@@ -2740,6 +2740,7 @@ private fun HomeScreen(
             com.designprototype.workshop.archive.ui.LocalAskArchiveOpen provides { id -> message = null; screen = Screen.AskAnswer(id, from = screen) },
         ) {
         TrackScreen(ScreenNames.of(screen))
+        com.designprototype.workshop.archive.ui.ArchiveSwitchProbe()
         ProvideCompletenessFocus((screen as? Screen.Edit)?.focus, key = screen) {
         when (val s = screen) {
             is Screen.Dashboard -> {
@@ -3311,13 +3312,15 @@ private fun HomeScreen(
 
             is Screen.Ask -> com.designprototype.workshop.archive.ui.AskScreen(
                 onOpen = { id -> message = null; screen = Screen.AskAnswer(id, from = s) },
-                onError = { showError(it) }
+                onError = { showError(it) },
+                onUnavailable = { message = null; screen = Screen.Dashboard }
             )
 
             is Screen.AskAnswer -> com.designprototype.workshop.archive.ui.AskAnswerScreen(
                 answerId = s.answerId,
                 onDeleted = { message = null; screen = s.from ?: Screen.Ask },
-                onError = { showError(it) }
+                onError = { showError(it) },
+                onUnavailable = { message = null; screen = s.from?.takeUnless { it is Screen.Ask || it is Screen.AskAnswer } ?: Screen.Dashboard }
             )
         }
         } }
