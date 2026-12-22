@@ -485,6 +485,7 @@ import com.designprototype.workshop.ui.RecordOpen
 import com.designprototype.workshop.ui.openable
 import com.designprototype.workshop.ui.RecordEditHistorySection
 import com.designprototype.workshop.ui.RecordProseField
+import com.designprototype.workshop.ui.recordPlainFromStored
 import com.designprototype.workshop.ui.NumberedListInput
 import com.designprototype.workshop.ui.joinNumbered
 import com.designprototype.workshop.ui.splitNumbered
@@ -10118,7 +10119,8 @@ private fun DetailRow(label: String, value: String?) {
     if (!value.isNullOrBlank()) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(label, color = Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(120.dp))
-            Text(value, color = Body, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            val plain = remember(value) { recordPlainFromStored(value) }
+            Text(plain, color = Body, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         }
     }
 }
