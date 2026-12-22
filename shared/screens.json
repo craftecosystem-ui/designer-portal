@@ -97,6 +97,7 @@
     {"name": "design_workshop.custom_sections", "label": "Workshop's own questions", "web": ["/design-workshops/[id]/custom-sections"], "android": false},
     {"name": "design_workshop.readiness", "label": "Ready to submit", "web": ["/design-workshops/[id]/readiness"], "android": false},
     {"name": "design_workshop.sketches", "label": "Workshop sketches and prototypes", "web": ["/design-workshops/[id]/sketches-and-prototypes"], "android": false},
+    {"name": "design_workshop.outcomes", "label": "Workshop outcomes", "web": ["/design-workshops/[id]/outcomes"], "android": true},
     {"name": "design_workshop.approvals", "label": "Reports to approve", "web": ["/design-workshop-approvals"], "android": false},
     {"name": "design_workshop.approval", "label": "Approve a report", "web": ["/design-workshop-approvals/[id]"], "android": false},
     {"name": "design_workshop.inspections", "label": "Workshops to inspect", "web": ["/design-workshop-inspections"], "android": true},

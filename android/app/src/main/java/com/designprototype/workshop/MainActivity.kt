@@ -506,6 +506,7 @@ import com.designprototype.workshop.ui.designworkshop.DwInlineSeed
 import com.designprototype.workshop.ui.designworkshop.DwInlineRecordOutcome
 import com.designprototype.workshop.ui.designworkshop.DwProvenanceScreen
 import com.designprototype.workshop.ui.designworkshop.DwAiLayersScreen
+import com.designprototype.workshop.ui.designworkshop.OutcomesScreen
 import com.designprototype.workshop.ui.designworkshop.InspectionAwaitingSection
 import com.designprototype.workshop.ui.designworkshop.InspectionDetailScreen
 import com.designprototype.workshop.ui.designworkshop.InspectionListScreen
@@ -930,6 +931,7 @@ private fun encodeScreen(screen: Screen): String = when (screen) {
     is Screen.QuestionnaireDetail -> screenTokens("questionnaire", screen.questionnaireId, screen.from?.let(::encodeScreen))
     is Screen.QuestionnaireAnswers -> screenTokens("answers", screen.questionnaireId, screen.entryId)
     is Screen.RemoteRecord -> screenTokens("remote", screen.type, screen.id, screen.from?.let(::encodeScreen))
+    is Screen.DesignWorkshopOutcomes -> screenTokens("outcomes", screen.workshopId)
     is Screen.ThemeCodebook -> screenTokens("themeCodebook", screen.codebookId)
     is Screen.ThemeMatrix -> screenTokens("themeMatrix", screen.codebookId)
     is Screen.Themes -> screenTokens("themes")
@@ -974,6 +976,7 @@ private fun decodeScreenTokens(t: List<String?>): Screen? {
         "themeMatrix" -> Screen.ThemeMatrix(id(1))
         "themes" -> Screen.Themes
         "object" -> restorableObjects[id(1)]
+        "outcomes" -> Screen.DesignWorkshopOutcomes(id(1))
         else -> null
     }
 }
@@ -1006,6 +1009,7 @@ internal fun restorableScreenSamples(): List<String> = listOf(
     Screen.QuestionnaireDetail("q1", from = Screen.Questionnaires),
     Screen.QuestionnaireAnswers("q1", "e1"),
     Screen.RemoteRecord("artisan", "a1", from = Screen.Dashboard),
+    Screen.DesignWorkshopOutcomes("w1"),
     Screen.ThemeCodebook("c1"),
     Screen.ThemeMatrix("c1"),
     Screen.Themes,
@@ -1099,6 +1103,7 @@ internal sealed interface Screen {
     ) : Screen
     data class QuestionnaireAnswers(val questionnaireId: String, val entryId: String) : Screen
     data class RemoteRecord(val type: String, val id: String, val from: Screen? = null) : Screen
+    data class DesignWorkshopOutcomes(val workshopId: String) : Screen
     data object Themes : Screen
     data class ThemeCodebook(val codebookId: String) : Screen
     data class ThemeMatrix(val codebookId: String) : Screen
@@ -2338,6 +2343,7 @@ private fun HomeScreen(
             is Screen.QuestionnaireAnswers -> Screen.QuestionnaireDetail(s.questionnaireId)
             is Screen.RemoteRecord -> s.from ?: Screen.Dashboard
             is Screen.Dashboard -> Screen.Dashboard
+            is Screen.DesignWorkshopOutcomes -> workshopIndex(s.workshopId)
             is Screen.Themes -> Screen.Dashboard
             is Screen.ThemeCodebook -> Screen.Themes
             is Screen.ThemeMatrix -> Screen.ThemeCodebook(s.codebookId)
@@ -2397,6 +2403,7 @@ private fun HomeScreen(
         } else {
             "Admin tools"
         }
+        is Screen.DesignWorkshopOutcomes -> null
     }
 
     val currentDestination: NavDestination? = when (val s = screen) {
@@ -2458,6 +2465,7 @@ private fun HomeScreen(
             EntryMode.DATA_BROWSER -> NavDestination.VIEW_DATA
             EntryMode.WORKSHOP_ACCESS -> null
         }
+        is Screen.DesignWorkshopOutcomes -> NavDestination.DESIGN_WORKSHOPS
         is Screen.Themes, is Screen.ThemeCodebook, is Screen.ThemeMatrix -> NavDestination.THEMES
     }
 
@@ -3041,6 +3049,10 @@ private fun HomeScreen(
                 onOpenLink = { link ->
                     val workshopId = notificationWorkshopId(link)
                     when {
+                        workshopId != null && link.substringBefore('?').endsWith("/outcomes") -> {
+                            message = null
+                            screen = Screen.DesignWorkshopOutcomes(workshopId)
+                        }
                         workshopId != null -> { message = null; screen = workshopIndex(workshopId) }
                         link == "/settings" -> screen = Screen.Appearance
                         WeeklyDigestSwitch.isDigestLink(link) -> Unit
@@ -3102,6 +3114,7 @@ private fun HomeScreen(
                 onError = { showError(it) },
                 canDelete = canDelete,
                 onDeleted = { message = "Design workshop deleted"; screen = Screen.DesignWorkshops() },
+                onOpenOutcomes = { message = null; screen = Screen.DesignWorkshopOutcomes(s.workshopId) },
             )
 
             is Screen.DesignWorkshopStage -> StageScreen(
@@ -3332,6 +3345,13 @@ private fun HomeScreen(
             is Screen.Appearance, is Screen.SpeechAndAi, is Screen.MyAiKeys,
             is Screen.UsageRecording, is Screen.TwoStepVerification, is Screen.AccountPassword,
             is Screen.Aadhaar, is Screen.DataBrowser -> Unit
+
+            is Screen.DesignWorkshopOutcomes -> OutcomesScreen(
+                repository = repository,
+                workshopId = s.workshopId,
+                onMessage = { showMessage(it) },
+                onError = { showError(it) }
+            )
         }
         } }
 

@@ -43,6 +43,7 @@ from app.api.routes import (
     design_workshop_viewers,
     design_workshops,
     designers,
+    dw_outcomes,
     export,
     feedback,
     field_voices_admin,
@@ -172,4 +173,5 @@ api_router.include_router(tasks.router)
 api_router.include_router(reference.router)
 api_router.include_router(public.router)
 api_router.include_router(report_deliveries.router)
+api_router.include_router(dw_outcomes.router)
 api_router.include_router(themes.router)
