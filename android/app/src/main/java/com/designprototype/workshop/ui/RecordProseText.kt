@@ -16,6 +16,7 @@ import com.designprototype.workshop.report.fromJson
 import com.designprototype.workshop.report.toJson
 import com.designprototype.workshop.report.toPlain
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
 fun recordDictationRungs(plan: DwDictationPlan): List<DwDictationRung> =
@@ -99,6 +100,12 @@ private fun parseMarker(line: String): ParsedMarker? {
     if (rest.startsWith("• ")) return ParsedMarker(BlockKind.BULLET_ITEM, level, rest.substring(2))
     val ordered = ORDERED_MARKER.matchEntire(rest) ?: return null
     return ParsedMarker(BlockKind.ORDERED_ITEM, level, ordered.groupValues[2])
+}
+
+fun recordPlainFromStored(stored: String): String {
+    if (!looksLikeRichDocument(stored)) return stored
+    val parsed = attempt { Json.parseToJsonElement(stored.trim()) }.getOrNull()
+    return if (parsed is JsonObject && parsed["blocks"] is JsonArray) toPlain(fromJson(parsed)) else stored
 }
 
 fun recordDocFromStored(stored: String?): RichDoc {

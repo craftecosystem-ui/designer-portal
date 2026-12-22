@@ -1,4 +1,9 @@
 
+import json
+from pathlib import Path
+
+import pytest
+
 from app.services.report_model import (
     Align,
 )
@@ -11,6 +16,7 @@ from app.services.rich_text import (
     RichDoc,
     RichSpan,
     from_json,
+    plain_from_stored,
     to_json,
     to_report_blocks,
 )
@@ -88,3 +94,13 @@ def test_a_superscript_reaches_the_generated_docx_and_the_generated_pdf():
 
     pdf, _missing = render_pdf(_document(), lambda _ref: None)
     assert pdf.startswith(b"%PDF")
+
+
+PLAIN_VECTORS = json.loads(
+    (Path(__file__).resolve().parents[2] / "shared" / "rich-text-vectors.json").read_text(encoding="utf-8")
+)["plain"]
+
+
+@pytest.mark.parametrize("row", PLAIN_VECTORS, ids=[row["case"] for row in PLAIN_VECTORS])
+def test_a_stored_value_reads_as_the_plain_text_both_clients_show(row: dict[str, str]) -> None:
+    assert plain_from_stored(row["stored"]) == row["plain"]

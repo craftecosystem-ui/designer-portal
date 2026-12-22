@@ -122,21 +122,24 @@ interface WorkshopRepositoryApi {
     suspend fun approveRecord(
         @Path("type") type: String,
         @Path("id") id: String,
-        @Body body: ReviewActionRequest
+        @Body body: ReviewActionRequest,
+        @Header("Idempotency-Key") idempotencyKey: String? = null
     ): JsonElement
 
     @POST("review/{type}/{id}/reject")
     suspend fun rejectRecord(
         @Path("type") type: String,
         @Path("id") id: String,
-        @Body body: ReviewActionRequest
+        @Body body: ReviewActionRequest,
+        @Header("Idempotency-Key") idempotencyKey: String? = null
     ): JsonElement
 
     @POST("review/{type}/{id}/revise")
     suspend fun reviseRecord(
         @Path("type") type: String,
         @Path("id") id: String,
-        @Body body: ReviewActionRequest
+        @Body body: ReviewActionRequest,
+        @Header("Idempotency-Key") idempotencyKey: String? = null
     ): JsonElement
 
     @POST("review/{type}/{id}/edit")

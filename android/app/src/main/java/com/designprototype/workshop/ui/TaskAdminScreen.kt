@@ -258,7 +258,7 @@ private fun parseIsoDate(value: String?): LocalDate? {
         ?: attempt { LocalDate.parse(value.take(10)) }.getOrNull()
 }
 
-private fun formatDate(value: String?): String =
+internal fun formatTaskDate(value: String?): String =
     parseIsoDate(value)?.let {
         attempt { it.format(DateTimeFormatter.ofPattern("dd MMM yyyy")) }.getOrNull()
     } ?: "-"
@@ -866,7 +866,7 @@ private fun AssignWorkTab(
                     "No fixed total"
                 }
             )
-            SummaryRow("Due", form.dueDate?.let { formatDate(it.toDueInstant()) } ?: "No deadline")
+            SummaryRow("Due", form.dueDate?.let { formatTaskDate(it.toDueInstant()) } ?: "No deadline")
 
             if (!hasWork && hasPeople) {
                 WarningLine(
@@ -1042,6 +1042,7 @@ private fun AssigneeTaskCard(task: TaskDto) {
             StatusPill(task.status)
         }
         DueLine(dueAt = task.dueAt, overdue = task.isOverdue)
+        TaskStatusTrail(task)
         ScopeChipsRow(
             recordTypeLabels = task.recordTypeLabels,
             sections = task.sections,
@@ -1139,7 +1140,7 @@ private fun BatchCard(batch: TaskBatchDto, busy: Boolean, onRemove: () -> Unit) 
             color = MaterialTheme.colorScheme.onSurface
         )
         Text(
-            "Sent by ${batch.createdBy?.name ?: "an administrator"} on ${formatDate(batch.createdAt)}" +
+            "Sent by ${batch.createdBy?.name ?: "an administrator"} on ${formatTaskDate(batch.createdAt)}" +
                 if (batch.batchId == null) " · single task" else "",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1509,7 +1510,7 @@ private fun DueLine(dueAt: String?, overdue: Boolean) {
             modifier = Modifier.size(14.dp)
         )
         Text(
-            "Due ${formatDate(dueAt)}" + if (overdue) " — overdue" else "",
+            "Due ${formatTaskDate(dueAt)}" + if (overdue) " — overdue" else "",
             style = MaterialTheme.typography.bodySmall,
             fontWeight = if (overdue) FontWeight.SemiBold else FontWeight.Normal,
             color = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant

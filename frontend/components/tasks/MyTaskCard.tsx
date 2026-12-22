@@ -4,7 +4,14 @@ import { useEffect, useState } from "react";
 import { CheckCheck, Play, RotateCcw } from "lucide-react";
 
 import { Markdown } from "@/components/Markdown";
-import { DueBadge, ProgressGapMeter, ScopeChips, TaskKindBadge, TaskStatusPill } from "@/components/tasks/TaskPrimitives";
+import {
+  DueBadge,
+  ProgressGapMeter,
+  ScopeChips,
+  TaskKindBadge,
+  TaskStatusPill,
+  TaskStatusTrail
+} from "@/components/tasks/TaskPrimitives";
 import type { FieldTask, TaskStatus } from "@/components/tasks/types";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 
@@ -45,6 +52,8 @@ export function MyTaskCard({
         <TaskKindBadge recordTypes={task.recordTypes} sections={task.sections} />
         <DueBadge dueAt={task.dueAt} overdue={task.isOverdue} />
       </div>
+
+      <TaskStatusTrail task={task} />
 
       {task.description ? <Markdown text={task.description} className="text-ink-700" /> : null}
 

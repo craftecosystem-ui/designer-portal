@@ -11,7 +11,8 @@ import {
   ScopeChips,
   StatTile,
   TaskKindBadge,
-  TaskStatusPill
+  TaskStatusPill,
+  TaskStatusTrail
 } from "@/components/tasks/TaskPrimitives";
 import type { TaskProgressAssignee, TaskProgressReport } from "@/components/tasks/types";
 import { cn } from "@/lib/utils";
@@ -72,6 +73,9 @@ function AssigneeRow({ row }: { row: TaskProgressAssignee }) {
                   </div>
                 </div>
                 <TaskStatusPill status={task.status} />
+              </div>
+              <div className="mt-2 grid">
+                <TaskStatusTrail task={task} />
               </div>
               <div className="mt-2">
                 <ScopeChips

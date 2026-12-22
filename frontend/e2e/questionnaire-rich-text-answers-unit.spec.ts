@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { expect, test } from "@playwright/test";
 
 import { appendDictatedPhrase } from "@/components/richtext/dictatedValue";
@@ -74,3 +77,15 @@ test("a dictated sentence is never filed under a photograph", () => {
   expect(textOf(merged, 1)).toBe("Block four.");
   expect(textOf(merged, 2)).toBe(PHRASE);
 });
+
+const plainVectors = (
+  JSON.parse(readFileSync(join(__dirname, "..", "..", "shared", "rich-text-vectors.json"), "utf8")) as {
+    plain: { case: string; stored: string; plain: string }[];
+  }
+).plain;
+
+for (const row of plainVectors) {
+  test(`stored rich text reads as plain text: ${row.case}`, () => {
+    expect(plainFromStoredRichText(row.stored)).toBe(row.plain);
+  });
+}

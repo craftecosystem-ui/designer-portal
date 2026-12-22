@@ -12,6 +12,8 @@ import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.insert
 import com.designprototype.workshop.data.attempt
+import com.designprototype.workshop.data.REVIEW_DECISION_QUEUED
+import com.designprototype.workshop.data.ReviewSend
 import com.designprototype.workshop.questionnaire.portal.sessionLocationCard
 import com.designprototype.workshop.questionnaire.ui.LocalSessionLocationCard
 import com.designprototype.workshop.transcript.data.SpokenLanguageChoices
@@ -492,6 +494,8 @@ import com.designprototype.workshop.ui.RecordOpen
 import com.designprototype.workshop.ui.openable
 import com.designprototype.workshop.ui.RecordEditHistorySection
 import com.designprototype.workshop.ui.RecordProseField
+import com.designprototype.workshop.ui.recordPlainFromStored
+import com.designprototype.workshop.ui.looksLikeRichDocument
 import com.designprototype.workshop.ui.NumberedListInput
 import com.designprototype.workshop.ui.joinNumbered
 import com.designprototype.workshop.ui.splitNumbered
@@ -561,6 +565,8 @@ import com.designprototype.workshop.ui.toolArtisanOptions
 import com.designprototype.workshop.ui.GrantAccessFields
 import com.designprototype.workshop.ui.RequestAccessFields
 import com.designprototype.workshop.ui.TaskAdminScreen
+import com.designprototype.workshop.ui.TaskStatusTrail
+import com.designprototype.workshop.ui.RecordStatusBadge
 import com.designprototype.workshop.ui.field
 import com.designprototype.workshop.ui.Muted
 import com.designprototype.workshop.ui.resolveDarkTheme
@@ -10162,10 +10168,11 @@ private fun ToolAssignScreen(
 
 @Composable
 private fun DetailRow(label: String, value: String?) {
-    if (!value.isNullOrBlank()) {
+    val plain = remember(value) { value?.let(::recordPlainFromStored) }
+    if (!plain.isNullOrBlank()) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(label, color = Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(120.dp))
-            Text(value, color = Body, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Text(plain, color = Body, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         }
     }
 }
@@ -10187,6 +10194,7 @@ private fun MediaWithTranscript(
             style = MaterialTheme.typography.bodySmall
         )
     }
+    media.status?.takeIf { it.isNotBlank() }?.let { RecordStatusBadge(it) }
     com.designprototype.workshop.questionnaire.ui.RecordingChips(media.questionnaireChips, onChip = QuestionnaireV2Nav::openRecordings)
     val scope = rememberCoroutineScope()
     val isAudio = media.mediaType.equals("AUDIO", ignoreCase = true)
@@ -11870,6 +11878,17 @@ private fun PendingReviewRow(
         }
     }
 
+    val context = LocalContext.current
+    fun decide(done: String, send: suspend () -> ReviewSend) {
+        scope.launch {
+            busy = true
+            attempt { send() }
+                .onSuccess { onResolved(if (it is ReviewSend.Queued) REVIEW_DECISION_QUEUED else done) }
+                .onFailure { onError(it.apiErrorMessage("That review action didn't go through")) }
+            busy = false
+        }
+    }
+
     LaunchedEffect(panel) {
         if (panel != "edit" || original != null || fields.isEmpty()) return@LaunchedEffect
         attempt { loadReviewRecordValues(repository, item.recordType, item.id) }
@@ -11917,7 +11936,11 @@ private fun PendingReviewRow(
             }
             ActionRow {
                 Button(
-                    onClick = { act("Approved ${item.label}", resolves = true) { repository.approveRecord(item.recordType, item.id) } },
+                    onClick = {
+                        decide("Approved ${item.label}.") {
+                            repository.approveRecord(context, item.recordType, item.id, item.label)
+                        }
+                    },
                     enabled = !busy,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
                 ) { Text(if (busy) "Working…" else "Approve", maxLines = 1, style = MaterialTheme.typography.labelLarge) }
@@ -11956,8 +11979,8 @@ private fun PendingReviewRow(
                         enabled = !busy && reviseNote.isNotBlank(),
                         modifier = Modifier.fillMaxWidth(),
                         onClick = {
-                            act("Sent ${item.label} back for revision", resolves = true) {
-                                repository.reviseRecord(item.recordType, item.id, reviseNote.trim())
+                            decide("Sent ${item.label} back for revision.") {
+                                repository.reviseRecord(context, item.recordType, item.id, item.label, reviseNote.trim())
                             }
                         }
                     ) { Text(if (busy) "Sending…" else "Send back with comments") }
@@ -11991,6 +12014,16 @@ private fun PendingReviewRow(
                                     placeholder = DW_INTERVIEW_LANGUAGE_PLACEHOLDER,
                                     includeNone = false,
                                 ) { edited[field.key] = it }
+                            } else if (field.multiline && looksLikeRichDocument(baseline[field.key].orEmpty())) {
+                                RecordProseField(
+                                    label = field.label,
+                                    value = value,
+                                    onValueChange = { edited[field.key] = it },
+                                    minLines = 2,
+                                    rich = true,
+                                    dictate = true,
+                                    keepFormatting = true,
+                                )
                             } else {
                                 TextInput(
                                     field.label,
@@ -12053,8 +12086,8 @@ private fun PendingReviewRow(
             confirmButton = {
                 TextButton(onClick = {
                     confirmReject = false
-                    act("Rejected ${item.label}", resolves = true) {
-                        repository.rejectRecord(item.recordType, item.id)
+                    decide("Rejected ${item.label}.") {
+                        repository.rejectRecord(context, item.recordType, item.id, item.label)
                     }
                 }) { Text("Reject record", color = MaterialTheme.colorScheme.error) }
             },
@@ -14884,6 +14917,7 @@ private fun TaskCard(
                 style = MaterialTheme.typography.bodySmall
             )
             if (scopeLine.isNotBlank()) Text(scopeLine, color = Body, style = MaterialTheme.typography.bodySmall)
+            TaskStatusTrail(task)
             task.description?.takeIf { it.isNotBlank() }?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall) }
 
             val target = task.targetCount

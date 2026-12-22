@@ -27,6 +27,7 @@ CREATE_ROUTES = tuple(
         r"^/api/questionnaires/[^/]+/reuse/?$",
         r"^/api/feedback/reports/?$",
         r"^/api/ministry-exports/packs/?$",
+        r"^/api/review/(artisan|workshop|product|tool|process|questionnaire|media)/[^/]+/(approve|reject|revise)/?$",
     )
 )
 
