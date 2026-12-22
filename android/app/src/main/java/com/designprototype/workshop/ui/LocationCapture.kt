@@ -212,6 +212,7 @@ fun LocationCaptureCard(
         latest.value(
             location.toRequest().copy(
                 state = currentValue.value?.state,
+                district = currentValue.value?.district,
                 pincode = currentValue.value?.pincode
             )
         )
@@ -336,6 +337,7 @@ fun LocationCaptureCard(
                         accuracy = null,
                         placeName = value?.placeName ?: "Entered by hand",
                         state = value?.state,
+                        district = value?.district,
                         pincode = value?.pincode
                     )
                 )
@@ -514,6 +516,7 @@ fun LocationCaptureCard(
                         longitude = lng,
                         placeName = "Pinned on map",
                         state = value?.state,
+                        district = value?.district,
                         pincode = value?.pincode
                     )
                 )

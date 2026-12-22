@@ -15,6 +15,8 @@ import { TranscriptBlock } from "@/components/media/TranscriptBlock";
 import { PageHeader } from "@/components/PageHeader";
 import { CompletenessMeter } from "@/components/records/CompletenessMeter";
 import { StatusBadge } from "@/components/StatusBadge";
+import { Badge } from "@/components/ui/Badge";
+import { isPlaceholderRecord } from "@/lib/workshopSetup/placeholder";
 import { RecordDangerZone } from "@/components/records/RecordDangerZone";
 import { RECORD_LIST_HREF } from "@/components/records/dangerZoneRules";
 import type { RecordFieldRow } from "@/components/records/recordFields";
@@ -124,10 +126,15 @@ export function RecordViewPage<T extends { id: string; status?: RecordStatus | s
       {record ? (
         <div className="grid gap-5">
           {completeness ? <CompletenessMeter block={completeness} updateHref={mayUpdate ? updateHref : null} /> : null}
-          {record.status ? (
+          {record.status || isPlaceholderRecord(record) ? (
             <div className="flex items-center gap-2 text-sm text-ink-700">
-              <span className="field-label">Status</span>
-              <StatusBadge status={record.status} />
+              {record.status ? (
+                <>
+                  <span className="field-label">Status</span>
+                  <StatusBadge status={record.status} />
+                </>
+              ) : null}
+              {isPlaceholderRecord(record) ? <Badge tone="attention">Placeholder</Badge> : null}
             </div>
           ) : null}
           {children(record)}
