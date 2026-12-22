@@ -2731,6 +2731,7 @@ are one-liners spread with `RECORD_CREATOR_GUARD` and that pattern does not see 
 | `/artisans/new`, `/products/new`, `/tools/new` | `canCreateRecords` | `require_record_creator` |
 | `/settings/usage/screens` | `isAdmin` | `require_usage_reader` (`GET /usage/screen-events/screens`, `GET /usage/screen-events/actions`, `GET /usage/screen-events/timeline`). `POST /usage/screen-events` takes signed-out batches for public screens only |
 | `/workshops/setup` | `canCreateWorkshops` — the field-visit setup wizard (§4.1.1), at the rank that opens a workshop: Ministry Admin and above | `workshop_setup.may_set_up` (`require_workshop_opener`'s rank) on every `/workshops/setup` route |
+| `/themes` | `canCreateRecords`: Researcher and above | `require_coder` (`services/themes/access.py`) on every route under `/themes` |
 
 **Every row above that says "a professor is refused" refuses an `INSPECTOR` too — AND THE HALF OF THIS
 PARAGRAPH ABOUT THE DIRECTORATE TIERS WAS TRUE FOR TWO DAYS AND IS NOW THE OPPOSITE.** It read: *"and
@@ -2962,3 +2963,13 @@ Danger-zone rules in `MainActivity.kt` are still hand-written Kotlin re-statemen
 and a Kotlin predicate that disagrees with `deps.py` about *what a tier may do* fails nothing. Treat
 the ladder as proven and the Android **capability** column as believed. Re-check with
 `python -m pytest -rf tests/test_role_ladder_parity.py` from `backend/` (true as of 2026-08-27).
+
+## 4.9 Thematic coding (2026-12-22)
+
+| Who | May |
+|---|---|
+| RESEARCHER and above | read codebooks, create one, tag recordings and answers they can read, accept or reject suggestions on them, ask for suggestions, read the matrix and export it |
+| The codebook's creator, a content admin | rename, describe, archive, and add, rename, nest, recolour and retire its themes |
+| The tag's creator, a content admin | delete a tag |
+
+The matrix, the export and every tag list show only recordings and answers the reader can read. [THEMES.md](THEMES.md) has the rules.

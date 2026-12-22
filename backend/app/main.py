@@ -458,6 +458,7 @@ def create_app() -> FastAPI:
             "X-Total-Count",
             "X-Report-Reused-From",
             "ETag",
+            "X-Themes-Capped",
         ],
     )
     hsts_value = (

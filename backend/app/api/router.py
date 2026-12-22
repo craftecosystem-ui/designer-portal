@@ -73,6 +73,7 @@ from app.api.routes import (
     secrets,
     settings,
     tasks,
+    themes,
     tools,
     transcript_data,
     transcript_insights,
@@ -177,3 +178,4 @@ api_router.include_router(public.router)
 api_router.include_router(report_deliveries.router)
 api_router.include_router(dw_outcomes.router)
 api_router.include_router(workshop_setup.router)
+api_router.include_router(themes.router)
