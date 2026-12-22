@@ -1,11 +1,16 @@
 # Open findings
 
-**Status: 52 open, 2 decisions recorded and 0 deferrals, 120 closed.** Every count re-counted by
+**Status: 51 open, 2 decisions recorded and 0 deferrals, 121 closed.** Every count re-counted by
 heading on 2026-10-10: main's 31 open and 106 closed that day (the 15 open of 2026-10-09, plus 18
 opened by the Android copy sweep, less the 2 of those closed the same day), plus the toolchain
 upgrade's 2 opened and 2 closed, merged the same day, and the design-workshop approvals' 2 opened and
 1 closed (the deferral), plus the web copy rewrite's 19 opened. The entries closed on 2026-10-09 were
 checked against the tree that day, and the older closed sections were last re-checked on 2026-09-03.
+
+**The field-visit report of 2026-12-23 closed one entry.** The PDF renderer now draws with the Noto
+faces bundled in `backend/app/services/datareport/fonts` before any face installed on the host, and
+shapes Indic text with HarfBuzz, so Odia, Bengali, Devanagari and the rupee sign print without boxes
+on any host. The entry is under *Closed on 2026-12-23*. 52 − 1 = 51 open, and 120 + 1 = 121 closed.
 
 **The remaining-limitations change of 2026-10-17 recorded one decision and moved no other count.**
 Interview corrections are now queued on the handset (the interview's version moves on every answer
@@ -881,6 +886,22 @@ there, and a container is not the box.
 
 ---
 
+## Closed on 2026-12-23 — by the field-visit report
+
+### [MEDIUM] A generated PDF can print empty boxes for Odia, other Indic scripts or the rupee sign (backend) — opened 2026-10-10
+
+D6. As of 2026-10-10 the PDF renderer can only draw the characters the fonts installed on the backend host can draw; when a script or symbol has no installed face, the PDF prints empty boxes and the export carries a warning (`_font_warnings` in `backend/app/services/design_workshops.py`). The warning used to say "The server has no font that can draw them"; that sentence was removed in the 2026-10-10 copy rewrite and the warning now states only what the PDF shows and that the Word document is correct. Closing it means shipping Noto faces for every script the registry can hold (at least Odia, Devanagari, Bengali, Telugu, Tamil) in the backend image and asserting it in `backend/tests/test_report_pdf.py`.
+
+**Closed by** the field-visit report change. `_candidates` and `_script_candidates` in
+`backend/app/services/report_pdf.py` put the bundled faces from `backend/app/services/datareport/fonts`
+first, so the renderer no longer depends on the host's fonts, and `_draw_text` draws every line with
+HarfBuzz shaping when `uharfbuzz` is installed, which the lock pins. Words too wide for a line are split
+between grapheme clusters, never inside a conjunct. **Pinned by** no new test, under the 2026-12-12 test
+policy; the evidence is the field-visit report's Odia, Bengali, Devanagari and rupee fixture rendered
+on CI.
+
+---
+
 ## Closed on 2026-10-16 — by the Android offline review
 
 The second change of the review built what the first had deferred. Each entry is kept as it was written, with what closed it beneath.
@@ -1074,10 +1095,6 @@ New (R2). As of 2026-10-10 the address reference data can carry a state with no 
 ### [LOW] Deleting an unfiled record cannot be undone (frontend) — opened 2026-10-10
 
 New (R2). As of 2026-10-10 discarding a record from "Records not filed under a workshop" deletes it permanently: there is no trash for those record types. `discard` in `frontend/components/settings/UnfiledRecordCard.tsx` used to say "there is no trash on this record type and nothing to restore it from"; the 2026-10-10 copy rewrite keeps only "This cannot be undone." Closing it would take a soft-delete with a restore screen for artisans, products, tools, processes, crafts, interviews and media, as design workshops already have.
-
-### [MEDIUM] A generated PDF can print empty boxes for Odia, other Indic scripts or the rupee sign (backend) — opened 2026-10-10
-
-D6. As of 2026-10-10 the PDF renderer can only draw the characters the fonts installed on the backend host can draw; when a script or symbol has no installed face, the PDF prints empty boxes and the export carries a warning (`_font_warnings` in `backend/app/services/design_workshops.py`). The warning used to say "The server has no font that can draw them"; that sentence was removed in the 2026-10-10 copy rewrite and the warning now states only what the PDF shows and that the Word document is correct. Closing it means shipping Noto faces for every script the registry can hold (at least Odia, Devanagari, Bengali, Telugu, Tamil) in the backend image and asserting it in `backend/tests/test_report_pdf.py`.
 
 ### [LOW] The report's locator map is left empty when the boundary files are absent from the backend host (backend) — opened 2026-10-10
 
