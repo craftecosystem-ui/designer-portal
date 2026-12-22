@@ -553,6 +553,7 @@ import com.designprototype.workshop.ui.toolArtisanOptions
 import com.designprototype.workshop.ui.GrantAccessFields
 import com.designprototype.workshop.ui.RequestAccessFields
 import com.designprototype.workshop.ui.TaskAdminScreen
+import com.designprototype.workshop.ui.TaskStatusTrail
 import com.designprototype.workshop.ui.field
 import com.designprototype.workshop.ui.Muted
 import com.designprototype.workshop.ui.resolveDarkTheme
@@ -14850,6 +14851,7 @@ private fun TaskCard(
                 style = MaterialTheme.typography.bodySmall
             )
             if (scopeLine.isNotBlank()) Text(scopeLine, color = Body, style = MaterialTheme.typography.bodySmall)
+            TaskStatusTrail(task)
             task.description?.takeIf { it.isNotBlank() }?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall) }
 
             val target = task.targetCount

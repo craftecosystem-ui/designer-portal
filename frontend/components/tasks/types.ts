@@ -10,6 +10,14 @@ export type TaskUserBrief = {
   roleLabel?: string;
 };
 
+export type TaskStatusChange = {
+  fromStatus: string;
+  toStatus: string;
+  at: string;
+  by: TaskUserBrief | null;
+  reason: string | null;
+};
+
 export type TaskArtisanRef = { id: string; name: string; place?: string | null };
 export type TaskSectionRef = { id: string; code: string; title: string; sortOrder: number };
 
@@ -44,6 +52,8 @@ export type FieldTask = {
   derivedCount: number | null;
   derivedTarget: number | null;
   derivedBreakdown: Record<string, number>;
+  statusChange?: TaskStatusChange | null;
+  sentBack?: TaskStatusChange | null;
 };
 
 export type TaskOptions = {
@@ -65,6 +75,7 @@ export type TaskBatchAssignee = {
   derivedCount: number | null;
   percentComplete: number | null;
   completedAt?: string | null;
+  statusChange?: TaskStatusChange | null;
 };
 
 export type TaskBatch = {
