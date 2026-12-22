@@ -127,7 +127,25 @@ export function loadUsageCollection(): Promise<UsageCollectionMethod> {
 
 export type UsageConsentState = "NOT_RECORDED" | "GRANTED" | "REFUSED";
 
-export type UsageConsentBasis = "REQUIRED_AT_SIGN_IN" | "OFFERED_IN_SETTINGS";
+export type UsageConsentBasis =
+  | "REQUIRED_AT_SIGN_IN"
+  | "PRETICKED_UNCHANGED"
+  | "CHOSEN_AT_SIGN_IN"
+  | "OFFERED_IN_SETTINGS"
+  | "UNANSWERED_DEFAULT";
+
+export type UsageAnswerBasis = Extract<UsageConsentBasis, "PRETICKED_UNCHANGED" | "CHOSEN_AT_SIGN_IN" | "OFFERED_IN_SETTINGS">;
+
+export type UsageSignInAnswer = {
+  decision: Extract<UsageConsentState, "GRANTED" | "REFUSED">;
+  basis: Extract<UsageAnswerBasis, "PRETICKED_UNCHANGED" | "CHOSEN_AT_SIGN_IN">;
+  recordedAt?: string;
+};
+
+export function signInAnswer(agreed: boolean, touchedAt: string | null): UsageSignInAnswer {
+  if (!touchedAt) return { decision: "GRANTED", basis: "PRETICKED_UNCHANGED" };
+  return { decision: agreed ? "GRANTED" : "REFUSED", basis: "CHOSEN_AT_SIGN_IN", recordedAt: touchedAt };
+}
 
 export type UsageConsentNotice = {
   version: string;
@@ -219,7 +237,7 @@ export function loadMyUsageConsent(): Promise<MyUsageConsent> {
 
 export function recordUsageConsent(payload: {
   decision: Extract<UsageConsentState, "GRANTED" | "REFUSED">;
-  basis: UsageConsentBasis;
+  basis: UsageAnswerBasis;
   noticeVersion: string;
   recordedAt?: string;
   note?: string;
@@ -243,7 +261,10 @@ export function withdrawUsageConsent(payload: {
 
 export function consentBasisText(basis: string | null | undefined): string {
   if (basis === "REQUIRED_AT_SIGN_IN") return "Required at sign-in";
+  if (basis === "PRETICKED_UNCHANGED") return "Left ticked at sign-in";
+  if (basis === "CHOSEN_AT_SIGN_IN") return "Chosen at sign-in";
   if (basis === "OFFERED_IN_SETTINGS") return "Chosen in Settings";
+  if (basis === "UNANSWERED_DEFAULT") return "Not answered, counted as agreeing";
   return basis ? String(basis) : "Not recorded";
 }
 
@@ -362,6 +383,7 @@ export type UsageTrailEvent = {
   durationMs: number;
   clientApp: string;
   consentState: string | null;
+  consentBasis?: string | null;
   at: string;
 };
 

@@ -44,6 +44,7 @@ from app.api.routes import (
     design_workshop_viewers,
     design_workshops,
     designers,
+    dw_outcomes,
     export,
     feedback,
     field_visit_reports,
@@ -68,6 +69,7 @@ from app.api.routes import (
     report_deliveries,
     review,
     sanction_orders,
+    screen_events,
     search,
     secrets,
     settings,
@@ -139,6 +141,7 @@ api_router.include_router(ministry_exports.router)
 api_router.include_router(dashboard.router)
 api_router.include_router(analytics.router)
 api_router.include_router(usage.router)
+api_router.include_router(screen_events.router)
 api_router.include_router(search.router)
 api_router.include_router(map_coverage.router)
 api_router.include_router(map_points.router)
@@ -173,3 +176,4 @@ api_router.include_router(reference.router)
 api_router.include_router(public.router)
 api_router.include_router(report_deliveries.router)
 api_router.include_router(field_visit_reports.router)
+api_router.include_router(dw_outcomes.router)

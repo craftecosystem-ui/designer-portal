@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api";
+import type { ConsentBasis } from "@/lib/questionnaire/enums";
 import type { Artisan } from "@/lib/types";
 
 export const SHARED_FIELDS_FALLBACK = "name, local name, gender, date of birth, Pehchan card, phone number, address, place, craft and craft experience";
@@ -28,6 +29,7 @@ export type CrossPortalMatch = {
   identityFields: string[];
   craft: { code: string | null; name: string; craftId: string | null; craftName: string } | null;
   statedAddress: { state: string | null; district: string | null; village: string | null } | null;
+  consentBasis?: ConsentBasis;
 };
 
 export type CrossPortalLink =
@@ -86,14 +88,16 @@ export function getCrossPortalLink(artisanId: string): Promise<CrossPortalLink> 
 export function linkToFieldRepository(
   artisanId: string,
   expectedRemoteArtisanId?: string | null,
-  cardInput?: string | null
+  cardInput?: string | null,
+  basis?: ConsentBasis
 ): Promise<CrossPortalLink> {
   return apiFetch(`/cross-portal/artisans/${encodeURIComponent(artisanId)}/link`, {
     method: "POST",
     body: JSON.stringify({
       consent: true,
       expectedRemoteArtisanId: expectedRemoteArtisanId ?? null,
-      ...(cardInput ? { cardInput } : {})
+      ...(cardInput ? { cardInput } : {}),
+      ...(basis ? { basis } : {})
     })
   });
 }

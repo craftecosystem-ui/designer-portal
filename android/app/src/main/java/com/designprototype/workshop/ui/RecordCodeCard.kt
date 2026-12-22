@@ -71,6 +71,8 @@ import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import com.designprototype.workshop.data.attempt
+import com.designprototype.workshop.analytics.ScreenAction
+import com.designprototype.workshop.analytics.trackAction
 
 private val CODE_ECC = DwQrEccLevel.Q
 
@@ -405,6 +407,7 @@ private fun SavedCodeCard(file: SavedCode) {
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
                     context.startActivity(Intent.createChooser(send, "Share the code"))
+                    trackAction(ScreenAction.SHARE)
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {

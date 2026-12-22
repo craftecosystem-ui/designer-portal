@@ -24,6 +24,7 @@ from app.services import (
 from app.services.concurrency import gather_reads
 from app.services.design_workshop_inspectors import INSPECTION_ROLES
 from app.services.design_workshops import stage_writers, workshop_summary
+from app.services.dw_outcome_tiles import outcome_tiles
 from app.services.pagination import normalize_pagination, page_payload
 from app.services.records import contains
 from app.services.text_format import by_count, count_noun
@@ -994,3 +995,10 @@ async def list_inspectors(
         )
     )
     return payload
+
+
+@router.get("/outcomes")
+async def register_outcomes(
+    current_user: Any = Depends(require_ministry_dashboard_reader),
+) -> dict[str, Any]:
+    return await outcome_tiles(current_user)
