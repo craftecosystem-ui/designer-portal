@@ -1,5 +1,12 @@
 package com.designprototype.workshop
 
+import com.designprototype.workshop.analytics.Door
+import com.designprototype.workshop.analytics.ScreenAction
+import com.designprototype.workshop.analytics.ScreenId
+import com.designprototype.workshop.analytics.ScreenNames
+import com.designprototype.workshop.analytics.ScreenTracker
+import com.designprototype.workshop.analytics.TrackScreen
+import com.designprototype.workshop.analytics.trackAction
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -774,6 +781,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ScreenTracker.start(applicationContext)
+        lifecycle.addObserver(ScreenTracker.lifecycle)
         takeQuestionnaireDelivery(intent)
         takePasswordLink(intent, restored = savedInstanceState != null)
         if (savedInstanceState == null) LocalAlerts.takeTap(intent)
@@ -813,7 +822,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class DashGroup(
+internal enum class DashGroup(
     val title: String,
     val note: String
 ) {
@@ -850,7 +859,7 @@ private fun DashGroup.accent(): FieldAccent = when (this) {
     DashGroup.ADMIN -> MaterialTheme.field.groupAdmin
 }
 
-private enum class EntryMode(
+internal enum class EntryMode(
     val label: String,
     val actionTitle: String,
     val editable: Boolean = false,
@@ -990,7 +999,7 @@ internal fun restorableScreenSamples(): List<String> = listOf(
     Screen.RemoteRecord("artisan", "a1", from = Screen.Dashboard),
 ).plus(restorableObjects.values).map(::encodeScreen)
 
-private sealed interface Screen {
+internal sealed interface Screen {
     data object Dashboard : Screen
     data class Create(
         val mode: EntryMode,
@@ -1089,7 +1098,7 @@ private data class InlineRecordRequest(
     val onFinished: (DwInlineRecordOutcome) -> Unit,
 )
 
-private data class Prefill(
+internal data class Prefill(
     val artisanId: String? = null,
     val artisanName: String? = null,
     val place: String? = null,
@@ -1401,6 +1410,18 @@ private fun RepositoryApp(
             .background(Canvas)
             .padding(16.dp)
     ) {
+        TrackScreen(
+            when {
+                loading -> null
+                user == null && forgotPassword -> Door.FORGOT_PASSWORD
+                user == null && redeemingLink -> Door.SET_PASSWORD_LINK
+                user == null && twoStepChallenge != null -> Door.TWO_STEP
+                user == null -> Door.SIGN_IN
+                usageConsentBlocks(user) -> Door.USAGE_CONSENT
+                mustChangePasswordBlocks(user) -> Door.PASSWORD_CHANGE
+                else -> null
+            }?.let { ScreenNames.of(it) }
+        )
         when {
             loading -> Text("Loading…", color = Muted, modifier = Modifier.align(Alignment.Center))
             user == null && forgotPassword -> ForgotPasswordScreen(
@@ -2703,6 +2724,7 @@ private fun HomeScreen(
             com.designprototype.workshop.ui.LocalAudioExpand provides canDownloadDataset,
             LocalScreenMemory provides screenMemory,
         ) {
+        TrackScreen(ScreenNames.of(screen))
         ProvideCompletenessFocus((screen as? Screen.Edit)?.focus, key = screen) {
         when (val s = screen) {
             is Screen.Dashboard -> {
@@ -3291,6 +3313,7 @@ private fun HomeScreen(
                     )
                 }
                 if (scanOpen) {
+                    TrackScreen(ScreenId.SCAN)
                     val scanServices = remember(repository) { designerScanServices(scanContext, repository) }
                     TopBarScanSheet(
                         dispatch = { raw -> designerScanOutcome(dispatchScan(raw, scanServices), canCreate(EntryMode.ARTISAN)) },
@@ -3305,6 +3328,7 @@ private fun HomeScreen(
                     )
                 }
                 if (searchOpen) {
+                    TrackScreen(ScreenId.SEARCH)
                     AppSearchPanel(
                         appName = APP_SEARCH_NAME,
                         logo = { m -> WorkshopLogo(modifier = m, cornerRadius = 7.dp) },
@@ -3369,6 +3393,7 @@ private fun HomeScreen(
                 }
 
                 if (showWalkthrough && pendingUpdate == null) {
+                    TrackScreen(ScreenId.WALKTHROUGH)
                     WalkthroughDialog(
                         user = user,
                         onFinish = { finishWalkthrough() },
@@ -15660,7 +15685,7 @@ internal object LegacyMic {
         if (holder != null && holder != owner) stoppers[holder]?.let { stop -> val _ = attempt { stop() } }
         if (!MicLock.acquire(owner)) throw MicBusyException()
         return try {
-            createAudioRecorder(context, file).also { configure(it); it.start() }
+            createAudioRecorder(context, file).also { configure(it); it.start(); trackAction(ScreenAction.RECORD) }
         } catch (failed: Throwable) {
             MicLock.release(owner)
             throw failed

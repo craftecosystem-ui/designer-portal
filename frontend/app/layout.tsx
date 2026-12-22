@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 import { AdminViewProvider } from "@/components/AdminViewProvider";
 import { AuthProvider } from "@/components/AuthProvider";
 import { OfflineAppShell } from "@/components/OfflineAppShell";
+import { ScreenTracking } from "@/components/ScreenTracking";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ToastProvider } from "@/components/ui/Toast";
 import { PREFERENCES_BOOT_SCRIPT, THEME_COLOR } from "@/lib/preferences";
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: PREFERENCES_BOOT_SCRIPT }} />
         <OfflineAppShell />
         <AuthProvider>
+          <ScreenTracking />
           <ThemeProvider>
             <ToastProvider>
               <AdminViewProvider>{children}</AdminViewProvider>

@@ -26,6 +26,7 @@ PUBLIC_ALLOWLIST: dict[tuple[str, str], str] = {
     ("POST", "/api/auth/two-factor/verify"): "the sign-in's second step: the challenge token in the body is the credential.",
     ("GET", "/api/public/census"): "aggregate counts on a public landing page; nothing is attached to a person.",
     ("GET", "/api/usage/consent/notice"): "the consent text itself, read before there is any account to gate.",
+    ("POST", "/api/usage/screen-events"): "sign-in, terms and the consent gate are seen before there is an account: up to ten events, public screens only, under the collection plan for nobody.",
     ("GET", "/api/app/download"): "a browser link to an object that is public anyway.",
     ("POST", "/api/report-deliveries/lookup"): "the office holding an e-mailed report link has no account; the link is the credential.",
     ("POST", "/api/report-deliveries/download"): "same: it hands back a five-minute signed URL for that one file.",
