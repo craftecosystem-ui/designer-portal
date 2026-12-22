@@ -482,6 +482,12 @@ refusal stops it. A route answers a refusal with 409 and a consent store it cann
 (`backend/app/api/consent_http.py`); a failed read never sends. The workshop and artisan switches
 ("Recordings may be transcribed") are on by default and switching one off records `REFUSED`.
 `DesignWorkshop.dictationConsent` still defaults to `NOT_RECORDED`: no answer, which sends.
+**Ticked by default** (owner decision, 2026-12-22, `DECISION-artisan-consent-default.md`): every
+artisan consent control starts ticked, a box left ticked is stored with basis `PRETICKED_UNCHANGED`
+(only as a grant, never for a recording, only when nothing is on file), and a reader reports basis
+`UNASKED_DEFAULT` for a subject nobody asked; that basis is never written. A new artisan's answers
+travel in `POST /api/artisans` as `consents`, and a cross-portal link writes an `ARTISAN` /
+`CROSS_PORTAL_SHARING` grant.
 Recordings refused before this rule changed carry the old "Nobody has recorded yet…" note;
 `scripts/backfill_consent_owner_attestation.py` recognises and clears it.
 
