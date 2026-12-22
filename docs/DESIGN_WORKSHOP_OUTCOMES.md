@@ -26,7 +26,8 @@ Ministry dashboard (web only).
 | `GET /design-workshops/{id}/outcomes` | The three follow-ups, the stage 22 rows ("Recorded in the report"), the stage 13 prototypes and the stage 3 artisans to pick from, and whether the caller may record |
 | `PUT /design-workshops/{id}/outcomes/{checkpoint}` | Saves one follow-up as `RECORDED` or `UNREACHABLE`; 409 when `version` is stale |
 | `POST /design-workshops/{id}/outcomes/{checkpoint}/photos` | Files photos the caller uploaded under the follow-up |
-| `GET /ministry-dashboard/outcomes` | The tiles, scoped like `/ministry-dashboard/summary` |
+| `GET /ministry-dashboard/outcomes` | The tiles, scoped like `/ministry-dashboard/summary`, with its `scopeLabel` |
+| `GET /ministry-dashboard/design-workshops?attention=outcomes…` | The register filtered to the workshops behind a tile (see Tiles) |
 
 ## Rules
 
@@ -41,7 +42,16 @@ Ministry dashboard (web only).
 - **Figures are cumulative** (owner's decision, 2026-12-22). Units made, orders and order value are
   totals since the workshop closed, so a later follow-up restates and extends an earlier one, and
   the form labels say "since the workshop". Nothing adds checkpoints together. A follow-up that has
-  never been saved opens filled from the latest earlier recorded one.
+  never been saved opens filled from the latest earlier recorded one, except for its events.
+- **Events are recorded once, in the follow-up where they were first entered.** A later follow-up's
+  form starts with no events and lists the earlier ones read-only under "Recorded at {label}", with
+  Edit to open that follow-up. A correction is made there, so an event never has two rows.
+- **Dates are IST.** Today, due, overdue and the reminder day are all taken in IST
+  (`dw_outcome_schedule.ist_day`, web `istToday`, Android `LocalDate.now(Naming.IST)`).
+- **Someone else saved first.** A save with a stale `version` gets a 409. Both clients keep what was
+  typed and offer "Load the saved version" (replaces the form with the server's copy) or "Save mine
+  over it" (reads the current version and saves the form again). The editor is keyed on the
+  follow-up id, so a reload never resets it.
 - **Photos.** An approved workshop refuses `designWorkshopId` on `/media/complete`, so a client
   uploads with `linkedRecordType "dwOutcome"` and the follow-up id only, then calls the photos route,
   which checks the caller uploaded each file and stamps `designWorkshopId`.
@@ -66,10 +76,24 @@ The queue worker calls `dw_outcome_schedule.maybe_run` on every drain. It runs o
 
 ## Tiles
 
-Each workshop counts once, through its latest recorded follow-up, except for events: an exhibition
-or fair counts once if it appears on any recorded follow-up of the workshop, matched on kind, name
-(ignoring case and spacing) and start date. An event recorded at 3 months still counts after a
-6-month record that leaves it out.
+Each workshop counts once, through its latest recorded follow-up, except for events: every event
+row on any recorded follow-up of the workshop counts, and rows that match on kind, name (ignoring
+case and spacing) and start date count once. An event recorded at 3 months still counts after a
+6-month record that leaves it out. Because events are no longer carried forward, the same event
+appears twice only if someone types it again at a later follow-up with a different name or date;
+closing that would need an event identity column that links a row to the one it corrects.
+
+The tiles show the server's scope label. Each tile filters the register below it through
+`attention`:
+
+| Tile | `attention` | Workshops listed |
+|---|---|---|
+| Adoption | `outcomesAdopted` | Latest record says a prototype was adopted |
+| Units made | `outcomesUnits` | A recorded follow-up with units made |
+| Orders | `outcomesOrders` | A recorded follow-up with orders |
+| Exhibitions and fairs | `outcomesEvents` | A recorded follow-up with an event |
+| Income change | `outcomesIncome` | A recorded follow-up with an income row |
+| Follow-ups overdue | `outcomesOverdue` | A `DUE` follow-up more than 14 days past its due date |
 
 | Tile | Meaning |
 |---|---|
