@@ -1,23 +1,159 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown, TriangleAlert } from "lucide-react";
+import { useId, useState } from "react";
+import { ChevronDown, RotateCcw, ShieldCheck, TriangleAlert } from "lucide-react";
 
 import { EmptyState } from "@/components/EmptyState";
+import { rowAction } from "@/components/RowActions";
+import { ButtonRow } from "@/components/ui/ButtonRow";
 import {
   DueBadge,
+  overrideActionLabel,
+  overrideConfirmCopy,
+  overrideTargets,
   PersonLine,
   ProgressGapMeter,
   ScopeChips,
   StatTile,
+  taskStatusText,
   TaskKindBadge,
   TaskStatusPill,
   TaskStatusTrail
 } from "@/components/tasks/TaskPrimitives";
-import type { TaskProgressAssignee, TaskProgressReport } from "@/components/tasks/types";
+import type {
+  FieldTask,
+  TaskOverrideTarget,
+  TaskProgressAssignee,
+  TaskProgressReport
+} from "@/components/tasks/types";
+import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-function AssigneeRow({ row }: { row: TaskProgressAssignee }) {
+const TASK_STATUS_REASON_MAX_LENGTH = 1000;
+
+type OverrideFn = (task: FieldTask, next: TaskOverrideTarget, reason?: string) => void;
+
+function TaskOverrideControls({
+  task,
+  assigneeName,
+  busy,
+  mark,
+  error,
+  onOverride
+}: {
+  task: FieldTask;
+  assigneeName?: string | null;
+  busy: boolean;
+  mark?: TaskOverrideTarget;
+  error?: string | null;
+  onOverride: OverrideFn;
+}) {
+  const targets = overrideTargets(task.status);
+  const [returning, setReturning] = useState<TaskOverrideTarget | null>(null);
+  const [reason, setReason] = useState("");
+  const reasonId = useId();
+  const who = assigneeName || "the assignee";
+  const copy = returning
+    ? overrideConfirmCopy({
+        next: returning,
+        taskTitle: task.title,
+        targetCount: task.targetCount,
+        progressCount: task.progressCount ?? 0
+      })
+    : null;
+
+  function choose(next: TaskOverrideTarget) {
+    setReason("");
+    setReturning(next);
+  }
+
+  function sendBack() {
+    if (!returning) return;
+    onOverride(task, returning, reason.trim() || undefined);
+    setReturning(null);
+  }
+
+  if (!targets.length && !mark && !error) return null;
+
+  return (
+    <div className="mt-3 grid gap-2 border-t border-line-200 pt-3">
+      <div className="flex items-center gap-1.5">
+        <ShieldCheck className="h-3.5 w-3.5 text-ink-500" aria-hidden />
+        <span className="field-label">Admin override</span>
+      </div>
+      <p className="text-xs leading-5 text-ink-500">Changes here show as made by you.</p>
+
+      {returning && copy ? (
+        <div className="grid gap-2 rounded-md border border-line-200 bg-card p-3">
+          <p className="text-sm text-ink-700">{copy.body}</p>
+          <p className="text-xs leading-5 text-ink-500">{copy.note}</p>
+          <label className="field-label" htmlFor={reasonId}>
+            Note for {who} (optional)
+          </label>
+          <textarea
+            id={reasonId}
+            className="field-input"
+            rows={3}
+            maxLength={TASK_STATUS_REASON_MAX_LENGTH}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
+          <ButtonRow size="sm" align="start">
+            <button type="button" className={rowAction("neutral")} disabled={busy} onClick={sendBack}>
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+              {busy ? "Saving..." : copy.confirmLabel}
+            </button>
+            <button type="button" className={rowAction("neutral")} disabled={busy} onClick={() => setReturning(null)}>
+              Cancel
+            </button>
+          </ButtonRow>
+        </div>
+      ) : targets.length ? (
+        <ButtonRow size="sm" align="start">
+          {targets.map((next) => (
+            <button
+              key={next}
+              type="button"
+              className={rowAction("neutral")}
+              disabled={busy}
+              onClick={() => choose(next)}
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+              {busy ? "Saving..." : overrideActionLabel(next)}
+            </button>
+          ))}
+        </ButtonRow>
+      ) : null}
+
+      {mark ? (
+        <p className="text-xs leading-5 text-ink-500">
+          <span className="font-semibold text-ink-700">You set this to {taskStatusText(mark).toLowerCase()}</span> — an
+          override, not {who}&apos;s own report.
+        </p>
+      ) : null}
+
+      {error ? (
+        <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs leading-5 text-red-700">{error}</p>
+      ) : null}
+    </div>
+  );
+}
+
+function AssigneeRow({
+  row,
+  canOverride,
+  busyTaskId,
+  marks,
+  errors,
+  onOverride
+}: {
+  row: TaskProgressAssignee;
+  canOverride: boolean;
+  busyTaskId: string | null;
+  marks: Record<string, TaskOverrideTarget>;
+  errors: Record<string, string>;
+  onOverride: OverrideFn;
+}) {
   const [open, setOpen] = useState(false);
   const userId = row.user?.id ?? "unknown";
   const panelId = `assignee-tasks-${userId}`;
@@ -93,6 +229,16 @@ function AssigneeRow({ row }: { row: TaskProgressAssignee }) {
                   target={task.targetCount ?? task.derivedTarget}
                 />
               </div>
+              {canOverride ? (
+                <TaskOverrideControls
+                  task={task}
+                  assigneeName={row.user?.name}
+                  busy={busyTaskId === task.id}
+                  mark={marks[task.id]}
+                  error={errors[task.id]}
+                  onOverride={onOverride}
+                />
+              ) : null}
             </div>
           ))}
         </div>
@@ -104,12 +250,43 @@ function AssigneeRow({ row }: { row: TaskProgressAssignee }) {
 export function AccountabilityBoard({
   report,
   loading,
-  error
+  error,
+  canOverride = false,
+  onOverridden
 }: {
   report: TaskProgressReport | null;
   loading: boolean;
   error: string | null;
+  canOverride?: boolean;
+  onOverridden?: () => void;
 }) {
+  const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
+  const [marks, setMarks] = useState<Record<string, TaskOverrideTarget>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  async function override(task: FieldTask, next: TaskOverrideTarget, reason?: string) {
+    setBusyTaskId(task.id);
+    setErrors((prev) => {
+      const { [task.id]: _dropped, ...rest } = prev;
+      return rest;
+    });
+    try {
+      await apiFetch(`/tasks/${task.id}`, {
+        method: "PATCH",
+        body: JSON.stringify(reason ? { status: next, statusReason: reason } : { status: next })
+      });
+      setMarks((prev) => ({ ...prev, [task.id]: next }));
+      onOverridden?.();
+    } catch (err) {
+      setErrors((prev) => ({
+        ...prev,
+        [task.id]: err instanceof Error ? err.message : "Unable to change this task"
+      }));
+    } finally {
+      setBusyTaskId(null);
+    }
+  }
+
   if (error) {
     return <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>;
   }
@@ -145,11 +322,20 @@ export function AccountabilityBoard({
         <span className="font-semibold text-ink-700">In repository</span>{" "}
         is what they have actually recorded inside the task&apos;s scope. Neither overwrites the
         other — a wide gap is the thing to ask about.
+        {canOverride ? <> Open a person&apos;s tasks to send a finished one back with a note.</> : null}
       </p>
 
       <div className="grid gap-3">
         {report.assignees.map((row) => (
-          <AssigneeRow key={row.user?.id ?? row.tasks[0]?.id} row={row} />
+          <AssigneeRow
+            key={row.user?.id ?? row.tasks[0]?.id}
+            row={row}
+            canOverride={canOverride}
+            busyTaskId={busyTaskId}
+            marks={marks}
+            errors={errors}
+            onOverride={override}
+          />
         ))}
       </div>
     </div>

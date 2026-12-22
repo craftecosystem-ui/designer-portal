@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.CheckCircle
@@ -55,6 +56,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -543,7 +545,22 @@ fun TaskAdminScreen(
             TaskAdminTab.PROGRESS -> AccountabilityTab(
                 report = report,
                 loading = reportLoading,
-                error = reportError
+                error = reportError,
+                onReview = { task, nextStatus, reason, onDone ->
+                    scope.launch {
+                        attempt { repository.reviewTask(task.id, nextStatus, reason) }
+                            .onSuccess {
+                                onDone(null)
+                                refreshAll()
+                                onMessage("Sent back as ${taskStatusWord(nextStatus)}.")
+                            }
+                            .onFailure {
+                                val text = it.apiErrorMessage("Unable to update this task")
+                                onDone(text)
+                                onError(text)
+                            }
+                    }
+                }
             )
 
             TaskAdminTab.BATCHES -> AssignmentsTab(
@@ -925,7 +942,8 @@ private fun AssignWorkTab(
 private fun AccountabilityTab(
     report: TaskProgressReportDto?,
     loading: Boolean,
-    error: String?
+    error: String?,
+    onReview: TaskReviewAction
 ) {
     when {
         error != null -> ErrorBanner(error)
@@ -958,13 +976,13 @@ private fun AccountabilityTab(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            report.assignees.forEach { row -> AssigneeCard(row) }
+            report.assignees.forEach { row -> AssigneeCard(row, onReview = onReview) }
         }
     }
 }
 
 @Composable
-private fun AssigneeCard(row: TaskProgressAssigneeDto) {
+private fun AssigneeCard(row: TaskProgressAssigneeDto, onReview: TaskReviewAction) {
     var open by remember { mutableStateOf(false) }
     PanelCard {
         PersonLine(row.user)
@@ -1013,13 +1031,13 @@ private fun AssigneeCard(row: TaskProgressAssigneeDto) {
         }
 
         if (open) {
-            row.tasks.forEach { task -> AssigneeTaskCard(task) }
+            row.tasks.forEach { task -> AssigneeTaskCard(task, assigneeName = row.user?.name, onReview = onReview) }
         }
     }
 }
 
 @Composable
-private fun AssigneeTaskCard(task: TaskDto) {
+private fun AssigneeTaskCard(task: TaskDto, assigneeName: String?, onReview: TaskReviewAction) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1056,6 +1074,84 @@ private fun AssigneeTaskCard(task: TaskDto) {
             derived = task.derivedCount,
             target = task.targetCount ?: task.derivedTarget
         )
+        TaskReviewControls(task = task, assigneeName = assigneeName, onReview = onReview)
+    }
+}
+
+private const val TASK_STATUS_REASON_MAX_LENGTH = 1000
+
+private typealias TaskReviewAction = (task: TaskDto, next: String, reason: String?, onDone: (String?) -> Unit) -> Unit
+
+private fun taskStatusWord(status: String): String = (TASK_STATUS_LABELS[status] ?: status).lowercase()
+
+private fun taskOverrideTargets(status: String): List<String> =
+    if (status == "DONE") listOf("IN_PROGRESS", "OPEN") else emptyList()
+
+@Composable
+private fun TaskReviewControls(
+    task: TaskDto,
+    assigneeName: String?,
+    onReview: TaskReviewAction
+) {
+    val targets = taskOverrideTargets(task.status)
+    if (targets.isEmpty()) return
+
+    var busy by remember(task.id) { mutableStateOf(false) }
+    var error by remember(task.id) { mutableStateOf<String?>(null) }
+    var confirming by rememberSaveable(task.id) { mutableStateOf<String?>(null) }
+    var reason by rememberSaveable(task.id) { mutableStateOf("") }
+
+    confirming?.let { next ->
+        val whom = assigneeName?.takeIf { it.isNotBlank() } ?: "this assignee"
+        val label = "Back to ${taskStatusWord(next)}"
+        AlertDialog(
+            onDismissRequest = { confirming = null },
+            title = { Text("Reopen this task?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Reopening puts it back on ${whom}'s list as ${taskStatusWord(next)}.")
+                    Text(
+                        "The completion date is cleared. Their records are kept.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = reason,
+                        onValueChange = { reason = it.take(TASK_STATUS_REASON_MAX_LENGTH) },
+                        label = { Text("Note for $whom (optional)") },
+                        minLines = 2,
+                        maxLines = 5,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val note = reason.trim().takeIf { it.isNotEmpty() }
+                    confirming = null
+                    busy = true
+                    error = null
+                    onReview(task, next, note) { failure ->
+                        busy = false
+                        error = failure
+                        if (failure == null) reason = ""
+                    }
+                }) { Text(label) }
+            },
+            dismissButton = { TextButton(onClick = { confirming = null }) { Text("Cancel") } }
+        )
+    }
+
+    HorizontalDivider(color = MaterialTheme.field.hairline)
+    error?.let { ErrorBanner(it) }
+    ActionRow {
+        targets.forEach { next ->
+            OutlinedButton(enabled = !busy, onClick = { confirming = next }) {
+                Icon(Icons.Filled.AdminPanelSettings, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(if (busy) "Saving..." else "Back to ${taskStatusWord(next)}")
+            }
+        }
     }
 }
 
