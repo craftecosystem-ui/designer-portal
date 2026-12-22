@@ -71,6 +71,7 @@ import com.designprototype.workshop.transcript.data.TranscriptUnavailable
 import com.designprototype.workshop.transcript.data.TurnHistoryEntry
 import com.designprototype.workshop.transcript.data.transcriptError
 import com.designprototype.workshop.transcript.portal.TranscriptPortal
+import com.designprototype.workshop.themes.data.ThemesApi
 import com.designprototype.workshop.ui.FieldCircularProgressIndicator
 import com.designprototype.workshop.ui.field
 import kotlinx.coroutines.CancellationException
@@ -194,6 +195,8 @@ private class RepositoryHost(
     private val onReload: () -> Unit,
 ) : TranscriptHost() {
     private val server get() = repo.server
+
+    override val themes: ThemesApi? = TranscriptPortal.themes(context)
 
     override fun copy(text: String) = copyToClipboard(context, text)
 
