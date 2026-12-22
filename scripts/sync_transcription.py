@@ -64,6 +64,11 @@ SHARED_FILES_EXTRA = (
     "backend/tests/test_odia_store.py",
     "backend/tests/test_odia_script_backfill_db.py",
     "backend/tests/test_transcribe_only.py",
+    "backend/app/services/archive_retrieval.py",
+    "backend/app/services/archive_answers.py",
+    "backend/app/services/archive_ask.py",
+    "backend/app/api/routes/archive.py",
+    "backend/tests/test_archive_ask_db.py",
 )
 FIXTURE_DIR = "backend/tests/fixtures/transcript"
 EXPLORER_DIR = "backend/app/services/data_explorer"
