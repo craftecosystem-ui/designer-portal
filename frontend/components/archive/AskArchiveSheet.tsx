@@ -32,7 +32,7 @@ export function AskArchiveSheet({ open, scope, onClose }: { open: boolean; scope
   }
 
   return (
-    <FieldDialog open={open} onClose={onClose} title={sheetTitle(scope.label)} className="max-w-2xl">
+    <FieldDialog open={open} onClose={onClose} title={sheetTitle(scope.label)} className="max-w-2xl!">
       <div className="mt-4 grid gap-5">
         {shown ? (
           <>
