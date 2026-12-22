@@ -83,6 +83,7 @@ enum class ScreenId(val wire: String) {
     SKETCHES_AND_PROTOTYPES("sketches_and_prototypes"),
     DESIGN_REVIEW("design_review"),
     DESIGNER_MY_PROFILE("designer.my_profile"),
+    DESIGNER_PROFILE("designer.profile"),
     DESIGNER_ROSTER("designer.roster"),
     REVIEW_QUEUE("review.queue"),
     WORKSHOP_ACCESS("workshop_access"),

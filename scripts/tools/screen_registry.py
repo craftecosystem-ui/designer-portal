@@ -150,12 +150,19 @@ def android_problems(data: dict) -> list[str]:
         if path not in generated
     )
     named = set(re.findall(r"\bScreenId\.([A-Z][A-Z0-9_]*)\b", sources))
-    return [
+    on_android = {constant_of(s["name"]) for s in data.get("screens") or [] if s.get("android")}
+    unnamed = [
         f"{s['name']!r} is marked android but no Android code names ScreenId.{constant_of(s['name'])}: "
         "add its branch in analytics/ScreenNames.kt or set android to false"
         for s in data.get("screens") or []
         if s.get("android") and constant_of(s["name"]) not in named
     ]
+    unmarked = [
+        f"Android code names ScreenId.{constant} but no screen marked android gives it: "
+        "mark that screen android in shared/screens.json or name another screen"
+        for constant in sorted(named - on_android)
+    ]
+    return unnamed + unmarked
 
 
 def listed(items: list[str], indent: str) -> list[str]:
