@@ -729,6 +729,11 @@ async def run_peer_scan(settings: Any, client: Any = None) -> int:
                SELECT 1 FROM "ArtisanDuplicateCandidate" d
                WHERE d."kind" = 'CROSS_PORTAL' AND d."artisanAId" = a."id" AND d."status" = 'NOT_DUPLICATE'
              )
+             AND NOT EXISTS (
+               SELECT 1 FROM consent_current_v c
+               WHERE c."subjectType" = 'ARTISAN' AND c."subjectId" = a."id"
+                 AND c."purpose" = 'CROSS_PORTAL_SHARING' AND c."state" = 'REFUSED'
+             )
            ORDER BY s."askedAt" ASC NULLS FIRST, a."id" ASC
            LIMIT $1""",
         PEER_MATCH_BATCH * PEER_SCAN_MAX_CALLS,
