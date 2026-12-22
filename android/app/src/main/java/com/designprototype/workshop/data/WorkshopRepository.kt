@@ -2576,6 +2576,9 @@ class WorkshopRepository(
     suspend fun updateTaskProgress(taskId: String, status: String? = null, progressCount: Int? = null): TaskDto =
         api.updateTask(taskId, TaskUpdateBody(status = status, progressCount = progressCount))
 
+    suspend fun reviewTask(taskId: String, status: String, reason: String? = null): TaskDto =
+        api.updateTask(taskId, TaskUpdateBody(status = status, statusReason = reason?.trim()?.takeIf { it.isNotEmpty() }))
+
     suspend fun taskOptions(workshopId: String? = null, search: String? = null): TaskOptionsDto =
         api.taskOptions(workshopId?.blankToNull(), search?.trim()?.take(120)?.blankToNull())
 
