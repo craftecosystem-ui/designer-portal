@@ -62,6 +62,7 @@ MERGE_REPOINT: tuple[Repoint, ...] = (
         note="artisanSetKey is recomputed for every interview touched",
     ),
     Repoint("QuestionnaireSectionStatus", "artisanId", unique_with=("sectionId",)),
+    Repoint("DwOutcomeIncome", "artisanId", unique_with=("followUpId",), name_column="artisanName"),
     Repoint("RecordRevision", "recordId", where="lower(t.\"recordType\") = 'artisan'"),
     Repoint("ReviewLog", "recordId", where="t.\"recordType\"::text = 'ARTISAN'"),
     Repoint("EntryComment", "recordId", where="lower(t.\"recordType\") = 'artisan'"),
