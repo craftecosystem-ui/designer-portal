@@ -128,6 +128,16 @@ export function defaultCheckpoint(followUps: OutcomeFollowUp[], todayIso: string
   return (owed ?? open[0] ?? followUps[0])?.checkpoint ?? "MONTH_3";
 }
 
+const CHECKPOINT_ADJECTIVES: Record<OutcomeCheckpoint, string> = {
+  MONTH_3: "3-month",
+  MONTH_6: "6-month",
+  MONTH_12: "12-month"
+};
+
+export function seedHint(source: OutcomeFollowUp): string {
+  return `Filled from the ${CHECKPOINT_ADJECTIVES[source.checkpoint]} record.`;
+}
+
 export function seedSource(followUps: OutcomeFollowUp[], selected: OutcomeFollowUp): OutcomeFollowUp | null {
   if (selected.recordedAt) return null;
   const earlier = followUps.slice(0, followUps.indexOf(selected)).filter((f) => f.status === "RECORDED");
