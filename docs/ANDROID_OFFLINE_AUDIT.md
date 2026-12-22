@@ -172,14 +172,15 @@ authoring, the designer profile and "Report something", and appearance changes m
    changed keys and that version, and a moved interview is held for **Review changes**, answers named
    by their question (`InterviewCorrection.kt`). Pinned by `backend/tests/test_interview_version.py`
    and `InterviewCorrectionTest`.
-9. **Idempotency keys are honoured on record creates only** (`CREATE_ROUTES` in
+9. **Idempotency keys are honoured on record creates and review decisions only** (`CREATE_ROUTES` in
    `backend/app/core/idempotency.py`), kept 30 days, and a first request still running is taken over
    only after 15 minutes, by one conditional update. Sign-in, token, password, secret and AI-key
    routes are never stored, whatever header they carry. That includes the two-step verification routes under
    `/api/auth/two-factor/` that arrived with the 2026-10-16 merge of `integrate/designer-release`:
    setup answers a secret and verify answers a token, so neither is ever written to the table.
    Copying a questionnaire as a template (`/questionnaires/{id}/reuse`) joined the list on
-   2026-10-17, when the handset began to queue it.
+   2026-10-17, when the handset began to queue it. Approving, rejecting and sending back a record
+   (`/review/{type}/{id}/approve`, `reject` and `revise`) joined it on 2026-12-22, for the same reason.
 10. **Nothing is backed up or transferred.** `android:allowBackup` is off, and
     `android/app/src/main/res/xml/backup_rules.xml` and `data_extraction_rules.xml` exclude every domain
     (root, file, database, sharedpref, external) from cloud backup and from device transfer, so the
