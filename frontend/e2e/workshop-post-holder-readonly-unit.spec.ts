@@ -255,7 +255,7 @@ function webSources(dir: string, found: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) webSources(full, found);
-    else if (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx")) found.push(full);
+    else if ((entry.name.endsWith(".ts") || entry.name.endsWith(".tsx")) && !entry.name.endsWith(".generated.ts")) found.push(full);
   }
   return found;
 }

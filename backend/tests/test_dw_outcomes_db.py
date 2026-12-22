@@ -44,6 +44,7 @@ async def _seed() -> dict[str, Any]:
                 "title": f"Outcomes {tag}",
                 "createdById": people["designer"].id,
                 "status": "APPROVED",
+                "approvedAt": datetime(2026, 1, 12, tzinfo=UTC),
                 "submissionRound": 1,
                 "endDate": datetime(2026, 1, 10, tzinfo=UTC),
             }
