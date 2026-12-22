@@ -352,6 +352,7 @@ private fun OutcomeEditor(
     }
     fun saveMine() {
         val pending = conflict ?: return
+        form.problem()?.let { problem = it; return }
         resolve(OUTCOME_SAVE_MINE) { _, current -> send(pending.status, current.version) }
     }
     RegisterUnsavedGuard(dirty = canEdit && dirty, draft = null) { save(DW_OUTCOME_RECORDED) }

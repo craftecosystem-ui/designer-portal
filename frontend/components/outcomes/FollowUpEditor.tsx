@@ -111,6 +111,11 @@ export function FollowUpEditor({
 
   async function saveMine() {
     if (!conflict) return;
+    const invalid = formProblem(form);
+    if (invalid) {
+      setProblem(invalid);
+      return;
+    }
     setResolving("mine");
     const found = await latest();
     setResolving(null);

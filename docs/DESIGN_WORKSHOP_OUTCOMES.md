@@ -89,11 +89,14 @@ The tiles show the server's scope label. Each tile filters the register below it
 | Tile | `attention` | Workshops listed |
 |---|---|---|
 | Adoption | `outcomesAdopted` | Latest record says a prototype was adopted |
-| Units made | `outcomesUnits` | A recorded follow-up with units made |
-| Orders | `outcomesOrders` | A recorded follow-up with orders |
-| Exhibitions and fairs | `outcomesEvents` | A recorded follow-up with an event |
-| Income change | `outcomesIncome` | A recorded follow-up with an income row |
+| Units made | `outcomesUnits` | Latest record has units made |
+| Orders | `outcomesOrders` | Latest record has an order count or value |
+| Exhibitions and fairs | `outcomesEvents` | Any recorded follow-up has an event |
+| Income change | `outcomesIncome` | Latest record has an artisan with both amounts and a before above zero |
 | Follow-ups overdue | `outcomesOverdue` | A `DUE` follow-up more than 14 days past its due date |
+
+The overdue tile counts follow-ups and its list shows workshops, so a workshop with two overdue
+follow-ups is one row against two on the tile.
 
 | Tile | Meaning |
 |---|---|
@@ -114,4 +117,5 @@ merged (owner's decision, 2026-12-22).
 ## How this document is kept true
 
 `backend/tests/test_dw_outcome_reminders.py` holds the reminder rule and
-`backend/tests/test_dw_outcomes_db.py` the permission and save on an approved workshop.
+`backend/tests/test_dw_outcomes_db.py` the permission and save on an approved workshop, and runs every
+tile filter against the register.
