@@ -1,5 +1,29 @@
 # How platform use is measured, and what those measurements can and cannot support
 
+> ## STATUS, 2026-12-22: AN ACCOUNT THAT HAS NOT ANSWERED COUNTS AS AGREEING, AND EVERY ROW SAYS HOW THE GRANT WAS GIVEN.
+>
+> * **Owner decision, 2026-12-22.** The box at sign-in starts ticked, and unticking it declines
+>   without losing access: **agreeing is no longer a condition of signing in.** An account that has
+>   not answered counts as `GRANTED`: `usage.DEFAULT_UNASKED_COLLECTION = ATTRIBUTED`, so its
+>   requests carry its id, `consentState = "GRANTED"` and `consentBasis = "UNANSWERED_DEFAULT"`.
+>   Requests with no session stay unnamed, and an unreadable stored answer records nothing.
+> * **Three new basis values.** `PRETICKED_UNCHANGED` is a grant from the box left as it was;
+>   `CHOSEN_AT_SIGN_IN` is an answer the person gave by touching the box (a grant or a refusal);
+>   `UNANSWERED_DEFAULT` is the default for an account that never answered. `REQUIRED_AT_SIGN_IN`
+>   stays on the answers given at the old turnstile, and from installed Android builds that still send
+>   it. `UsageEvent.consentBasis` stores the basis in force on every attributed row, so a figure can
+>   leave out the grants nobody gave.
+> * **`usage.NOTICE_VERSION` moved to `2026-12-22.1`,** so every account is asked once more, on the
+>   web as well when already signed in.
+> * **`X-Client-App` on every request** is the screen-analytics programme's change, landing beside
+>   this one; until it is live, `clientApp` reads as §6 says.
+> * **One service in both portals.** `usage.py`, `usage_reports.py`, `usage_middleware.py` and
+>   `api/routes/usage.py` are byte-identical in documentation-portal, pinned by `shared/usage.sha256`
+>   and copied with `scripts/sync_usage.py --to`; portal facts live in
+>   `backend/app/services/usage_portal.py`.
+> * **A window spanning 2026-12-22 mixes two rules for the unasked:** unnamed before, named and
+>   marked `UNANSWERED_DEFAULT` after.
+
 > ## STATUS, 2026-08-30: CONSENT IS ASKED AT SIGN-IN, AND ATTRIBUTED ROWS EXIST FOR THE FIRST TIME.
 >
 > * **Built and wired.** One row per served request, recorded by `UsageEventMiddleware` in
@@ -48,9 +72,10 @@ columns, and that is the whole of it:
 | `method` | `GET`, `POST`, `PATCH`, `DELETE` | |
 | `statusCode` | what the client received | 500 when the handler crashed; 499 when the client hung up before an answer |
 | `durationMs` | whole milliseconds, server side only | measured on a monotonic clock, not a wall clock |
-| `clientApp` | `web`, `android` or `api` | from a header. **Today it is `api` for every row** — see §6 |
-| `userId` | the account | NULL unless that account's consent is `GRANTED`. **NULL on every row written before 2026-08-30** — see §3 |
-| `consentState` | the consent this row was collected under | `"GRANTED"`, or NULL meaning **nobody was asked**. NULL on every row written before 2026-08-30, and nothing backfills them |
+| `clientApp` | `web`, `android` or `api` | from the `X-Client-App` header. `api` means the request did not say — see §6 |
+| `userId` | the account | NULL when nobody was signed in. Before 2026-12-22 also NULL for an account that had not answered; **NULL on every row written before 2026-08-30** — see §3 |
+| `consentState` | the consent this row was collected under | `"GRANTED"`, or NULL meaning **no account was asked** (no session, or a row from before 2026-08-30). Nothing backfills them |
+| `consentBasis` | how that grant was given | `PRETICKED_UNCHANGED` (left ticked at sign-in), `CHOSEN_AT_SIGN_IN` (ticked by the person), `OFFERED_IN_SETTINGS`, `UNANSWERED_DEFAULT` (never answered), or `REQUIRED_AT_SIGN_IN` (the old turnstile). NULL with `consentState`, and on every row before 2026-12-22 |
 | `createdAt` | when the request **finished** | not when the row was written — see §5 |
 | `id` | a generated cuid | so a whole batch can be inserted without consulting the database |
 
@@ -103,17 +128,21 @@ per-colleague trail of everyone who works on it.
 
 | Recorded answer | What is recorded |
 |---|---|
-| `GRANTED` | the request **and** the account id; `consentState` = `"GRANTED"` |
+| `GRANTED` | the request **and** the account id; `consentState` = `"GRANTED"`, `consentBasis` = the account's stored basis |
 | `REFUSED` | **nothing at all** — not an anonymous row either |
-| `NOT_RECORDED` | the request **without** the identity; `userId` NULL, `consentState` NULL |
+| `NOT_RECORDED` | since 2026-12-22, the request **and** the account id; `consentState` = `"GRANTED"`, `consentBasis` = `"UNANSWERED_DEFAULT"`. Before, the request without the identity |
+| no session | the request without an identity; `userId`, `consentState` and `consentBasis` NULL |
+| unreadable stored value | **nothing**: a guard that cannot read the answer fails closed |
 
-**AGREEING IS A CONDITION OF ACCESS, AND THAT IS RECORDED RATHER THAN CONCEALED.** A person who will
-not agree cannot use the product, which under GDPR Art. 7(4) means the grant is not freely given —
+**UNTIL 2026-12-22 AGREEING WAS A CONDITION OF ACCESS, AND THAT IS RECORDED RATHER THAN CONCEALED.**
+Since then the box can be unticked at sign-in and the person still signs in. Before, a person who would
+not agree could not use the product, which under GDPR Art. 7(4) means the grant is not freely given —
 consent is not free where performance of the service is made conditional on it and the processing is
 not necessary for the service. So `User.usageConsentBasis` stores the circumstance beside the answer,
-on the account and on every decision-log row: `REQUIRED_AT_SIGN_IN` is the turnstile,
-`OFFERED_IN_SETTINGS` is the free choice, and every withdrawal is one of the latter. **Anybody
-reporting these figures must say which they were.** The full argument is
+on the account and on every decision-log row: `REQUIRED_AT_SIGN_IN` is the old turnstile,
+`PRETICKED_UNCHANGED` a box left ticked, `CHOSEN_AT_SIGN_IN` a box the person touched,
+`OFFERED_IN_SETTINGS` the free choice in Settings, and every withdrawal is one of the last.
+`UNANSWERED_DEFAULT` appears only on observations, for an account that never answered. **Anybody reporting these figures must say which they were.** The full argument is
 `docs/DECISION-usage-consent-at-sign-in.md`.
 
 `usage.NOTICE_VERSION` records **which text** was on screen, so a reword cannot claim agreement to
@@ -132,8 +161,9 @@ Four consequences that anybody reporting these figures has to carry with them:
    permission. The moment there is one refusal, this sentence has to appear beside the numbers.
 3. **`consentState` NULL is load-bearing and must not be defaulted or backfilled.** It is what makes
    the rows gathered before anybody was asked findable — and therefore deletable — on the day somebody
-   decides they should be. The consent flow does not touch them. The token `"GRANTED"` is written in
-   exactly one circumstance: an account whose recorded answer is `GRANTED`.
+   decides they should be. The consent flow does not touch them. The token `"GRANTED"` is written for
+   an account whose recorded answer is `GRANTED` and, since 2026-12-22, for one that has not answered;
+   `consentBasis` tells the two apart.
 4. **AN ATTRIBUTED DATASET IS NOT A STABLE ONE.** Withdrawing consent **deletes** that account's
    stored rows. A figure computed from attributed rows in March is therefore not reproducible in
    April if somebody withdrew in between, and nothing survives to say what was removed except the
@@ -158,7 +188,7 @@ The full argument for each of the three possible defaults for the *unasked* is i
 | `GET /api/usage/clients` | Admin and above | the web/android/api split |
 | `GET /api/usage/screens` | Admin and above | busiest and slowest, ranked over a named, capped scope |
 | `GET /api/usage/collection` | Admin and above | this method and the deployment's loss counters. No figures about anybody |
-| `GET /api/usage/accounts/{user_id}/trail` | **the master admin alone** (`deps.can_read_person_usage`), and only where that account's answer is `GRANTED` | one named person's requests, in order |
+| `GET /api/usage/accounts/{user_id}/trail` | **the master admin alone** (`deps.can_read_person_usage`), and only where that account counts as agreeing (`usage.effective_consent`: `GRANTED`, or not yet answered since 2026-12-22) | one named person's requests, in order |
 
 The notice endpoint is ungated because a person deciding whether to agree has not agreed yet and, on
 the web sign-in screen, has no token — a gate there would mean the only way to see what you are
@@ -327,8 +357,9 @@ item is a conclusion somebody will otherwise draw.
    it is not the count of people who used the platform.** Four populations are missing from it and
    none of them is visible in the figure: every unauthenticated request (sign-in, the public router,
    an expired token) has no account to carry; every row written before the flow shipped has none;
-   everyone who has not yet answered is recorded *without* their identity under
-   `DEFAULT_UNASKED_COLLECTION`; and everyone who **refused is not recorded at all**, so they are
+   before 2026-12-22, everyone who had not yet answered was recorded *without* their identity (since
+   then they are named and marked `UNANSWERED_DEFAULT`, so a count of people who agreed must leave them
+   out); and everyone who **refused is not recorded at all**, so they are
    absent from the table rather than merely unnamed. Anybody publishing a headcount has to say which
    of those it excludes — a distinct-id count reported as "designers using the platform" describes a
    census of a population it never covered, and reads as authoritative precisely because it is now a
@@ -383,9 +414,11 @@ something is kept is part of what somebody agreed to.
 
 | | |
 |---|---|
-| The recorder | `backend/app/main.py` — `UsageEventMiddleware`, and the registration comment above `add_middleware` |
-| The identity stitch | `backend/app/core/deps.py` — `get_current_user` |
+| The recorder | `backend/app/services/usage_middleware.py` — `UsageEventMiddleware`, added in `backend/app/main.py` |
+| The identity stitch | `backend/app/core/deps.py` — `get_current_user`, calling `usage.stamp_request` |
 | The writer, consent rules, validation | `backend/app/services/usage.py` |
+| The aggregate and trail reads | `backend/app/services/usage_reports.py` |
+| What differs from documentation-portal | `backend/app/services/usage_portal.py` |
 | The read API | `backend/app/api/routes/usage.py` |
 | The gate | `backend/app/core/deps.py` — `can_read_usage` / `require_usage_reader` |
 | The table | `backend/prisma/schema.prisma` — `model UsageEvent` |
@@ -399,7 +432,7 @@ something is kept is part of what somebody agreed to.
 ## How this document is kept true
 
 This describes one subsystem, so it has one source of truth: `backend/app/services/usage.py` and the
-middleware in `backend/app/main.py`. **Prefer `GET /api/usage/collection` over this file wherever the
+middleware in `backend/app/services/usage_middleware.py`. **Prefer `GET /api/usage/collection` over this file wherever the
 two disagree** — it is generated from the same constants at request time, on the running deployment,
 and it is the reason §1, §5 and §8 can be checked rather than believed. A methodology section that
 describes an intended design rather than the running one is how a paper ends up reporting a number
@@ -408,12 +441,12 @@ its own system never produced; that endpoint exists so this document cannot beco
 | Claim | How to check |
 |---|---|
 | §1 the column list | `model UsageEvent` in `backend/prisma/schema.prisma`, and the row built in `usage.record_event` |
-| §3 the consent default for the unasked | `usage.DEFAULT_UNASKED_COLLECTION`, pinned by `test_the_default_policy_records_the_request_and_drops_the_name`. **If that test is edited, this document is out of date** |
+| §3 the consent default for the unasked | `usage.DEFAULT_UNASKED_COLLECTION`, pinned by `test_an_unasked_account_counts_as_agreeing_and_its_rows_say_so`. **If that test is edited, this document is out of date** |
 | §3 that a grant at the door is recorded as a condition of access | `usage.UsageConsentBasis`, and `GET /api/usage/collection` → `consent.askedAt`. Pinned by `test_a_grant_records_the_circumstance_and_the_text_and_not_only_the_answer` |
 | §3 that a reword asks again without reclassifying the answer | `usage.consent_gate` compares the version and `resolve_consent` does not. Pinned by `test_a_new_notice_version_asks_again_without_reclassifying_the_stored_answer` |
 | §4 the notice names every read route | `usage.readable_by()`, walked against the router by `test_every_read_route_in_this_module_is_named_in_the_notice`. **A new read route makes the notice people already agreed to false unless it is added in the same commit** |
 | §2 the template, never the path | `usage.ensure_route_template` plus the startup allow-list, pinned by `test_one_request_records_one_event_with_the_template_not_the_path` and `test_a_404_records_a_placeholder_and_never_the_url_that_was_asked_for` |
-| §2 what is not measured | `UNRECORDED_TEMPLATES` in `backend/app/api/routes/usage.py` — one list, read by the recorder and published by the endpoint, so they cannot drift |
+| §2 what is not measured | `usage.UNRECORDED_TEMPLATES` in `backend/app/services/usage.py` — one list, read by the recorder and published by the endpoint, so they cannot drift |
 | §4 who may read what | `deps.can_read_usage` / `deps.require_usage_reader`, pinned by `test_the_aggregates_refuse_a_designer_and_say_where_their_own_data_is` and by `test_every_new_aggregate_states_its_caps_and_is_refused_to_a_designer` |
 | §4 one person's trail is master-admin-only AND consent-gated | `deps.can_read_person_usage`, pinned by `test_the_account_trail_refuses_every_rank_below_master_admin` (which parametrises over ADMIN on purpose) and `test_the_account_trail_refuses_a_non_consenting_subject_with_a_sentence` |
 | §4 the withholding floor | `usage.MIN_IDENTIFIED_USERS_FOR_ROUTE`, pinned by `test_a_screen_too_few_people_used_is_withheld_rather_than_reported_as_a_number` |
