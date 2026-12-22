@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { MapPinned } from "lucide-react";
 
+import { FieldVisitReportLink } from "@/components/fieldVisitReport/FieldVisitReportLink";
 import { ExistingMedia } from "@/components/media/ExistingMedia";
 import { RecordFieldList, RecordViewPage } from "@/components/records/RecordView";
 import { workshopFields } from "@/components/records/recordFields";
@@ -25,6 +26,7 @@ export default function WorkshopViewPage() {
         <>
           <RecordFieldList rows={workshopFields(workshop)} />
           <ExistingMedia linkedRecordType="workshop" linkedRecordId={workshop.id} recordHold={null} title="Media" readOnly />
+          <FieldVisitReportLink workshopId={workshop.id} />
         </>
       )}
     </RecordViewPage>
