@@ -43,8 +43,8 @@ import com.designprototype.workshop.analytics.ScreenAction
 import com.designprototype.workshop.analytics.trackAction
 import com.designprototype.workshop.archive.data.ArchiveCitation
 import com.designprototype.workshop.archive.ui.ArchiveWaitLine
+import com.designprototype.workshop.archive.ui.citationEntry
 import com.designprototype.workshop.data.attempt
-import com.designprototype.workshop.explorer.data.ExplorerEntry
 import com.designprototype.workshop.explorer.ui.ExplorerMediaDialog
 import com.designprototype.workshop.fieldvisitreport.data.FieldVisitReport
 import com.designprototype.workshop.fieldvisitreport.data.ReportFormat
@@ -353,11 +353,3 @@ private fun ReportBody(
         }
     }
 }
-
-private fun citationEntry(citation: ArchiveCitation): ExplorerEntry = ExplorerEntry(
-    name = citation.recording.title?.takeIf { it.isNotBlank() } ?: citation.mediaId,
-    path = citation.mediaId,
-    mediaId = citation.mediaId,
-    mediaType = citation.recording.mediaType?.takeIf { it.isNotBlank() } ?: "AUDIO",
-    transcriptAvailable = true,
-)
