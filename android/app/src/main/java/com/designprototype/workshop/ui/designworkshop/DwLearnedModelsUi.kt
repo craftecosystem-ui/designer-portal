@@ -34,7 +34,6 @@ import com.designprototype.workshop.data.DwImageModelStore
 import com.designprototype.workshop.data.DwLearnedStep
 import com.designprototype.workshop.data.DwModelArtifactEndpointApi
 import com.designprototype.workshop.data.TokenStore
-import com.designprototype.workshop.data.clientAppInterceptor
 import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.dwBytesLabel
 import com.designprototype.workshop.data.dwImageModelRoot
@@ -130,7 +129,6 @@ internal object DwLearnedModelHub {
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .callTimeout(60, TimeUnit.MINUTES)
-        .addInterceptor(clientAppInterceptor())
         .addInterceptor(
             Interceptor { chain ->
                 val token = TokenStore(context).getToken()
