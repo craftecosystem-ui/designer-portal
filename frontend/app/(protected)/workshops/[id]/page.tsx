@@ -6,6 +6,7 @@ import { MapPinned } from "lucide-react";
 import { ExistingMedia } from "@/components/media/ExistingMedia";
 import { RecordFieldList, RecordViewPage } from "@/components/records/RecordView";
 import { workshopFields } from "@/components/records/recordFields";
+import { ScopeThemesLink } from "@/components/themes/ScopeThemesLink";
 import type { Workshop } from "@/lib/types";
 import { workshopDisplayTitle } from "@/lib/workshopTitle";
 
@@ -25,6 +26,7 @@ export default function WorkshopViewPage() {
         <>
           <RecordFieldList rows={workshopFields(workshop)} />
           <ExistingMedia linkedRecordType="workshop" linkedRecordId={workshop.id} recordHold={null} title="Media" readOnly />
+          <ScopeThemesLink scope="WORKSHOP" scopeId={workshop.id} label={workshopDisplayTitle(workshop)} />
         </>
       )}
     </RecordViewPage>
