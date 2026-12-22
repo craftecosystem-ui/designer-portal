@@ -2,23 +2,27 @@
 
 > ## STATUS, 2026-12-22: AN ACCOUNT THAT HAS NOT ANSWERED COUNTS AS AGREEING, AND EVERY ROW SAYS HOW THE GRANT WAS GIVEN.
 >
-> * **Owner decision, 2026-12-22.** The box at sign-in starts ticked and must stay ticked to sign
->   in. An account that has not answered counts as `GRANTED`:
->   `usage.DEFAULT_UNASKED_COLLECTION = ATTRIBUTED`, so its requests carry its id,
->   `consentState = "GRANTED"` and `consentBasis = "UNASKED_DEFAULT"`. Requests with no session stay
->   unnamed, and an unreadable stored answer records nothing.
-> * **Two new basis values.** `PRETICKED_AT_SIGN_IN` is a grant from the box left as it was;
->   `UNASKED_DEFAULT` is the default for an account that never answered. `REQUIRED_AT_SIGN_IN` now
->   means the person ticked the box themselves. `UsageEvent.consentBasis` stores the basis in force on
->   every attributed row, so a figure can leave out the grants nobody gave.
-> * **`usage.NOTICE_VERSION` moved to `2026-12-22.1`,** so every account is asked once more.
-> * **Both clients send `X-Client-App` on every request,** web through `frontend/lib/api.ts` and the
->   web proxy, Android through one OkHttp interceptor. Rows written before this release read `api`.
+> * **Owner decision, 2026-12-22.** The box at sign-in starts ticked, and unticking it declines
+>   without losing access: **agreeing is no longer a condition of signing in.** An account that has
+>   not answered counts as `GRANTED`: `usage.DEFAULT_UNASKED_COLLECTION = ATTRIBUTED`, so its
+>   requests carry its id, `consentState = "GRANTED"` and `consentBasis = "UNANSWERED_DEFAULT"`.
+>   Requests with no session stay unnamed, and an unreadable stored answer records nothing.
+> * **Three new basis values.** `PRETICKED_UNCHANGED` is a grant from the box left as it was;
+>   `CHOSEN_AT_SIGN_IN` is an answer the person gave by touching the box (a grant or a refusal);
+>   `UNANSWERED_DEFAULT` is the default for an account that never answered. `REQUIRED_AT_SIGN_IN`
+>   stays on the answers given at the old turnstile, and from installed Android builds that still send
+>   it. `UsageEvent.consentBasis` stores the basis in force on every attributed row, so a figure can
+>   leave out the grants nobody gave.
+> * **`usage.NOTICE_VERSION` moved to `2026-12-22.1`,** so every account is asked once more, on the
+>   web as well when already signed in.
+> * **`X-Client-App` on every request** is the screen-analytics programme's change, landing beside
+>   this one; until it is live, `clientApp` reads as §6 says.
 > * **One service in both portals.** `usage.py`, `usage_reports.py`, `usage_middleware.py` and
->   `api/routes/usage.py` are byte-identical in documentation-portal, pinned by
->   `shared/backend-common.sha256`; portal facts live in `backend/app/services/usage_portal.py`.
+>   `api/routes/usage.py` are byte-identical in documentation-portal, pinned by `shared/usage.sha256`
+>   and copied with `scripts/sync_usage.py --to`; portal facts live in
+>   `backend/app/services/usage_portal.py`.
 > * **A window spanning 2026-12-22 mixes two rules for the unasked:** unnamed before, named and
->   marked `UNASKED_DEFAULT` after.
+>   marked `UNANSWERED_DEFAULT` after.
 
 > ## STATUS, 2026-08-30: CONSENT IS ASKED AT SIGN-IN, AND ATTRIBUTED ROWS EXIST FOR THE FIRST TIME.
 >
@@ -68,10 +72,10 @@ columns, and that is the whole of it:
 | `method` | `GET`, `POST`, `PATCH`, `DELETE` | |
 | `statusCode` | what the client received | 500 when the handler crashed; 499 when the client hung up before an answer |
 | `durationMs` | whole milliseconds, server side only | measured on a monotonic clock, not a wall clock |
-| `clientApp` | `web`, `android` or `api` | from the `X-Client-App` header, sent by both clients since 2026-12-22. `api` means the request did not say |
+| `clientApp` | `web`, `android` or `api` | from the `X-Client-App` header. `api` means the request did not say — see §6 |
 | `userId` | the account | NULL when nobody was signed in. Before 2026-12-22 also NULL for an account that had not answered; **NULL on every row written before 2026-08-30** — see §3 |
 | `consentState` | the consent this row was collected under | `"GRANTED"`, or NULL meaning **no account was asked** (no session, or a row from before 2026-08-30). Nothing backfills them |
-| `consentBasis` | how that grant was given | `REQUIRED_AT_SIGN_IN` (ticked by the person), `PRETICKED_AT_SIGN_IN` (left as it was), `OFFERED_IN_SETTINGS`, or `UNASKED_DEFAULT` (never answered). NULL with `consentState`, and on every row before 2026-12-22 |
+| `consentBasis` | how that grant was given | `PRETICKED_UNCHANGED` (left ticked at sign-in), `CHOSEN_AT_SIGN_IN` (ticked by the person), `OFFERED_IN_SETTINGS`, `UNANSWERED_DEFAULT` (never answered), or `REQUIRED_AT_SIGN_IN` (the old turnstile). NULL with `consentState`, and on every row before 2026-12-22 |
 | `createdAt` | when the request **finished** | not when the row was written — see §5 |
 | `id` | a generated cuid | so a whole batch can be inserted without consulting the database |
 
@@ -126,18 +130,19 @@ per-colleague trail of everyone who works on it.
 |---|---|
 | `GRANTED` | the request **and** the account id; `consentState` = `"GRANTED"`, `consentBasis` = the account's stored basis |
 | `REFUSED` | **nothing at all** — not an anonymous row either |
-| `NOT_RECORDED` | since 2026-12-22, the request **and** the account id; `consentState` = `"GRANTED"`, `consentBasis` = `"UNASKED_DEFAULT"`. Before, the request without the identity |
+| `NOT_RECORDED` | since 2026-12-22, the request **and** the account id; `consentState` = `"GRANTED"`, `consentBasis` = `"UNANSWERED_DEFAULT"`. Before, the request without the identity |
 | no session | the request without an identity; `userId`, `consentState` and `consentBasis` NULL |
 | unreadable stored value | **nothing**: a guard that cannot read the answer fails closed |
 
-**AGREEING IS A CONDITION OF ACCESS, AND THAT IS RECORDED RATHER THAN CONCEALED.** A person who will
-not agree cannot use the product, which under GDPR Art. 7(4) means the grant is not freely given —
+**UNTIL 2026-12-22 AGREEING WAS A CONDITION OF ACCESS, AND THAT IS RECORDED RATHER THAN CONCEALED.**
+Since then the box can be unticked at sign-in and the person still signs in. Before, a person who would
+not agree could not use the product, which under GDPR Art. 7(4) means the grant is not freely given —
 consent is not free where performance of the service is made conditional on it and the processing is
 not necessary for the service. So `User.usageConsentBasis` stores the circumstance beside the answer,
-on the account and on every decision-log row: `REQUIRED_AT_SIGN_IN` is the turnstile ticked by the
-person, `PRETICKED_AT_SIGN_IN` the turnstile left as it was, `OFFERED_IN_SETTINGS` the free choice,
-and every withdrawal is one of the latter. `UNASKED_DEFAULT` appears only on observations, for an
-account that never answered. **Anybody reporting these figures must say which they were.** The full argument is
+on the account and on every decision-log row: `REQUIRED_AT_SIGN_IN` is the old turnstile,
+`PRETICKED_UNCHANGED` a box left ticked, `CHOSEN_AT_SIGN_IN` a box the person touched,
+`OFFERED_IN_SETTINGS` the free choice in Settings, and every withdrawal is one of the last.
+`UNANSWERED_DEFAULT` appears only on observations, for an account that never answered. **Anybody reporting these figures must say which they were.** The full argument is
 `docs/DECISION-usage-consent-at-sign-in.md`.
 
 `usage.NOTICE_VERSION` records **which text** was on screen, so a reword cannot claim agreement to
@@ -299,9 +304,7 @@ cannot get in" is one of the things this record exists to be able to show.
 
 ## 6. What is not yet wired, and would change the numbers if it were
 
-* ~~**`clientApp` is `api` on every row.**~~ **Closed 2026-12-22:** both clients send the header on
-  every request. What follows is the reason it mattered.
-* **`clientApp` was `api` on every row, and it was VISIBLE that it was.** Neither
+* **`clientApp` is `api` on every row, and it is now VISIBLE that it is.** Neither
   `frontend/lib/api.ts` nor the Android network layer sends the `x-client-app` header, and an
   unlabelled client is honestly an unknown client. Until one of them does, **web and Android traffic
   cannot be told apart** — which matters more than it looks, because "how do they navigate" has
@@ -355,7 +358,7 @@ item is a conclusion somebody will otherwise draw.
    none of them is visible in the figure: every unauthenticated request (sign-in, the public router,
    an expired token) has no account to carry; every row written before the flow shipped has none;
    before 2026-12-22, everyone who had not yet answered was recorded *without* their identity (since
-   then they are named and marked `UNASKED_DEFAULT`, so a count of people who agreed must leave them
+   then they are named and marked `UNANSWERED_DEFAULT`, so a count of people who agreed must leave them
    out); and everyone who **refused is not recorded at all**, so they are
    absent from the table rather than merely unnamed. Anybody publishing a headcount has to say which
    of those it excludes — a distinct-id count reported as "designers using the platform" describes a
@@ -449,7 +452,7 @@ its own system never produced; that endpoint exists so this document cannot beco
 | §4 the withholding floor | `usage.MIN_IDENTIFIED_USERS_FOR_ROUTE`, pinned by `test_a_screen_too_few_people_used_is_withheld_rather_than_reported_as_a_number` |
 | §5 the caps and the batching numbers | the constants block in `backend/app/services/usage.py`; all of them are echoed by `GET /api/usage/collection` under `limits` |
 | §5 losses are counted | `GET /api/usage/collection` → `losses`, from `usage.buffer_stats()` |
-| §6 both clients label their requests | `X-Client-App` in `frontend/lib/api.ts`, `frontend/lib/server/apiProxy.ts` and the Android interceptor; `GET /api/usage/clients` shows the split |
+| §6 `clientApp` is `api` on every row | `grep -r "x-client-app" frontend/lib android/` — **the day that returns a hit, §1 and §6 both change** |
 
 **Review triggers**, each of which invalidates a specific paragraph rather than the document as a
 whole: a change to `DEFAULT_UNASKED_COLLECTION` or the arrival of a consent flow (§3, §6, and the

@@ -17,6 +17,12 @@ const val USAGE_BASIS_REQUIRED_AT_SIGN_IN: String = "REQUIRED_AT_SIGN_IN"
 
 const val USAGE_BASIS_OFFERED_IN_SETTINGS: String = "OFFERED_IN_SETTINGS"
 
+const val USAGE_BASIS_PRETICKED_UNCHANGED: String = "PRETICKED_UNCHANGED"
+
+const val USAGE_BASIS_CHOSEN_AT_SIGN_IN: String = "CHOSEN_AT_SIGN_IN"
+
+const val USAGE_BASIS_UNANSWERED_DEFAULT: String = "UNANSWERED_DEFAULT"
+
 @Serializable
 data class UsageNoticeDto(
     val version: String = "",
@@ -226,6 +232,7 @@ data class UsageEventDto(
     val durationMs: Int = 0,
     val clientApp: String = "",
     val consentState: String? = null,
+    val consentBasis: String? = null,
     val at: String = "",
 )
 
