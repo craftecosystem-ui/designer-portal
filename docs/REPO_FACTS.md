@@ -195,9 +195,9 @@ and this one asserted an absence it had never looked for.
 |---|---|---|---|---|
 | `backend/app` | 565 | 176,745 | 565 | 176,745 |
 | `frontend/app` | 150 | 37,214 | 150 | 37,214 |
-| `frontend/components` | 580 | 123,648 | 580 | 123,648 |
+| `frontend/components` | 580 | 123,663 | 580 | 123,663 |
 | `frontend/lib` | 325 | 74,539 | 325 | 74,539 |
-| `android/app/src/main/java` | 626 | 197,502 | 626 | 197,502 |
+| `android/app/src/main/java` | 626 | 197,508 | 626 | 197,508 |
 
 Two columns because the two numbers get quoted interchangeably and disagree by however much work is
 uncommitted. **Tracked** is `git ls-files`, which is the figure to use in a write-up — it is

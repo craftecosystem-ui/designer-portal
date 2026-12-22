@@ -268,6 +268,7 @@ fun RichTextEditor(
     mediaField: FieldDto? = null,
     onMessage: (String) -> Unit = {},
     onError: (String) -> Unit = {},
+    links: Boolean = true,
 ) {
     val dictationAvailable = rememberDictationAvailable()
     var doc by remember {
@@ -425,7 +426,11 @@ fun RichTextEditor(
                         restore(snapshot)
                     }
                 },
-                onLink = { linkTarget = selection },
+                onLink = if (links) {
+                    { linkTarget = selection }
+                } else {
+                    null
+                },
                 onInsertImage = if (media != null && mediaField != null) {
                     {
                         imageAnchor = selection
