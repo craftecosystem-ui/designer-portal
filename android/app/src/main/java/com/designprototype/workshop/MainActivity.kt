@@ -7283,9 +7283,10 @@ private fun ArtisanForm(
                 "experienceYears" to experienceYears, "experienceMonths" to experienceMonths,
                 "dos" to draftList(dosItems), "donts" to draftList(dontsItems), "craftId" to craftId,
                 "status" to status,
-            ) + media.draftFields("media")
+            ) + consentChoice.draftFields() + media.draftFields("media")
         },
         restore = { v ->
+            consentChoice.restoreDraft(v)
             name = v["name"] ?: name
             localName = v["localName"] ?: localName
             gender = v["gender"] ?: gender
