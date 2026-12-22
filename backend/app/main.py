@@ -10,7 +10,6 @@ from urllib.parse import unquote_plus
 from fastapi import FastAPI, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.routing import APIRoute
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -21,7 +20,6 @@ from app.api.routes.auth import (
     SESSION_TOKEN_HEADER,
     TWO_FACTOR_REQUIRED_HEADER,
 )
-from app.api.routes.usage import UNRECORDED_TEMPLATES
 from app.core.config import get_settings, verify_app_url_configuration
 from app.core.db import connect_db, db, disconnect_db
 from app.core.deps import PASSWORD_CHANGE_REQUIRED_HEADER
@@ -36,6 +34,7 @@ from app.services.app_versions import AppVersionMiddleware
 from app.services.design_workshop_review_aids import purge_expired_snapshots
 from app.services.email_outbox import process_next_email_jobs
 from app.services.media_queue import acquire_queue_worker_lock, process_next_media_jobs
+from app.services.usage_middleware import UsageEventMiddleware, install_route_allow_list
 from app.transcription import workdir
 
 logger = logging.getLogger(__name__)
@@ -365,114 +364,6 @@ class SecurityHeadersMiddleware:
         await self.app(scope, receive, send_with_security_headers)
 
 
-_STATUS_WHEN_THE_HANDLER_RAISED = 500
-
-_STATUS_WHEN_NOBODY_ANSWERED = 499
-
-
-class UsageEventMiddleware:
-    def __init__(self, app: ASGIApp) -> None:
-        self.app = app
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http":
-            await self.app(scope, receive, send)
-            return
-
-        scope.setdefault("state", {})
-        started = time.perf_counter()
-        status_code: int | None = None
-
-        async def watch_status(message: Message) -> None:
-            nonlocal status_code
-            if message["type"] == "http.response.start":
-                status_code = message["status"]
-            await send(message)
-
-        failure: BaseException | None = None
-        try:
-            await self.app(scope, receive, watch_status)
-        except BaseException as exc:
-            failure = exc
-            raise
-        finally:
-            self._record(
-                scope,
-                status_code=status_code,
-                duration_ms=(time.perf_counter() - started) * 1000.0,
-                failure=failure,
-            )
-
-    def _record(
-        self,
-        scope: Scope,
-        *,
-        status_code: int | None,
-        duration_ms: float,
-        failure: BaseException | None,
-    ) -> None:
-        try:
-            template = getattr(scope.get("route"), "path_format", None) or usage.UNMATCHED_ROUTE
-            if template in UNRECORDED_TEMPLATES:
-                return
-
-            if status_code is None:
-                status_code = (
-                    _STATUS_WHEN_THE_HANDLER_RAISED
-                    if isinstance(failure, Exception)
-                    else _STATUS_WHEN_NOBODY_ANSWERED
-                )
-
-            state = scope.get("state") or {}
-            consent = state.get(usage.USAGE_CONSENT_KEY)
-            usage.record_event(
-                route_template=template,
-                method=scope.get("method") or "?",
-                status_code=status_code,
-                duration_ms=duration_ms,
-                client_app=_header(scope, b"x-client-app"),
-                user_id=state.get(usage.USAGE_USER_ID_KEY),
-                consent=consent if isinstance(consent, usage.UsageConsent) else None,
-            )
-        except Exception as exc:  # noqa: BLE001 - the response is already on the wire
-            logger.warning("Usage instrumentation could not record a request: %s", exc)
-
-
-def _mounted_route_templates(app: FastAPI) -> list[str]:
-    found: list[str] = []
-    seen: set[int] = set()
-
-    def walk(routes: Any) -> None:
-        for route in routes or ():
-            if id(route) in seen:
-                continue
-            seen.add(id(route))
-            included = getattr(route, "original_router", None)
-            if included is not None:
-                walk(getattr(included, "routes", ()))
-                continue
-            if not isinstance(route, APIRoute):
-                continue
-            template = getattr(route, "path_format", None)
-            if template:
-                found.append(template)
-
-    walk(app.routes)
-    own = {
-        getattr(route, "path_format", None) for route in app.routes if isinstance(route, APIRoute)
-    }
-    if not set(found) - own:
-        logger.error(
-            "Usage instrumentation could not enumerate the mounted routes (%s found, none of them "
-            "from an included router). The route allow-list is NOT installed; templates will be "
-            "checked by shape only. This means the router layout changed shape — see "
-            "_mounted_route_templates",
-            len(found),
-        )
-        return []
-    return found
-
-
 _CREDENTIAL_QUERY_PARAMETERS = frozenset(
     {"token", "access_token", "id_token", "refresh_token", "code", "key", "password", "secret"}
 )
@@ -612,7 +503,7 @@ def create_app() -> FastAPI:
         )
 
     app.include_router(api_router)
-    usage.register_known_templates(_mounted_route_templates(app))
+    install_route_allow_list(app)
     return app
 
 

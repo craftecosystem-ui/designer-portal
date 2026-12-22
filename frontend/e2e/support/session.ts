@@ -21,7 +21,21 @@ export async function apiToken(
 ): Promise<string> {
   const res = await request.post(`${API}/api/auth/login`, { data: { email, password } });
   expect(res.ok(), `sign in as ${email}: ${res.status()} ${await res.text()}`).toBeTruthy();
-  return (await res.json()).accessToken as string;
+  const token = (await res.json()).accessToken as string;
+  await answerUsageNotice(request, token);
+  return token;
+}
+
+async function answerUsageNotice(request: APIRequestContext, token: string) {
+  const mine = await request.get(`${API}/api/usage/consent`, { headers: bearer(token) });
+  if (!mine.ok()) return;
+  const gate = (await mine.json()).gate as { required?: boolean; noticeVersion?: string } | undefined;
+  if (!gate?.required || !gate.noticeVersion) return;
+  const answered = await request.post(`${API}/api/usage/consent`, {
+    headers: bearer(token),
+    data: { decision: "GRANTED", basis: "CHOSEN_AT_SIGN_IN", noticeVersion: gate.noticeVersion }
+  });
+  expect(answered.ok(), `answer the usage notice: ${answered.status()} ${await answered.text()}`).toBeTruthy();
 }
 
 export function bearer(token: string): Record<string, string> {
