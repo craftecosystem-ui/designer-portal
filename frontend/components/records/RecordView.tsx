@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MessageSquare, Pencil } from "lucide-react";
 
+import { AskArchiveButton } from "@/components/archive/AskArchiveButton";
 import { useAuth } from "@/components/AuthProvider";
 import { CollabDialog } from "@/components/CollabDialog";
 import { ApiErrorState } from "@/components/DeadEnd";
@@ -19,6 +20,7 @@ import { RecordDangerZone } from "@/components/records/RecordDangerZone";
 import { RECORD_LIST_HREF } from "@/components/records/dangerZoneRules";
 import type { RecordFieldRow } from "@/components/records/recordFields";
 import { apiFetch } from "@/lib/api";
+import { recordScope } from "@/lib/archive/api";
 import { besideOriginals } from "@/lib/cleanPhoto";
 import { fieldVoiceSubjectOf } from "@/lib/fieldVoices/withdrawals";
 import { formatDateTime } from "@/lib/format";
@@ -105,6 +107,7 @@ export function RecordViewPage<T extends { id: string; status?: RecordStatus | s
         actions={
           record ? (
             <>
+              <AskArchiveButton scope={recordScope(kind, record.id, titleOf(record))} />
               {collabType ? (
                 <button type="button" className="field-button-secondary" onClick={() => setCollabOpen(true)}>
                   <MessageSquare className="h-4 w-4" aria-hidden />
