@@ -10,6 +10,7 @@ import com.designprototype.workshop.explorer.ui.ExplorerOffline
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import java.util.concurrent.TimeUnit
+import com.designprototype.workshop.analytics.CountedCalls
 
 object ExplorerPortal {
     const val NAME = "designer-portal"
@@ -30,13 +31,13 @@ object ExplorerPortal {
 
     private fun patient(context: Context): Retrofit {
         val base = retrofit(context)
-        val client = (base.callFactory() as OkHttpClient).newBuilder().readTimeout(REPORT_WAIT_SECONDS, TimeUnit.SECONDS).build()
-        return base.newBuilder().client(client).build()
+        val client = (base.callFactory() as CountedCalls).client.newBuilder().readTimeout(REPORT_WAIT_SECONDS, TimeUnit.SECONDS).build()
+        return base.newBuilder().callFactory(CountedCalls(client)).build()
     }
 
     fun api(context: Context): ExplorerApi = patient(context).create(ExplorerApi::class.java)
 
-    fun client(context: Context): OkHttpClient = retrofit(context).callFactory() as OkHttpClient
+    fun client(context: Context): OkHttpClient = (retrofit(context).callFactory() as CountedCalls).client
 
     fun token(context: Context): String? = TokenStore(context.applicationContext).getToken()
 
