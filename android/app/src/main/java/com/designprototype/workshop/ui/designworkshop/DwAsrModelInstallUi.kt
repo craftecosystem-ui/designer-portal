@@ -47,6 +47,7 @@ import com.designprototype.workshop.data.DwAsrModelStatus
 import com.designprototype.workshop.data.DwAsrVerification
 import com.designprototype.workshop.data.DwConnection
 import com.designprototype.workshop.data.TokenStore
+import com.designprototype.workshop.data.clientAppInterceptor
 import com.designprototype.workshop.data.dwAsrEndpointStateOf
 import com.designprototype.workshop.data.dwAsrManifestVerdict
 import com.designprototype.workshop.data.dwAsrModelFileUrl
@@ -227,6 +228,7 @@ internal class DwAsrModelController(
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .callTimeout(60, TimeUnit.MINUTES)
+            .addInterceptor(clientAppInterceptor())
             .addInterceptor(
                 Interceptor { chain ->
                     val token = TokenStore(context).getToken()

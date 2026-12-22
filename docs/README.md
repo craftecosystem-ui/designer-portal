@@ -109,6 +109,7 @@ flowchart TD
 | [RESEARCH_NOTES.md](RESEARCH_NOTES.md) | The measurement write-ups behind the engineering results |
 | [REPO_FACTS.md](REPO_FACTS.md) | **Generated.** Model and enum counts, the API surface, the role ladder, test counts, code volume |
 | [METHODOLOGY-usage-instrumentation.md](METHODOLOGY-usage-instrumentation.md) | How platform use is measured — one row per served request, the route template and never the path — who may read it, and the ten conclusions these numbers **cannot** support. The note to quote beside a figure in a paper; `GET /api/usage/collection` is its machine-readable half and wins where the two disagree |
+| [SCREEN_ANALYTICS.md](SCREEN_ANALYTICS.md) | Screen views, time on screen and primary actions on web and Android: what one event holds and never holds, the screen registry in `shared/screens.json`, the request rules that turn a save into an action, how a new screen joins, and what `scripts/tools/screen_registry.py --check` fails on |
 
 ### Findings registers
 

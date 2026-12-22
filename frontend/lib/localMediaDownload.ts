@@ -1,6 +1,7 @@
 import { saveBlobToDisk } from "@/lib/fileDownload";
 import { saveUrlToDevice } from "@/lib/saveToDevice";
 import { recordingFilename } from "@/lib/naming";
+import { trackAction } from "@/lib/screens/tracker";
 
 const EXTENSION_BY_MIME: Record<string, string> = {
   "audio/webm": "webm",
@@ -112,6 +113,7 @@ export function downloadLocalMedia(
     capturedAt: options.capturedAt ?? (source instanceof File && source.lastModified ? source.lastModified : null)
   });
   saveBlobToDisk(source, fileName);
+  trackAction("download");
   return fileName;
 }
 
@@ -122,6 +124,7 @@ export async function downloadMediaUrl(url: string, name?: string | null, mimeTy
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const blob = await response.blob();
     saveBlobToDisk(blob, fileName);
+    trackAction("download");
   } catch {
     saveUrlToDevice(url, fileName, { newTab: true });
   }

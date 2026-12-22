@@ -1,7 +1,7 @@
 "use client";
 
 import { byCount, countNoun } from "@/lib/format";
-import { ApiError, apiFetch, getSessionMarker, sessionOwesPasswordChange } from "@/lib/api";
+import { ApiError, apiFetch, getSessionMarker, noteRequestSucceeded, sessionOwesPasswordChange } from "@/lib/api";
 import { possibleDuplicateHold, type DuplicateCandidate } from "@/lib/duplicates";
 import { editedFields } from "@/lib/recordDiff";
 import {
@@ -796,7 +796,7 @@ async function runSync(): Promise<SyncResult> {
           const answer = await apiFetch<ReplayAnswer>(
             progress.endpoint,
             { method: progress.method, body: bodyWithClearances(progress), headers: replayHeaders(progress) },
-            { redirectOn401: false }
+            { redirectOn401: false, replay: true }
           );
           const saved = savedRow(answer, progress.savedIdIn);
           const createdId = typeof saved?.id === "string" && saved.id ? saved.id : null;
@@ -1008,6 +1008,7 @@ export async function saveOrQueue<T extends { id: string }>({
       media: (media ?? []).filter((batch) => batch.files.length),
       idempotencyKey
     });
+    noteRequestSucceeded(method, endpoint);
     return { queued: true } as const;
   };
 
