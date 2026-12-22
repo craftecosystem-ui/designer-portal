@@ -1210,7 +1210,7 @@ private fun RepositoryApp(
                     .onSuccess { outcome ->
                         when (outcome) {
                             is SignInOutcome.SignedIn ->
-                                user = usageAnswerAtTheDoor(appContext, repository, outcome.user, consentDoor)
+                                user = usageAnswerAtTheDoor(appContext, { repository.refreshUser() }, outcome.user, consentDoor)
                             is SignInOutcome.TwoStepRequired -> twoStepChallenge = outcome.challengeToken
                         }
                     }
@@ -1430,7 +1430,7 @@ private fun RepositoryApp(
                 repository = repository,
                 challengeToken = twoStepChallenge!!,
                 onSignedIn = { signedIn ->
-                    user = usageAnswerAtTheDoor(appContext, repository, signedIn, consentDoor)
+                    user = usageAnswerAtTheDoor(appContext, { repository.refreshUser() }, signedIn, consentDoor)
                     twoStepChallenge = null
                     if (!mustChangePasswordBlocks(user)) doorPassword = ""
                 },
@@ -1478,7 +1478,7 @@ private fun RepositoryApp(
                             .onSuccess { outcome ->
                                 when (outcome) {
                                     is SignInOutcome.SignedIn -> {
-                                        user = usageAnswerAtTheDoor(appContext, repository, outcome.user, consentDoor)
+                                        user = usageAnswerAtTheDoor(appContext, { repository.refreshUser() }, outcome.user, consentDoor)
                                         if (!mustChangePasswordBlocks(user)) doorPassword = ""
                                     }
                                     is SignInOutcome.TwoStepRequired -> twoStepChallenge = outcome.challengeToken
@@ -1507,7 +1507,7 @@ private fun RepositoryApp(
                             .onSuccess { outcome ->
                                 when (outcome) {
                                     is SignInOutcome.SignedIn ->
-                                        user = usageAnswerAtTheDoor(appContext, repository, outcome.user, consentDoor)
+                                        user = usageAnswerAtTheDoor(appContext, { repository.refreshUser() }, outcome.user, consentDoor)
                                     is SignInOutcome.TwoStepRequired -> twoStepChallenge = outcome.challengeToken
                                 }
                             }
@@ -1521,7 +1521,7 @@ private fun RepositoryApp(
                 }
             )
             usageConsentBlocks(user) -> UsageConsentGateScreen(
-                repository = repository,
+                refreshUser = { repository.refreshUser() },
                 user = user!!,
                 onSatisfied = { user = it },
                 onSignOut = {
@@ -1736,14 +1736,14 @@ private fun LoginScreen(
                 }
                 UsageConsentDoor(door = consentDoor)
                 Button(
-                    enabled = !busy && email.isNotBlank() && password.isNotBlank() && consentDoor.mayProceed,
+                    enabled = !busy && email.isNotBlank() && password.isNotBlank(),
                     onClick = { onLogin(email, password) },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(if (busy) "Signing in..." else "Login")
                 }
                 OutlinedButton(
-                    enabled = !busy && consentDoor.mayProceed,
+                    enabled = !busy,
                     onClick = onGoogleLogin,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -1760,7 +1760,7 @@ private fun LoginScreen(
                 }
                 for (provider in oidcProviders) {
                     OutlinedButton(
-                        enabled = !busy && consentDoor.mayProceed,
+                        enabled = !busy,
                         onClick = { onOidcLogin(provider) },
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -2598,7 +2598,6 @@ private fun HomeScreen(
                     )
 
                     is Screen.UsageRecording -> UsageRecordingScreen(
-                        repository = repository,
                         onBack = { attemptExit { goBack() } }
                     )
 
@@ -11392,7 +11391,7 @@ private fun AdminHubScreen(
                 onMessage = onMessage,
                 onError = onError
             )
-            AdminHubEntry.USAGE -> UsageScreen(repository = repository, onBack = null)
+            AdminHubEntry.USAGE -> UsageScreen(onBack = null)
             AdminHubEntry.SETTINGS -> SettingsScreen(repository = repository, onMessage = onMessage, onError = onError)
         }
     }
