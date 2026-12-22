@@ -113,6 +113,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.time.Instant
 import com.designprototype.workshop.data.attempt
+import com.designprototype.workshop.analytics.ScreenTracker
 
 @Composable
 fun WorkshopCodesScreen(
@@ -686,6 +687,7 @@ private fun DwSheetSavedCard(sheet: SheetExport) {
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
                     context.startActivity(Intent.createChooser(send, "Share the sheet"))
+                    ScreenTracker.action("share")
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {

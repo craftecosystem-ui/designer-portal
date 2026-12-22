@@ -1,6 +1,8 @@
 package com.designprototype.workshop
 
 import com.designprototype.workshop.analytics.ScreenNames
+import com.designprototype.workshop.analytics.ScreenTracker
+import com.designprototype.workshop.analytics.TrackScreen
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -773,6 +775,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ScreenTracker.start(applicationContext)
+        lifecycle.addObserver(ScreenTracker.lifecycle)
         takeQuestionnaireDelivery(intent)
         takePasswordLink(intent, restored = savedInstanceState != null)
         if (savedInstanceState == null) LocalAlerts.takeTap(intent)
@@ -1404,6 +1408,18 @@ private fun RepositoryApp(
             .background(Canvas)
             .padding(16.dp)
     ) {
+        TrackScreen(
+            when {
+                loading -> null
+                user == null && forgotPassword -> ScreenNames.GATE_FORGOT_PASSWORD
+                user == null && redeemingLink -> ScreenNames.GATE_SET_PASSWORD_LINK
+                user == null && twoStepChallenge != null -> ScreenNames.GATE_TWO_STEP
+                user == null -> ScreenNames.GATE_SIGN_IN
+                usageConsentBlocks(user) -> ScreenNames.GATE_USAGE_CONSENT
+                mustChangePasswordBlocks(user) -> ScreenNames.GATE_PASSWORD
+                else -> null
+            }
+        )
         when {
             loading -> Text("Loading…", color = Muted, modifier = Modifier.align(Alignment.Center))
             user == null && forgotPassword -> ForgotPasswordScreen(
@@ -2706,6 +2722,7 @@ private fun HomeScreen(
             com.designprototype.workshop.ui.LocalAudioExpand provides canDownloadDataset,
             LocalScreenMemory provides screenMemory,
         ) {
+        TrackScreen(screen.analyticsName)
         ProvideCompletenessFocus((screen as? Screen.Edit)?.focus, key = screen) {
         when (val s = screen) {
             is Screen.Dashboard -> {
@@ -3372,6 +3389,7 @@ private fun HomeScreen(
                 }
 
                 if (showWalkthrough && pendingUpdate == null) {
+                    TrackScreen(ScreenNames.OVERLAY_WALKTHROUGH)
                     WalkthroughDialog(
                         user = user,
                         onFinish = { finishWalkthrough() },
@@ -3383,6 +3401,7 @@ private fun HomeScreen(
                 }
 
                 if (showTerms && pendingUpdate == null) {
+                    TrackScreen(ScreenNames.OVERLAY_TERMS)
                     TermsMenuDialog(onDismiss = { showTerms = false })
                 }
 
@@ -15660,7 +15679,7 @@ internal object LegacyMic {
         if (holder != null && holder != owner) stoppers[holder]?.let { stop -> val _ = attempt { stop() } }
         if (!MicLock.acquire(owner)) throw MicBusyException()
         return try {
-            createAudioRecorder(context, file).also { configure(it); it.start() }
+            createAudioRecorder(context, file).also { configure(it); it.start(); ScreenTracker.action("record") }
         } catch (failed: Throwable) {
             MicLock.release(owner)
             throw failed

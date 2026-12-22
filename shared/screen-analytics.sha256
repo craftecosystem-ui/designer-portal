@@ -1,3 +1,9 @@
+8c248a3edeb93354914001d1637958d1ca8a84e6c51ea98f6586e95ad7983634  android/app/src/main/java/<pkg>/analytics/RequestActionInterceptor.kt
+5c64ade7a4ce9b2526119390a56d74a003a449180d10099557ece8eaa1f0c738  android/app/src/main/java/<pkg>/analytics/ScreenEventStore.kt
+3e36e9b1bc886d954ee673d4550e074052f558d7f91c188e62f24f47918f4978  android/app/src/main/java/<pkg>/analytics/ScreenEventsApi.kt
+0ec074201df0fec879dd360aa55b5f57b38f6e640a52c5c05acd39b3460595c1  android/app/src/main/java/<pkg>/analytics/ScreenTracker.kt
+b618172f0fcf6eab54a145ab3ba9e01ab74373503b86fb11e767d20ed8469f54  android/app/src/main/java/<pkg>/analytics/ScreenUsageText.kt
+f7e73245633073ff34f4d860e5fb2a0848be9d5eacd902edae1a2947169d182e  android/app/src/main/java/<pkg>/analytics/TrackScreen.kt
 f71766157d45bf03064a442b5f605f7a1c70c17a987a8ae9d47c4bcc372d41d4  backend/app/api/routes/usage_screens.py
 3f14f552a2450f08f9f83824a1ad42b45901e42c80e70a873aa536310778cf50  backend/app/services/screen_usage.py
 a82574b4a78ff5102f08eddb11ee0eadef89d8c949036cf24af8b11a78990051  backend/app/services/screen_usage_reports.py

@@ -154,6 +154,7 @@ import java.time.Instant
 import java.util.Locale
 import kotlin.math.abs
 import com.designprototype.workshop.data.attempt
+import com.designprototype.workshop.analytics.ScreenTracker
 
 @Composable
 fun ReportScreen(
@@ -698,6 +699,7 @@ fun ReportScreen(
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
                             context.startActivity(Intent.createChooser(send, "Share the report"))
+                            ScreenTracker.action("share")
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {

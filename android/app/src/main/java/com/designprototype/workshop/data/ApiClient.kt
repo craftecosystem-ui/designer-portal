@@ -1,6 +1,7 @@
 package com.designprototype.workshop.data
 
 import com.designprototype.workshop.BuildConfig
+import com.designprototype.workshop.analytics.screenActionInterceptor
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl
@@ -146,6 +147,7 @@ object ApiClient {
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
+            .addInterceptor(screenActionInterceptor())
             .addInterceptor(clientAppInterceptor())
             .addInterceptor(gatewayRetry())
             .addInterceptor(RequestGate.shared.interceptor { tokenStore.getToken() })
