@@ -408,7 +408,7 @@ fun AppearanceScreen(
         SettingsRow(
             icon = Icons.Filled.VpnKey,
             title = "My AI keys",
-            summary = "Use your own OpenAI, Gemini or Claude key",
+            summary = "Use your own OpenAI, Google or Anthropic key",
             onClick = onOpenMyAiKeys,
         )
 

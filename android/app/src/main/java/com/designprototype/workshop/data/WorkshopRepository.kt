@@ -2576,6 +2576,9 @@ class WorkshopRepository(
     suspend fun updateTaskProgress(taskId: String, status: String? = null, progressCount: Int? = null): TaskDto =
         api.updateTask(taskId, TaskUpdateBody(status = status, progressCount = progressCount))
 
+    suspend fun reviewTask(taskId: String, status: String, reason: String? = null): TaskDto =
+        api.updateTask(taskId, TaskUpdateBody(status = status, statusReason = reason?.trim()?.takeIf { it.isNotEmpty() }))
+
     suspend fun taskOptions(workshopId: String? = null, search: String? = null): TaskOptionsDto =
         api.taskOptions(workshopId?.blankToNull(), search?.trim()?.take(120)?.blankToNull())
 
@@ -2992,6 +2995,14 @@ class WorkshopRepository(
         api.setTranscript(mediaId, TranscriptUpdateRequest(text = text))
 
     suspend fun transcribeNow(mediaId: String): MediaFileDto = api.transcribeNow(mediaId)
+
+    @Volatile private var aiFeaturesKnown: Pair<AiFeaturesDto, Long>? = null
+
+    fun knownAiFeatures(): AiFeaturesDto? =
+        aiFeaturesKnown?.takeIf { System.currentTimeMillis() - it.second < AI_FEATURES_TTL_MS }?.first
+
+    suspend fun aiFeatures(): AiFeaturesDto =
+        knownAiFeatures() ?: api.aiFeatures().also { aiFeaturesKnown = it to System.currentTimeMillis() }
 
     suspend fun transcriptInsight(mediaId: String): TranscriptInsightViewDto? = insightLoader.load(mediaId)
 
@@ -5686,3 +5697,5 @@ private fun trimRedundantTail(recordName: String, what: String): String {
     val cut = trimmed.lowercase().lastIndexOf("measurement")
     return if (cut > 0) trimmed.substring(0, cut).trim() else trimmed
 }
+
+private const val AI_FEATURES_TTL_MS = 60_000L

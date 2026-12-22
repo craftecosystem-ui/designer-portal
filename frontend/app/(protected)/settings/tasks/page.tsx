@@ -302,7 +302,15 @@ export default function TaskAssignmentBoardPage() {
         />
       ) : null}
 
-      {tab === "progress" ? <AccountabilityBoard report={report} loading={reportLoading} error={reportError} /> : null}
+      {tab === "progress" ? (
+        <AccountabilityBoard
+          report={report}
+          loading={reportLoading}
+          error={reportError}
+          canOverride={permitted}
+          onOverridden={refreshAll}
+        />
+      ) : null}
 
       {tab === "batches" ? (
         <BatchList

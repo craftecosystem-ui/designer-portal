@@ -2,6 +2,8 @@ import type { UserRole } from "@/lib/types";
 
 export type TaskStatus = "OPEN" | "IN_PROGRESS" | "DONE" | "CANCELLED";
 
+export type TaskOverrideTarget = Extract<TaskStatus, "OPEN" | "IN_PROGRESS">;
+
 export type TaskUserBrief = {
   id: string;
   name: string;
