@@ -8,6 +8,7 @@ from functools import lru_cache
 from typing import Any
 
 from app.core.config import Settings, get_settings
+from app.services import workshop_announcement
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +39,7 @@ REPORT_DELIVERY = "REPORT_DELIVERY"
 WEEKLY_DIGEST = "WEEKLY_DIGEST"
 REPORT_SCHEDULE = "REPORT_SCHEDULE"
 MINISTRY_PACKS_READY = "MINISTRY_PACKS_READY"
+WORKSHOP_ANNOUNCEMENT = workshop_announcement.KIND
 
 KINDS = frozenset(
     {
@@ -54,6 +56,7 @@ KINDS = frozenset(
         WEEKLY_DIGEST,
         REPORT_SCHEDULE,
         MINISTRY_PACKS_READY,
+        WORKSHOP_ANNOUNCEMENT,
     }
 )
 
@@ -478,6 +481,8 @@ def subject_for(kind: str, params: dict[str, Any]) -> str:
         return f"Your weekly report: “{str(params.get('viewName') or 'saved view').strip()}”"
     if kind == MINISTRY_PACKS_READY:
         return f"Ministry packs for {params.get('periodLabel') or 'last month'} are ready"
+    if kind == WORKSHOP_ANNOUNCEMENT:
+        return workshop_announcement.compose(params).subject
     raise ValueError(f"Unknown e-mail kind {kind!r}")
 
 
@@ -657,6 +662,9 @@ def render(
         body = _html(paragraphs, button=("Open the packs", _e(link)))
         return Rendered(subject, "\n\n".join(text_parts) + "\n", body)
 
+    if kind == WORKSHOP_ANNOUNCEMENT:
+        return _workshop_announcement(subject, greeting, sign_off, params, settings)
+
     notice = _notice_parts(kind, params)
     if notice is not None:
         lead, quote, items, (label, path), why = notice
@@ -687,6 +695,25 @@ def render(
         return Rendered(subject, text, body)
 
     raise ValueError(f"Unknown e-mail kind {kind!r}")
+
+
+def _workshop_announcement(
+    subject: str, greeting: str, sign_off: str, params: dict[str, Any], settings: Settings
+) -> Rendered:
+    note = workshop_announcement.compose(params)
+    link = app_url(note.path, settings)
+    text_parts = [greeting, note.lead]
+    if note.facts:
+        text_parts.append("\n".join(note.facts))
+    if note.message:
+        text_parts.append("\n".join(f"> {line}" for line in note.message.splitlines()))
+    text_parts += [f"{note.button}: {link}", note.why, sign_off]
+    paragraphs = [_e(greeting), _e(note.lead)]
+    if note.facts:
+        paragraphs.append("<br>".join(_e(fact) for fact in note.facts))
+    paragraphs.append(_e(note.why))
+    body = _html(paragraphs, button=(_e(note.button), _e(link)), quote=_e(note.message) if note.message else None)
+    return Rendered(subject, "\n\n".join(text_parts) + "\n", body)
 
 
 _WHY_WORKSHOP = "You get these because you work on this workshop. You can turn them off in Settings."

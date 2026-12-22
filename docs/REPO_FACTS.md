@@ -27,7 +27,7 @@ Enums: `UserRole`, `AuthProvider`, `RecordStatus`, `WorkshopType`, `MediaType`, 
 
 ## API surface
 
-**646 operations** in the working tree — 313 GET, 218 POST, 48 DELETE,
+**651 operations** in the working tree — 315 GET, 221 POST, 48 DELETE,
 35 PATCH, 32 PUT. 2 of them (`/health`, `/health/ready`) are declared
 on the app rather than on a router; the rest are spread across `backend/app/api/routes/`:
 
@@ -80,6 +80,7 @@ on the app rather than on a router; the rest are spread across `backend/app/api/
 | `review.py` | 5 |
 | `secrets.py` | 5 |
 | `transcription_admin.py` | 5 |
+| `workshop_setup.py` | 5 |
 | `workshop_types.py` | 5 |
 | `craft_codes.py` | 4 |
 | `data_browser.py` | 4 |
@@ -187,7 +188,7 @@ and this one asserted an absence it had never looked for.
 
 | Area | Tracked files | Tracked lines | Tree files | Tree lines |
 |---|---|---|---|---|
-| `backend/app` | 505 | 167,921 | 505 | 167,921 |
+| `backend/app` | 510 | 168,702 | 510 | 168,702 |
 | `frontend/app` | 140 | 37,116 | 140 | 37,116 |
 | `frontend/components` | 525 | 116,536 | 525 | 116,536 |
 | `frontend/lib` | 311 | 71,951 | 311 | 71,951 |

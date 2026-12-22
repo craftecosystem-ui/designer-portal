@@ -48,6 +48,9 @@ async def dashboard_stats(current_user: Any = Depends(get_current_user)) -> dict
     def pending(where: dict[str, Any]) -> dict[str, Any]:
         return {**where, "status": "PENDING"}
 
+    def counted(delegate: Any, where: dict[str, Any]) -> dict[str, Any]:
+        return {**where, "isPlaceholder": False} if delegate is db.artisan else where
+
     (
         artisan_groups,
         workshop_groups,
@@ -66,19 +69,19 @@ async def dashboard_stats(current_user: Any = Depends(get_current_user)) -> dict
         mine_media,
         mine_pending_interviews,
     ) = await gather_reads(
-        *(delegate.group_by(by=["status"], count=True, where=view_where) for delegate in grouped),
+        *(delegate.group_by(by=["status"], count=True, where=counted(delegate, view_where)) for delegate in grouped),
         db.mediafile.count(where=media_view_where),
         db.questionnaireinterview.count(where={"AND": [pending(view_where), {"deletedAt": None}]}),
         *(
             delegate.find_many(
-                where=view_where,
+                where=counted(delegate, view_where),
                 take=5,
                 order={"createdAt": "desc"},
                 include={"createdBy": True},
             )
             for delegate in grouped
         ),
-        *(delegate.group_by(by=["status"], count=True, where=own_where) for delegate in grouped),
+        *(delegate.group_by(by=["status"], count=True, where=counted(delegate, own_where)) for delegate in grouped),
         db.mediafile.count(where=own_media_where),
         db.questionnaireinterview.count(where={"AND": [pending(own_where), {"deletedAt": None}]}),
     )
