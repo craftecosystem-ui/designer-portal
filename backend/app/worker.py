@@ -13,6 +13,7 @@ from app.core.db import connect_db, disconnect_db, ensure_db_connected
 from app.services import (
     artisan_duplicates,
     artisan_merge,
+    dw_outcome_schedule,
     media_queue,
     ministry_exports,
     transcript_backfill,
@@ -112,6 +113,10 @@ async def drain_pass(settings: Any, *, recover: bool, search: bool) -> bool:
         await ministry_exports.maybe_run(settings)
     except Exception:
         logger.exception("Ministry export iteration failed; backing off")
+    try:
+        await dw_outcome_schedule.maybe_run(settings)
+    except Exception:
+        logger.exception("Outcome follow-up pass failed; it runs again within the hour")
     return swept or not recover
 
 
