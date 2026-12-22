@@ -3429,7 +3429,8 @@ private fun HomeScreen(
                     refresh()
                     screen = Screen.View(EntryMode.WORKSHOP, id, from = Screen.Browse(EntryMode.WORKSHOP))
                 },
-                unsavedGuard = { dirty, save -> RegisterUnsavedGuard(dirty, null, save) },
+                unsavedGuard = { dirty, keep, discard -> RegisterDraftGuard(dirty, keep, discard) },
+                anyone = FieldPermissions.isAdmin(user),
             )
         }
         } }
@@ -3600,14 +3601,20 @@ private fun HomeScreen(
                         title = { Text("Unsaved changes") },
                         text = {
                             Text(
-                                "You have unsaved changes, including any new media. Save or discard?"
+                                if (unsavedGuard.keepsDraft) {
+                                    "Keep this draft to finish later, or discard it?"
+                                } else {
+                                    "You have unsaved changes, including any new media. Save or discard?"
+                                }
                             )
                         },
                         confirmButton = {
                             TextButton(onClick = {
                                 pendingExit = null
+                                val leaving = unsavedGuard.keepsDraft
                                 unsavedGuard.onSave?.invoke()
-                            }) { Text("Save") }
+                                if (leaving) exit()
+                            }) { Text(if (unsavedGuard.keepsDraft) "Keep draft" else "Save") }
                         },
                         dismissButton = {
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -4761,11 +4768,13 @@ internal class UnsavedGuard {
     var dirty by mutableStateOf(false)
     var onSave: (() -> Unit)? = null
     var onDiscard: (() -> Unit)? = null
+    var keepsDraft by mutableStateOf(false)
 
     fun clear() {
         dirty = false
         onSave = null
         onDiscard = null
+        keepsDraft = false
     }
 
     fun discard() {
@@ -4775,6 +4784,20 @@ internal class UnsavedGuard {
 }
 
 private val LocalUnsavedGuard = staticCompositionLocalOf<UnsavedGuard?> { null }
+
+@Composable
+internal fun RegisterDraftGuard(dirty: Boolean, onKeep: () -> Unit, onDiscard: () -> Unit) {
+    val guard = LocalUnsavedGuard.current ?: return
+    val currentKeep by rememberUpdatedState(onKeep)
+    val currentDiscard by rememberUpdatedState(onDiscard)
+    LaunchedEffect(dirty) { guard.dirty = dirty }
+    DisposableEffect(Unit) {
+        guard.onSave = { currentKeep() }
+        guard.onDiscard = { currentDiscard() }
+        guard.keepsDraft = true
+        onDispose { guard.clear() }
+    }
+}
 
 @Composable
 internal fun RegisterUnsavedGuard(dirty: Boolean, draft: FormDraftHandle?, onSave: () -> Unit) {

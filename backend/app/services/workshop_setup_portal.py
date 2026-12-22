@@ -7,6 +7,7 @@ from app.core.db import db
 from app.core.deps import get_value, has_rank
 from app.questionnaire import forms as unified_forms, library
 from app.services.questionnaire_forms import load_question_set
+from app.services.records import contains
 
 SETUP_REFUSAL = (
     "Field visits are set up by the ministry: a Ministry Admin, an admin or the master admin. "
@@ -18,15 +19,22 @@ def may_set_up(user: Any) -> bool:
     return has_rank(user, "MINISTRY_ADMIN")
 
 
-async def _tables() -> Any:
-    return unified_forms.tables(db, await unified_forms.authoring_unified())
+QUESTIONNAIRES_MAX = 500
 
 
-async def cloneable_questionnaires(user: Any) -> list[dict[str, Any]]:
+async def _tables(client: Any) -> Any:
+    return unified_forms.tables(client, await unified_forms.authoring_unified(client))
+
+
+async def cloneable_questionnaires(user: Any, *, search: str | None = None) -> tuple[list[dict[str, Any]], int]:
+    where: dict[str, Any] = {"deletedAt": None, "isActive": True}
+    if search and search.strip():
+        where["title"] = contains(search.strip())
+    total = await db.questionnaire.count(where=where)
     rows = await db.questionnaire.find_many(
-        where={"deletedAt": None, "isActive": True},
+        where=where,
         order=[{"title": "asc"}, {"id": "asc"}],
-        take=500,
+        take=QUESTIONNAIRES_MAX,
     )
     ids = [row.id for row in rows]
     unified = await library.counts_for(ids)
@@ -45,7 +53,7 @@ async def cloneable_questionnaires(user: Any) -> list[dict[str, Any]]:
             "isShared": bool(row.isShared),
         }
         for row in rows
-    ]
+    ], total
 
 
 async def questionnaire_exists(questionnaire_id: str) -> bool:
@@ -53,7 +61,7 @@ async def questionnaire_exists(questionnaire_id: str) -> bool:
     return row is not None and row.deletedAt is None and bool(row.isActive)
 
 
-async def clone_questionnaire(source_id: str, user: Any, *, title: str | None) -> str:
+async def clone_questionnaire(source_id: str, user: Any, *, title: str | None, client: Any) -> str:
     form = await load_question_set(source_id)
     if form is None:
         raise LookupError(source_id)
@@ -62,26 +70,27 @@ async def clone_questionnaire(source_id: str, user: Any, *, title: str | None) -
         title=(title or "").strip() or f"{form['title']} (copy)",
         description=form["description"],
         kind=form["kind"],
+        client=client,
     )
-    await library.write_structure(created.id, form["sections"], tables=await _tables())
+    await library.write_structure(created.id, form["sections"], tables=await _tables(client), client=client)
     return str(created.id)
 
 
-async def build_questionnaire(user: Any, *, title: str, sections: list[dict[str, Any]]) -> str:
-    created = await library.create_form(user, title=title, description=None, kind=None)
-    await library.write_structure(created.id, sections, tables=await _tables())
+async def build_questionnaire(user: Any, *, title: str, sections: list[dict[str, Any]], client: Any) -> str:
+    created = await library.create_form(user, title=title, description=None, kind=None, client=client)
+    await library.write_structure(created.id, sections, tables=await _tables(client), client=client)
     return str(created.id)
 
 
-async def attached_questionnaire(workshop_id: str) -> str | None:
-    row = await db.questionnairebinding.find_first(
+async def attached_questionnaire(workshop_id: str, *, client: Any) -> str | None:
+    row = await client.questionnairebinding.find_first(
         where={"workshopId": workshop_id, "isPrimary": True}, order={"createdAt": "asc"}
     )
     return str(row.questionnaireId) if row is not None else None
 
 
-async def attach_questionnaire(workshop_id: str, questionnaire_id: str, user: Any) -> None:
-    await db.questionnairebinding.create(
+async def attach_questionnaire(workshop_id: str, questionnaire_id: str, user: Any, *, client: Any) -> None:
+    await client.questionnairebinding.create(
         data={
             "id": uuid4().hex,
             "questionnaireId": questionnaire_id,
