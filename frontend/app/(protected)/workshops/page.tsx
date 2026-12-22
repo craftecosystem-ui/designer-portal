@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MapPinned } from "lucide-react";
 
@@ -435,6 +436,13 @@ function WorkshopsPageBody() {
         title="Workshops"
         description="Field workshops: dates, place, artisans and notes."
         icon={<MapPinned className="h-5 w-5" aria-hidden />}
+        actions={
+          allowCreate ? (
+            <Link href="/workshops/setup" className="field-button">
+              Set up a field visit
+            </Link>
+          ) : null
+        }
       />
       {error ? <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div> : null}
       {deepLinkLoading ? (

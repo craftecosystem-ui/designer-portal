@@ -27,7 +27,7 @@ Enums: `UserRole`, `AuthProvider`, `RecordStatus`, `WorkshopType`, `MediaType`, 
 
 ## API surface
 
-**660 operations** in the working tree — 320 GET, 222 POST, 49 DELETE,
+**665 operations** in the working tree — 322 GET, 225 POST, 49 DELETE,
 36 PATCH, 33 PUT. 2 of them (`/health`, `/health/ready`) are declared
 on the app rather than on a router; the rest are spread across `backend/app/api/routes/`:
 
@@ -81,6 +81,7 @@ on the app rather than on a router; the rest are spread across `backend/app/api/
 | `review.py` | 5 |
 | `secrets.py` | 5 |
 | `transcription_admin.py` | 5 |
+| `workshop_setup.py` | 5 |
 | `workshop_types.py` | 5 |
 | `craft_codes.py` | 4 |
 | `data_browser.py` | 4 |
@@ -190,11 +191,11 @@ and this one asserted an absence it had never looked for.
 
 | Area | Tracked files | Tracked lines | Tree files | Tree lines |
 |---|---|---|---|---|
-| `backend/app` | 529 | 171,820 | 529 | 171,820 |
-| `frontend/app` | 145 | 36,610 | 145 | 36,610 |
-| `frontend/components` | 549 | 119,626 | 549 | 119,626 |
-| `frontend/lib` | 317 | 73,372 | 317 | 73,372 |
-| `android/app/src/main/java` | 589 | 191,204 | 589 | 191,204 |
+| `backend/app` | 534 | 172,601 | 534 | 172,601 |
+| `frontend/app` | 146 | 36,638 | 146 | 36,638 |
+| `frontend/components` | 557 | 120,791 | 557 | 120,791 |
+| `frontend/lib` | 320 | 73,689 | 320 | 73,689 |
+| `android/app/src/main/java` | 599 | 192,735 | 599 | 192,735 |
 
 Two columns because the two numbers get quoted interchangeably and disagree by however much work is
 uncommitted. **Tracked** is `git ls-files`, which is the figure to use in a write-up — it is

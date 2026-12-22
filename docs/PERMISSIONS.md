@@ -568,6 +568,8 @@ this table is that "grep `deps.py`" is no longer a complete way to check a row.
 | Create or edit a **craft** | `require_craft_manager` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **Open** a workshop | `require_workshop_opener` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |
 | **Edit** a workshop | `require_workshop_manager` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Set up a field visit** (§4.1.1) | `workshop_setup.may_set_up` (`require_workshop_opener`'s rank) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ |
+| **Announce** a workshop to chosen people (§4.1.1) | `workshop_setup.may_announce` | Edit | Edit | Edit | Edit | Edit | Edit | Edit | Edit | Edit | ✅ | ✅ |
 | Edit the **questionnaire structure** | `require_questionnaire_manager` | grant | grant | grant | grant | grant | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **Download the dataset** / Data Browser | `require_dataset_downloader` | grant | grant | grant | grant | grant | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **View** design-workshop stage data on screen | `can_view_design_workshop_data` | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -1380,6 +1382,32 @@ update back with it. **The 403 itself, its detail string and the response shape 
 the rollback is new** — and the guards were not moved, because they cannot be evaluated any earlier.
 It is the same rule `processes.update_process` states out loud: a rejected request must leave no
 partial state behind.
+
+### 4.1.1 Field-visit setup (`POST /workshops/setup`)
+
+The setup wizard creates a workshop and, in the same call, its questionnaire, its team, an optional
+placeholder interviewee and the announcement. Whoever may open a workshop in this portal may run it
+(`workshop_setup.may_set_up`). Every write lands on the workshop that call created: the workshop is
+found by the caller's own `clientKey`, and a key held by another account is a 403.
+
+- **Team.** The caller grants `GRANTED` rows on that new workshop at the level they choose. This is
+  the one door through which a non-admin writes assignment rows, and it opens only on a workshop
+  they have just set up.
+- **Copying a team.** Another workshop's team may be copied by an admin, by that workshop's creator,
+  or by someone holding a `GRANTED` `EDIT` row on it (`workshop_setup.may_copy_roster`); anyone else
+  is refused with a 403, and the same rule decides which workshops the wizard offers as sources.
+  Only `GRANTED` rows are copied, each keeping its `accessLevel`; a person added by hand overrides
+  the copied level. A non-admin caller who builds a team gets their own `EDIT` row, so curating
+  the workshop never locks its creator out.
+- **Questionnaire.** The copied or built questionnaire belongs to the caller and becomes the new
+  workshop's primary questionnaire. Sharing it with everyone stays a content-admin decision.
+- **Announcement.** `POST /workshops/{id}/announce` takes admins and the workshop's `EDIT` holders
+  (`resolve_workshop_access(...).at_least("EDIT")`). Each person gets one e-mail and one
+  notification per workshop, however often it is sent.
+- **Placeholder interviewee.** An `Artisan` with `isPlaceholder` set, created under the caller's
+  ordinary status policy. It is left out of the dashboard counts, the coverage grid and duplicate
+  scoring, and it holds no identity numbers, so the cross-portal lookup never finds it. Saving the
+  full artisan form clears the flag.
 
 ### 4.2 Cross-researcher data access — three tiers
 
@@ -2651,7 +2679,7 @@ extend to, is in [DECISION-ministry-surfaces-web-only.md](DECISION-ministry-surf
 A missing row in a handset's menu is not a permission decision and must never be read as one; the gate is the backend
 dependency in the right-hand column, and it answers a phone exactly as it answers a browser.
 
-**All twenty-nine rules, in the order they are declared, as twenty-seven rows.** Every one of them,
+**All thirty rules, in the order they are declared, as twenty-eight rows.** Every one of them,
 deliberately — see the note under the table about why a partial list here is worse than no list at
 all.
 
@@ -2702,6 +2730,7 @@ are one-liners spread with `RECORD_CREATOR_GUARD` and that pattern does not see 
 | `/designers/profile` | `canRunDesignWorkshops` | `require_designer` |
 | `/artisans/new`, `/products/new`, `/tools/new` | `canCreateRecords` | `require_record_creator` |
 | `/settings/usage/screens` | `isAdmin` | `require_usage_reader` (`GET /usage/screen-events/screens`, `GET /usage/screen-events/actions`, `GET /usage/screen-events/timeline`). `POST /usage/screen-events` takes signed-out batches for public screens only |
+| `/workshops/setup` | `canCreateWorkshops` — the field-visit setup wizard (§4.1.1), at the rank that opens a workshop: Ministry Admin and above | `workshop_setup.may_set_up` (`require_workshop_opener`'s rank) on every `/workshops/setup` route |
 
 **Every row above that says "a professor is refused" refuses an `INSPECTOR` too — AND THE HALF OF THIS
 PARAGRAPH ABOUT THE DIRECTORATE TIERS WAS TRUE FOR TWO DAYS AND IS NOW THE OPPOSITE.** It read: *"and
