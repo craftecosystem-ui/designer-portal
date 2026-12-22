@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
 from statistics import median
@@ -13,6 +14,7 @@ from app.services.dw_outcome_schedule import (
     DUE,
     REMINDER_GAP,
     day_of,
+    ist_day,
     stored_day,
 )
 from app.services.dw_outcomes import money_text
@@ -108,10 +110,41 @@ def summarise(rows: list[Any]) -> dict[str, Any]:
     }
 
 
+def _overdue_before(now: datetime | None) -> datetime:
+    return stored_day(ist_day(now or datetime.now(UTC)) - REMINDER_GAP)
+
+
+_LATEST_TESTS: dict[str, Callable[[Any], bool]] = {
+    "outcomesAdopted": _adopted,
+    "outcomesUnits": lambda row: _units(row) > 0,
+    "outcomesOrders": lambda row: int(row.ordersCount or 0) > 0 or Decimal(row.ordersValue or 0) > 0,
+    "outcomesIncome": lambda row: bool(income_changes([row])),
+}
+
+
+async def _latest_matching(user: Any, test: Callable[[Any], bool]) -> dict[str, Any]:
+    rows = await db.dwoutcomefollowup.find_many(
+        where={**_workshop_scope(user), "status": RECORDED}, include={"prototypes": True, "incomes": True}
+    )
+    return {"id": {"in": sorted(row.designWorkshopId for row in latest_recorded(list(rows)) if test(row))}}
+
+
+async def register_filter(user: Any, key: str | None, *, now: datetime | None = None) -> dict[str, Any] | None:
+    clean = (key or "").strip()
+    test = _LATEST_TESTS.get(clean)
+    if test is not None:
+        return await _latest_matching(user, test)
+    if clean == "outcomesEvents":
+        return {"outcomeFollowUps": {"some": {"status": RECORDED, "events": {"some": {}}}}}
+    if clean == "outcomesOverdue":
+        return {"outcomeFollowUps": {"some": {"status": DUE, "dueOn": {"lt": _overdue_before(now)}}}}
+    return None
+
+
 async def outcome_tiles(user: Any, *, now: datetime | None = None) -> dict[str, Any]:
     scoped = _workshop_scope(user)
-    today = (now or datetime.now(UTC)).astimezone(UTC).date()
-    overdue_before = stored_day(today - REMINDER_GAP)
+    today = ist_day(now or datetime.now(UTC))
+    overdue_before = _overdue_before(now)
     due, overdue, recorded, rows = await gather_reads(
         db.dwoutcomefollowup.count(
             where={**scoped, "status": DUE, "dueOn": {"lte": stored_day(today), "gte": overdue_before}}

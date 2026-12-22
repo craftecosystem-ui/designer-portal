@@ -24,7 +24,7 @@ from app.services import (
 from app.services.concurrency import gather_reads
 from app.services.design_workshop_inspectors import INSPECTION_ROLES
 from app.services.design_workshops import stage_writers, workshop_summary
-from app.services.dw_outcome_tiles import outcome_tiles
+from app.services.dw_outcome_tiles import outcome_tiles, register_filter
 from app.services.pagination import normalize_pagination, page_payload
 from app.services.records import contains
 from app.services.text_format import by_count, count_noun
@@ -169,6 +169,9 @@ async def list_design_workshops(
             _design_where(current_user, search, standing, None, state)
         )
         where.setdefault("AND", []).append({"id": {"in": ids}})
+    outcome_clause = await register_filter(current_user, attention)
+    if outcome_clause is not None:
+        where.setdefault("AND", []).append(outcome_clause)
     total, rows = await _design_rows(current_user, where=where, skip=skip, take=clean_size)
 
     payload = page_payload(rows, total, clean_page, clean_size)

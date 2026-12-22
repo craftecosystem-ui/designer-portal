@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api";
+import { formatDate } from "@/lib/format";
 
 export type OutcomeCheckpoint = "MONTH_3" | "MONTH_6" | "MONTH_12";
 export type OutcomeStatus = "DUE" | "RECORDED" | "UNREACHABLE";
@@ -148,7 +149,8 @@ function text(value: Money | number | null | undefined): string {
   return value === null || value === undefined ? "" : String(value);
 }
 
-export function formFrom(source: OutcomeFollowUp, options: WorkshopOutcomes["prototypeOptions"], notes: string | null): OutcomeForm {
+export function formFrom(followUp: OutcomeFollowUp, seed: OutcomeFollowUp | null, options: WorkshopOutcomes["prototypeOptions"]): OutcomeForm {
+  const source = seed ?? followUp;
   const saved = new Map(source.prototypes.filter((p) => p.stageEntryId).map((p) => [p.stageEntryId, p]));
   const listed = options.map((o) => saved.get(o.stageEntryId) ?? { stageEntryId: o.stageEntryId, name: o.name, adopted: false, unitsMade: null });
   const known = new Set(options.map((o) => o.stageEntryId));
@@ -158,10 +160,22 @@ export function formFrom(source: OutcomeFollowUp, options: WorkshopOutcomes["pro
     unitsMade: text(source.unitsMade),
     ordersCount: text(source.ordersCount),
     ordersValue: text(source.ordersValue),
-    events: source.events.map((e) => ({ ...e, salesValue: text(e.salesValue) })),
+    events: followUp.events.map((e) => ({ ...e, salesValue: text(e.salesValue) })),
     incomes: source.incomes.map((i) => ({ ...i, monthlyIncomeBefore: text(i.monthlyIncomeBefore), monthlyIncomeNow: text(i.monthlyIncomeNow) })),
-    notes: notes ?? ""
+    notes: followUp.notes ?? ""
   };
+}
+
+export function earlierEvents(followUps: OutcomeFollowUp[], selected: OutcomeFollowUp): OutcomeFollowUp[] {
+  return followUps.slice(0, followUps.indexOf(selected)).filter((f) => f.status === "RECORDED" && f.events.length > 0);
+}
+
+const EVENT_KIND_LABELS: Record<OutcomeEventKind, string> = { EXHIBITION: "Exhibition", FAIR: "Fair" };
+
+export function eventLine(event: OutcomeEvent): string {
+  return [EVENT_KIND_LABELS[event.kind], [event.name, event.place].filter(Boolean).join(", "), event.startsOn ? formatDate(event.startsOn) : ""]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 function count(value: string): number | null {
@@ -208,6 +222,8 @@ export function bodyFrom(form: OutcomeForm, version: number, status: "RECORDED" 
     notes: blankToNull(form.notes)
   };
 }
+
+export type OutcomeAttention = "outcomesAdopted" | "outcomesUnits" | "outcomesOrders" | "outcomesEvents" | "outcomesIncome" | "outcomesOverdue";
 
 export type OutcomeTilesSummary = {
   scope: "estate" | "posted";

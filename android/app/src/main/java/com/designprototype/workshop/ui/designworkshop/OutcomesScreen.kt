@@ -53,6 +53,7 @@ import com.designprototype.workshop.data.DwOutcomeSaveRequest
 import com.designprototype.workshop.data.DwOutcomeStanding
 import com.designprototype.workshop.data.DwOutcomesClient
 import com.designprototype.workshop.data.DwOutcomesDto
+import com.designprototype.workshop.data.Naming
 import com.designprototype.workshop.data.ReadCache
 import com.designprototype.workshop.data.WorkshopDraftStore
 import com.designprototype.workshop.data.WorkshopRepository
@@ -60,6 +61,7 @@ import com.designprototype.workshop.data.apiErrorMessage
 import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.dwOutcomeDayText
 import com.designprototype.workshop.data.dwOutcomeDefaultCheckpoint
+import com.designprototype.workshop.data.dwOutcomeEarlierEvents
 import com.designprototype.workshop.data.dwOutcomeOrdered
 import com.designprototype.workshop.data.dwOutcomeRecordedLine
 import com.designprototype.workshop.data.dwOutcomeReportLine
@@ -87,6 +89,8 @@ internal sealed interface OutcomesLoad {
     data class Ready(val remoteId: String, val data: DwOutcomesDto, val cachedNote: String?) : OutcomesLoad
 }
 
+private data class OutcomeConflict(val status: String, val message: String)
+
 private sealed interface OutcomeSaved {
     data object Done : OutcomeSaved
     data class Stale(val message: String) : OutcomeSaved
@@ -109,6 +113,11 @@ private suspend fun readOutcomes(appContext: Context, repository: WorkshopReposi
         onFailure = { error -> OutcomesLoad.Failed(outcomesFailure(repository, error, DW_OUTCOMES_LOAD_FAILED)) },
     )
 }
+
+private suspend fun freshFollowUp(appContext: Context, remoteId: String, checkpoint: String): Result<Pair<DwOutcomesDto, DwOutcomeFollowUpDto>> =
+    attempt { DwOutcomesClient.of(appContext).outcomes(remoteId) }.mapCatching { fresh ->
+        fresh to (fresh.followUps.firstOrNull { it.checkpoint == checkpoint } ?: error(DW_OUTCOMES_LOAD_FAILED))
+    }
 
 private suspend fun sendOutcome(
     appContext: Context,
@@ -194,7 +203,7 @@ private fun OutcomesBody(
         OutcomeHint(DW_OUTCOMES_NO_CLOSE_DATE)
         return
     }
-    val today = remember { LocalDate.now() }
+    val today = remember { LocalDate.now(Naming.IST) }
     val ordered = remember(data.followUps) { dwOutcomeOrdered(data.followUps) }
     val fallback = remember(data.followUps) { dwOutcomeDefaultCheckpoint(data.followUps, today) }
     var picked by rememberSaveable(ready.remoteId) { mutableStateOf<String?>(null) }
@@ -208,8 +217,10 @@ private fun OutcomesBody(
         selectedValue = selected.checkpoint,
     ) { next -> if (dirty) asking = next else picked = next }
     OutcomeHeading(selected, today)
-    key(selected.id, selected.version) {
-        OutcomeEditor(repository, ready, selected, onMessage, onError, { dirty = it }, onReload)
+    key(selected.id) {
+        OutcomeEditor(repository, ready, selected, onMessage, onError, { dirty = it }, onReload) { next ->
+            if (dirty) asking = next else picked = next
+        }
     }
     OutcomeReportSections(data.fromReport, selected.checkpoint)
     asking?.let { next ->
@@ -286,6 +297,7 @@ private fun OutcomeEditor(
     onError: (String) -> Unit,
     onDirtyChange: (Boolean) -> Unit,
     onReload: () -> Unit,
+    onOpenCheckpoint: (String) -> Unit,
 ) {
     val data = ready.data
     val appContext = LocalContext.current.applicationContext
@@ -293,45 +305,105 @@ private fun OutcomeEditor(
     val canEdit = data.canRecord && ready.cachedNote == null
     val seed = remember(data.followUps, followUp) { dwOutcomeSeedSource(data.followUps, followUp) }
     val form = rememberSaveable(saver = outcomeFormSaver(followUp, data.prototypeOptions)) {
-        OutcomeFormState(seed ?: followUp, followUp.notes, data.prototypeOptions)
+        OutcomeFormState(seed ?: followUp, followUp.notes, data.prototypeOptions, followUp.events)
     }
     var saving by remember { mutableStateOf<String?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
+    var conflict by remember { mutableStateOf<OutcomeConflict?>(null) }
+    var resolving by remember { mutableStateOf<String?>(null) }
     val dirty by remember(form) { derivedStateOf { form.dirty() } }
     LaunchedEffect(dirty) { onDirtyChange(dirty) }
-    fun save(status: String) {
-        form.problem()?.let { problem = it; return }
+    fun send(status: String, version: Int) {
         problem = null
         saving = status
         scope.launch {
-            val request = form.request(status, followUp.version)
-            when (val outcome = sendOutcome(appContext, repository, ready.remoteId, followUp.checkpoint, request)) {
+            when (val outcome = sendOutcome(appContext, repository, ready.remoteId, followUp.checkpoint, form.request(status, version))) {
                 OutcomeSaved.Done -> {
+                    form.markSaved()
                     trackAction(ScreenAction.SAVE)
                     onDirtyChange(false)
                     onMessage(DW_OUTCOMES_SAVED)
                     onReload()
                 }
-                is OutcomeSaved.Stale -> { onError(outcome.message); onReload() }
+                is OutcomeSaved.Stale -> conflict = OutcomeConflict(status, outcome.message)
                 is OutcomeSaved.Refused -> problem = outcome.message
             }
             saving = null
         }
     }
+    fun save(status: String) {
+        form.problem()?.let { problem = it; return }
+        send(status, followUp.version)
+    }
+    fun resolve(action: String, apply: (DwOutcomesDto, DwOutcomeFollowUpDto) -> Unit) {
+        resolving = action
+        scope.launch {
+            freshFollowUp(appContext, ready.remoteId, followUp.checkpoint).fold(
+                onSuccess = { (fresh, current) -> conflict = null; apply(fresh, current) },
+                onFailure = { error -> onError(outcomesFailure(repository, error, DW_OUTCOMES_LOAD_FAILED)) },
+            )
+            resolving = null
+        }
+    }
+    fun loadSaved() = resolve(OUTCOME_LOAD_SAVED) { fresh, current ->
+        form.load(dwOutcomeSeedSource(fresh.followUps, current) ?: current, current.notes, fresh.prototypeOptions, current.events)
+        onDirtyChange(false)
+        onReload()
+    }
+    fun saveMine() {
+        val pending = conflict ?: return
+        form.problem()?.let { problem = it; return }
+        resolve(OUTCOME_SAVE_MINE) { _, current -> send(pending.status, current.version) }
+    }
     RegisterUnsavedGuard(dirty = canEdit && dirty, draft = null) { save(DW_OUTCOME_RECORDED) }
-    val enabled = canEdit && saving == null
+    val enabled = canEdit && saving == null && resolving == null
     if (seed != null && data.canRecord) OutcomeHint(dwOutcomeSeedHint(seed))
-    OutcomeFields(form, ready, enabled)
+    val earlier = remember(data.followUps, followUp) { dwOutcomeEarlierEvents(data.followUps, followUp) }
+    OutcomeFields(form, ready, enabled, earlier, onOpenCheckpoint.takeIf { canEdit })
     OutcomePhotos(repository, ready, followUp, canEdit)
     problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-    if (canEdit) OutcomeActions(saving, ::save)
+    val pending = conflict
+    when {
+        pending != null && canEdit -> OutcomeConflictPanel(pending.message, resolving ?: saving?.let { OUTCOME_SAVE_MINE }, ::loadSaved, ::saveMine)
+        canEdit -> OutcomeActions(saving, ::save)
+    }
+}
+
+private const val OUTCOME_LOAD_SAVED = "load"
+private const val OUTCOME_SAVE_MINE = "mine"
+
+@Composable
+private fun OutcomeConflictPanel(message: String, busy: String?, onLoad: () -> Unit, onSaveMine: () -> Unit) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.field.warningContainer, RoundedCornerShape(12.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Text(message, color = MaterialTheme.field.onWarningContainer, style = MaterialTheme.typography.bodyMedium)
+        ActionRow {
+            OutlinedButton(onClick = onLoad, enabled = busy == null) {
+                OutcomeButtonLabel("Load the saved version", busy = busy == OUTCOME_LOAD_SAVED)
+            }
+            Button(onClick = onSaveMine, enabled = busy == null) {
+                OutcomeButtonLabel("Save mine over it", busy = busy == OUTCOME_SAVE_MINE)
+            }
+        }
+    }
 }
 
 @Composable
-private fun OutcomeFields(form: OutcomeFormState, ready: OutcomesLoad.Ready, enabled: Boolean) {
+private fun OutcomeFields(
+    form: OutcomeFormState,
+    ready: OutcomesLoad.Ready,
+    enabled: Boolean,
+    earlier: List<DwOutcomeFollowUpDto>,
+    onOpenCheckpoint: ((String) -> Unit)?,
+) {
     OutcomeAdoptionSection(form, enabled)
     OutcomeProductionSection(form, enabled)
-    OutcomeEventsSection(form, enabled)
+    OutcomeEventsSection(form, enabled, earlier, onOpenCheckpoint)
     OutcomeIncomeSection(form, ready.data.artisanOptions, enabled)
     OutcomeNotesSection(form, enabled)
 }

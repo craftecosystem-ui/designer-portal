@@ -21,7 +21,22 @@ pytestmark = [
     ),
 ]
 
-ACCOUNTS = {"designer": "DESIGNER", "outsider": "DESIGNER", "officer": "ASSISTANT_DIRECTOR", "admin": "ADMIN"}
+ACCOUNTS = {
+    "designer": "DESIGNER",
+    "outsider": "DESIGNER",
+    "officer": "ASSISTANT_DIRECTOR",
+    "admin": "ADMIN",
+    "ministry": "MINISTRY_ADMIN",
+}
+
+TILE_FILTERS = (
+    "outcomesAdopted",
+    "outcomesUnits",
+    "outcomesOrders",
+    "outcomesEvents",
+    "outcomesIncome",
+    "outcomesOverdue",
+)
 
 
 async def _seed() -> dict[str, Any]:
@@ -57,7 +72,7 @@ async def _seed() -> dict[str, Any]:
                 "assignedById": people["admin"].id,
             }
         )
-        return {"people": people, "workshop": workshop.id}
+        return {"people": people, "workshop": workshop.id, "title": f"Outcomes {tag}"}
     finally:
         await db.disconnect()
 
@@ -115,3 +130,12 @@ def test_the_designer_records_outcomes_on_an_approved_workshop_and_an_overseeing
     refused = client.put(f"{path}/MONTH_6", json=BODY, headers=_as(world, "officer"))
     assert refused.status_code == 403
     assert client.get(path, headers=_as(world, "outsider")).status_code == 404
+
+    for key in TILE_FILTERS:
+        listed = client.get(
+            "/api/ministry-dashboard/design-workshops",
+            params={"search": world["title"], "attention": key},
+            headers=_as(world, "ministry"),
+        )
+        assert listed.status_code == 200, (key, listed.text)
+        assert [row["id"] for row in listed.json()["items"]] == [wid], key
