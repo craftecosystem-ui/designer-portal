@@ -18,6 +18,7 @@ from app.services import (
     transcript_backfill,
 )
 from app.services.aadhaar import log_retention as aadhaar_log_retention
+from app.services.archive import engine as archive_engine
 from app.services.design_workshop_review_aids import purge_expired_snapshots
 from app.services.email_outbox import process_next_email_jobs
 from app.services.media_queue import acquire_queue_worker_lock, process_next_media_jobs
@@ -112,6 +113,10 @@ async def drain_pass(settings: Any, *, recover: bool, search: bool) -> bool:
         await ministry_exports.maybe_run(settings)
     except Exception:
         logger.exception("Ministry export iteration failed; backing off")
+    try:
+        await archive_engine.drain(recover_stale=recover)
+    except Exception:
+        logger.exception("Archive answer pass failed; backing off")
     return swept or not recover
 
 
@@ -131,12 +136,6 @@ async def run_reports_lane(stop: asyncio.Event, settings: Any) -> None:
 async def _wait_for_stop(stop: asyncio.Event, interval: float) -> None:
     with suppress(asyncio.TimeoutError):
         await asyncio.wait_for(stop.wait(), timeout=interval)
-
-
-async def run_archive_lane(stop: asyncio.Event) -> None:
-    from app.services import archive_ask
-
-    await archive_ask.run_lane(stop)
 
 
 async def run_field_voices_lane(stop: asyncio.Event, settings: Any) -> None:
@@ -168,7 +167,6 @@ async def _run() -> None:
     lane = asyncio.create_task(media_queue.run_insights_lane(stop, settings))
     voices = asyncio.create_task(run_field_voices_lane(stop, settings))
     reports = asyncio.create_task(run_reports_lane(stop, settings))
-    asks = asyncio.create_task(run_archive_lane(stop))
     last_search_pass = 0.0
     last_recovery = float("-inf")
     try:
@@ -186,14 +184,11 @@ async def _run() -> None:
         stop.set()
         lane.cancel()
         reports.cancel()
-        asks.cancel()
         voices.cancel()
         with suppress(asyncio.CancelledError, Exception):
             await lane
         with suppress(asyncio.CancelledError, Exception):
             await reports
-        with suppress(asyncio.CancelledError, Exception):
-            await asks
         with suppress(asyncio.CancelledError, Exception):
             await voices
         await disconnect_db()

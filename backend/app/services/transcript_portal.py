@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
 from typing import Any
 
 from app.core.db import db
@@ -117,30 +116,6 @@ async def extra_context(media: Any, context: dict[str, Any]) -> None:
     except Exception as exc:  # noqa: BLE001 - context only sharpens names and terms
         logger.warning("design workshop context unreadable (%s)", type(exc).__name__)
 
-
-ARCHIVE_SCOPE_KINDS: tuple[str, ...] = ("DESIGN_WORKSHOP",)
-
-
-def archive_scope_sql(kind: str, alias: str, bind: Callable[[Any], str], scope_id: str) -> str | None:
-    if kind != "DESIGN_WORKSHOP":
-        return None
-    workshop = bind(scope_id)
-    tag = bind(dictation_consent.MEDIA_TAG)
-    return (
-        f'({alias}."designWorkshopId" = {workshop} OR ({alias}."linkedRecordType" = {tag} '
-        f'AND {alias}."linkedRecordId" = {workshop}) OR {alias}."questionnaireInterviewId" IN '
-        f'(SELECT qi."id" FROM "QuestionnaireInterview" qi WHERE qi."designWorkshopId" = {workshop} '
-        'AND qi."deletedAt" IS NULL))'
-    )
-
-
-async def archive_scope_label(kind: str, scope_id: str) -> str | None:
-    if kind != "DESIGN_WORKSHOP":
-        return None
-    rows = await db.query_raw(
-        'SELECT "title" FROM "DesignWorkshop" WHERE "id" = $1 AND "deletedAt" IS NULL', scope_id
-    )
-    return str(rows[0].get("title") or "") if rows else None
 
 def entity_for(media: Any, context: dict[str, Any]) -> str:
     if context.get("recordingId") or context.get("interviewId"):
