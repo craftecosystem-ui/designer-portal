@@ -20,6 +20,7 @@ CREATE_ROUTES = tuple(
     re.compile(pattern)
     for pattern in (
         r"^/api/(artisans|crafts|products|tools|workshops|processes|questionnaires|design-workshops)/?$",
+        r"^/api/workshops/setup/?$",
         r"^/api/questionnaire/interviews/?$",
         r"^/api/questionnaires/[^/]+/sections/?$",
         r"^/api/questionnaires/[^/]+/sections/[^/]+/questions/?$",
