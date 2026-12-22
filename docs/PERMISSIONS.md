@@ -2927,3 +2927,13 @@ Danger-zone rules in `MainActivity.kt` are still hand-written Kotlin re-statemen
 and a Kotlin predicate that disagrees with `deps.py` about *what a tier may do* fails nothing. Treat
 the ladder as proven and the Android **capability** column as believed. Re-check with
 `python -m pytest -rf tests/test_role_ladder_parity.py` from `backend/` (true as of 2026-08-27).
+
+## 4.9 Thematic coding (2026-12-22)
+
+| Who | May |
+|---|---|
+| RESEARCHER and above | read codebooks, create one, tag recordings and answers they can read, accept or reject suggestions on them, ask for suggestions, read the matrix and export it |
+| The codebook's creator, a content admin | rename, describe, archive, and add, rename, nest, recolour and retire its themes |
+| The tag's creator, a content admin | delete a tag |
+
+The matrix, the export and every tag list show only recordings and answers the reader can read. [THEMES.md](THEMES.md) has the rules.
