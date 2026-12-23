@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { CappedListNotice } from "@/components/data/CappedListNotice";
 import { LIST_PAGE_CEILING, listCut, type ListCut } from "@/components/data/cappedList";
+import { EmptyState } from "@/components/EmptyState";
 import { workshopOccurrenceDate } from "@/components/forms/WorkshopSelect";
 import { CraftSelect } from "@/components/forms/CraftSelect";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { listAllPages } from "@/lib/listAllPages";
+import { workshopDisplayTitle } from "@/lib/workshopTitle";
 import type { Artisan, Workshop } from "@/lib/types";
 
 export type FunnelWorkshop = Workshop & {
@@ -23,11 +25,13 @@ const occurredAt = workshopOccurrenceDate;
 export function FunnelFilters({
   value,
   onChange,
-  showArtisan = false
+  showArtisan = false,
+  onSelectedWorkshop
 }: {
   value: FunnelValue;
   onChange: (next: FunnelValue, workshop: FunnelWorkshop | null) => void;
   showArtisan?: boolean;
+  onSelectedWorkshop?: (workshop: FunnelWorkshop | null) => void;
 }) {
   const [workshops, setWorkshops] = useState<FunnelWorkshop[]>([]);
   const [artisans, setArtisans] = useState<Artisan[]>([]);
@@ -79,6 +83,10 @@ export function FunnelFilters({
   }, [showArtisan, value.workshopId, value.craftId]);
 
   const selectedWorkshop = value.workshopId ? (workshops.find((workshop) => workshop.id === value.workshopId) ?? null) : null;
+
+  useEffect(() => {
+    onSelectedWorkshop?.(selectedWorkshop);
+  }, [onSelectedWorkshop, selectedWorkshop]);
 
   const workshopCraftLinks = selectedWorkshop?.crafts ?? [];
   const workshopCraftIds = workshopCraftLinks
@@ -143,5 +151,29 @@ export function FunnelFilters({
     </div>
     <CappedListNotice cuts={reportedCuts} className="mt-1.5 grid gap-0.5" />
     </div>
+  );
+}
+
+export function FunnelEmptyState({
+  noun,
+  workshop,
+  onShowAll,
+  children
+}: {
+  noun: string;
+  workshop: FunnelWorkshop | null;
+  onShowAll: () => void;
+  children: ReactNode;
+}) {
+  if (!workshop) return children;
+  return (
+    <EmptyState
+      title={`No ${noun} in ${workshopDisplayTitle(workshop)}`}
+      action={
+        <button type="button" className="field-button" onClick={onShowAll}>
+          Show all workshops
+        </button>
+      }
+    />
   );
 }

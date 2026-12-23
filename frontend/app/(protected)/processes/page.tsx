@@ -8,7 +8,7 @@ import { CollabDialog } from "@/components/CollabDialog";
 import { OpenableRow, OpenableRowLink } from "@/components/data/OpenableRow";
 import { deleteConfirm, useConfirm } from "@/components/dialogs/ConfirmDialog";
 import { EmptyState } from "@/components/EmptyState";
-import { EMPTY_FUNNEL, FunnelFilters, type FunnelValue, type FunnelWorkshop } from "@/components/FunnelFilters";
+import { EMPTY_FUNNEL, FunnelEmptyState, FunnelFilters, type FunnelValue, type FunnelWorkshop } from "@/components/FunnelFilters";
 import { PageHeader } from "@/components/PageHeader";
 import { RecordCodeCard } from "@/components/RecordCode";
 import { Pagination } from "@/components/Pagination";
@@ -54,6 +54,7 @@ function ProcessesPageInner() {
 
   const [funnel, setFunnel] = useState<FunnelValue>(EMPTY_FUNNEL);
   const [funnelReady, setFunnelReady] = useState(false);
+  const [funnelWorkshop, setFunnelWorkshop] = useState<FunnelWorkshop | null>(null);
 
   const currentLoad = useRef(0);
   const memory = useListMemory("processes", { query, applied, page, funnel }, data !== null);
@@ -243,18 +244,20 @@ function ProcessesPageInner() {
           placeholder="Search process title or notes"
         />
       </div>
-      <FunnelFilters value={funnel} onChange={onFunnelChange} showArtisan />
+      <FunnelFilters value={funnel} onChange={onFunnelChange} onSelectedWorkshop={setFunnelWorkshop} showArtisan />
 
       <section className="panel overflow-hidden">
         {!data ? (
           <div className="p-4 text-sm text-ink-500">Loading...</div>
         ) : data.items.length === 0 ? (
           <div className="p-4">
-            {filtersActive ? (
-              <EmptyState title="No processes match these filters" body="Widen the filters above." />
-            ) : (
-              <EmptyState title="No processes documented yet" body="Start with New process." />
-            )}
+            <FunnelEmptyState noun="processes" workshop={funnelWorkshop} onShowAll={() => onFunnelChange(EMPTY_FUNNEL, null)}>
+              {filtersActive ? (
+                <EmptyState title="No processes match these filters" body="Widen the filters above." />
+              ) : (
+                <EmptyState title="No processes documented yet" body="Start with New process." />
+              )}
+            </FunnelEmptyState>
           </div>
         ) : (
           <div className="overflow-x-auto">
