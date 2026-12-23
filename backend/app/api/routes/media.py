@@ -19,6 +19,7 @@ from app.core.deps import (
     require_record_creator,
 )
 from app.questionnaire import chips as questionnaire_chips, filters as questionnaire_filters
+from app.questionnaire.schemas import UploadAbandonRequest
 from app.schemas.media import (
     MediaCompleteRequest,
     MediaRelinkRequest,
@@ -348,6 +349,15 @@ async def upload_state(client_clip_key: str, current_user: Any = Depends(get_cur
 
     await require_v2()
     return await v2_recordings.upload_state(client_clip_key, current_user)
+
+
+@router.post("/uploads/abandon")
+async def abandon_upload(payload: UploadAbandonRequest, current_user: Any = Depends(get_current_user)) -> dict[str, Any]:
+    from app.api.routes.questionnaire_v2 import require_v2
+    from app.questionnaire import recordings as v2_recordings
+
+    await require_v2()
+    return await v2_recordings.abandon(payload.clientClipKey, current_user)
 
 
 @router.post("/complete", status_code=status.HTTP_201_CREATED)
