@@ -6,54 +6,76 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
-import com.designprototype.workshop.ui.DwInductionQueue
+import android.os.Build
+import android.util.Log
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 object BackgroundSync {
     const val PERIODIC_JOB_ID = 0x5150_0001
-
-    internal val soonPassRunning = java.util.concurrent.atomic.AtomicBoolean(false)
-    internal val askedDuringPass = java.util.concurrent.atomic.AtomicBoolean(false)
     const val SOON_JOB_ID = 0x5150_0002
+    const val TAG = "OutboxDrain"
 
     private val PERIOD_MS = TimeUnit.MINUTES.toMillis(15)
     private const val BACKOFF_MS = 30_000L
+
+    internal val passes = ConcurrentHashMap<Int, Job>()
+    internal val askedDuringPass = AtomicBoolean(false)
+    internal val drainLock = Mutex()
 
     fun ensureScheduled(context: Context) {
         val _ = attempt {
             val scheduler = scheduler(context) ?: return
             if (scheduler.getPendingJob(PERIODIC_JOB_ID) != null) return
-            scheduler.schedule(
+            val result = scheduler.schedule(
                 JobInfo.Builder(PERIODIC_JOB_ID, component(context))
                     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                     .setPersisted(true)
                     .setPeriodic(PERIOD_MS)
                     .build()
             )
+            log("periodic job scheduled: ${scheduled(result)}")
+        }.onFailure { log("periodic job not scheduled: ${it.message}") }
+    }
+
+    fun cancelPeriodic(context: Context) {
+        val _ = attempt {
+            val scheduler = scheduler(context) ?: return
+            if (scheduler.getPendingJob(PERIODIC_JOB_ID) == null) return
+            scheduler.cancel(PERIODIC_JOB_ID)
+            log("periodic job cancelled: nothing waits")
         }
     }
 
     fun requestSoon(context: Context) {
         val _ = attempt {
             val scheduler = scheduler(context) ?: return
-            if (soonPassRunning.get()) {
+            if (passes.containsKey(SOON_JOB_ID)) {
                 askedDuringPass.set(true)
+                log("soon job already running; it runs again when it ends")
                 return
             }
-            scheduler.schedule(
+            val result = scheduler.schedule(
                 JobInfo.Builder(SOON_JOB_ID, component(context))
                     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                     .setPersisted(true)
                     .setBackoffCriteria(BACKOFF_MS, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
                     .build()
             )
-        }
+            log("soon job scheduled: ${scheduled(result)}")
+        }.onFailure { log("soon job not scheduled: ${it.message}") }
     }
 
-    private val lastDraftRequestAt = java.util.concurrent.atomic.AtomicLong(0L)
+    private val lastDraftRequestAt = AtomicLong(0L)
 
     fun requestSoonFromDraftWrite(context: Context) {
         val now = android.os.SystemClock.elapsedRealtime()
@@ -62,6 +84,12 @@ object BackgroundSync {
         lastDraftRequestAt.set(now)
         requestSoon(context)
     }
+
+    fun log(message: String) {
+        val _ = attempt { Log.i(TAG, message) }
+    }
+
+    private fun scheduled(result: Int) = if (result == JobScheduler.RESULT_SUCCESS) "yes" else "refused"
 
     private fun scheduler(context: Context): JobScheduler? =
         context.applicationContext.getSystemService(JobScheduler::class.java)
@@ -73,57 +101,58 @@ object BackgroundSync {
 internal fun backgroundSyncShouldRetry(signedIn: Boolean, waitingAfterPass: Int, online: Boolean, askedDuringPass: Boolean = false): Boolean =
     signedIn && (askedDuringPass || (online && waitingAfterPass > 0))
 
-class OutboxSyncJobService : JobService() {
-    private val passes = java.util.concurrent.ConcurrentHashMap<Int, Job>()
+abstract class DrainJobService : JobService() {
+
+    protected abstract suspend fun drain(app: Context): Int?
 
     override fun onStartJob(params: JobParameters): Boolean {
         val app = applicationContext
-        BackgroundSync.soonPassRunning.set(true)
-        BackgroundSync.askedDuringPass.set(false)
-        passes[params.jobId] = AppScope.io.launch {
+        val id = params.jobId
+        if (id == BackgroundSync.SOON_JOB_ID) BackgroundSync.askedDuringPass.set(false)
+        BackgroundSync.log("job $id started, importance ${processImportance()}")
+        val pass = AppScope.io.launch(start = CoroutineStart.LAZY) {
+            val self = coroutineContext.job
             var retry = false
             var stopped = false
+            var waiting: Int? = null
             val landedBefore = LandedUploads.count()
             try {
-                val tokens = TokenStore(app)
-                val signedIn = !tokens.getToken().isNullOrBlank() && tokens.getUser() != null
-                if (signedIn) {
-                    val repository = WorkshopRepository(ApiClient.create(tokens), tokens)
-                    val _ = attempt { repository.syncOutbox(app) }
-                    val _ = attempt { com.designprototype.workshop.transcript.portal.TranscriptPortal.repository(app)?.drain() }
-                    if (!com.designprototype.workshop.ui.mustChangePasswordBlocks(tokens.getUser())) {
-                        val _ = attempt { DwInductionQueue.flush(app) }
-                        val _ = attempt { repository.syncNotifications(app) }
-                    }
-                    val waiting = attempt { repository.outboxCounts(app).waiting }.getOrDefault(0)
-                    val takes = attempt {
-                        com.designprototype.workshop.questionnaire.data.QuestionnaireV2.get(app).let { v2 -> v2.outbox.waiting(v2.meId()) }
-                    }.getOrDefault(0)
-                    retry = backgroundSyncShouldRetry(
-                        signedIn = true,
-                        waitingAfterPass = waiting + takes,
-                        online = ConnectivityObserver.isOnline(app),
-                        askedDuringPass = BackgroundSync.askedDuringPass.getAndSet(false),
-                    )
+                if (BackgroundSync.drainLock.isLocked) BackgroundSync.log("job $id waits for the running pass")
+                waiting = BackgroundSync.drainLock.withLock {
+                    BackgroundSync.log("job $id pass began, importance ${processImportance()}")
+                    drain(app)
                 }
+                if (waiting != null && waiting > 0) BackgroundSync.ensureScheduled(app)
+                retry = backgroundSyncShouldRetry(
+                    signedIn = waiting != null,
+                    waitingAfterPass = waiting ?: 0,
+                    online = ConnectivityObserver.isOnline(app),
+                    askedDuringPass = id == BackgroundSync.SOON_JOB_ID && BackgroundSync.askedDuringPass.getAndSet(false),
+                )
             } catch (e: CancellationException) {
                 stopped = true
                 throw e
-            } catch (_: Throwable) {
+            } catch (failed: Throwable) {
+                BackgroundSync.log("job $id pass failed: ${failed.javaClass.simpleName}")
                 retry = true
             } finally {
-                passes.remove(params.jobId)
-                BackgroundSync.soonPassRunning.set(false)
-                val again = (retry || stopped) && LandedUploads.count() != landedBefore
+                BackgroundSync.passes.remove(id, self)
+                val landed = LandedUploads.count() - landedBefore
+                val again = (retry || stopped) && landed != 0L
+                BackgroundSync.log("job $id pass ended: waiting=$waiting landed=$landed retry=$retry stopped=$stopped again=$again importance=${processImportance()}")
                 if (!stopped) jobFinished(params, retry && !again)
                 if (again) BackgroundSync.requestSoon(app)
             }
         }
+        BackgroundSync.passes[id] = pass
+        pass.start()
         return true
     }
 
     override fun onStopJob(params: JobParameters): Boolean {
-        passes.remove(params.jobId)?.cancel()
+        val reason = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) params.stopReason.toString() else "unknown"
+        BackgroundSync.log("job ${params.jobId} stopped by the system, reason $reason")
+        BackgroundSync.passes.remove(params.jobId)?.cancel()
         return true
     }
 }

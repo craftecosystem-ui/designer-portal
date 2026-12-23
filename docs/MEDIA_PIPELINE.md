@@ -230,24 +230,33 @@ Android's stop-at-first-failure is the one place the two clients deliberately di
 why the web does the opposite.
 
 **Every pass runs inside a job or on screen.** The outbox drains in `OutboxSyncJobService`
-(`JobScheduler`, `data/BackgroundSync.kt`) and, while the app is on screen, in the 12/45 s loop in
-`MainActivity.kt`. The loop stops when the app leaves the screen and asks for a job, and a network
-that returns asks for a job rather than syncing in the screen's scope. Each pass belongs to its own
-job id, so stopping one job never leaves another's pass running. A pass that moved anything (a part,
-a file or a record), whether it finished or was stopped, asks for a fresh job at once instead of
-waiting out the platform's growing backoff; one that moved nothing backs off as before.
+(`JobScheduler`) and, while the app is on screen, in the 12/45 s loop in `MainActivity.kt`. The shared
+`data/BackgroundSync.kt` owns the scheduling and the job's lifecycle (`DrainJobService`); each app's
+`data/OutboxSyncJobService.kt` holds only what its pass sends. The platform keeps the job service
+bound while the pass runs, so the process is never in the cached state Android freezes mid-transfer,
+and it stops the pass (`onStopJob`) when the job ends. There are two jobs: a soon job, asked for
+whenever something is queued, the loop stops or a network returns, with an exponential backoff from
+30 s, and a 15-minute periodic job, which also flushes notifications and the induction queue. One
+pass runs at a time in the process: a job that starts while another's pass runs waits for it, then
+runs its own. Asking for the soon job while it runs does not replace it, so its transfer is never
+cut; it runs again when it ends.
+A pass that moved anything (a part, a file or a record), whether it finished or was stopped, asks
+for a fresh soon job at once instead of waiting out the growing backoff; one that moved nothing
+backs off as before. Each start, stop (with the platform's reason), pass and scheduling result is
+logged under the `OutboxDrain` tag.
 
 **Outbox passes stop when nothing keeps the app awake.** Android freezes an app about 10 s after
 nothing keeps it running (no screen, no job, no service), and a transfer in flight then stalls until
-something wakes it. `data/AttendedWork.kt` asks the system whether the app's process is in that
-state (`processAttended`). A pass started from the outbox tray, while the person is looking at it,
-runs in `whileAttended`: once the app has been left alone for 4 s the pass is cancelled, the part in
-flight with it, and a job is asked for (`syncOutboxFromScreen`), so the transfer carries on there. A
+something wakes it. `data/AttendedWork.kt` reads the importance the system gives the app's process
+(`processImportance`); cached means nothing keeps it running. A pass started from the outbox tray,
+while the person is looking at it, runs in `whileAttended`: once the app has been left alone for 4 s
+the pass is cancelled, the part in flight with it, and a job is asked for (`syncOutboxFromScreen`), so
+the transfer carries on there. Each poll logs the importance it read under the `OutboxDrain` tag. A
 file uploaded early while its form is open (`preuploadObject`) is not guarded: the app is often left
 alone behind the camera or the picker it opened, and a cancelled early upload would start again from
 the first byte at Save, while one that freezes simply fails when the app wakes and the file goes up
-with the record. The workshop list's Sync now and Send run on screen without the guard: a transfer
-left there is frozen with the app and resumes from its saved parts when the next job wakes it.
+with the record. The workshop list's Sync now and Send run on screen without the guard: a transfer left there is
+frozen with the app and resumes from its saved parts when the next job wakes it.
 
 ### 2.6 Idempotent completion
 

@@ -41,8 +41,8 @@ the last section.
 |---|---|---|
 | Sign-in, 12/45 s loop, connectivity callback | Yes — `MainActivity.kt:1812`, `MainActivity.kt:1850` | Unchanged |
 | Join-card flush at process start and on network | Yes — `android/app/src/main/java/com/designprototype/workshop/ui/DwInductionFlusher.kt:38` (`watch`) | Unchanged |
-| **App closed, phone rebooted** | **No** — every queue waited for the app to be reopened | `BackgroundSync` job (`BackgroundSync.kt:65`, `OutboxSyncJobService`) |
-| Retry and backoff | 12 s while anything is queued, in-process only | Plus the platform's exponential backoff from 30 s when a background pass leaves work waiting on a working network (`backgroundSyncShouldRetry`, `BackgroundSync.kt:69`) |
+| **App closed, phone rebooted** | **No** — every queue waited for the app to be reopened | `BackgroundSync` job (`OutboxSyncJobService`, on the shared `DrainJobService`; one pass at a time) |
+| Retry and backoff | 12 s while anything is queued, in-process only | Plus the platform's exponential backoff from 30 s when a background pass leaves work waiting on a working network (`backgroundSyncShouldRetry` in `BackgroundSync.kt`) |
 
 **Why JobScheduler and not WorkManager.** The comments this app carried against a background
 scheduler (`WorkshopSync.kt`, `DwInductionFlusher.kt`) objected to the dependency and its bundled

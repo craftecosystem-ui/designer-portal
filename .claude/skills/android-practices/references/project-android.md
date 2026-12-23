@@ -73,13 +73,13 @@ that are the same in both portals are listed in `shared/android-common.sha256` a
 
 | Work | Mechanism | Code |
 |---|---|---|
-| Outbox, notifications and induction sync | `JobScheduler`: a persisted periodic job and a "soon" job with backoff | `data/BackgroundSync.kt` (`OutboxSyncJobService`) |
+| Outbox, notifications and induction sync | `JobScheduler`: a persisted periodic job and a "soon" job with backoff, one pass at a time, the pass running only while its job is bound | `data/BackgroundSync.kt` (shared), `data/OutboxSyncJobService.kt` |
 | Data screen downloads | WorkManager `CoroutineWorker` in the foreground, type `dataSync` | `explorer/data/ExplorerWorker.kt` |
 | Recording | a foreground service, type `microphone` | `recording/RecordingService.kt` |
 | Audio playback | a Media3 session service | `ExplorerAudioService` in `explorer/data/ExplorerAudio.kt` |
 
-Sync uses `JobScheduler` here and WorkManager in documentation-portal. New sync work joins
-`BackgroundSync`; new long transfers follow `ExplorerWorker`. See
+Both portals sync in the same `JobScheduler` job service. New sync work joins the pass in
+`OutboxSyncJobService`; new long transfers follow `ExplorerWorker`. See
 `docs/ANDROID_BACKGROUND_DOWNLOADS.md` and `docs/ANDROID_OFFLINE_AUDIT.md`.
 
 ## Release build and R8
