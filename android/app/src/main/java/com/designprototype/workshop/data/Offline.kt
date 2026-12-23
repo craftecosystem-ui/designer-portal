@@ -47,6 +47,7 @@ data class PendingMedia(
     val spokenLanguage: String? = null,
     val derivedFromId: String? = null,
     val derivation: JsonObject? = null,
+    val upload: PartUpload? = null,
 )
 
 @Serializable
@@ -410,6 +411,16 @@ object OfflineOutbox {
             }
         }
     }
+
+    suspend fun change(context: Context, entryId: String, transform: (PendingEntry) -> PendingEntry) =
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                val current = read(context)
+                if (current.any { it.id == entryId }) {
+                    write(context, current.map { if (it.id == entryId) transform(it) else it })
+                }
+            }
+        }
 
     suspend fun markFailure(
         context: Context,

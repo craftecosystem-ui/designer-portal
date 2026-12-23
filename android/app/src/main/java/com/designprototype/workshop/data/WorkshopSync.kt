@@ -823,6 +823,7 @@ object WorkshopSyncEngine {
                     onProgress = { sent, total ->
                         DwMediaUploadProgress.sending(descriptor.id, sent, total)
                     },
+                    resume = PartResume(descriptor.upload) { upload -> noteMediaUpload(context, draft.workshopId, descriptor.id, upload) },
                 )
             } catch (e: CancellationException) {
                 DwMediaUploadProgress.forget(descriptor.id)
@@ -1300,6 +1301,12 @@ private suspend fun noteStage(
     noteSync(context, workshopId) { state ->
         val current = state.stages[stageKey] ?: StageSyncRecord()
         state.copy(stages = state.stages + (stageKey to transform(current)))
+    }
+}
+
+private suspend fun noteMediaUpload(context: Context, workshopId: String, mediaId: String, upload: PartUpload?) {
+    WorkshopDraftStore.updateBookkeeping(context, workshopId) { draft ->
+        draft.copy(media = draft.media.map { item -> if (item.id != mediaId) item else item.copy(upload = upload) })
     }
 }
 

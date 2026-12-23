@@ -59,7 +59,8 @@ data class DraftMedia(
     val uploadFailure: String? = null,
     val uploadFailedAt: String? = null,
     val transcribe: Boolean? = null,
-    val spokenLanguage: String? = null
+    val spokenLanguage: String? = null,
+    val upload: PartUpload? = null
 ) {
     val isConfirmedRemote: Boolean get() = !remoteMediaId.isNullOrBlank()
 }
@@ -289,6 +290,14 @@ object WorkshopDraftStore {
 
     suspend fun load(context: Context, workshopId: String): WorkshopDraft? =
         withContext(Dispatchers.IO) { mutex.withLock { readLocked(context, workshopId) } }
+
+    suspend fun heldUploadKeys(context: Context): Set<String> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            rootDir(context).listFiles()?.filter { it.isDirectory }.orEmpty()
+                .flatMap { dir -> readLocked(context, dir.name)?.media.orEmpty().mapNotNull { it.upload?.objectKey } }
+                .toSet()
+        }
+    }
 
     suspend fun save(context: Context, draft: WorkshopDraft): WorkshopDraft = withContext(Dispatchers.IO) {
         mutex.withLock {

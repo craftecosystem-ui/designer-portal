@@ -1,6 +1,7 @@
 package com.designprototype.workshop.questionnaire.data
 
 import com.designprototype.workshop.data.Naming
+import com.designprototype.workshop.data.StorageHttp
 import android.content.Context
 import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.questionnaire.portal.QuestionnairePortal
@@ -37,6 +38,7 @@ class QuestionnaireV2 private constructor(context: Context) {
 
     init {
         OutboxReport.attach(installId) { outbox.snapshot() }
+        StorageHttp.followDefaultNetwork(app)
     }
     private val _config = MutableStateFlow(
         prefs.getString("config", null)?.let { attempt { outboxJson.decodeFromString(QConfig.serializer(), it) }.getOrNull() }

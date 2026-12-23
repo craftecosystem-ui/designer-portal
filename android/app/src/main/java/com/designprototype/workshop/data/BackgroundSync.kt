@@ -74,15 +74,16 @@ internal fun backgroundSyncShouldRetry(signedIn: Boolean, waitingAfterPass: Int,
     signedIn && (askedDuringPass || (online && waitingAfterPass > 0))
 
 class OutboxSyncJobService : JobService() {
-    @Volatile
-    private var pass: Job? = null
+    private val passes = java.util.concurrent.ConcurrentHashMap<Int, Job>()
 
     override fun onStartJob(params: JobParameters): Boolean {
         val app = applicationContext
         BackgroundSync.soonPassRunning.set(true)
         BackgroundSync.askedDuringPass.set(false)
-        pass = AppScope.io.launch {
+        passes[params.jobId] = AppScope.io.launch {
             var retry = false
+            var stopped = false
+            val landedBefore = LandedUploads.count()
             try {
                 val tokens = TokenStore(app)
                 val signedIn = !tokens.getToken().isNullOrBlank() && tokens.getUser() != null
@@ -106,19 +107,23 @@ class OutboxSyncJobService : JobService() {
                     )
                 }
             } catch (e: CancellationException) {
+                stopped = true
                 throw e
             } catch (_: Throwable) {
                 retry = true
             } finally {
+                passes.remove(params.jobId)
                 BackgroundSync.soonPassRunning.set(false)
-                jobFinished(params, retry)
+                val again = (retry || stopped) && LandedUploads.count() != landedBefore
+                if (!stopped) jobFinished(params, retry && !again)
+                if (again) BackgroundSync.requestSoon(app)
             }
         }
         return true
     }
 
     override fun onStopJob(params: JobParameters): Boolean {
-        pass?.cancel()
+        passes.remove(params.jobId)?.cancel()
         return true
     }
 }

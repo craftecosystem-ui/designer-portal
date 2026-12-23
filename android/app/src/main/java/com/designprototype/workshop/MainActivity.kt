@@ -265,6 +265,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.core.content.FileProvider
 import com.designprototype.workshop.data.ApiClient
 import com.designprototype.workshop.data.OfflineQueueResult
@@ -1378,6 +1379,7 @@ private fun RepositoryApp(
     var appMenuShowing by remember { mutableStateOf(false) }
     var pendingAccessRequests by remember { mutableIntStateOf(0) }
     var awaitingInspections by remember { mutableIntStateOf(0) }
+    val rootLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(user) {
         if (user == null) return@LaunchedEffect
         if (mustChangePasswordBlocks(user)) {
@@ -1385,23 +1387,29 @@ private fun RepositoryApp(
             return@LaunchedEffect
         }
         DwInductionFlusher.resumeAfterPasswordGate(appContext)
-        while (true) {
-            val _ = attempt { repository.syncOutbox(appContext) }
-            outboxCounts = attempt { repository.outboxCounts(appContext) }.getOrDefault(outboxCounts)
-            pendingUploads = outboxCounts.waiting
-            if (user?.let { FieldPermissions.canManageAccessRoster(it) } == true) {
-                attempt { repository.pendingAccessCount() }
-                    .onSuccess { pendingAccessRequests = it.pending }
+        rootLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            try {
+                while (true) {
+                    val _ = attempt { repository.syncOutbox(appContext) }
+                    outboxCounts = attempt { repository.outboxCounts(appContext) }.getOrDefault(outboxCounts)
+                    pendingUploads = outboxCounts.waiting
+                    if (user?.let { FieldPermissions.canManageAccessRoster(it) } == true) {
+                        attempt { repository.pendingAccessCount() }
+                            .onSuccess { pendingAccessRequests = it.pending }
+                    }
+                    if (user?.let { FieldPermissions.canInspectDesignWorkshops(it) } == true) {
+                        attempt { repository.awaitingInspectionCount() }
+                            .onSuccess { awaitingInspections = it.awaiting }
+                    }
+                    val _ = attempt { repository.syncNotifications(appContext) }
+                    if (ServerReachability.unreachable.value && online) {
+                        val _ = attempt { repository.currentUser() }
+                    }
+                    delay(if (pendingUploads > 0 || ServerReachability.unreachable.value) 12_000L else 45_000L)
+                }
+            } finally {
+                com.designprototype.workshop.data.BackgroundSync.requestSoon(appContext)
             }
-            if (user?.let { FieldPermissions.canInspectDesignWorkshops(it) } == true) {
-                attempt { repository.awaitingInspectionCount() }
-                    .onSuccess { awaitingInspections = it.awaiting }
-            }
-            val _ = attempt { repository.syncNotifications(appContext) }
-            if (ServerReachability.unreachable.value && online) {
-                val _ = attempt { repository.currentUser() }
-            }
-            delay(if (pendingUploads > 0 || ServerReachability.unreachable.value) 12_000L else 45_000L)
         }
     }
     DisposableEffect(user) {
@@ -1420,7 +1428,7 @@ private fun RepositoryApp(
                 com.designprototype.workshop.data.RequestGate.shared.networkReturned()
                 scope.launch {
                     settle(repository.isOnline(appContext))
-                    val _ = attempt { repository.syncOutbox(appContext) }
+                    com.designprototype.workshop.data.BackgroundSync.requestSoon(appContext)
                     outboxCounts = attempt { repository.outboxCounts(appContext) }.getOrDefault(outboxCounts)
                     pendingUploads = outboxCounts.waiting
                 }
