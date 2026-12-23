@@ -22,6 +22,7 @@ internal val PORTAL = Portal(
     recordsGroup = Regex("^(Show|Hide) the .+ under Records$"),
     recordTiles = listOf("Artisan", "Product", "Process", "Tool", "Craft", "Workshop", "Questionnaire"),
     listAnchors = setOf("Recently added", "Matches"),
+    cameraScreens = setOf("Scan a code"),
     emptyList = Regex("^There are no .+ records yet"),
     workshopTile = "Workshop",
     neverTap = setOf("Logout", "Push update to all", "Admin view"),
