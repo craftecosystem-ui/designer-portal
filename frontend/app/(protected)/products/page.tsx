@@ -11,7 +11,7 @@ import { DownloadCsvButton } from "@/components/DownloadCsvButton";
 import { useAuth } from "@/components/AuthProvider";
 import { canCreateRecords, canDownloadDataset } from "@/lib/permissions";
 import { EmptyState } from "@/components/EmptyState";
-import { EMPTY_FUNNEL, FunnelFilters, type FunnelValue, type FunnelWorkshop } from "@/components/FunnelFilters";
+import { EMPTY_FUNNEL, FunnelEmptyState, FunnelFilters, type FunnelValue, type FunnelWorkshop } from "@/components/FunnelFilters";
 import { MediaLightbox, MediaPreviewTile, type PreviewMedia } from "@/components/media/MediaLightbox";
 import { PageHeader } from "@/components/PageHeader";
 import { CompletenessFilter } from "@/components/records/CompletenessFilter";
@@ -40,6 +40,7 @@ export default function ProductsPage() {
   const [page, setPage] = useState(1);
   const [funnel, setFunnel] = useState<FunnelValue>(EMPTY_FUNNEL);
   const [funnelReady, setFunnelReady] = useState(false);
+  const [funnelWorkshop, setFunnelWorkshop] = useState<FunnelWorkshop | null>(null);
   const [completeness, setCompleteness] = useState<CompletenessValue>("");
   const [activePreview, setActivePreview] = useState<PreviewMedia | null>(null);
   const [collabId, setCollabId] = useState<string | null>(null);
@@ -150,7 +151,7 @@ export default function ProductsPage() {
           placeholder="Search product, craft, artisan, place, materials or remarks"
         />
       </div>
-      <FunnelFilters value={funnel} onChange={onFunnelChange} showArtisan />
+      <FunnelFilters value={funnel} onChange={onFunnelChange} onSelectedWorkshop={setFunnelWorkshop} showArtisan />
       <div className="mb-3">
         <CompletenessFilter
           value={completeness}
@@ -166,7 +167,9 @@ export default function ProductsPage() {
           <div className="p-4 text-sm text-ink-700">Loading...</div>
         ) : data.items.length === 0 ? (
           <div className="p-4">
-            <EmptyState title="No product records found" body="Create a product record from field observations and link media after upload." />
+            <FunnelEmptyState noun="products" workshop={funnelWorkshop} onShowAll={() => onFunnelChange(EMPTY_FUNNEL, null)}>
+              <EmptyState title="No product records found" body="Create a product record from field observations and link media after upload." />
+            </FunnelEmptyState>
           </div>
         ) : (
           <div className="overflow-x-auto">
