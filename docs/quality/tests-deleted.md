@@ -349,7 +349,7 @@ one went whole. "Asserted on source text" means the test read code as a string a
   - "a suggestion says how many results it brings" : layout/theme/viewport variant, keyboard or preview UI, or a path covered by a kept browser or engine test
   - "the fallback search pages too when unified search is off" : legacy search path; unified search is on in production
   - "Search everywhere from quick jump runs the search" : layout/theme/viewport variant, keyboard or preview UI, or a path covered by a kept browser or engine test
-  - "a search typed while the explorer opens its organise-by folder keeps that folder" : same shipped bug (5e73c6fb) as the kept redesign-unit in-flight address test
+  - "a search typed while the explorer opens its organise-by folder keeps that folder" : same shipped bug (528460ac) as the kept redesign-unit in-flight address test
   - "text already in the box before the page took it over is kept and searched" : same shipped bug (5f234143) as the kept typing-the-moment-Data-opens test
   - "Back and Forward bring back the search each entry had" : layout/theme/viewport variant, keyboard or preview UI, or a path covered by a kept browser or engine test
   - "a preview and a tab are history entries: Back closes the preview, then returns to Files" : layout/theme/viewport variant, keyboard or preview UI, or a path covered by a kept browser or engine test
