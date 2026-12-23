@@ -1143,6 +1143,7 @@ jobs:
           py="/opt/cpython/${BOX_PYTHON_VERSION}+${BOX_PYTHON_BUILD}/bin/python${minor}"
           R="/home/ubuntu/app/releases/$SHA/backend"
           sudo install -d -o "$(id -u)" -g "$(id -g)" -m 0755 "$R"
+          for d in /home/ubuntu /home/ubuntu/app /home/ubuntu/app/releases "/home/ubuntu/app/releases/$SHA"; do sudo chmod a+rx "$d"; done
           rsync -a --exclude '.venv' --exclude '__pycache__' --exclude '*.pyc' --exclude '.env' backend/ "$R/"
           cd "$R"
           "$py" -m venv .venv
