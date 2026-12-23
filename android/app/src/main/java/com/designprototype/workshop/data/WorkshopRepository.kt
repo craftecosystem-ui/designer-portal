@@ -3030,7 +3030,7 @@ class WorkshopRepository(
         dir.listFiles()?.forEach { val _ = attempt { it.delete() } }
         val out = File(dir, "design-workshop-v$versionCode.apk")
         val request = Request.Builder().url(url).get().build()
-        storageClient.newCall(request).execute().use { response ->
+        storageClient.newCall(request).await().use { response ->
             if (!response.isSuccessful) {
                 throw IllegalStateException("The update could not be downloaded. Try again.")
             }
@@ -3523,7 +3523,7 @@ class WorkshopRepository(
             body.byteStream().use { it.copyTo(sink) }
             return
         }
-        storageClient.newCall(Request.Builder().url(url).build()).execute().use { resp ->
+        storageClient.newCall(Request.Builder().url(url).build()).await().use { resp ->
             if (!resp.isSuccessful) throw IllegalStateException("The file could not be downloaded. Try again.")
             resp.body.byteStream().copyTo(sink)
         }
@@ -4237,10 +4237,13 @@ class WorkshopRepository(
         return retryOutboxEntry(context, entryId)
     }
 
+    private suspend fun syncOutboxFromScreen(context: Context): Int =
+        whileAttended(handOff = { BackgroundSync.requestSoon(context) }) { syncOutbox(context) } ?: 0
+
     suspend fun retryOutboxEntry(context: Context, entryId: String): OutboxRetryResult {
         val online = isOnline(context)
         OfflineOutbox.clearFailure(context, entryId, cachedUser()?.id)
-        val moved = syncOutbox(context)
+        val moved = syncOutboxFromScreen(context)
         val stillQueued = OfflineOutbox.all(context).any { it.id == entryId }
         return OutboxRetryResult(
             requestedSent = !stillQueued,
@@ -4258,7 +4261,7 @@ class WorkshopRepository(
             .map { it.id }
             .toSet()
         OfflineOutbox.clearAllFailures(context, signedIn)
-        val moved = syncOutbox(context)
+        val moved = syncOutboxFromScreen(context)
         val remaining = OfflineOutbox.all(context).map { it.id }.toSet()
         val refusedThatWent = wereRefused.count { it !in remaining }
         return OutboxRetryResult(
@@ -4278,7 +4281,7 @@ class WorkshopRepository(
         if (!OfflineOutbox.dropConflictingAnswers(context, entryId)) {
             return OutboxRetryResult(false, 0, 1, 0, attempted = false)
         }
-        val moved = syncOutbox(context)
+        val moved = syncOutboxFromScreen(context)
         val stillQueued = OfflineOutbox.all(context).any { it.id == entryId }
         return OutboxRetryResult(
             requestedSent = !stillQueued,
@@ -4298,7 +4301,7 @@ class WorkshopRepository(
         val online = isOnline(context)
         val rewritten = OfflineOutbox.repick(context, entryId, field, value)
         if (!rewritten) return OutboxRetryResult(false, 0, 1, 0, attempted = false)
-        val moved = syncOutbox(context)
+        val moved = syncOutboxFromScreen(context)
         val stillQueued = OfflineOutbox.all(context).any { it.id == entryId }
         return OutboxRetryResult(
             requestedSent = !stillQueued,
@@ -4321,7 +4324,7 @@ class WorkshopRepository(
         if (!OfflineOutbox.retypeAadhaar(context, entryId, number)) {
             return OutboxRetryResult(false, 0, 1, 0, attempted = false)
         }
-        val moved = syncOutbox(context)
+        val moved = syncOutboxFromScreen(context)
         val stillQueued = OfflineOutbox.all(context).any { it.id == entryId }
         return OutboxRetryResult(
             requestedSent = !stillQueued,

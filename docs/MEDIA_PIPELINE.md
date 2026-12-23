@@ -237,6 +237,17 @@ job id, so stopping one job never leaves another's pass running. A pass that mov
 a file or a record), whether it finished or was stopped, asks for a fresh job at once instead of
 waiting out the platform's growing backoff; one that moved nothing backs off as before.
 
+**Outbox passes and early uploads stop when nothing keeps the app awake.** Android freezes an app
+about 10 s after nothing keeps it running (no screen, no job, no service), and a transfer in flight
+then stalls until something wakes it. `data/AttendedWork.kt` asks the system whether the app's
+process is in that state (`processAttended`). A pass started from the outbox tray, while the person
+is looking at it, runs in `whileAttended`: once the app has been left alone for 4 s the pass is
+cancelled, the part in flight with it, and a job is asked for (`syncOutboxFromScreen`), so the
+transfer carries on there. A file uploaded early while its form is open (`preuploadObject`) stops
+the same way and goes up with the record when it is saved. The workshop list's Sync now and Send run
+on screen without the guard: a transfer left there is frozen with the app and resumes from its saved
+parts when the next job wakes it.
+
 ### 2.6 Idempotent completion
 
 Android never auto-retries `/complete` at the transport layer, but the server-side idempotency
@@ -772,16 +783,19 @@ A record file trusts the parts it saved, as the clip outbox does once it holds a
 that is gone shows as a 404 on the next part, and a `complete` that keeps failing starts again after
 three tries. A route listing the parts S3 holds would let a resume confirm each one first. Not built.
 
-**A foreground service or a user-initiated data transfer job for long uploads.** With parts
-resumable, a stopped job costs one part at most, and the next pass sends only what is missing: a
-75 MB recording on a 1 MB/s line needs about 75 s of job time in all, across as many jobs as it takes.
-The failing case was a job the platform started in the background (after a reboot, a kill or the
-network returning), and Android 12 and later refuse a foreground service started from the background;
-a user-initiated data transfer job needs Android 14 and the app on screen when it is scheduled, and
-adds a notification for every queued file. Neither changes a background-started pass, so neither was
-added. If the per-app job runtime quota, rather than a stop, proves to be what ends long passes, a
-user-initiated data transfer job scheduled at Save (`JobScheduler`, which `BackgroundSync` already
-uses) is the next step.
+**A foreground service or a user-initiated data transfer job for long uploads.** Neither is used,
+and uploads stay in ordinary jobs. An ordinary job is promised at least 10 minutes a run, and the
+standby buckets allow 20 minutes an hour (active), then 10 minutes per 4, 12 or 24 hours (working
+set, frequent, rare). A 75 MB recording on a 1 MB/s line needs about 80 s, so even a phone in the
+rare bucket sends about 600 MB in one day's allowance. With parts resumable, a stop costs one part
+at most and the next job sends only what is missing. What a lower bucket costs is when the job may
+start, not how long it may run: the upload waits for the bucket's next window, then finishes inside
+it. A phone records with the app on screen, in the active bucket, so the pass started at Save runs
+at once. A foreground service cannot be started from the background on Android 12 and later, which
+is where a job the platform starts runs. A user-initiated data transfer job needs Android 14, the
+app on screen when it is scheduled, and a notification for every file. If uploads are seen waiting
+long for a lower bucket's window, a user-initiated data transfer job scheduled at Save
+(`JobScheduler`, which `BackgroundSync` already uses) is the next step.
 
 **Client-side dedupe on checksum.** Now cheap to add (the hash already exists) but it needs a server
 lookup endpoint and a policy for what "the same file twice" means for two different records. Noted,
