@@ -114,6 +114,7 @@ import com.designprototype.workshop.data.dwCarryHoldings
 import com.designprototype.workshop.data.dwCustomDefinition
 import com.designprototype.workshop.data.dwDecodeStageRefusals
 import com.designprototype.workshop.data.dwFoldServerStage
+import com.designprototype.workshop.data.dwStageHoldsWork
 import com.designprototype.workshop.data.dwHoldingsFrom
 import com.designprototype.workshop.data.dwRestoreStageRefusals
 import com.designprototype.workshop.data.dwRowId
@@ -1940,13 +1941,7 @@ internal fun dwStageReadPlan(
     remoteExists: Boolean,
     canReach: Boolean,
 ): DwStageRead {
-    val holds = local != null && (
-        local.values.isNotEmpty() ||
-            local.rows.isNotEmpty() ||
-            local.custom.isNotEmpty() ||
-            local.emptiedEntities.isNotEmpty() ||
-            local.deletedRowKeys.isNotEmpty()
-        )
+    val holds = dwStageHoldsWork(local)
     return when {
         holds && (local!!.stageSeen || !canReach) -> DwStageRead.DRAFT_AS_IS
         holds -> DwStageRead.FOLD_SERVER_COPY

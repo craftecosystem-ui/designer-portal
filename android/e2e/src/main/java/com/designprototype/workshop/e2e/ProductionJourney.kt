@@ -27,10 +27,7 @@ internal val PORTAL = Portal(
     workshopTile = "Workshop",
     neverTap = setOf("Logout", "Push update to all", "Admin view"),
     drawerFeatures = mapOf("Ask the archive" to "ask", "Themes" to "themes"),
-    writesOnOpen = mapOf(
-        "Sketches & prototypes" to "on a fresh install, opening it sends the default workshop's sketch and prototype stages back to the server " +
-            "(PUT design-workshops/{id}/stages/SKETCH_DEVELOPMENT and PROTOTYPE_DEVELOPMENT)",
-    ),
+    writesOnOpen = emptyMap(),
     features = listOf(
         Feature("ask the archive") {
             openFromDrawer("Ask the archive", "ask")?.let {

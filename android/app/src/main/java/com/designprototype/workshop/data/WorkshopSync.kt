@@ -1014,6 +1014,34 @@ object WorkshopSyncEngine {
         return true
     }
 
+    suspend fun keepServerCopy(
+        context: Context,
+        workshopId: String,
+        spec: StageDto,
+        copy: StageDraft,
+    ): WorkshopDraft {
+        val definition = DwCustomSectionStore.load(context, workshopId)
+        return WorkshopDraftStore.update(context, workshopId) { draft ->
+            val stored = copy.copy(updatedAt = Instant.now().toString())
+            val stages = draft.stages + (stored.stageId to stored)
+            val record = draft.sync.stages[spec.key]
+            val built = buildStageBody(
+                spec,
+                stored,
+                draft.media.associateBy { it.id },
+                isAuthoritative(stored, record),
+                customHeld = dwCustomHeldFor(definition, spec.key),
+                withheldCustomKeys = dwWithheldCustomKeys(definition, spec.key, record),
+            )
+            if (built.unresolved.isNotEmpty()) {
+                draft.copy(stages = stages)
+            } else {
+                val settled = (record ?: StageSyncRecord()).copy(signature = signatureOf(built.body))
+                draft.copy(stages = stages, sync = draft.sync.copy(stages = draft.sync.stages + (spec.key to settled)))
+            }
+        }
+    }
+
     suspend fun pushStage(
         context: Context,
         repository: WorkshopRepository,
