@@ -237,16 +237,17 @@ job id, so stopping one job never leaves another's pass running. A pass that mov
 a file or a record), whether it finished or was stopped, asks for a fresh job at once instead of
 waiting out the platform's growing backoff; one that moved nothing backs off as before.
 
-**Outbox passes and early uploads stop when nothing keeps the app awake.** Android freezes an app
-about 10 s after nothing keeps it running (no screen, no job, no service), and a transfer in flight
-then stalls until something wakes it. `data/AttendedWork.kt` asks the system whether the app's
-process is in that state (`processAttended`). A pass started from the outbox tray, while the person
-is looking at it, runs in `whileAttended`: once the app has been left alone for 4 s the pass is
-cancelled, the part in flight with it, and a job is asked for (`syncOutboxFromScreen`), so the
-transfer carries on there. A file uploaded early while its form is open (`preuploadObject`) stops
-the same way and goes up with the record when it is saved. The workshop list's Sync now and Send run
-on screen without the guard: a transfer left there is frozen with the app and resumes from its saved
-parts when the next job wakes it.
+**Outbox passes stop when nothing keeps the app awake.** Android freezes an app about 10 s after
+nothing keeps it running (no screen, no job, no service), and a transfer in flight then stalls until
+something wakes it. `data/AttendedWork.kt` asks the system whether the app's process is in that
+state (`processAttended`). A pass started from the outbox tray, while the person is looking at it,
+runs in `whileAttended`: once the app has been left alone for 4 s the pass is cancelled, the part in
+flight with it, and a job is asked for (`syncOutboxFromScreen`), so the transfer carries on there. A
+file uploaded early while its form is open (`preuploadObject`) is not guarded: the app is often left
+alone behind the camera or the picker it opened, and a cancelled early upload would start again from
+the first byte at Save, while one that freezes simply fails when the app wakes and the file goes up
+with the record. The workshop list's Sync now and Send run on screen without the guard: a transfer
+left there is frozen with the app and resumes from its saved parts when the next job wakes it.
 
 ### 2.6 Idempotent completion
 
