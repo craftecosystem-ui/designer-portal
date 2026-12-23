@@ -1025,14 +1025,7 @@ object WorkshopSyncEngine {
             val stored = copy.copy(updatedAt = Instant.now().toString())
             val stages = draft.stages + (stored.stageId to stored)
             val record = draft.sync.stages[spec.key]
-            val built = buildStageBody(
-                spec,
-                stored,
-                draft.media.associateBy { it.id },
-                isAuthoritative(stored, record),
-                customHeld = dwCustomHeldFor(definition, spec.key),
-                withheldCustomKeys = dwWithheldCustomKeys(definition, spec.key, record),
-            )
+            val built = builtFor(spec, stored, draft, record, definition)
             if (built.unresolved.isNotEmpty()) {
                 draft.copy(stages = stages)
             } else {
@@ -1041,6 +1034,30 @@ object WorkshopSyncEngine {
             }
         }
     }
+
+    suspend fun holdsUnsentStage(context: Context, workshopId: String, spec: StageDto): Boolean {
+        val draft = WorkshopDraftStore.load(context, workshopId) ?: return false
+        val stored = draft.stages[spec.key] ?: return false
+        if (!dwStageHoldsWork(stored)) return false
+        val record = draft.sync.stages[spec.key]
+        val built = builtFor(spec, stored, draft, record, DwCustomSectionStore.load(context, workshopId))
+        return built.unresolved.isNotEmpty() || signatureOf(built.body) != record?.signature
+    }
+
+    private fun builtFor(
+        spec: StageDto,
+        stored: StageDraft,
+        draft: WorkshopDraft,
+        record: StageSyncRecord?,
+        definition: DwCustomCache?,
+    ): BuiltStage = buildStageBody(
+        spec,
+        stored,
+        draft.media.associateBy { it.id },
+        isAuthoritative(stored, record),
+        customHeld = dwCustomHeldFor(definition, spec.key),
+        withheldCustomKeys = dwWithheldCustomKeys(definition, spec.key, record),
+    )
 
     suspend fun pushStage(
         context: Context,
