@@ -73,6 +73,15 @@ data class DwStageFold(
         }
 }
 
+fun dwStageHoldsWork(local: StageDraft?): Boolean =
+    local != null && (
+        local.values.isNotEmpty() ||
+            local.rows.isNotEmpty() ||
+            local.custom.isNotEmpty() ||
+            local.emptiedEntities.isNotEmpty() ||
+            local.deletedRowKeys.isNotEmpty()
+        )
+
 fun dwFoldServerStage(
     spec: StageDto?,
     local: StageDraft?,
