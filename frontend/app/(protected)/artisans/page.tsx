@@ -9,7 +9,7 @@ import { ArtisanCardSheetActions, useArtisanCardsEnabled } from "@/components/ar
 import { OpenableRow, OpenableRowLink } from "@/components/data/OpenableRow";
 import { deleteConfirm, useConfirm } from "@/components/dialogs/ConfirmDialog";
 import { EmptyState } from "@/components/EmptyState";
-import { EMPTY_FUNNEL, FunnelFilters, type FunnelValue, type FunnelWorkshop } from "@/components/FunnelFilters";
+import { EMPTY_FUNNEL, FunnelEmptyState, FunnelFilters, type FunnelValue, type FunnelWorkshop } from "@/components/FunnelFilters";
 import { PageHeader } from "@/components/PageHeader";
 import { CompletenessFilter } from "@/components/records/CompletenessFilter";
 import { RowCompletenessRing } from "@/components/records/CompletenessRing";
@@ -39,6 +39,7 @@ export default function ArtisansPage() {
   const [page, setPage] = useState(1);
   const [funnel, setFunnel] = useState<FunnelValue>(EMPTY_FUNNEL);
   const [funnelReady, setFunnelReady] = useState(false);
+  const [funnelWorkshop, setFunnelWorkshop] = useState<FunnelWorkshop | null>(null);
   const [completeness, setCompleteness] = useState<CompletenessValue>("");
   const [collabId, setCollabId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -151,7 +152,7 @@ export default function ArtisansPage() {
           placeholder="Search by name, craft, place or notes"
         />
       </div>
-      <FunnelFilters value={funnel} onChange={onFunnelChange} />
+      <FunnelFilters value={funnel} onChange={onFunnelChange} onSelectedWorkshop={setFunnelWorkshop} />
       <div className="mb-3">
         <CompletenessFilter
           value={completeness}
@@ -178,7 +179,9 @@ export default function ArtisansPage() {
           <div className="p-4 text-sm text-ink-700">Loading...</div>
         ) : rows.length === 0 ? (
           <div className="p-4">
-            <EmptyState title="No artisans found" body="Add an artisan profile before linking product, tool or workshop records." />
+            <FunnelEmptyState noun="artisans" workshop={funnelWorkshop} onShowAll={() => onFunnelChange(EMPTY_FUNNEL, null)}>
+              <EmptyState title="No artisans found" body="Add an artisan profile before linking product, tool or workshop records." />
+            </FunnelEmptyState>
           </div>
         ) : (
           <div className="overflow-x-auto">
