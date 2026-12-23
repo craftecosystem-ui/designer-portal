@@ -193,9 +193,9 @@ and this one asserted an absence it had never looked for.
 
 | Area | Tracked files | Tracked lines | Tree files | Tree lines |
 |---|---|---|---|---|
-| `backend/app` | 567 | 177,569 | 567 | 177,569 |
-| `frontend/app` | 150 | 37,277 | 150 | 37,277 |
-| `frontend/components` | 583 | 124,368 | 583 | 124,368 |
+| `backend/app` | 567 | 177,566 | 567 | 177,566 |
+| `frontend/app` | 150 | 37,289 | 150 | 37,289 |
+| `frontend/components` | 583 | 124,404 | 583 | 124,404 |
 | `frontend/lib` | 325 | 74,724 | 325 | 74,724 |
 | `android/app/src/main/java` | 628 | 198,689 | 628 | 198,689 |
 
