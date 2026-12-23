@@ -27,6 +27,10 @@ internal val PORTAL = Portal(
     workshopTile = "Workshop",
     neverTap = setOf("Logout", "Push update to all", "Admin view"),
     drawerFeatures = mapOf("Ask the archive" to "ask", "Themes" to "themes"),
+    writesOnOpen = mapOf(
+        "Sketches & prototypes" to "on a fresh install, opening it sends the default workshop's sketch and prototype stages back to the server " +
+            "(PUT design-workshops/{id}/stages/SKETCH_DEVELOPMENT and PROTOTYPE_DEVELOPMENT)",
+    ),
     features = listOf(
         Feature("ask the archive") {
             openFromDrawer("Ask the archive", "ask")?.let {
@@ -44,20 +48,20 @@ internal val PORTAL = Portal(
         },
         Feature("field-visit setup") {
             openFromDrawer("Record workshop", null)?.let {
-                openNamed("Set up a field visit", "setup", "Set up a field visit", levels = 0)
+                openNamed("Set up a field visit", "setup", "Set up a field visit", levels = 0, marker = "Step 1 of")
             }
             backHome("Set up a field visit")
         },
         Feature("design workshop outcomes") {
             openFromDrawer("Design workshops", null)?.let {
-                openNamed("Design workshop outcomes", "outcomes", "Outcomes", levels = 2)
+                openNamed("Design workshop outcomes", "outcomes", "Outcomes", levels = 2, marker = "What came of the workshop")
             }
             home()
         },
         Feature("usage") {
-            openFromDrawer("Settings", null)?.let { openNamed("Usage recording", "usage", "Usage recording", levels = 0) }
+            openFromDrawer("Settings", null)?.let { openNamed("Usage recording", "usage", "Usage recording", levels = 0, marker = "What is held about you") }
             home()
-            openFromDrawer("Settings hub", null)?.let { openNamed("Usage across accounts", "usage", "Usage", levels = 0) }
+            openFromDrawer("Settings hub", null)?.let { openNamed("Usage across accounts", "usage", "Usage", levels = 0, marker = "Window") }
             home()
         },
     ),
