@@ -2,6 +2,8 @@ name: Android production end-to-end
 
 on:
   workflow_dispatch:
+  push:
+    branches: [e2e/production-android]
 
 permissions:
   contents: read
