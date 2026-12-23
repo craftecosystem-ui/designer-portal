@@ -111,6 +111,7 @@ cross-client questionnaire feature.
 | `docs/readme-kit/assets` | `node docs/readme-kit/tools/build.mjs` |
 | The `shared/*.sha256` manifests | the sync script that owns each one |
 | `frontend/lib/trace/engine/spec.generated.ts` | `scripts/tools/trace_engine_spec.py` |
+| `android/app/src/main/assets/district-centres.json` | `python scripts/tools/district_centres.py`, from `backend/app/services/address.py` and the district centroids (`--check` to verify) |
 
 ## Budgets
 
