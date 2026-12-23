@@ -50,7 +50,6 @@ import com.designprototype.workshop.data.WorkshopRepository
 import com.designprototype.workshop.data.WorkshopSyncEngine
 import com.designprototype.workshop.data.apiErrorMessage
 import com.designprototype.workshop.data.dwFoldServerStage
-import com.designprototype.workshop.data.dwStageHoldsWork
 import com.designprototype.workshop.data.dwStageKeyForEntity
 import com.designprototype.workshop.data.isConnectionFailure
 import com.designprototype.workshop.data.liveFields
@@ -97,13 +96,14 @@ internal fun DwSketchChooserUploadTab(
             if (stageKey == null || spec == null) {
                 return DwChooserHalf(entityKey = entityKey, stageKey = null, spec = null)
             }
+            val unsent = attempt { WorkshopSyncEngine.holdsUnsentStage(appContext, workshopId, spec) }.getOrDefault(true)
             val local = draft?.stages?.get(stageKey)
             return attempt { repository.designWorkshopStage(workshopId, stageKey) }
                 .fold(
                     onSuccess = { bucket ->
-                        val folded = dwFoldServerStage(spec, local, bucket, stageKey)
+                        val folded = dwFoldServerStage(spec, local?.takeIf { unsent }, bucket, stageKey)
                         val saved = attempt {
-                            if (dwStageHoldsWork(local)) {
+                            if (unsent) {
                                 WorkshopDraftStore.updateStage(appContext, workshopId, folded.draft)
                             } else {
                                 WorkshopSyncEngine.keepServerCopy(appContext, workshopId, spec, folded.draft)
