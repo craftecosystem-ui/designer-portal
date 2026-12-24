@@ -146,19 +146,24 @@ call this API as the signed-in user". Keep `BACKEND_CORS_ORIGINS` set to the exa
 
 ### 1.4 Android
 
-`android/app/src/main/res/xml/network_security_config.xml`:
+`android/app/src/main/res/xml/network_security_config.xml` is the release build's config:
+`base-config cleartextTrafficPermitted="false"` requires TLS for every host, and its trust anchors
+are `system` only. The debug build replaces it with `android/app/src/debug/res/xml/network_security_config.xml`,
+and the two performance builds (`nonMinifiedRelease`, `benchmarkRelease`) with copies of that file.
+Those add:
 
-- `base-config cleartextTrafficPermitted="false"` — TLS required for every host not named below.
-- Cleartext is permitted **only** for `10.0.2.2` (emulator → host machine), `127.0.0.1` and
+- Cleartext **only** for `10.0.2.2` (emulator → host machine), `127.0.0.1` and
   `localhost`. The EC2 origin behind the compiled-in CloudFront default
   (`ec2-15-207-145-174….compute.amazonaws.com`, `15.207.145.174` — the **field repository's** box,
   per the register in [CI.md](CI.md) §0, and part of the unresolved distribution question in
   [ENVIRONMENT.md](ENVIRONMENT.md) §4) was **removed**: it is a production host reachable only over
   plaintext HTTP, and keeping it listed meant one line in `local.properties` could ship bearer
   tokens and field data in the clear.
-- Trust anchors are `system` only, so a user-installed CA (corporate MITM root, mitmproxy) cannot
-  silently decrypt app traffic. `debug-overrides` re-adds `user` for debuggable builds only, so
-  proxy debugging still works during development.
+- `debug-overrides`, which re-adds `user` trust anchors in a debuggable build, so proxy debugging
+  still works during development. Only the debug build is debuggable; everywhere else a
+  user-installed CA (corporate MITM root, mitmproxy) cannot silently decrypt app traffic. The
+  release config holds no `debug-overrides`: lint reads it and the debug file as one config, which
+  may hold only one.
 - `AndroidManifest.xml` sets `android:usesCleartextTraffic="false"`. The XML config takes precedence
   on every supported API level (minSdk 26); the manifest flag states the same intent for platform
   APIs that read it directly.
