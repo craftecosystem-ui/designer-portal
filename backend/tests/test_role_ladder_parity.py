@@ -465,7 +465,7 @@ MIRRORS: tuple[Mirror, ...] = (
             "REGISTERED BECAUSE THE SWEEP BELOW FOUND IT, in the same way and for the same reason "
             "`DashboardTileParityTest.kt` was: the spec was written by the web lane of the Inspector "
             "wave hours before the handset lane ran this suite, and it named all eleven tiers with no "
-            "row here. Its Kotlin counterpart, `InspectionGateTest.kt`, is registered above."
+            "row here. Its Kotlin counterpart, `InspectionGateTest.kt`, was deleted on 2026-12-24."
         ),
     ),
     Mirror(
@@ -815,62 +815,3 @@ def test_every_ranked_mirror_uses_the_server_s_numbers(mirror: Mirror) -> None:
         + f".\nWhat that costs: {mirror.why}"
     )
     assert ranks == dict(ROLE_RANK), f"{mirror.path}: `{mirror.binding}` is not deps.py's ladder."
-
-
-KNOWN_NON_MIRRORS: dict[str, str] = {
-    "frontend/e2e/ministry-exports-unit.spec.ts": (
-        "A SAMPLE of each side of the `/ministry-exports` gate, and NOT an enumeration: three tiers "
-        "it must admit and four it must refuse, asked of `ROUTE_GUARDS`, plus ADMIN alone for the "
-        "feature switch. The gate's whole membership is held by the `partial` mirror of "
-        "`MINISTRY_EXPORT_ROLES` above, and the spec asserts that list equals "
-        "`OVERSIGHT_ASSIGNER_ROLES` rather than restating it."
-    ),
-    "android/app/src/test/java/com/designprototype/workshop/ui/RecordOpenTest.kt": (
-        "Tiers named in individual assertions, and NOT an enumeration -- no tuple, map or loop over "
-        "roles. It pins `RecordOpen.mayUpdate` (who is offered 'Update' on a read-only record) at its "
-        "edges: a craft or workshop is refused to RESEARCHER and DESIGNER and offered to PROFESSOR and "
-        "ADMIN (the manager gates), a field record keeps its plain sign-in gate (asked as a "
-        "CROWDSOURCE_VOLUNTEER), and a stored file is never updatable, not even by the MASTER_ADMIN. "
-        "The rank those gates walk is the `ranked` mirror above."
-    ),
-    "frontend/e2e/record-view-unit.spec.ts": (
-        "Tiers named in individual assertions, and NOT an enumeration. It pins `canUpdateRecord` in "
-        "`lib/recordView.ts` -- the web twin of Android's `RecordOpen.mayUpdate` -- at the same edges; "
-        "the ladder `canManageCrafts` / `canManageWorkshops` walk is `lib/permissions.ts::ROLE_RANK`, "
-        "already a `ranked` mirror above."
-    ),
-    "android/app/src/test/java/com/designprototype/workshop/ui/AddPersonCopyTest.kt": (
-        "Tiers named in individual assertions, and NOT an enumeration -- no tuple, map or loop. It pins "
-        "`creatableRoles` at its edges: an ADMIN tops out at MINISTRY_ADMIN, a MASTER_ADMIN is offered "
-        "ADMIN and never MASTER_ADMIN. The list it filters, `ALL_ROLES` in ui/AddPersonCopy.kt, is the "
-        "`closed` mirror above, so a new tier reaches the function without this file changing."
-    ),
-    "frontend/e2e/account-recovery-unit.spec.ts": (
-        "Tiers named in individual assertions, and NOT an enumeration. It pins `provisionableRoles` at "
-        "its edges (strictly below the viewer; ADMIN only for the master admin); the ladder that "
-        "function walks is `lib/permissions.ts::ROLE_RANK`, already a `ranked` mirror above."
-    ),
-    "frontend/e2e/ministry-desk-unit.spec.ts": (
-        "Five tiers named in individual assertions, and NOT an enumeration -- the file's own sweep "
-        "iterates `ROLES_BY_RANK`, which is DERIVED from `lib/permissions.ts::ROLE_RANK` (a `ranked` "
-        "mirror above), so every tier the ladder gains reaches every assertion in it on the day it "
-        "lands with nothing in the file to remember. Its one literal, `AUDIENCE`, is four tokens and "
-        "is the SUBJECT rather than a copy of the ladder: it is the ministry desk's audience written "
-        "out deliberately so that widening `MINISTRY_DESK_ROLES` has to be typed twice. The other "
-        "tier it names is ADMIN, in the assertion that the audience has a HOLE at rank 50 -- a tier "
-        "in, the tier above it out, the tier above THAT in -- which is the proof that no rank floor "
-        "can express the set.\n"
-        "A NEW TIER GENUINELY DOES WANT A LINE IN `MINISTRY_DESK_ROLES`, and the `partial` mirror "
-        "for that literal is where the sweep makes somebody decide. This row only says that THIS "
-        "file asserts a predicate rather than mirroring the ladder, so it should not be asked for "
-        "the shape a Mirror row has."
-    ),
-    "frontend/e2e/identity-ocr-unit.spec.ts": (
-        "Two SEPARATE partial loops asserting two different predicates — the first loop "
-        "{RESEARCHER, INSPECTOR, PROFESSOR and, since 2026-09-13, the three directorate tiers} may "
-        "open the artisan form and are refused the card reader, {DESIGNER, ADMIN, MASTER_ADMIN} are "
-        "in the set the endpoint admits. Neither loop claims to be the ladder, and the two bottom "
-        "tiers are outside both on purpose. A new tier does want a line here, but the assertion is "
-        "per-predicate, so requiring completeness would be requiring the wrong shape."
-    ),
-}
