@@ -1,11 +1,15 @@
 # Open findings
 
-**Status: 50 open, 2 decisions recorded and 0 deferrals, 122 closed.** Every count re-counted by
+**Status: 51 open, 2 decisions recorded and 0 deferrals, 122 closed.** Every count re-counted by
 heading on 2026-10-10: main's 31 open and 106 closed that day (the 15 open of 2026-10-09, plus 18
 opened by the Android copy sweep, less the 2 of those closed the same day), plus the toolchain
 upgrade's 2 opened and 2 closed, merged the same day, and the design-workshop approvals' 2 opened and
 1 closed (the deferral), plus the web copy rewrite's 19 opened. The entries closed on 2026-10-09 were
 checked against the tree that day, and the older closed sections were last re-checked on 2026-09-03.
+
+**The dependency upgrade of 2026-12-24 opened one entry.** Every dependency was moved to its newest
+release, and one could not be: the web app's `typescript` package stays on 6.0 beside TypeScript 7,
+because typescript-eslint does not accept 7 yet. The entry is under *Open*. 50 + 1 = 51 open.
 
 **The screen analytics retention change of 2026-12-23 closed one entry.** Request rows and screen
 events are now deleted a year after they happen, by `usage.purge_expired()` from the worker, and the
@@ -888,6 +892,23 @@ an ubuntu:26.04 container running the deploy's own steps on 2026-10-09: the API 
 resident (VmRSS; 821 MiB with its query engine) after its first requests, inside its 1000M soft
 ceiling and close to the ~865 MB `deploy-backend.yml` estimates. The queue worker was not measured
 there, and a container is not the box.
+
+---
+
+### [LOW] The web app's `typescript` package stays on 6.0 beside TypeScript 7, because typescript-eslint does not accept 7 (frontend) — opened 2026-12-24
+
+`frontend/package.json` installs two compilers. `@typescript/native` is `typescript` 7.1.2, the newest
+release, and gives `tsc`. `typescript` is `@typescript/typescript6` 6.0.2 (TypeScript 6.0.3), which
+gives `require("typescript")`, the JavaScript compiler API that 7 does not ship, to typescript-eslint
+and to the specs that import `typescript`, and the `tsc6` that `next build` runs. It cannot collapse to
+one `"typescript": "^7"`: typescript-eslint 8.77.0 and eslint-config-next 16.5.3, the newest on
+2026-12-24, both declare `typescript >=4.8.4 <6.1.0`, and when 7.0 was tried on 2026-10-09 every
+lint stopped with "typescript-eslint does not support TS 7.0".
+
+**What clears it.** A typescript-eslint release that accepts TypeScript 7 (typescript-eslint#10940),
+and an eslint-config-next that follows it. Then replace both entries with one `"typescript": "^7"`,
+move the specs that import `typescript` to the 7.x API or to another parser, and do it in both portals
+in the same batch. Open as of 2026-12-24.
 
 ---
 
