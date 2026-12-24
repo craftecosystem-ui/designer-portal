@@ -42,7 +42,7 @@ jobs:
       - name: Install the pinned toolchain
         run: |
           set -euo pipefail
-          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.16.0
           python -m pip install onnxruntime==1.32.0 numpy==2.5.5 pillow==13.0.0 scikit-image==0.26.0
 
       - name: Fetch the upstream NAFNet code at the pinned commit
