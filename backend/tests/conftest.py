@@ -195,6 +195,13 @@ def pytest_terminal_summary(terminalreporter) -> None:
         terminalreporter.write_line(f"  {count:>5} × {reason}")
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _cheap_password_hashes():
+    from app.core import security
+
+    security.BCRYPT_ROUNDS = 4
+
+
 @pytest.fixture(autouse=True)
 def _clear_account_credential_budget():
     from app.scale.rate_limit import reset_account_credential_budget
