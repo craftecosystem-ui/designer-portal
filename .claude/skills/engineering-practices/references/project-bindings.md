@@ -149,7 +149,7 @@ on GitHub Actions.
 |---|---|
 | No comments | `python scripts/tools/strip_comments.py --check` |
 | Backend lint | `ruff check .` from `backend/` |
-| Web types | `npx tsc --noEmit` from `frontend/` |
+| Web types | `npx tsc --noEmit` and `npx tsc6 --noEmit` from `frontend/` |
 | Web lint | `npx eslint . --max-warnings=0` from `frontend/` |
 | Documents, paths and generated counts | `node docs/tools/check-docs.mjs` |
 | Shared trees unchanged | `python scripts/sync_questionnaire.py --check`, and the same flag on the other sync scripts |

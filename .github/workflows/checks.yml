@@ -359,8 +359,11 @@ jobs:
       - name: Audit the lockfile
         run: npm audit --audit-level=low
 
-      - name: Typecheck
+      - name: Typecheck (TypeScript 7)
         run: npx tsc --noEmit
+
+      - name: Typecheck (TypeScript 6, the compiler next build runs)
+        run: npx tsc6 --noEmit
 
       - name: Lint
         run: npx eslint . --max-warnings=0
