@@ -796,6 +796,15 @@ CLI still fetches its `debian-openssl-3.0.x` engine there, which libssl.so.3 run
 `resolute-pgdg` for backup-db's `postgresql-client-17`, and kubectl/kustomize/AWS CLI/gh/jq still
 preinstalled. Moving to the next image is the same one-word change in every job, made deliberately.
 
+**Every Android job runs JDK 27 except `trace-ort-android.yml`, which stays on JDK 17 (checked
+2026-12-24).** It builds onnxruntime 1.32.0's Android AAR from source, and that build's Java half runs
+on onnxruntime's own Gradle: wrapper 8.7 and Android Gradle plugin 7.4.2 (`java/gradle/wrapper` and
+`java/build-android.gradle` at tag `v1.32.0`, the same on onnxruntime's `main`). Gradle 8.7 runs on
+JDK 21 at most, AGP 7.4.2 predates the JDK 21 support AGP gained in 8.2.1, and onnxruntime's own
+`android.yml` builds the AAR with Temurin 17. JDK 17 is therefore the newest the source build supports.
+It moves when an onnxruntime release raises its Gradle and AGP; the reused AAR (`REUSE_RUN`) needs
+no JDK at all.
+
 **Two runner images, split by purpose (2026-12-12).** Every job names its image, never `ubuntu-latest`,
 so an image move is a reviewed diff. `ubuntu-26.04`, the Ubuntu the servers run, keeps the jobs that need
 production parity or stable screenshot fonts: Backend tests, the three backend integration shards,
