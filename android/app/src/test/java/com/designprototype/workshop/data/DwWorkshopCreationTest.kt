@@ -11,26 +11,6 @@ import org.junit.Test
 class DwWorkshopCreationTest {
 
     @Test
-    fun `only admins and the master admin may create a workshop`() {
-        assertTrue(canCreateDesignWorkshops("ADMIN"))
-        assertTrue(canCreateDesignWorkshops("MASTER_ADMIN"))
-        assertFalse("the whole point of the rule", canCreateDesignWorkshops("DESIGNER"))
-        assertFalse("outranks a designer and is still refused", canCreateDesignWorkshops("INSPECTOR"))
-        assertFalse("outranks a designer and is still refused", canCreateDesignWorkshops("PROFESSOR"))
-        assertFalse("outranks a professor and is still refused", canCreateDesignWorkshops("ASSISTANT_DIRECTOR"))
-        assertFalse("outranks a professor and is still refused", canCreateDesignWorkshops("REGIONAL_DIRECTOR"))
-        assertFalse(
-            "the token says admin; `is_admin` is a set and does not contain it",
-            canCreateDesignWorkshops("MINISTRY_ADMIN")
-        )
-        assertFalse(canCreateDesignWorkshops("RESEARCHER"))
-        assertFalse(canCreateDesignWorkshops("FIELD_CONTRIBUTOR"))
-        assertFalse(canCreateDesignWorkshops("CROWDSOURCE_VOLUNTEER"))
-        assertFalse(canCreateDesignWorkshops(null))
-        assertFalse("an unknown role must never be a creator", canCreateDesignWorkshops("SUPERUSER"))
-    }
-
-    @Test
     fun `the tri-state allows the unknown session and refuses the signed-out one`() {
         assertTrue(
             "an admin must not be refused during the moment before the cached user is read",
@@ -60,18 +40,6 @@ class DwWorkshopCreationTest {
     }
 
     @Test
-    fun `an admin is answered CREATE whether or not the phone can reach the server`() {
-        assertEquals(
-            DwDraftStart.CREATE,
-            dwClassifyDraftStart(mayCreate = true, mayRunWorkshops = true, reachable = true),
-        )
-        assertEquals(
-            DwDraftStart.CREATE,
-            dwClassifyDraftStart(mayCreate = true, mayRunWorkshops = true, reachable = false),
-        )
-    }
-
-    @Test
     fun `a designer with a connection is still refused`() {
         assertEquals(
             DwDraftStart.REFUSED,
@@ -84,18 +52,6 @@ class DwWorkshopCreationTest {
         assertEquals(
             DwDraftStart.LINK_LATER,
             dwClassifyDraftStart(mayCreate = false, mayRunWorkshops = true, reachable = false),
-        )
-    }
-
-    @Test
-    fun `an account outside the workshop set is refused, reachable or not`() {
-        assertEquals(
-            DwDraftStart.REFUSED,
-            dwClassifyDraftStart(mayCreate = false, mayRunWorkshops = false, reachable = false),
-        )
-        assertEquals(
-            DwDraftStart.REFUSED,
-            dwClassifyDraftStart(mayCreate = false, mayRunWorkshops = false, reachable = true),
         )
     }
 

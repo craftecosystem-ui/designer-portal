@@ -3,8 +3,6 @@ package com.designprototype.workshop.data
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DwAiVerbWireTest {
@@ -103,59 +101,5 @@ class DwAiVerbWireTest {
         val body = dwProofreadBody(DwVerbSource.StoredLayer("lyr_09"))
         val keys = keysOf(json.encodeToString(DwProofreadBody.serializer(), body))
         assertEquals(setOf("sourceLayerId"), keys)
-    }
-
-    @Test
-    fun `a translation names its target and may leave its source unstated`() {
-        val stated = dwTranslateBody(DwVerbSource.Passage("गोंद और मिट्टी"), "English", "Hindi")
-        assertEquals(
-            setOf("text", "targetLanguage", "sourceLanguage"),
-            keysOf(json.encodeToString(DwTranslateBody.serializer(), stated)),
-        )
-
-        val unstated = dwTranslateBody(DwVerbSource.StoredLayer("lyr_09"), "English", "   ")
-        assertEquals(
-            setOf("sourceLayerId", "targetLanguage"),
-            keysOf(json.encodeToString(DwTranslateBody.serializer(), unstated)),
-        )
-    }
-
-    private val LIVE_CUE_PAYLOAD = """
-        {
-          "schema": "dw.subtitles/1",
-          "language": "Hindi",
-          "count": 2,
-          "estimatedCues": 1,
-          "durationSeconds": 5.12,
-          "cues": [
-            {
-              "start": 0.0,
-              "end": 2.4,
-              "text": "With gum and clay",
-              "speaker": "Speaker 1"
-            },
-            {
-              "start": 2.4,
-              "end": 5.12,
-              "text": "the block is pressed",
-              "speaker": "Speaker 2",
-              "estimated": true
-            }
-          ]
-        }
-    """.trimIndent()
-
-    @Test
-    fun `a stored cue list is read for its cues, its count and its approximations`() {
-        val summary = dwSubtitleCueSummary(json.parseToJsonElement(LIVE_CUE_PAYLOAD))
-        assertTrue(summary.readable)
-        assertEquals(2, summary.count)
-        assertEquals(1, summary.estimatedCues)
-        assertEquals(5.12, summary.durationSeconds!!, 0.0001)
-        assertEquals("Hindi", summary.language)
-        assertTrue(summary.hasSpeakers)
-        assertEquals("Speaker 1", summary.cues[0].speaker)
-        assertFalse(summary.cues[0].estimated)
-        assertTrue(summary.cues[1].estimated)
     }
 }

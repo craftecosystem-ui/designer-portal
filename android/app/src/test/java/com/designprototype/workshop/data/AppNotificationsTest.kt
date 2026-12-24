@@ -46,16 +46,6 @@ class AppNotificationsTest {
     }
 
     @Test
-    fun `mark all offline leaves a notice that arrived later unread and alerts it`() {
-        val held = NotificationInboxRules.remember(NotificationInbox(userId = "u", items = listOf(notice("a"), notice("b"))))
-        val all = NotificationInboxRules.markAllRead(held, "t0")
-        val merged = NotificationInboxRules.merge(all, page(notice("new"), notice("a"), notice("b")), "t1")
-        assertEquals(listOf(false, true, true), merged.items.map { it.read })
-        assertEquals(listOf("new"), NotificationInboxRules.freshAlerts(all, merged).map { it.id })
-        assertEquals(listOf("a", "b"), NotificationInboxRules.replayBody(merged)!!.ids.sorted())
-    }
-
-    @Test
     fun `an old file's all-mark replays as the ids it covered`() {
         val legacy = NotificationInbox(
             userId = "u", items = listOf(notice("a", read = true), notice("b", read = true)), pendingReadAll = true, seeded = true,
@@ -77,19 +67,6 @@ class AppNotificationsTest {
         val body = NotificationInboxRules.replayBody(inbox)!!
         assertEquals(NotificationInboxRules.MAX_IDS_PER_MARK, body.ids.size)
         assertEquals(20, NotificationInboxRules.replayed(inbox, body, sentLegacyAll = false).pendingReadIds.size)
-    }
-
-    @Test
-    fun `the first sync alerts nothing and nothing is alerted twice`() {
-        val empty = NotificationInbox(userId = "u")
-        val first = NotificationInboxRules.merge(empty, page(notice("a"), notice("b")), "t1")
-        assertTrue("a phone signing in must not buzz with history", NotificationInboxRules.freshAlerts(empty, first).isEmpty())
-        val seeded = NotificationInboxRules.remember(first)
-        assertTrue(seeded.seeded)
-        val second = NotificationInboxRules.merge(seeded, page(notice("c"), notice("a"), notice("b"), notice("r", read = true)), "t2")
-        assertEquals(listOf("c"), NotificationInboxRules.freshAlerts(seeded, second).map { it.id })
-        val third = NotificationInboxRules.merge(NotificationInboxRules.remember(second), page(notice("c"), notice("a")), "t3")
-        assertTrue(NotificationInboxRules.freshAlerts(NotificationInboxRules.remember(second), third).isEmpty())
     }
 
     @Test

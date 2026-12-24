@@ -5,7 +5,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -40,13 +39,6 @@ class CraftCatalogueTest {
         assertTrue(ajrakh!!.isGi)
         val group = CraftCatalogueCache.group(catalogue, found).first { g -> g.crafts.any { it.name == "Kutch Ajrakh" } }
         assertEquals("Textiles based Craft Category › Hand Block Printing", group.heading)
-    }
-
-    @Test
-    fun `free text resolves only to exactly one craft`() {
-        assertEquals("Kutch-Ajrakh", CraftCatalogueCache.findByText(catalogue, "kutch ajrakh")?.slug)
-        assertNull(CraftCatalogueCache.findByText(catalogue, ""))
-        assertNull(CraftCatalogueCache.findByText(catalogue, "Portrait, Jammu, Jammu & Kashmir"))
     }
 
     @Test

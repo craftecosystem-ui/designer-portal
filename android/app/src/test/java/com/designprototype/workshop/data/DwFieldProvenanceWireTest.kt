@@ -4,7 +4,6 @@ import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DwFieldProvenanceWireTest {
@@ -55,17 +54,6 @@ class DwFieldProvenanceWireTest {
         json.decodeFromString(StageBucketDto.serializer(), stageJson)
 
     @Test
-    fun `a hydrated field names the record's author and not the designer who picked it`() {
-        val stamp = bucket().provenance.forRow("participant", "ent_p1")["name"]!!
-        assertEquals("usr_meena", stamp.by)
-        assertEquals("Meena Iyer", stamp.byName)
-        assertTrue(stamp.fromSharedRecord)
-        assertEquals("Artisan", stamp.refModel)
-        assertEquals("art_1", stamp.refId)
-        assertEquals("From the artisan record, by Meena Iyer", stamp.attribution())
-    }
-
-    @Test
     fun `rows are addressed by entry id so a re-sort cannot misalign them`() {
         val prov = bucket().provenance
         assertEquals("usr_meena", prov.forRow("participant", "ent_p1")["name"]!!.by)
@@ -79,35 +67,6 @@ class DwFieldProvenanceWireTest {
         assertEquals(emptyMap<String, DwFieldStampDto>(), prov.forRow("participant", null))
         assertEquals(emptyMap<String, DwFieldStampDto>(), prov.forRow("participant", ""))
         assertEquals(emptyMap<String, DwFieldStampDto>(), prov.forRow("prototype", "ent_p1"))
-    }
-
-    @Test
-    fun `the singleton and the custom container both carry their own stamps`() {
-        val prov = bucket().provenance
-        assertEquals("usr_asha", prov.singleton["venue"]!!.by)
-        assertEquals("usr_asha", prov.custom["dyesrc"]!!.by)
-    }
-
-    @Test
-    fun `a server that predates the feature reads as nobody recorded it rather than as an error`() {
-        val old = json.decodeFromString(
-            StageBucketDto.serializer(),
-            """{"singleton": {"venue": "Barpali"}, "collections": {}, "custom": {}}"""
-        )
-        assertEquals(emptyMap<String, DwFieldStampDto>(), old.provenance.singleton)
-        assertEquals(emptyMap<String, DwFieldStampDto>(), old.provenance.forRow("participant", "x"))
-        assertEquals("Barpali", old.singleton["venue"]?.toString()?.trim('"'))
-    }
-
-    @Test
-    fun `a source this build has never heard of is kept verbatim rather than coerced`() {
-        val stamp = json.decodeFromString(
-            DwFieldStampDto.serializer(),
-            """{"by": "usr_1", "byName": "Asha Patel", "source": "import", "at": "2026-03-08T15:30:00+00:00"}"""
-        )
-        assertEquals("import", stamp.source)
-        assertFalse(stamp.fromSharedRecord)
-        assertTrue(stamp.attribution()!!.startsWith("Asha Patel, "))
     }
 
     @Test

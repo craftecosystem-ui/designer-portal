@@ -1640,7 +1640,6 @@ const ROT_BASELINE = new Set([
   "undated-call-site-count android/app/src/main/java/com/designprototype/workshop/ui/designworkshop/DwAsrModelInstallUi.kt 1a0907eb",
   "when-x-lands android/app/src/main/java/com/designprototype/workshop/ui/designworkshop/DwAsrModelInstallUi.kt f382a97f",
   "when-x-lands android/app/src/main/java/com/designprototype/workshop/ui/designworkshop/WorkshopListScreen.kt 65e530ee",
-  "undated-call-site-count android/app/src/test/java/com/designprototype/workshop/report/ChartLabelSizeTest.kt 82f18988",
   "undated-call-site-count backend/app/api/routes/design_workshops.py 39a94a67",
   "not-before backend/app/api/routes/design_workshops.py 1e2d0f71",
   "undated-call-site-count backend/app/api/routes/media.py f267bc6a",

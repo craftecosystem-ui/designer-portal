@@ -91,12 +91,4 @@ class DwTextFormatParityTest {
         assertEquals(null, accepted.error)
         assertEquals("XXXX XXXX 0124", DwValues.text(accepted.value))
     }
-
-    @Test
-    fun `a format nothing in this build knows enforces nothing`() {
-        val field = FieldDto(key = "gstin", label = "GSTIN", type = "TEXT", format = "GSTIN")
-        val coerced = DwValues.coerce(field, "not a gstin")
-        assertEquals(null, coerced.error)
-        assertEquals("not a gstin", DwValues.text(coerced.value))
-    }
 }

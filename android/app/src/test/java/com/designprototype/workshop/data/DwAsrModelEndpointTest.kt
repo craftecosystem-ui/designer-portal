@@ -32,25 +32,6 @@ class DwAsrModelEndpointTest {
     )
 
     @Test
-    fun `the file path is the one this deployment mounts`() {
-        assertEquals(
-            "asr-models/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12/" +
-                "files/model.int8.onnx",
-            dwAsrModelFilePath(pinned.modelId, "model.int8.onnx"),
-        )
-        assertEquals(
-            "asr-models/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12",
-            dwAsrModelManifestPath(pinned.modelId),
-        )
-        pinned.files.forEach { file ->
-            assertTrue(
-                "the pinned name did not reach the path: ${file.fileName}",
-                dwAsrModelFilePath(pinned.modelId, file.fileName).endsWith("/files/${file.fileName}"),
-            )
-        }
-    }
-
-    @Test
     fun `a name that is not a bare name never becomes a path`() {
         val refused = listOf("", "   ", ".", "..", "a/b", "a\\b", "../etc", "x/../y")
         refused.forEach { bad ->

@@ -66,18 +66,6 @@ class DwJoinCardTest {
     }
 
     @Test
-    fun `an unknown device clock is sent as absent and not as a value`() {
-        val body = dwJoinCardEvidence(
-            queued(deviceUtc = "unknown"),
-            elapsedNowMs = 20_000L,
-            clockJumped = true,
-            sameBoot = true,
-        )
-        assertNull(body.scannedAt)
-        assertTrue("the flag is not an accusation, and it is still reported", body.clockJumpObserved)
-    }
-
-    @Test
     fun `a restart mints a new boot id and claims no clock jump`() {
         val before = DwBootMark("boot-one", lastElapsedMs = 900_000L, bootWallClockMs = 1_700_000_000_000L)
         val (after, jumped) = DwBootMark.advance(

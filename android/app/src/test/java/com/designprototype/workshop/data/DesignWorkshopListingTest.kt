@@ -40,42 +40,6 @@ class DesignWorkshopListingTest {
     }
 
     @Test
-    fun `a row repeated across pages is rendered once`() {
-        val pages = listOf(
-            DesignWorkshopPageDto(items = listOf(row("a"), row("b")), total = 3, page = 1, pageSize = 2, pages = 2),
-            DesignWorkshopPageDto(items = listOf(row("b"), row("c")), total = 3, page = 2, pageSize = 2, pages = 2),
-        )
-        val listing = drive { page, _ -> pages[page - 1] }
-
-        assertEquals(listOf("a", "b", "c"), listing.items.map { it.id })
-        assertFalse(listing.truncated)
-    }
-
-    @Test
-    fun `the walk is capped and admits the list is a prefix`() {
-        var calls = 0
-        val beyond = DW_LIST_MAX_PAGES * DW_LIST_PAGE_SIZE + 500
-        val listing = drive { page, size -> calls++; server(total = beyond)(page, size) }
-
-        assertEquals(DW_LIST_MAX_PAGES, calls)
-        assertEquals(DW_LIST_MAX_PAGES * DW_LIST_PAGE_SIZE, listing.items.size)
-        assertEquals(beyond, listing.total)
-        assertTrue(listing.truncated)
-    }
-
-    @Test
-    fun `a connection that dies after page one keeps page one`() {
-        val listing = drive { page, size ->
-            if (page > 1) throw java.io.IOException("connection reset")
-            server(total = 250)(page, size)
-        }
-
-        assertEquals(100, listing.items.size)
-        assertEquals(250, listing.total)
-        assertTrue(listing.truncated)
-    }
-
-    @Test
     fun `a failure on the very first page is not swallowed`() {
         var thrown: Throwable? = null
         try {

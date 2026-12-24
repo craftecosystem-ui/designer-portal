@@ -9,7 +9,6 @@ import com.designprototype.workshop.report.Mark
 import com.designprototype.workshop.report.RichBlock
 import com.designprototype.workshop.report.RichDoc
 import com.designprototype.workshop.report.RichSpan
-import com.designprototype.workshop.report.toJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -96,22 +95,6 @@ class RecordProseTest {
         assertEquals(listOf(0, 2, 0, 0), reopened.blocks.map { it.level })
         assertEquals(listOf("cotton", "unbleached", "size the warp", "A closing paragraph."), reopened.blocks.map { it.text })
         assertEquals(once, recordStoredFromDoc(reopened))
-    }
-
-    @Test
-    fun `a stored JSON document is read as a document`() {
-        val doc = RichDoc(listOf(RichBlock(spans = listOf(RichSpan("Dabu printing", setOf(Mark.BOLD))))))
-        val asJson = toJson(doc).toString()
-        val reopened = recordDocFromStored(asJson)
-        assertEquals(1, reopened.blocks.size)
-        assertEquals("Dabu printing", reopened.blocks.first().text)
-        assertEquals(setOf(Mark.BOLD), reopened.blocks.first().spans.first().marks)
-    }
-
-    @Test
-    fun `prose containing braces is still prose`() {
-        val typed = "{the block printer's own note} — the resist is applied in two passes."
-        assertEquals(typed, recordDocFromStored(typed).blocks.single().text)
     }
 
     private fun forEveryRecordCondition(check: (com.designprototype.workshop.data.DwDictationConditions) -> Unit) {

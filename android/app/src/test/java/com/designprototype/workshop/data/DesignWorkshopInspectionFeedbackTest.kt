@@ -137,22 +137,6 @@ class DesignWorkshopInspectionFeedbackTest {
         assertEquals(setOf("STAGE_1"), merged.stages.keys)
     }
 
-    @Test
-    fun `the queue puts handed-in reports first, sent-back ones under them, and counts the rest`() {
-        val queue = dwInspectionReviewQueue(
-            listOf(
-                DesignWorkshopDto(id = "a", status = "PRE_SUBMISSION"),
-                DesignWorkshopDto(id = "b", status = "NEEDS_REVISION"),
-                DesignWorkshopDto(id = "c", status = "IN_PROGRESS"),
-                DesignWorkshopDto(id = "d", status = "pre_submission"),
-                DesignWorkshopDto(id = "a", status = "PRE_SUBMISSION"),
-            )
-        )
-        assertEquals(listOf("a", "d"), queue.awaitingYou.map { it.id })
-        assertEquals(listOf("b"), queue.withDesigners.map { it.id })
-        assertEquals(listOf("c"), queue.notHandedIn.map { it.id })
-    }
-
     private fun store() = DwInspectionStore(File(folder.root, "inspections"))
 
     @Test

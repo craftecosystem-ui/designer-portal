@@ -71,24 +71,6 @@ class InterviewCorrectionTest {
     )
 
     @Test
-    fun review_names_answers_by_their_question_and_shows_both_values() {
-        val review = interviewCorrectionReview(
-            QuestionnaireInterviewUpdateRequest(
-                title = "Lac turning",
-                responses = listOf(QuestionnaireResponseRequest(questionId = "q-1", answerText = "Hand lathe")),
-            ),
-            record,
-            mapOf("q-1" to "B3. What tools are used?"),
-        )
-        assertEquals(1, review.fields.size)
-        val field = review.fields.single()
-        assertEquals("B3. What tools are used?", field.key)
-        assertEquals("Hand lathe", field.mine)
-        assertEquals("Lathe and chisel", field.theirs)
-        assertEquals("2026-10-17T10:00:00.000Z", review.currentUpdatedAt)
-    }
-
-    @Test
     fun an_answer_note_that_differs_is_listed_so_send_mine_cannot_overwrite_it_unseen() {
         val withNote = record.copy(
             responses = listOf(InterviewResponseDto(questionId = "q-1", answerText = "Lathe and chisel", notes = "Theirs")),

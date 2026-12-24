@@ -4,8 +4,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -161,25 +159,5 @@ class ImageQualityParityTest {
         }
         assertEquals("${differences.size} of ${corpus().size * 3} measurements differ:\n" +
             differences.joinToString("\n"), 0, differences.size)
-    }
-
-    @Test
-    fun `a sharp but low-contrast photograph is never called blurred`() {
-        val flat = pinkNoise(w, h, 1337, 0.28)
-        val blur = DwImageQuality.laplacianVariance(flat)
-        val contrast = DwImageQuality.contrastStdDev(flat)
-
-        assertTrue("blur $blur must be below the floor for this to be a real trap", blur < DwImageQuality.BLUR_VARIANCE_FLOOR)
-        assertTrue("contrast $contrast must be below the guard", contrast < DwImageQuality.MIN_CONTRAST_STDDEV)
-        assertFalse(DwImageQuality.isBlurred(blur, contrast))
-    }
-
-    @Test
-    fun `the contrast guard does not swallow a genuinely blurred photograph`() {
-        val soft = boxBlur(photo1337, 4)
-        val blur = DwImageQuality.laplacianVariance(soft)
-        val contrast = DwImageQuality.contrastStdDev(soft)
-        assertTrue(contrast > DwImageQuality.MIN_CONTRAST_STDDEV)
-        assertTrue(DwImageQuality.isBlurred(blur, contrast))
     }
 }

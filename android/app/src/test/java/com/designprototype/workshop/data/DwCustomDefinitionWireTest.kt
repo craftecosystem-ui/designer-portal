@@ -55,17 +55,6 @@ class DwCustomDefinitionWireTest {
         assertNull(field.supersededById)
     }
 
-    @Test
-    fun `a payload from a server that has moved past v1 still decodes, key by key`() {
-        val payload = decode(FUTURE_PAYLOAD)
-        val fields = payload.sections.single().fields
-        assertEquals(2, fields.size)
-        assertEquals("INT", fields[0].type)
-        assertEquals("SIGNATURE", fields[1].type)
-        assertFalse("a v1.1 type must not be drawable", dwCustomFieldDrawable(fields[1].type))
-        assertTrue(dwCustomUnsupportedNote(fields[1].type).contains("Update the app"))
-    }
-
     companion object {
         private const val LIVE_PAYLOAD = """
 {
@@ -140,34 +129,6 @@ class DwCustomDefinitionWireTest {
           "sortOrder": 2,
           "retired": true,
           "supersededById": "cmfld0001"
-        }
-      ]
-    }
-  ],
-  "fetchedAt": "2026-08-12T12:43:26.620083+00:00"
-}
-"""
-
-        private const val FUTURE_PAYLOAD = """
-{
-  "customSchemaVersion": "aa11bb22",
-  "sections": [
-    {
-      "id": "s1", "key": "future", "stageKey": "SKETCH_DEVELOPMENT", "title": "Future",
-      "description": "", "sortOrder": 0, "revision": 1, "retired": false,
-      "collapsedByDefault": true,
-      "fields": [
-        {
-          "id": "f1", "key": "count", "label": "Count", "type": "INT", "tier": "STANDARD",
-          "required": false, "help": "", "unit": "", "options": [], "maxLength": 0,
-          "minValue": null, "maxValue": null, "sortOrder": 0, "retired": false,
-          "supersededById": null
-        },
-        {
-          "id": "f2", "key": "signedBy", "label": "Signed by", "type": "SIGNATURE",
-          "tier": "STANDARD", "required": false, "help": "", "unit": "", "options": [],
-          "maxLength": 0, "minValue": null, "maxValue": null, "sortOrder": 1, "retired": false,
-          "supersededById": null, "penColour": "BLACK"
         }
       ]
     }

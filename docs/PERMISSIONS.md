@@ -2025,9 +2025,10 @@ ask for a restore, and an inspector has nothing pending and no restore button.
 > screen, reached from a workshop's own stage index rather than from a hub), plus
 > `InspectionListScreen.kt` and `InspectionDetailScreen.kt` behind
 > `NavDestination.DESIGN_WORKSHOP_INSPECTIONS`. The client mirror of the door is
-> `FieldPermissions.canInspectDesignWorkshops`, delegating to `data.canInspectDesignWorkshops`, and
-> `android/…/test/ui/designworkshop/InspectionGateTest.kt` walks all eleven tiers over both doors —
-> it is registered in `backend/tests/test_role_ladder_parity.py`, as its web twin now is.
+> `FieldPermissions.canInspectDesignWorkshops`, delegating to `data.canInspectDesignWorkshops`. The
+> handset test that walked all eleven tiers over both doors, `InspectionGateTest.kt`, was removed on
+> 2026-12-24 because the server enforces and tests both doors; its web twin is still registered in
+> `backend/tests/test_role_ladder_parity.py`.
 >
 > **THE ONE PLACE THE TWO CLIENTS DIFFER, AND IT IS DELIBERATE.** The web mounts the appointment
 > panel on `/workshop-access/manage`, so an admin there begins by choosing a workshop out of a

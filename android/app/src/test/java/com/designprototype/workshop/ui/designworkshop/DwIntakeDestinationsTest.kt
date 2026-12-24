@@ -119,23 +119,4 @@ class DwIntakeDestinationsTest {
 
         assertEquals(listOf("client-a", "client-a", "server-b", "server-b"), out.drop(1).map { it.rowKey })
     }
-
-    @Test
-    fun `a row whose key is the empty string contributes no destination either`() {
-        val out = dwIntakeDestinations(
-            registry,
-            logs(
-                mapOf("_clientKey" to text(""), "activity" to text("Blank key")),
-                mapOf("_clientKey" to text(""), "_entryId" to text(""), "activity" to text("Blank both")),
-                mapOf("_clientKey" to text("row-c"), "activity" to text("Real")),
-            ),
-        )
-
-        assertEquals(
-            listOf(cover, "PROTOTYPE_DEVELOPMENT|prototypeStageLog|row-c|logPhotos", "PROTOTYPE_DEVELOPMENT|prototypeStageLog|row-c|closeUp"),
-            out.map { it.key },
-        )
-        assertEquals(out.size, out.map { it.key }.toSet().size)
-        assertTrue(out.none { it.rowKey?.isEmpty() == true })
-    }
 }

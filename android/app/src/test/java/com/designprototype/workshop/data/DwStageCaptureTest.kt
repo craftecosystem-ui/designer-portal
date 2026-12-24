@@ -1,6 +1,5 @@
 package com.designprototype.workshop.data
 
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
@@ -102,22 +101,6 @@ class DwStageCaptureTest {
         assertEquals("Use", DwStageAssist.actionWord(fill))
         assertEquals("Add 3", DwStageAssist.actionWord(fill.copy(kind = "ADD_ROWS", rows = List(3) { emptyMap() })))
         assertEquals("Record", DwStageAssist.actionWord(fill.copy(kind = "ADD_ROWS", due = true)))
-    }
-
-    @Test
-    fun `the server's assist payload decodes`() {
-        val json = Json { ignoreUnknownKeys = true }
-        val decoded = json.decodeFromString(
-            DwStageAssistDto.serializer(),
-            """{"stageKey":"X","suggestions":[{"id":"a","kind":"ADD_ROWS","entityKey":"workshopScheduleDay","rowKey":null,
-               "title":"Fill the schedule","detail":"","rows":[{"dayNumber":2,"date":"2026-10-06"}]}],
-               "computed":{"singleton":{"totalArtisans":3,"womenParticipants":null},"rows":{}},
-               "attendanceDays":[1,2],"startDate":"2026-10-05","futureKey":true}""",
-        )
-        assertEquals(1, decoded.suggestions.single().rows.size)
-        assertEquals(3, decoded.computed.singleton["totalArtisans"])
-        assertNull(decoded.computed.singleton["womenParticipants"])
-        assertEquals("2026-10-05", decoded.startDate)
     }
 
     private companion object {

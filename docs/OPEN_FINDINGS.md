@@ -1134,8 +1134,7 @@ SHA-256 before use; a phone is offered a model only when its own reading fits it
 (`dwTier2Eligible`); proofreading and translation run on the phone and are recorded as TIER_2 layers
 through `POST /design-workshops/{id}/ai-layers/on-device`, falling back to the cloud verbs when the
 model cannot run. See [TIER2-LANGUAGE-MODEL-MEASUREMENT.md](TIER2-LANGUAGE-MODEL-MEASUREMENT.md) §0.
-Pinned by `DwTier2InstallTest`, `DwTier2ModelsTest`, `test_ai_layers_on_device.py` and the emulator
-probe `DwTier2RuntimeProbeTest`.
+Pinned by `DwTier2ModelsTest` and `test_ai_layers_on_device.py`.
 
 ### [MEDIUM] Join cards could be printed and scanned only on the handset; the web read a genuine card as "update the app" (frontend) — **CLOSED 2026-10-10**
 

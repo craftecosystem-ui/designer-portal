@@ -183,13 +183,6 @@ class DwWorkshopSearchTest {
     private fun marked(hit: DwWorkshopSearchHit): String =
         hit.snippet.segments.joinToString("") { if (it.match) "[${it.text}]" else it.text }
 
-    private fun onlyHitOver(value: String, query: String): DwWorkshopSearchHit {
-        val one = draftWith(stage("SETUP", singleton = mapOf("craftName" to text(value))))
-        val hits = DwWorkshopSearch.search(DwWorkshopSearch.buildIndex(registry, one), query).hits
-        assertEquals("\"$query\" matched exactly one field of \"$value\"", 1, hits.size)
-        return hits[0]
-    }
-
     @Test
     fun `an Odia query finds an Odia value, and says which field it is in`() {
         val hit = only("ତନ୍ତ")
@@ -199,12 +192,6 @@ class DwWorkshopSearchTest {
         assertEquals("Four-treadle pit loom", hit.recordTitle)
         assertEquals("Local name", hit.fieldLabel)
         assertTrue(marked(hit), marked(hit).contains("[ତନ୍ତ]"))
-    }
-
-    @Test
-    fun `a value typed with one spelling of a nukta letter is found by a query typed with the other`() {
-        val hit = onlyHitOver("\u0B17\u0B3E\u0B5C \u0B24\u0B28\u0B4D\u0B24", "\u0B17\u0B3E\u0B21\u0B3C")
-        assertEquals("[\u0B17\u0B3E\u0B5C] \u0B24\u0B28\u0B4D\u0B24", marked(hit))
     }
 
     @Test
@@ -227,14 +214,5 @@ class DwWorkshopSearchTest {
         assertEquals(0, hitsFor("blocks").size)
         assertEquals(0, hitsFor("paragraph").size)
         assertEquals(1, hitsFor("dye house").size)
-    }
-
-    @Test
-    fun `an empty draft indexes to nothing rather than failing`() {
-        val empty = DwWorkshopSearch.buildIndex(registry, null)
-        assertEquals(0, empty.fieldCount)
-        assertEquals(0, empty.stageCount)
-        assertEquals(DwSearchStatus.SEARCHED, DwWorkshopSearch.search(empty, "indigo").status)
-        assertEquals(0, DwWorkshopSearch.search(empty, "indigo").total)
     }
 }

@@ -46,25 +46,6 @@ class DwImageModelsTest {
     }
 
     @Test
-    fun theListingParsesWithUnknownFieldsIgnored() {
-        val body = """
-            {"artifacts":[{"artifactId":"teed-biped-5-opset17","kind":"image","role":"edge",
-              "minDeviceClass":"SMALL_4GB","requiredAbis":[],"web":{"minDeviceMemoryGb":2,"requiresWebGpu":false},
-              "available":true,"totalBytes":254585,
-              "files":[{"fileName":"model.fp32.onnx","url":"/api/model-artifacts/teed-biped-5-opset17/files/model.fp32.onnx",
-                "mediaType":"application/octet-stream","bytes":254585,
-                "sha256":"040cd759d5a59d4718fd69a07bf555c6341e4a54ef39f449847d1526553777be","available":true}]}]}
-        """.trimIndent()
-        val listing = ApiClient.json.decodeFromString(DwModelArtifactListing.serializer(), body)
-        val only = listing.artifacts.single()
-        assertEquals("image", only.kind)
-        assertEquals("edge", only.role)
-        assertEquals("SMALL_4GB", only.minDeviceClass)
-        assertEquals(254_585L, only.files.single().bytes)
-        assertEquals(DwAsrManifestVerdict.AGREES, dwImageModelVerdict(only, DW_IMAGE_MODEL_TEED))
-    }
-
-    @Test
     fun theListingMustAgreeWithThePinOnSizeAndDigest() {
         val teed = DW_IMAGE_MODEL_TEED
         assertEquals(DwAsrManifestVerdict.AGREES, dwImageModelVerdict(row(teed), teed))

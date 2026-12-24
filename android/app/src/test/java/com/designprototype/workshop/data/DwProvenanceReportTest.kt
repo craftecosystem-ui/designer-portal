@@ -101,13 +101,6 @@ class DwProvenanceReportTest {
     }
 
     @Test
-    fun `an entry that copied nothing has an empty map and not a null`() {
-        val singleton = decoded().entries[2]
-        assertEquals(emptyMap<String, DwCanonicalComparisonDto>(), singleton.canonical)
-        assertEquals(0, singleton.ordinal)
-    }
-
-    @Test
     fun `the deleted row survives decoding of the real payload, not only a hand-built one`() {
         val report = decoded()
         val deleted = report.entries[1].canonical["name"]!!

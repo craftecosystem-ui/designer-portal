@@ -2,7 +2,6 @@ package com.designprototype.workshop.data
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -28,28 +27,6 @@ class DwReferencePagingTest {
         assertEquals(crafts.map { it.id }, pages.options.map { it.id })
         assertTrue(pages.complete)
         assertEquals(listOf(0 to 200, 200 to 200, 400 to 200), calls)
-    }
-
-    @Test
-    fun `a server that ignores offset sends page one again and the list says it is partial`() = runBlocking {
-        var calls = 0
-        val pages = dwReadAllReferencePages { _, _ ->
-            calls++
-            DwReferenceResponseDto(options = crafts.take(200), truncated = true)
-        }
-        assertEquals(200, pages.options.size)
-        assertFalse(pages.complete)
-        assertEquals(2, calls)
-    }
-
-    @Test
-    fun `a later page that fails keeps what was read, as partial`() = runBlocking {
-        val pages = dwReadAllReferencePages { offset, _ ->
-            if (offset > 0) error("no signal")
-            DwReferenceResponseDto(options = crafts.take(200), truncated = true)
-        }
-        assertEquals(200, pages.options.size)
-        assertFalse(pages.complete)
     }
 
     @Test

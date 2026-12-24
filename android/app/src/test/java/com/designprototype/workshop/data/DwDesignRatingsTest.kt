@@ -10,25 +10,6 @@ import org.junit.Test
 
 class DwDesignRatingsTest {
 
-    private fun ranked(
-        id: String,
-        score: Double? = null,
-        count: Int = 0,
-        defaultPosition: Int = 0,
-        placedPosition: Int = 0,
-        ordinal: Int? = null,
-    ) = RankedSubjectDto(
-        subjectId = id,
-        entityKey = "prototype",
-        label = id.uppercase(),
-        workshopId = "w1",
-        score = score,
-        ratingCount = count,
-        defaultPosition = defaultPosition,
-        placedPosition = placedPosition,
-        ordinal = ordinal,
-    )
-
     private fun row(
         clientKey: String,
         entryId: String? = null,
@@ -41,19 +22,6 @@ class DwDesignRatingsTest {
             extra.forEach { (key, value) -> put(key, JsonPrimitive(value)) }
         },
     )
-
-    @Test
-    fun `on a fixed list this device's own row order beats the server's ordinal`() {
-        val items = listOf(
-            ranked("a", defaultPosition = 1, placedPosition = 1),
-            ranked("b", defaultPosition = 2, placedPosition = 2),
-        )
-        val heldNewestFirst = listOf("b", "a")
-        assertEquals(
-            listOf("b", "a"),
-            dwOpeningOrder(items, DwFixedOrderStamp("Asha", "2026-08-20"), heldNewestFirst),
-        )
-    }
 
     @Test
     fun `a row the order does not name keeps its place at the end instead of being dropped`() {

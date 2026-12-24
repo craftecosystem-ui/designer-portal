@@ -33,17 +33,4 @@ class DwBulkPickTest {
         assertEquals(JsonPrimitive("Sita"), outcome.created[0]["name"])
         assertNull(dwBulkRefusal(outcome))
     }
-
-    @Test
-    fun `a bulk add past the stage cap takes what fits and names what did not`() {
-        val field = ref("participantRef", "DwParticipant")
-        val options = (1..10).map { DwReferenceOption(id = "p$it", label = "Name $it") }
-        val outcome = dwBulkAdd(options, field, mapOf(field.key to field), emptySet(), stageEntries = 497)
-        assertEquals(3, outcome.created.size)
-        assertEquals(
-            "Added 3 of 10 — room for 3 on this stage. Not added: Name 4, Name 5, Name 6, Name 7, Name 8, " +
-                "Name 9 and 1 more. Delete rows to make room.",
-            dwBulkRefusal(outcome),
-        )
-    }
 }

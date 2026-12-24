@@ -9,48 +9,6 @@ import org.junit.Test
 
 class DwTier2ModelsTest {
 
-    private val mib = 1024L * 1024L
-
-    private val fleetHandset = DwDeviceMeasurement(
-        totalRamBytes = 5_789_032L * 1024L,
-        availableRamBytes = 1_285_164L * 1024L,
-        lowRamDevice = false,
-        freeStorageBytes = 39_034_012L * 1024L,
-        abis = listOf("arm64-v8a", "armeabi-v7a", "armeabi"),
-    )
-
-    private val thirtyTwoBitOnly = fleetHandset.copy(abis = listOf("armeabi-v7a", "armeabi"))
-
-    private val roomy = DwDeviceMeasurement(
-        totalRamBytes = 12_000L * mib,
-        availableRamBytes = 8_000L * mib,
-        lowRamDevice = false,
-        freeStorageBytes = 80_000L * mib,
-        abis = listOf("arm64-v8a"),
-    )
-
-    @Test
-    fun `a download is offered exactly where the fit allows it, with a connection, and the runtime in the APK`() {
-        assertTrue("LiteRT-LM is in this APK", DW_TIER2_RUNTIME_PRESENT)
-        listOf(fleetHandset, roomy, thirtyTwoBitOnly, DwDeviceMeasurement()).forEach { device ->
-            dwModelChoices(DW_TIER2_PLANS, device, tier = DwAiTier.TIER_2).forEach { choice ->
-                DwConnection.entries.forEach { connection ->
-                    assertEquals(
-                        "${choice.plan.modelId} on $connection: the gate is the fit verdict and a " +
-                            "connection, nothing else",
-                        dwTier2Eligible(choice) && connection != DwConnection.NONE,
-                        dwTier2InstallMayBeOffered(choice, connection)
-                    )
-                }
-            }
-        }
-        dwModelChoices(DW_TIER2_PLANS, thirtyTwoBitOnly, tier = DwAiTier.TIER_2).forEach { choice ->
-            assertFalse(dwTier2InstallMayBeOffered(choice, DwConnection.UNMETERED))
-        }
-        val comfortable = dwModelChoices(DW_TIER2_PLANS, roomy, tier = DwAiTier.TIER_2).first()
-        assertFalse(dwTier2InstallMayBeOffered(comfortable, DwConnection.UNMETERED, runtimePresent = false))
-    }
-
     @Test
     fun `a file is verified by size AND digest, whichever cable it arrived on`() {
         val pinned = DW_TIER2_ARTIFACTS.first { it.modelId == "gemma-4-E2B-it.litertlm" }

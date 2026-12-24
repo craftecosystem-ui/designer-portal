@@ -10,7 +10,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -89,26 +88,6 @@ class RichTextStructuralGuardTest {
     }
 
     @Test
-    fun `the guard is not a blanket skip - prose still loses its kind, align and level`() {
-        val doc = RichDoc(
-            listOf(
-                RichBlock(
-                    kind = BlockKind.HEADING,
-                    spans = listOf(RichSpan("A centred heading", marks = setOf(com.designprototype.workshop.report.Mark.ITALIC))),
-                    align = com.designprototype.workshop.report.Align.CENTER,
-                    level = 2,
-                )
-            )
-        )
-
-        val stored = storedBlocks(clearFormatting(doc, wholeDoc(doc)).doc)[0]
-
-        assertEquals("PARAGRAPH", stored["kind"]!!.jsonPrimitive.content)
-        assertNull("align returns to LEFT and is therefore omitted", stored["align"])
-        assertNull("level returns to 0 and is therefore omitted", stored["level"])
-    }
-
-    @Test
     fun `prose cannot be re-kinded INTO a structural block either`() {
         val doc = RichDoc(listOf(para("a sentence"), para("another")))
 
@@ -121,25 +100,5 @@ class RichTextStructuralGuardTest {
                 storedBlocks(result.doc).size,
             )
         }
-    }
-
-    @Test
-    fun `the guard on the target kind is not a blanket refusal`() {
-        val doc = RichDoc(listOf(para("a sentence")))
-
-        assertEquals(
-            "HEADING",
-            storedBlocks(setBlockKind(doc, wholeDoc(doc), "HEADING", 2).doc)[0]["kind"]!!.jsonPrimitive.content,
-        )
-        assertEquals(
-            "QUOTE",
-            storedBlocks(setBlockKind(doc, wholeDoc(doc), "QUOTE", 0).doc)[0]["kind"]!!.jsonPrimitive.content,
-        )
-    }
-
-    @Test
-    fun `isStructural names exactly the two kinds whose content is not their spans`() {
-        val structural = BlockKind.values().filter { it.isStructural }.toSet()
-        assertEquals(setOf(BlockKind.TABLE, BlockKind.IMAGE), structural)
     }
 }

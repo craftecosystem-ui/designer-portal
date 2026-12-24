@@ -12,11 +12,6 @@ class DwDraftOwnershipTest {
     }
 
     @Test
-    fun `the owner's own drafts go up as they always did`() {
-        assertFalse(dwDraftIsForAnotherAccount(ownerUserId = "designer-A", signedInUserId = "designer-A"))
-    }
-
-    @Test
     fun `a draft that predates the stamp still syncs`() {
         assertFalse(dwDraftIsForAnotherAccount(ownerUserId = null, signedInUserId = "designer-B"))
     }

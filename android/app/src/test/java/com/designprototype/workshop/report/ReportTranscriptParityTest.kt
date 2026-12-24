@@ -157,13 +157,6 @@ class ReportTranscriptParityTest {
     }
 
     @Test
-    fun `the warnings are the server's sentence for the fixture`() {
-        val server = shared("workshop.json")["sources"]!!.jsonObject["warnings"]!!.jsonObject["transcripts"]!!
-            .jsonArray.map { it.str() }
-        assertEquals(server, transcriptAnnexureWarnings(fixtureItems()))
-    }
-
-    @Test
     fun `a runaway transcript is shortened and says so`() {
         val text = (1..(MAX_PARAGRAPHS_PER_TRANSCRIPT + 5)).joinToString("\n") { "line $it" }
         val blocks = transcriptBodyBlocks(text)

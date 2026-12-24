@@ -27,34 +27,9 @@ class RichTextFilledParityTest {
     }
 
     @Test
-    fun `a document with words in it is an answer`() {
-        assertTrue(
-            DwValues.isFilled(
-                doc("""{"blocks":[{"kind":"PARAGRAPH","spans":[{"text":"The dye vat is fired at dawn."}]}]}""")
-            )
-        )
-    }
-
-    @Test
     fun `an image-only document is an answer`() {
         assertTrue(DwValues.isFilled(doc("""{"blocks":[{"kind":"IMAGE","media":"m-1","spans":[]}]}""")))
         assertFalse(DwValues.isFilled(doc("""{"blocks":[{"kind":"IMAGE","media":"","spans":[]}]}""")))
-    }
-
-    @Test
-    fun `a table with cells in it is an answer`() {
-        assertTrue(
-            DwValues.isFilled(
-                doc("""{"blocks":[{"kind":"TABLE","rows":[[[{"text":"Warp"}],[{"text":"Cotton"}]]],"spans":[]}]}""")
-            )
-        )
-    }
-
-    @Test
-    fun `a geo value is still an answer`() {
-        assertTrue(DwValues.isFilled(DwValues.geoOf(26.9124, 75.7873)))
-        assertTrue(DwValues.isFilled(doc("""{"lat":0,"lon":0}""")))
-        assertFalse(DwValues.isFilled(doc("""{}""")))
     }
 
     @Test

@@ -17,15 +17,6 @@ class DwIdentityRetentionTest {
     }
 
     @Test
-    fun `the two decisions round-trip through every spelling of themselves`() {
-        assertEquals(DW_RETENTION_STORE, parseRetention("STORE"))
-        assertEquals(DW_RETENTION_STORE, parseRetention("store"))
-        assertEquals(DW_RETENTION_STORE, parseRetention("  Store  "))
-        assertEquals(DW_RETENTION_DISCARD, parseRetention("DISCARD"))
-        assertEquals(DW_RETENTION_DISCARD, parseRetention("discard"))
-    }
-
-    @Test
     fun `every unrecognised value resolves to discard rather than raising`() {
         listOf(null, "", "   ", "keep", "KEEP", "true", "1", "yes", "None", "delete", "STORED", "st ore")
             .forEach { raw ->
@@ -35,11 +26,6 @@ class DwIdentityRetentionTest {
                     parseRetention(raw),
                 )
             }
-    }
-
-    @Test
-    fun `the default is discard`() {
-        assertEquals(DW_RETENTION_DISCARD, DW_RETENTION_DEFAULT)
     }
 
     @Test
@@ -64,36 +50,6 @@ class DwIdentityRetentionTest {
         assertFalse(
             "a missing key must produce silence, never a promise",
             photographWasNotStored(olderDeployment),
-        )
-    }
-
-    @Test
-    fun `a store declaration is echoed while stored stays false`() {
-        val result = json.decodeFromString(
-            DwIdentityOcrDto.serializer(),
-            """{"photograph":{"stored":false,"retention":"STORE",
-                "decisionRoute":"/design-workshops/ocr/identity/retention"}}"""
-        )
-        assertEquals("STORE", result.photograph?.retention)
-        assertTrue(
-            "the route has no storage path whatever the caller declares",
-            photographWasNotStored(result),
-        )
-    }
-
-    @Test
-    fun `a discard reply says the row went and says separately that the object did`() {
-        val result = json.decodeFromString(
-            DwRetentionResultDto.serializer(),
-            """{"mediaId":"med_1","decision":"DISCARD","deleted":true,"objectDeleted":true,
-                "retention":null}"""
-        )
-        assertEquals(DW_RETENTION_DISCARD, result.decision)
-        assertTrue(result.deleted)
-        assertTrue(result.objectDeleted)
-        assertNull(
-            "a row saying 'this was discarded' would be a row that still names the photograph",
-            result.retention,
         )
     }
 

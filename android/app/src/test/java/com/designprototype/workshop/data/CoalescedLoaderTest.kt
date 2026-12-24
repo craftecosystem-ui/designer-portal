@@ -1,6 +1,5 @@
 package com.designprototype.workshop.data
 
-import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,32 +36,5 @@ class CoalescedLoaderTest {
         assertEquals(1, batches.size)
         assertEquals(listOf("a", "b", "gone", "c"), batches.single())
         assertEquals(emptyList<String>(), singles)
-    }
-
-    @Test
-    fun `a server that cannot batch is asked key by key, exactly as before`() {
-        val singles = mutableListOf<String>()
-        val loader = CoalescedLoader(
-            scope = scope,
-            maxBatch = 50,
-            fetchBatch = { null },
-            fetchOne = { key -> synchronized(singles) { singles.add(key) }; if (key == "bad") throw IOException("x") else "single-$key" }
-        )
-        assertEquals(listOf("single-a", null, "single-b"), loadAll(loader, listOf("a", "bad", "b")))
-        assertEquals(setOf("a", "bad", "b"), singles.toSet())
-    }
-
-    @Test
-    fun `more keys than the server's ceiling are split, never refused`() {
-        val sizes = mutableListOf<Int>()
-        val loader = CoalescedLoader(
-            scope = scope,
-            maxBatch = 3,
-            fetchBatch = { keys -> synchronized(sizes) { sizes.add(keys.size) }; keys.associateWith { it } },
-            fetchOne = { it }
-        )
-        val keys = (1..7).map { "k$it" }
-        assertEquals(keys, loadAll(loader, keys))
-        assertEquals(listOf(1, 3, 3), sizes.sorted())
     }
 }

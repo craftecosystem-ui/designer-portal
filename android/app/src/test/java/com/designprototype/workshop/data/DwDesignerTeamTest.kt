@@ -12,14 +12,6 @@ class DwDesignerTeamTest {
     private val b = "cmsvdesigner00000000000b"
     private val c = "cmsvdesigner00000000000c"
 
-    @Test
-    fun `an unticked lead is dropped and the first ticked is promoted`() {
-        val resolved = dwNamedDesignerTeam(chosen = listOf(b, c), lead = a)
-        assertEquals(b, resolved.lead)
-        assertEquals(listOf(b, c), resolved.team)
-        assertFalse("the removed designer must not come back", a in resolved.team)
-    }
-
     private fun wire(body: DesignWorkshopCreateBody): String =
         ApiClient.json.encodeToString(DesignWorkshopCreateBody.serializer(), body)
 

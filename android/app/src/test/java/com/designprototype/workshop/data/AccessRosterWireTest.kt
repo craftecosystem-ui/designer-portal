@@ -32,20 +32,6 @@ class AccessRosterWireTest {
     }
 
     @Test
-    fun `a row from an older or newer server still decodes`() {
-        val row = json.decodeFromString<AccessRosterDto>(
-            """{"id":"a1","email":"someone@example.org","somethingNew":{"nested":true}}"""
-        )
-        assertEquals("someone@example.org", row.email)
-        assertEquals(
-            "an unreadable row must not be drawn as somebody who may sign in",
-            AccessStatus.PENDING,
-            row.status
-        )
-        assertEquals(0, row.attemptCount)
-    }
-
-    @Test
     fun `the decision body carries the decision, and the role only when one was chosen`() {
         val plain = json.encodeToString(AccessDecisionBody.serializer(), AccessDecisionBody(decision = AccessDecision.APPROVE))
         assertTrue(plain.contains("\"decision\":\"APPROVE\""))

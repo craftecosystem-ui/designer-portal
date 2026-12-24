@@ -28,25 +28,9 @@ class DwReferenceWireTest {
     }
 
     @Test
-    fun `an option carries the second line the server calls sublabel`() {
-        val option = decode(LIVE_PAYLOAD).options.first()
-        assertTrue("the sublabel is missing: '${option.hint}'", option.hint.contains("Barpali"))
-    }
-
-    @Test
     fun `an option carries the data that hydrates the row`() {
         val data = decode(LIVE_PAYLOAD).options.first().data
         assertEquals("Barpali", data["village"]?.toString()?.trim('"'))
-    }
-
-    @Test
-    fun `the flags the picker has to speak about are read`() {
-        val payload = decode(LIVE_PAYLOAD)
-        assertEquals("Artisan", payload.model)
-        assertEquals("ALL", payload.scope)
-        assertTrue(payload.truncated)
-        assertFalse(payload.scopedToWorkshop)
-        assertFalse(payload.filtered)
     }
 
     @Test

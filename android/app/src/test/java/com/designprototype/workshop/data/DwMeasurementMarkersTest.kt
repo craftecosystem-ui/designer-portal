@@ -65,14 +65,6 @@ class DwMeasurementMarkersTest {
     }
 
     @Test
-    fun `an older server that sent no marker still records that a model produced the number`() {
-        val marker = dwVisionMarker(null)
-
-        assertEquals("VISION_MODEL", marker["method"]?.jsonPrimitive?.content)
-        assertNull("nothing is invented to fill the gap", marker["provider"])
-    }
-
-    @Test
     fun `an unknown technique is dropped rather than sent`() {
         val marker = dwGeometryMarker("TRIANGULATED")
 

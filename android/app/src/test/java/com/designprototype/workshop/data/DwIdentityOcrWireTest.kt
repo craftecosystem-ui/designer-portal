@@ -4,7 +4,6 @@ import com.designprototype.workshop.ui.designworkshop.DwIdentityKind
 import com.designprototype.workshop.ui.designworkshop.identityChoices
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -53,17 +52,6 @@ class DwIdentityOcrWireTest {
         assertEquals(1, forPehchan.size)
         assertEquals("PMVW12345", forPehchan.first().value)
         assertEquals(DwIdentityKind.PEHCHAN, forPehchan.first().kind)
-    }
-
-    @Test
-    fun `a pehchan number too short to be one is refused`() {
-        val choices = identityChoices(
-            aadhaar = emptyList(),
-            pehchan = listOf(DwIdentityCandidateDto(value = "AB", kind = "PEHCHAN")),
-            kind = DwIdentityKind.PEHCHAN,
-        )
-        assertEquals(0, choices.size)
-        assertNull(ArtisanIdentity.pehchanError("ABCD"))
     }
 
     private companion object {

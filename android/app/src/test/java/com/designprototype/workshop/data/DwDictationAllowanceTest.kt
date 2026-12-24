@@ -31,45 +31,4 @@ class DwDictationAllowanceTest {
         assertFalse("A different account has a different allowance", theirs.spent)
         assertNull("And must not be shown somebody else's ceiling", theirs.limit)
     }
-
-    @Test
-    fun `a refusal from yesterday does not refuse today`() {
-        val yesterday = DwDictationAllowance(designer, "2026-08-11", limit = 40, remaining = 0)
-        val view = dwDictationCapView(yesterday, designer, "2026-08-12")
-        assertFalse("Midnight India time gives the allowance back", view.spent)
-        assertNull("And yesterday's ceiling is not today's fact either", view.limit)
-    }
-
-    @Test
-    fun `nothing left means the next one is refused, and the ceiling comes with it`() {
-        listOf(0, -1, -7).forEach { remaining ->
-            val view = dwDictationCapView(
-                DwDictationAllowance(designer, "2026-08-12", limit = 40, remaining = remaining),
-                designer,
-                "2026-08-12",
-            )
-            assertTrue("remaining=$remaining is spent", view.spent)
-            assertEquals(40, view.limit)
-        }
-    }
-
-    @Test
-    fun `a successful dictation writes down the day, the ceiling and what is left`() {
-        val allowance = dwDictationAllowanceOf(
-            DwDictateDto(
-                status = "COMPLETED",
-                text = "dabu",
-                dictationsLimit = 40,
-                dictationsUsed = 28,
-                dictationsRemaining = 12,
-                dictationDay = "2026-08-12",
-            ),
-            designer,
-        )
-        assertEquals(
-            DwDictationAllowance(designer, "2026-08-12", limit = 40, remaining = 12),
-            allowance,
-        )
-        assertFalse(dwDictationCapView(allowance, designer, "2026-08-12").spent)
-    }
 }

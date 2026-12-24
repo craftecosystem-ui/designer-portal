@@ -108,13 +108,6 @@ class OfflineDeferralsTest {
     }
 
     @Test
-    fun the_error_body_can_be_peeked_without_consuming_it() {
-        val error = http(409, body = """{"detail":{"code":"record_changed","currentUpdatedAt":"t"}}""")
-        assertEquals("t", staleCorrectionCurrentVersion(409, peekErrorBody(error)))
-        assertTrue(error.response()!!.errorBody()!!.string().contains("record_changed"))
-    }
-
-    @Test
     fun review_changes_lists_only_my_changed_fields_that_now_disagree() {
         val mine = buildJsonObject {
             put("phone", JsonPrimitive("9123456780"))
@@ -149,49 +142,6 @@ class OfflineDeferralsTest {
         TempIdMap.write(file, TempIdMap.read(file) + ("tmp-b" to "s2"))
         assertEquals(mapOf("tmp-a" to "s1", "tmp-b" to "s2"), TempIdMap.read(file))
         assertEquals(emptyMap<String, String>(), TempIdMap.read(File(folder.root, "absent.json")))
-    }
-
-    @Test
-    fun steps_waiting_on_the_phone_are_drawn_on_the_form_under_their_temporary_ids() {
-        val form = CustomQuestionnaireDto(
-            id = "q1",
-            title = "Loom survey",
-            sections = listOf(
-                CustomSectionDto(id = "s1", title = "Looms", sortOrder = 1, questions = listOf(
-                    CustomQuestionDto(id = "x1", prompt = "How many looms?", sortOrder = 1),
-                    CustomQuestionDto(id = "x2", prompt = "Old question", sortOrder = 2),
-                )),
-            ),
-        )
-        val newSection = newTempId()
-        val newQuestion = newTempId()
-        val ops = listOf(
-            QFormOp(QFormOp.ADD_SECTION, "q1", tempId = newSection, title = "Dyes"),
-            QFormOp(QFormOp.ADD_QUESTION, "q1", tempId = newQuestion, sectionId = newSection, prompt = "Which dyes?"),
-            QFormOp(QFormOp.EDIT_QUESTION, "q1", questionId = "x1", isRequired = true),
-            QFormOp(QFormOp.REMOVE_QUESTION, "q1", questionId = "x2"),
-            QFormOp(QFormOp.RENAME_SECTION, "q1", sectionId = "s1", title = "Looms and frames"),
-            QFormOp(QFormOp.RENAME_QUESTIONNAIRE, "q1", title = "Loom and dye survey"),
-        )
-        val drawn = applyPendingAuthoring(form, ops, emptyMap())
-        assertEquals("Loom and dye survey", drawn.title)
-        assertEquals(listOf("Looms and frames", "Dyes"), drawn.sections.map { it.title })
-        assertEquals(listOf("x1"), drawn.sections[0].questions.map { it.id })
-        assertTrue(drawn.sections[0].questions[0].isRequired)
-        assertEquals(listOf(newQuestion), drawn.sections[1].questions.map { it.id })
-        assertEquals(2, drawn.questionCount)
-    }
-
-    @Test
-    fun a_step_already_resolved_is_not_drawn_twice() {
-        val temp = newTempId()
-        val form = CustomQuestionnaireDto(id = "q1", sections = listOf(CustomSectionDto(id = "s9", title = "Dyes")))
-        val drawn = applyPendingAuthoring(
-            form,
-            listOf(QFormOp(QFormOp.ADD_SECTION, "q1", tempId = temp, title = "Dyes")),
-            mapOf(temp to "s9"),
-        )
-        assertEquals(listOf("s9"), drawn.sections.map { it.id })
     }
 
     @Test

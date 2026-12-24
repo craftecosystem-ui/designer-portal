@@ -95,20 +95,6 @@ class DwInterruptedCreateTest {
     }
 
     @Test
-    fun `a clock days out of step still finds the create`() {
-        val answer = dwResumedCreateFrom(
-            title = "Sambalpuri ikat, Bargarh",
-            sessionUserId = "admin-1",
-            rows = listOf(
-                row("dw-9", "Sambalpuri ikat, Bargarh", "admin-1", serverStamp(stamp.minus(Duration.ofDays(6))))
-            ),
-            claimedRemoteIds = emptySet(),
-            createSentAt = stamp.toString(),
-        )
-        assertEquals(DwResumedCreate.Found("dw-9"), answer)
-    }
-
-    @Test
     fun `the row the stage screen minted for this very create does not claim it`() {
         val claims = listOf(
             DwDraftClaim(

@@ -20,7 +20,6 @@ pytestmark = pytest.mark.skipif(
 TIERS = frozenset(ROLE_RANK)
 
 _ANDROID_UI = "android/app/src/main/java/com/designprototype/workshop"
-_ANDROID_TEST = "android/app/src/test/java/com/designprototype/workshop"
 
 
 @dataclass(frozen=True)
@@ -599,78 +598,6 @@ MIRRORS: tuple[Mirror, ...] = (
         ),
     ),
     Mirror(
-        path=f"{_ANDROID_TEST}/ui/FieldPermissionsTest.kt",
-        binding="everyRole",
-        kind="closed",
-        pattern=r"private val everyRole = listOf\(([\s\S]*?)\n[ \t]*\)",
-        why=(
-            "The tuple every capability assertion in the phone's permission suite iterates. Short by "
-            "one tier, the suite stays green and simply stops asking about that tier."
-        ),
-    ),
-    Mirror(
-        path=f"{_ANDROID_TEST}/ui/AccessRosterNavTest.kt",
-        binding="everyRole",
-        kind="closed",
-        pattern=r"private val everyRole = listOf\(([\s\S]*?)\n[ \t]*\)",
-        why=(
-            "Asserts `canManageAccessRoster` equals exactly {ADMIN, MASTER_ADMIN} by FILTERING this "
-            "tuple — so an unlisted tier can be silently admitted to the roster screen and the "
-            "equality still holds."
-        ),
-    ),
-    Mirror(
-        path=f"{_ANDROID_TEST}/ui/designworkshop/InspectionGateTest.kt",
-        binding="everyRole",
-        kind="closed",
-        pattern=r"private val everyRole = listOf\(([\s\S]*?)\n[ \t]*\)",
-        why=(
-            "The tuple that pins the INSPECTOR tier's own gate on the handset, and the row where a "
-            "short tuple would do the most damage of any in this file. The handset's "
-            "`canInspectDesignWorkshops` is set membership on {INSPECTOR}, a refusal that is not "
-            "monotonic in rank. It is a TIER set and no longer the server's door: since 2026-10-09 "
-            "`assert_inspection_surface` admits `INSPECTION_HOLDER_ROLES`, so the three "
-            "administrator tiers reach the surface by appointment, while the handset's set is "
-            "unchanged because ministry and admin work is web-only (D5). The test pins the "
-            "handset's set by FILTERING this tuple and comparing the result to ['INSPECTOR'], and "
-            "by filtering it again for the rank floor a reader would reach for instead, so a tier "
-            "missing here is a tier silently excused from both halves.\n"
-            "It also asserts that the read door and the appointment door are DISJOINT by walking "
-            "every tier, which is a claim that grows weaker with every tier the tuple lacks."
-        ),
-    ),
-    Mirror(
-        path=f"{_ANDROID_TEST}/SearchRecordRoutingTest.kt",
-        binding="everyRole",
-        kind="closed",
-        pattern=r"private val everyRole = listOf\(([\s\S]*?)\n[ \t]*\)",
-        why=(
-            "Added 2026-08-31 with the design-workshop search bucket. It walks every tier through "
-            "`SearchDesignWorkshopRoute.offeredTo` and asserts the offered set is exactly the one "
-            "`canRunDesignWorkshops` admits -- which is a SET, not a rank floor, so the claim is "
-            "only as strong as the tuple is complete.\n"
-            "The specific damage a short tuple would do here is worth naming, because this file "
-            "exists to prevent a defect that was nearly shipped: the natural mistake is to gate a "
-            "tappable search row on `canViewDesignWorkshopData` (the predicate that offers the "
-            "bucket), and a PROFESSOR passes that and FAILS `can_run_design_workshops`, so the row "
-            "would lead them to 'Record not found'. The test proves the two predicates disagree by "
-            "filtering this tuple twice. A tier missing from it is a tier silently excused from "
-            "both filters, and the disagreement it is meant to expose could vanish unnoticed."
-        ),
-    ),
-    Mirror(
-        path=f"{_ANDROID_TEST}/ui/IslandBottomNavTest.kt",
-        binding="everyRole",
-        kind="closed",
-        pattern=r"private val everyRole = listOf\(([\s\S]*?)\n[ \t]*\)",
-        why=(
-            "Added 2026-10-16 with the bottom island nav. It walks every tier in both admin-view "
-            "states and asserts the visible/More split is a partition of exactly the slots that role "
-            "may see, and that nothing behind More is a destination the role is refused. A tier "
-            "missing here is a tier whose More sheet is never checked for a refused entry."
-        ),
-    ),
-    Mirror(
         path=f"{_ANDROID_UI}/ui/AddPersonCopy.kt",
         binding="ALL_ROLES",
         kind="closed",
@@ -679,40 +606,6 @@ MIRRORS: tuple[Mirror, ...] = (
             "Added 2026-10-16 with the one-step Add a person form. `creatableRoles` filters THIS list "
             "by rank to decide which roles the form offers, so a tier missing here is a role an "
             "administrator can never create from the handset, although the server would allow it."
-        ),
-    ),
-    Mirror(
-        path=f"{_ANDROID_TEST}/ui/AppSearchTest.kt",
-        binding="everyRole",
-        kind="closed",
-        pattern=r"private val everyRole = listOf\(([\s\S]*?)\n[ \t]*\)",
-        why=(
-            "Added 2026-10-16 with the Android search header. It asserts the screens a search offers "
-            "are exactly the menu that role sees, in both admin-view states. A tier missing here is a "
-            "tier whose search could offer a screen its menu refuses, and nothing would notice."
-        ),
-    ),
-    Mirror(
-        path=f"{_ANDROID_TEST}/ui/designworkshop/WorkshopViewerAdminGateTest.kt",
-        binding="everyRole",
-        kind="closed",
-        pattern=r"private val everyRole = listOf\(([\s\S]*?)\n[ \t]*\)",
-        why=(
-            "Its own comment reads 'Every role the server's ROLE_RANK knows, so a new tier cannot be "
-            "added without a decision.' That was a hope, not a mechanism, until this row. It is the "
-            "clearest single example of the defect class: a correct claim, in a comment, with "
-            "nothing holding it."
-        ),
-    ),
-    Mirror(
-        path=f"{_ANDROID_TEST}/data/DwWorkshopCreationTest.kt",
-        binding="the role literals in `only admins and the master admin may create a workshop`",
-        kind="covers",
-        pattern=None,
-        why=(
-            "One `assertFalse` per tier, written out rather than looped, so there is no binding to "
-            "read. Coverage only for the same reason: the file also passes 'SUPERUSER' on purpose, to "
-            "prove an unknown role is never a creator."
         ),
     ),
     Mirror(
@@ -756,19 +649,6 @@ MIRRORS: tuple[Mirror, ...] = (
             "build. This row is still the binding one: `ALL_ROLES` is a `UserRole[]`, so a SHORT "
             "tuple type-checks, and the spec's own cross-check that the two agree is only as "
             "complete as the tuple it starts from."
-        ),
-    ),
-    Mirror(
-        path=f"{_ANDROID_TEST}/ui/DirectorateTiersTest.kt",
-        binding="everyRole",
-        kind="closed",
-        pattern=r"private val everyRole = listOf\(([\s\S]*?)\n[ \t]*\)",
-        why=(
-            "The handset twin of `frontend/e2e/directorate-tiers-unit.spec.ts`, and the copy that "
-            "costs a tagged release to fix. `FieldPermissions.isAdmin` is a rank FLOOR at 50 where "
-            "the server is a SET, so the two agree today only because 42/45/48 are all below 50; "
-            "this file asserts that agreement rather than assuming it, and a tier missing from the "
-            "tuple is a tier it stops asserting anything about."
         ),
     ),
     Mirror(

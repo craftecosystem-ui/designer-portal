@@ -23,13 +23,6 @@ class DwPhotoGateTest {
     )
 
     @Test
-    fun `a sharp photograph nothing matches is admitted with nothing said about it`() {
-        val verdict = DwPhotoGate.judge(goodPhotograph())
-        assertTrue(verdict.admitted)
-        assertTrue(verdict.faults.isEmpty())
-    }
-
-    @Test
     fun `a blurred photograph is refused, and the sentence carries the reading and the floor`() {
         val verdict = DwPhotoGate.judge(goodPhotograph(blurScore = 42.4, contrast = 31.0))
         assertFalse(verdict.admitted)

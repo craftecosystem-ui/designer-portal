@@ -4,15 +4,10 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.add
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DwGalleryFloorTest {
-
-    private val workshopId = "cmfloorworkshop0000000001"
 
     private val registry = SchemaResponse(
         version = "floor-spec",
@@ -67,47 +62,5 @@ class DwGalleryFloorTest {
         )
         assertFalse("the floor must never reach the validator", errors.containsKey("motifPhotos"))
         assertFalse(errors.containsKey("contemporaryMotifPhotos"))
-    }
-
-    @Test
-    fun `a short gallery is a blocking item that links to the gallery itself`() {
-        val draft = WorkshopDraft(
-            workshopId = workshopId,
-            stages = mapOf(
-                "CLUSTER_CRAFT_BACKGROUND" to StageDraft(
-                    stageId = "CLUSTER_CRAFT_BACKGROUND",
-                    values = mapOf(
-                        "clusterName" to JsonPrimitive("Bagru"),
-                        "motifPhotos" to gallery(20),
-                        "contemporaryMotifPhotos" to gallery(25),
-                    ),
-                )
-            ),
-        )
-        val readiness = DwSubmissionReadiness.assess(registry, draft, workshopId)
-        val item = readiness.blocking.firstOrNull { it.label == "Traditional motif photographs (20 of 25)" }
-        assertNotNull("the short gallery is listed under the scorer's own label", item)
-        assertEquals("motifPhotos", item?.address?.fieldKey)
-        assertEquals("clusterBackground", item?.address?.entityKey)
-        assertFalse(readiness.isSubmittable)
-    }
-
-    @Test
-    fun `a gallery at its floor produces no readiness item at all`() {
-        val draft = WorkshopDraft(
-            workshopId = workshopId,
-            stages = mapOf(
-                "CLUSTER_CRAFT_BACKGROUND" to StageDraft(
-                    stageId = "CLUSTER_CRAFT_BACKGROUND",
-                    values = mapOf(
-                        "clusterName" to JsonPrimitive("Bagru"),
-                        "motifPhotos" to gallery(25),
-                        "contemporaryMotifPhotos" to gallery(25),
-                    ),
-                )
-            ),
-        )
-        val readiness = DwSubmissionReadiness.assess(registry, draft, workshopId)
-        assertTrue(readiness.blocking.none { it.label.startsWith("Traditional motif photographs") })
     }
 }

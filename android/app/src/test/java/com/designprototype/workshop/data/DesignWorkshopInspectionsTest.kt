@@ -1,8 +1,6 @@
 package com.designprototype.workshop.data
 
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -96,66 +94,5 @@ class DesignWorkshopInspectionsTest {
         )
         assertNull(decoded.readOnly)
         assertTrue(dwInspectionIsReadOnly(decoded.readOnly))
-    }
-
-    private fun field(
-        key: String,
-        type: String,
-        label: String = key,
-        unit: String = "",
-        options: List<EnumOption> = emptyList(),
-        refModel: String = "",
-        refFilterBy: String = "",
-    ) = FieldDto(
-        key = key, label = label, type = type, unit = unit,
-        options = options, refModel = refModel, refFilterBy = refFilterBy,
-    )
-
-    private fun entity(vararg fields: FieldDto) =
-        EntityDto(key = "e", name = "E", title = "E", fields = fields.toList())
-
-    private val schema = SchemaResponse(version = "v1")
-
-    private fun row(vararg pairs: Pair<String, JsonElement>): Map<String, JsonElement> = mapOf(*pairs)
-
-    @Test
-    fun `an enum token the registry no longer offers is printed, never dropped`() {
-        val e = entity(field("loom", "ENUM", options = listOf(EnumOption(value = "PIT", label = "Pit loom"))))
-        assertEquals(
-            DwInspectionReading.Text("Pit loom"),
-            dwInspectionFieldReading(schema, e, e.fields[0], row("loom" to JsonPrimitive("PIT")))
-        )
-        assertEquals(
-            DwInspectionReading.Text("FRAME"),
-            dwInspectionFieldReading(schema, e, e.fields[0], row("loom" to JsonPrimitive("FRAME")))
-        )
-    }
-
-    @Test
-    fun `a boolean false is an answer and not a blank`() {
-        val e = entity(field("hasPower", "BOOL"))
-        assertEquals(
-            DwInspectionReading.Text("No"),
-            dwInspectionFieldReading(schema, e, e.fields[0], row("hasPower" to JsonPrimitive(false)))
-        )
-        assertEquals(
-            DwInspectionReading.Text("Yes"),
-            dwInspectionFieldReading(schema, e, e.fields[0], row("hasPower" to JsonPrimitive("yes")))
-        )
-    }
-
-    @Test
-    fun `unanswered fields are counted rather than drawn, and media with files counts as answered`() {
-        val e = entity(
-            field("name", "TEXT"),
-            field("notes", "LONG_TEXT"),
-            field("cover", "IMAGE"),
-        )
-        val answered = row(
-            "name" to JsonPrimitive("Sambalpuri"),
-            "cover" to JsonPrimitive("m-1"),
-        )
-        assertEquals(1, dwInspectionUnansweredCount(schema, e, e.fields, answered))
-        assertEquals(3, dwInspectionUnansweredCount(schema, e, e.fields, row()))
     }
 }

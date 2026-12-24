@@ -751,3 +751,145 @@ Paths are under `android/core-*/src/test/java/com/offlinetracer/*/`, shown as `c
 
 - `core-export/Fixtures.kt`: Used by PngEncoderTest (image), PdfWriterTest and EpsWriterTest (document, emptyDocument); keeps core-export with tests
 - `core-models/StageSummary.kt`: Used by ModelConformanceTest
+
+## Second pass, 2026-12-24
+
+A second cut over the app tests, by the levers in the 2026-12-24 brief: client copies of rules the server enforces (role predicates, refusal wording, caps and validation the server repeats), exhaustive variants cut to the boundary cases, decodes that only exercise `ignoreUnknownKeys` or an older server, UI state and copy, and a test held twice where the code under test is pinned identical in both portals. No kept test was edited; tests and whole files were only removed, with the private helpers and imports that lost their last use. The trace engine modules were not touched.
+
+`@Test` annotations counted by `count_tests.py`, which misses an annotation that shares a line with `@QFeature`, as it did before.
+
+| Area | Files before | Tests before | Files after | Tests after |
+|---|---:|---:|---:|---:|
+| app JVM unit (src/test) | 352 | 1236 | 307 | 1000 |
+
+What else this pass changed:
+
+- `backend/tests/test_role_ladder_parity.py`: removed the nine `Mirror(...)` rows that registered Kotlin tests this pass deleted or cut (`ui/FieldPermissionsTest.kt`, `ui/AccessRosterNavTest.kt`, `ui/designworkshop/InspectionGateTest.kt`, `SearchRecordRoutingTest.kt`, `ui/IslandBottomNavTest.kt`, `ui/AppSearchTest.kt`, `ui/designworkshop/WorkshopViewerAdminGateTest.kt`, `data/DwWorkshopCreationTest.kt` and `ui/DirectorateTiersTest.kt`) and `_ANDROID_TEST`, the constant only those rows used. Nothing else in that file changed. Its unused `KNOWN_NON_MIRRORS` entries for `ui/RecordOpenTest.kt` (deleted) and `ui/AddPersonCopyTest.kt` (role tests removed), and the `why` of the web inspections row, which names `InspectionGateTest.kt`, are now stale.
+- `docs/tools/check-docs.mjs`: removed the `ROT_BASELINE` entry for `report/ChartLabelSizeTest.kt`, which no longer exists.
+- `docs/SEARCH.md`, `docs/PERMISSIONS.md` and `docs/OPEN_FINDINGS.md` no longer name `AppSearchTest`, `InspectionGateTest` or `DwTier2InstallTest` as current tests.
+- Shared trees: the explorer and questionnaire test files below were deleted or trimmed here and copied to documentation-portal with `scripts/explorer_android.py --to` and `scripts/sync_questionnaire.py --to`, which rewrote both manifests.
+- Feature markers: every `@QFeature` id carried by an Android test before this pass is still carried by one (77 ids across both portals). H1 is now carried only by documentation-portal's `data/TranscriptInsightEditingTest.kt`, C10 only by documentation-portal's `forms/ExportsTest.kt`, X1 by `ExplorerLinksTest` and `ExplorerScreenUiTest`, and B27 by `QuestionnaireRoutesTest`.
+- The four source-text guards of the owner's control rules, `ui/FormPrimitivesRuleTest.kt`, `ui/StaticControlsSourceTest.kt`, `ui/StaticCheckboxSourceTest.kt` and `ui/ProgressIndicatorSourceTest.kt`, stay as four classes. Folding them saves three small classes of compile time, and the merge needs one source-root helper in place of three different ones, which cannot be compiled here.
+- Kept although slow: `data/RequestContractFixturesTest.kt` (named by a workflow; writes every request body for the backend to validate), `data/ImageQualityParityTest.kt` (its case table is the only check that the handset's blur, contrast and hash readings equal the web's; its two gate cases went to `DwPhotoGateTest`), `data/QuestionnaireFormsLibraryTest.kt` (six feature-marked journeys), `data/ChangePasswordSessionTest.kt` (the session hand-over after a password change; one variant went), `data/RequestGateTest.kt` (the request budget per screen; documentation-portal's copy went instead), `report/DocxContentTest.kt` (the report export) and `explorer/ExplorerEngineTest.kt` (downloads, resume and the report file; two conversion variants went).
+
+### App JVM unit tests
+
+Deleted, 45 files and 100 tests:
+
+- `AdminHubEntryTest.kt` (4): Client copy of the require_master_admin and review gates on the admin hub tiles; the backend refuses those routes and tests the refusal.
+- `ScreenRestoreTest.kt` (2): Which screen reopens after process death is navigation state; no data, security or contract rides on it.
+- `SearchRecordRoutingTest.kt` (3): Client copy of DESIGN_WORKSHOP_ROLES plus menu, card and search-route agreement; the server's role set is tested in the backend.
+- `data/CraftCatalogueSearchIndexTest.kt` (1): Search index refresh after a catalogue change; the craft search journey is CraftCatalogueTest's happy path and offline path.
+- `data/DerivedFieldTest.kt` (3): A display-only computed hint; the server derives and stores the value and tests it.
+- `data/DwAsrModelOfferTest.kt` (4): Which download offer the model screen shows; offer logic with no data, security or contract behind it.
+- `data/DwConditionalRequirementTest.kt` (3): Client copy of the server's override-reason validation; the backend refuses the save and tests it.
+- `data/DwTier2InstallTest.kt` (2): On-device AI model choice and run window; the capture-window and storage guards stay in DwDeviceTierTest.
+- `data/NotificationPreferencesTest.kt` (2): Decode of a preferences answer and a one-field partial body; preference toggles are not data the rules keep.
+- `data/PlaceSearchBiasTest.kt` (1): An edge variant of place-search URL building; PlaceSearchParityTest pins every URL against the web's fixture.
+- `data/RecordEditAccessTest.kt` (2): Client copy of the server's FILL_EMPTY edit-access rule, its note copy and a trivial decode; the backend enforces and tests edit access.
+- `data/TranscriptInsightEditingTest.kt` (2): TranscriptInsightEditing.kt is pinned identical in both portals by shared/android-common.sha256; documentation-portal's copy of this test holds every case here plus one, and carries H1.
+- `data/TranscriptInsightsDtoTest.kt` (1): One decode of a hand-written insight answer with ignoreUnknownKeys; framework behaviour.
+- `data/WeeklyDigestPreferenceTest.kt` (2): Decode of a preference answer and a one-field body; trivial wire mapping.
+- `explorer/ExplorerOverviewReviewTest.kt` (1): One decode of a hand-written overview answer; trivial wire mapping.
+- `explorer/ExplorerSortTest.kt` (1): Decode of the applied sort and offered keys; X1 is still carried by ExplorerLinksTest and ExplorerScreenUiTest.
+- `questionnaire/portal/SessionReadersTest.kt` (1): The read view's meter is display; C10 is still carried by documentation-portal's forms/ExportsTest.
+- `questionnaire/ui/ReadViewRulesTest.kt` (1): Client copy of the server's approve gate; B27 is still carried by QuestionnaireRoutesTest.
+- `report/ChartLabelSizeTest.kt` (2): Chart rendering at the report width is layout; DocxContentTest covers the export.
+- `ui/AccessRosterNavTest.kt` (3): Client copy of can_manage_access_roster and admin-view chrome; the backend refuses the roster routes and tests it.
+- `ui/AppSearchTest.kt` (2): Search ranking order and a client copy of the role menu; UI and a server-enforced rule.
+- `ui/ArtisanAnswerPanelTest.kt` (5): Display of a formatted answer plus two source-text reads of Kotlin and TSX; RecordProseTest pins stored text against shared/rich-text-vectors.json.
+- `ui/CoverageEntitlementTest.kt` (1): An in-memory per-session flag; trivial.
+- `ui/DataSearchRulesTest.kt` (2): Result routing is UI; the unified search decode is UnifiedSearchParsingTest.
+- `ui/DesignerScanAuditTest.kt` (1): Client copy of the create-artisan gate on a scan card plus its copy; the server refuses the create.
+- `ui/DimensionUnitsTest.kt` (1): DimensionUnits.kt is pinned identical in both portals by shared/android-common.sha256; documentation-portal's DimensionUnitsTest holds the same table row and three more cases.
+- `ui/DirectorateTiersTest.kt` (3): Client copy of the directorate tiers' server sets; the backend tests the sets.
+- `ui/FieldPermissionsTest.kt` (4): Client copy of DESIGN_WORKSHOP_ROLES, the rank ladder and the content-admin set; the backend tests them and test_role_ladder_parity.py holds the client's ladder to the server's.
+- `ui/IslandBottomNavTest.kt` (1): Which nav entries sit behind More for each role; layout over a client copy of the role menu.
+- `ui/OtpCodeTest.kt` (2): Typing and pasting into the six code boxes; input widget behaviour.
+- `ui/QuickSearchCraftsTest.kt` (2): How the quick search composes craft and record results; UI composition.
+- `ui/RecordDangerZoneTest.kt` (2): Client copy of the content-admin delete gate; the backend refuses deletes and tests it.
+- `ui/RecordDerivationTest.kt` (3): Client copy of the server's age and experience derivation; not held by a shared vector file.
+- `ui/RecordOpenTest.kt` (3): Client copy of the manager gates on Update; the backend refuses the PATCH and tests it.
+- `ui/SearchReachTest.kt` (2): SearchAllPages.kt is pinned identical in both portals by shared/android-common.sha256; documentation-portal's SearchReachTest holds both cases here plus two.
+- `ui/designworkshop/DesignerRosterWireTest.kt` (1): One decode of a roster page; trivial wire mapping.
+- `ui/designworkshop/DwAttachmentStatusTest.kt` (1): Which attachment state offers a retry; UI.
+- `ui/designworkshop/DwCollectionDragTest.kt` (2): Drag-to-reorder semantics of a collection list; UI.
+- `ui/designworkshop/DwDictationKeptTest.kt` (1): One decode of a dictation answer's media id; trivial.
+- `ui/designworkshop/DwListCapCeilingTest.kt` (2): Client copy of the server's list cap; the server refuses an over-cap stage and DwStageRefusalTest keeps that refusal.
+- `ui/designworkshop/DwMediaCapCeilingTest.kt` (1): Client copy of the server's media cap; the server refuses an over-cap stage.
+- `ui/designworkshop/DwStageHelpDictateTest.kt` (8): Help-line length and wording, microphone size and labels, and source-text reads of the stage screen.
+- `ui/designworkshop/InspectionGateTest.kt` (5): Client copy of the inspection read and appointment doors; the backend refuses inspection writes and tests the doors, and DesignWorkshopInspectionsTest keeps the absent-readOnly decode.
+- `ui/designworkshop/WorkshopViewerAdminGateTest.kt` (3): Client copy of require_admin on the viewer routes; the backend tests it.
+- `ui/questionnaires/QuestionnaireTrashTest.kt` (1): One decode of trash rows; trivial wire mapping.
+
+Trimmed, 136 tests from 69 files:
+
+- `RecordRegisterCacheTest.kt` (-1): a constant check. Removed: `the four register keys are pairwise distinct and none collides with a stage REF model name`.
+- `data/AccessRosterWireTest.kt` (-1): decode tolerance is ignoreUnknownKeys and defaults, framework behaviour. Removed: `a row from an older or newer server still decodes`.
+- `data/AppNotificationsTest.kt` (-2): alert behaviour; the offline read-mark queue tests stay. Removed: `mark all offline leaves a notice that arrived later unread and alerts it`; `the first sync alerts nothing and nothing is alerted twice`.
+- `data/ChangePasswordSessionTest.kt` (-1): a variant of the lost-answer probe path, which the IOException and 401 cases cover. Removed: `a gateway's 504 after the send takes the probe path too`.
+- `data/CoalescedLoaderTest.kt` (-2): old-server fallback and batch splitting; each caller getting its own answer stays. Removed: `a server that cannot batch is asked key by key, exactly as before`; `more keys than the server's ceiling are split, never refused`.
+- `data/CraftCatalogueTest.kt` (-1): a matching variant of the search happy path. Removed: `free text resolves only to exactly one craft`.
+- `data/CrossPortalPrefillTest.kt` (-1): scan routing and its not-found copy. Removed: `aCardAlreadyHereOpensItAndAnUnknownOneSaysNotFound`.
+- `data/DesignWorkshopInspectionFeedbackTest.kt` (-1): list order and counts. Removed: `the queue puts handed-in reports first, sent-back ones under them, and counts the rest`.
+- `data/DesignWorkshopInspectionsTest.kt` (-3): how a read-only inspection is printed and counted on screen. Removed: `an enum token the registry no longer offers is printed, never dropped`; `a boolean false is an answer and not a blank`; `unanswered fields are counted rather than drawn, and media with files counts as answered`.
+- `data/DesignWorkshopListingTest.kt` (-3): paging variants; reaching page two and surfacing a first-page failure stay. Removed: `a row repeated across pages is rendered once`; `the walk is capped and admits the list is a prefix`; `a connection that dies after page one keeps page one`.
+- `data/DwAiVerbAllowanceTest.kt` (-3): the client mirror of a cap the server enforces; per-account and per-day isolation stay. Removed: `nothing remaining means the next press is the one refused`; `a run's own answer is what the mirror learns from`; `only the refusal that says when to try again is treated as transient`.
+- `data/DwAiVerbGateTest.kt` (-1): the happy variant of the consent gate. Removed: `a synced workshop with a granted consent, a connection and room is ready`.
+- `data/DwAiVerbWireTest.kt` (-2): a body variant and a display decode. Removed: `a translation names its target and may leave its source unstated`; `a stored cue list is read for its cues, its count and its approximations`.
+- `data/DwAnalysisParityTest.kt` (-1): a constant check of the registry. Removed: `the six cost heads are the ones the shipped registry declares`.
+- `data/DwAsrModelEndpointTest.kt` (-1): a route constant. Removed: `the file path is the one this deployment mounts`.
+- `data/DwCustomCompletenessTest.kt` (-1): readiness is DwSubmissionReadinessTest. Removed: `submission readiness counts the scorer's numbers and can address a custom question`.
+- `data/DwCustomDefinitionWireTest.kt` (-1): forward-compatible decode is ignoreUnknownKeys, framework behaviour. Removed: `a payload from a server that has moved past v1 still decodes, key by key`.
+- `data/DwCustomPayloadTest.kt` (-1): the trivial empty case; the empty-container guards stay. Removed: `a never-read client with no custom answers emits no entry`.
+- `data/DwDesignRatingsTest.kt` (-1): row ordering. Removed: `on a fixed list this device's own row order beats the server's ordinal`.
+- `data/DwDesignerTeamTest.kt` (-1): picker selection state. Removed: `an unticked lead is dropped and the first ticked is promoted`.
+- `data/DwDeviceTierTest.kt` (-1): model offer state; storage and capture guards stay. Removed: `a model that failed to load on this handset is not offered again`.
+- `data/DwDictationAllowanceTest.kt` (-3): the client mirror of a cap the server enforces; the India-time day boundary and per-account isolation stay. Removed: `a refusal from yesterday does not refuse today`; `nothing left means the next one is refused, and the ceiling comes with it`; `a successful dictation writes down the day, the ceiling and what is left`.
+- `data/DwDictationLadderTest.kt` (-3): engine order; the every-combination invariant and the offline pack stay. Removed: `the seventeen reach the server before Google's network engine`; `an installed pack is still asked first`; `our model sits below Android's own pack and above everything that costs money`.
+- `data/DwDraftOwnershipTest.kt` (-1): the happy variant. Removed: `the owner's own drafts go up as they always did`.
+- `data/DwEmptiedStageStillPushesTest.kt` (-1): the negative baseline. Removed: `an empty stage with nothing recorded is still silence`.
+- `data/DwFieldProvenanceWireTest.kt` (-4): decodes of attribution shown on screen; entry-id alignment, offline rows and the never-sent stamp stay. Removed: `a hydrated field names the record's author and not the designer who picked it`; `the singleton and the custom container both carry their own stamps`; `a server that predates the feature reads as nobody recorded it rather than as an error`; `a source this build has never heard of is kept verbatim rather than coerced`.
+- `data/DwGalleryFloorTest.kt` (-2): readiness items and links; the save that a short gallery must not block stays. Removed: `a short gallery is a blocking item that links to the gallery itself`; `a gallery at its floor produces no readiness item at all`.
+- `data/DwIdentityOcrWireTest.kt` (-1): a client copy of validation the server repeats. Removed: `a pehchan number too short to be one is refused`.
+- `data/DwIdentityRetentionTest.kt` (-4): spelling variants, a duplicate of the unrecognised-value fallback and reply decodes. Removed: `the two decisions round-trip through every spelling of themselves`; `the default is discard`; `a store declaration is echoed while stored stays false`; `a discard reply says the row went and says separately that the object did`.
+- `data/DwImageModelsTest.kt` (-1): ignoreUnknownKeys, framework behaviour. Removed: `theListingParsesWithUnknownFieldsIgnored`.
+- `data/DwInterruptedCreateTest.kt` (-1): a time-window edge variant. Removed: `a clock days out of step still finds the create`.
+- `data/DwMeasurementMarkersTest.kt` (-1): old-server compatibility. Removed: `an older server that sent no marker still records that a model produced the number`.
+- `data/DwPhotoGateTest.kt` (-1): the happy variant; blurred refused and flat subject admitted stay. Removed: `a sharp photograph nothing matches is admitted with nothing said about it`.
+- `data/DwProvenanceReportTest.kt` (-1): a default decode. Removed: `an entry that copied nothing has an empty map and not a null`.
+- `data/DwReferencePagingTest.kt` (-2): old-server and partial-failure variants; reaching every page stays. Removed: `a server that ignores offset sends page one again and the list says it is partial`; `a later page that fails keeps what was read, as partial`.
+- `data/DwReferenceWireTest.kt` (-2): display fields of a picker option. Removed: `an option carries the second line the server calls sublabel`; `the flags the picker has to speak about are read`.
+- `data/DwSketchRectifyTest.kt` (-3): corner-order internals and plate output options; straightening, collinear refusal and the size clamp stay. Removed: `makes the reading-order bow-tie unrepresentable`; `the local method recovers the strokes at both ends and leaves the paper clean`; `produces a bilevel plate by default and a grey one on request`.
+- `data/DwStageCaptureTest.kt` (-1): a trivial decode. Removed: `the server's assist payload decodes`.
+- `data/DwTextFormatParityTest.kt` (-1): a trivial fallback. Removed: `a format nothing in this build knows enforces nothing`.
+- `data/DwTier2ModelsTest.kt` (-1): download offer state; verification and pinning stay. Removed: `a download is offered exactly where the fit allows it, with a connection, and the runtime in the APK`.
+- `data/DwWorkshopCreationTest.kt` (-3): a client copy of the server's create set and two classifier variants; the designer online and offline boundary stays. Removed: `only admins and the master admin may create a workshop`; `an admin is answered CREATE whether or not the phone can reach the server`; `an account outside the workshop set is refused, reachable or not`.
+- `data/DwWorkshopSearchTest.kt` (-2): search variants; the Odia, REF and rich-text cases stay. Removed: `a value typed with one spelling of a nukta letter is found by a query typed with the other`; `an empty draft indexes to nothing rather than failing`.
+- `data/ImageQualityParityTest.kt` (-2): the gate's verdict on a flat and a blurred photograph is DwPhotoGateTest; the parity table stays. Removed: `a sharp but low-contrast photograph is never called blurred`; `the contrast guard does not swallow a genuinely blurred photograph`.
+- `data/InlineMediaWireTest.kt` (-1): a baseline variant. Removed: `the media field beside it still behaves exactly as it did`.
+- `data/InterviewCorrectionTest.kt` (-1): review display. Removed: `review_names_answers_by_their_question_and_shows_both_values`.
+- `data/OfflineDeferralsTest.kt` (-3): OkHttp peek is framework behaviour; drawing waiting steps is UI. Removed: `the_error_body_can_be_peeked_without_consuming_it`; `steps_waiting_on_the_phone_are_drawn_on_the_form_under_their_temporary_ids`; `a_step_already_resolved_is_not_drawn_twice`.
+- `data/OwnerFilterWireTest.kt` (-1): a view filter parameter. Removed: `the completeness filter rides on every list that carries a meter, and only when asked`.
+- `data/QuestionnaireListingTest.kt` (-2): paging variants; reaching the last granted row stays. Removed: `the walk is capped and admits the list is a prefix`; `a connection that dies after page one keeps page one`.
+- `data/RefusalSentenceTest.kt` (-1): old-server compatibility. Removed: `an old server's pydantic list names the field it refused`.
+- `data/RichTextFilledParityTest.kt` (-3): exhaustive block-kind variants; empty, image-only and the blank required stage stay. Removed: `a document with words in it is an answer`; `a table with cells in it is an answer`; `a geo value is still an answer`.
+- `data/StageAuthorityEarnedByReadingTest.kt` (-1): what the fold announces on screen. Removed: `the protocol's own keys are folded silently rather than announced as answers`.
+- `explorer/ExplorerEngineTest.kt` (-2): conversion fallback variants; X11 stays on the failed-conversion case. Removed: `a conversion answered by a redirect to the stored original keeps the original's name`; `after a broken conversion the original is asked for as the original`.
+- `explorer/ExplorerPartsTest.kt` (-1): cell formatting; X6 stays on ExplorerTablesStateTest and the device tests. Removed: `table cells read as text and a csv names its sheet`.
+- `questionnaire/portal/QuestionnairePortalTest.kt` (-1): display. Removed: `the answer box gives plain words always, and its document only when formatted`.
+- `report/ReportTranscriptParityTest.kt` (-1): warning wording. Removed: `the warnings are the server's sentence for the fixture`.
+- `ui/AddPersonCopyTest.kt` (-3): a client copy of the server's rank rule for account creation; the request body test stays. Removed: `an admin creates strictly below their own rank and never another admin`; `only the master admin is offered admin, and nobody is offered master admin`; `a professor is offered only the tiers below professor`.
+- `ui/DwJoinCardTest.kt` (-1): an evidence variant. Removed: `an unknown device clock is sent as absent and not as a value`.
+- `ui/PasswordSetupCopyTest.kt` (-5): link-parse variants, a header decode, a client copy of the server's length rule and copy. Removed: `a parameter after the token is not swallowed into it`; `the query form and the fragment form of one link give one token`; `both hints are read off the header`; `the floor and the ceiling are the server's`; `a probe that confirms the flag shows the usual words, online or not`.
+- `ui/RecordProseTest.kt` (-2): reading variants that the shared rich-text vector case covers. Removed: `a stored JSON document is read as a document`; `prose containing braces is still prose`.
+- `ui/RosterFilterWireTest.kt` (-2): a default-state variant and a decode. Removed: `the default state of either screen sends no filter at all`; `a roster row still decodes through the new envelope`.
+- `ui/TwoStepSwitchTest.kt` (-2): a duplicate of the unfinished-setup case and screen lifecycle. Removed: `settingUpIsNotOn`; `backgroundingForTheAuthenticatorDoesNotDiscardButLeavingDoes`.
+- `ui/designworkshop/DesignerProfileScreenTest.kt` (-12): source-text reads of the screen and the web form, dictation tables, reason wording and address display; the two address round trips stay. Removed: `every column on the profile is classified, and none of them twice`; `every box without a microphone says why, in a sentence`; `the calendar, the closed vocabularies and the media slots are excluded by name`; `the two mandatory prose boxes dictate and the two mandatory identity boxes do not`; `every promised microphone is wired to a box, and no box wires one round the table`; `the handset dictates exactly what the web dictates`; `a line break never reaches a single-line column, typed or spoken`; `an address written before rich text renders exactly as it always did`; `a formatted address shows its words and never its braces`; `the address box is the rich editor that keeps its formatting`; `the CV slot still says the report names the document rather than carrying it`; `no dictation plumbing was copied into this screen`.
+- `ui/designworkshop/DwBulkPickTest.kt` (-1): a client copy of the server's cap and its copy. Removed: `a bulk add past the stage cap takes what fits and names what did not`.
+- `ui/designworkshop/DwIntakeDestinationsTest.kt` (-1): an edge variant. Removed: `a row whose key is the empty string contributes no destination either`.
+- `ui/designworkshop/DwReferenceScanTest.kt` (-1): a wrong-picker refusal sentence. Removed: `a tool tag read into an artisan picker is refused, and the sentence names both and the box`.
+- `ui/designworkshop/DwSketchTraceExportTest.kt` (-1): note wording. Removed: `the provenance note names the photograph and the counts`.
+- `ui/designworkshop/RichTextInlineImageTest.kt` (-12): caret placement, width controls, guard variants and a duplicate of RichTextFilledParityTest's image-only case; the cases that lose text or a photograph stay. Removed: `Enter in a caption leaves the caret in the new paragraph`; `Backspace lands the caret at the end of the block above`; `removeImage refuses to act on a block that is not a photograph`; `removeImage clamps a caret that names a block outside the document`; `a photograph with no caption still counts as content`; `a photograph is placed after the caret's block and never splits the sentence`; `the caret lands at the end of the new caption`; `an over-long media id is truncated to what the parser will keep`; `a caption's newline becomes a space rather than a second paragraph`; `the width steps and stops at the bounds the parser enforces`; `the two width controls step by the web's step and land on the web's ladder`; `the width command refuses to touch prose`.
+- `ui/designworkshop/RichTextStructuralGuardTest.kt` (-3): negative variants and a constant set. Removed: `the guard is not a blanket skip - prose still loses its kind, align and level`; `the guard on the target kind is not a blanket refusal`; `isStructural names exactly the two kinds whose content is not their spans`.
+- `ui/questionnaires/QuestionnaireEditRevealTest.kt` (-1): which sections open; UI. Removed: `sections nobody touched stay closed`.

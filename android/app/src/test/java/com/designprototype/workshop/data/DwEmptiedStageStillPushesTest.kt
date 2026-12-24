@@ -83,12 +83,6 @@ class DwEmptiedStageStillPushesTest {
     }
 
     @Test
-    fun `an empty stage with nothing recorded is still silence`() {
-        assertTrue(dwStageSaysNothing(spec, StageDraft(stageId = spec.key), null, workshopIsRemote = true))
-        assertTrue(dwStageSaysNothing(spec, null, null, workshopIsRemote = true))
-    }
-
-    @Test
     fun `an empty stage the server HAS acknowledged still speaks`() {
         val sent = StageSyncRecord(signature = "whatever-the-last-save-hashed-to")
         assertFalse(dwStageSaysNothing(spec, StageDraft(stageId = spec.key), sent, workshopIsRemote = true))

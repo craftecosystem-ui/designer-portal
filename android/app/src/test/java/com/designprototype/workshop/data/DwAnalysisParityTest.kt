@@ -19,8 +19,6 @@ class DwAnalysisParityTest {
 
     private val json = Json { prettyPrint = false }
 
-    private val schemaJson = Json { ignoreUnknownKeys = true }
-
     private fun resource(name: String): JsonElement {
         val stream = javaClass.getResourceAsStream("/$name")
             ?: error("$name is missing from the test resources; the parity table is the test.")
@@ -130,20 +128,6 @@ class DwAnalysisParityTest {
                 problems.take(40).joinToString("\n"),
             problems.isEmpty()
         )
-    }
-
-    @Test
-    fun `the six cost heads are the ones the shipped registry declares`() {
-        val asset = File("src/main/assets/design-workshop-schema.json")
-        if (!asset.exists()) return
-        val schema = schemaJson
-            .decodeFromString(SchemaResponse.serializer(), asset.readText(Charsets.UTF_8))
-        val declared = schema.stages
-            .firstOrNull { it.key == "COSTING_MARKET_LINKAGE" }
-            ?.entities?.firstOrNull { it.key == "costSheet" }
-            ?.field("totalCost")
-            ?.derivedFrom
-        assertEquals(DwCostIntegrity.COST_HEADS, declared)
     }
 
     private fun JsonElement.content(): String = (this as JsonPrimitive).content

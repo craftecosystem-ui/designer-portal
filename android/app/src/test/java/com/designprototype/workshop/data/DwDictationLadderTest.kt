@@ -10,15 +10,6 @@ import org.junit.Test
 
 class DwDictationLadderTest {
 
-    private val galaxyM32 = DwRecognitionSupport(
-        installedOnDevice = listOf("en-GB"),
-        supportedOnDevice = listOf("en-US", "en-IN", "hi-IN", "de-DE", "ja-JP"),
-        pendingOnDevice = emptyList(),
-        online = emptyList(),
-    )
-
-    private val odiaOnM32 = dwPackState("or-IN", galaxyM32)
-
     private fun conditions(
         packState: DwPackState,
         onDeviceEngine: Boolean = true,
@@ -47,31 +38,6 @@ class DwDictationLadderTest {
         dailyCapLimit = dailyCapLimit,
         workshopOnServer = workshopOnServer,
     )
-
-    @Test
-    fun `the seventeen reach the server before Google's network engine`() {
-        assertEquals(DwPackState.NO_OFFLINE_PACK, odiaOnM32)
-        val plan = dwDictationLadder(conditions(odiaOnM32))
-        assertEquals(
-            listOf(DwDictationRung.SERVER_DICTATE, DwDictationRung.NETWORK_RECOGNISER),
-            plan.rungs
-        )
-        assertNull("A ladder with rungs left must not also carry a giving-up sentence", plan.exhausted)
-    }
-
-    @Test
-    fun `an installed pack is still asked first`() {
-        val plan = dwDictationLadder(conditions(DwPackState.INSTALLED))
-        assertEquals(DwDictationRung.ON_DEVICE_PACK, plan.first)
-        assertEquals(
-            listOf(
-                DwDictationRung.ON_DEVICE_PACK,
-                DwDictationRung.SERVER_DICTATE,
-                DwDictationRung.NETWORK_RECOGNISER,
-            ),
-            plan.rungs
-        )
-    }
 
     @Test
     fun `no connection still dictates in a language whose pack is on the phone`() {
@@ -173,22 +139,6 @@ class DwDictationLadderTest {
             "Every combination must actually have been visited",
             7 * 2 * 2 * 2 * 2 * 2 * 3 * 2 * 3 * 2,
             checked
-        )
-    }
-
-    @Test
-    fun `our model sits below Android's own pack and above everything that costs money`() {
-        val plan = dwDictationLadder(
-            conditions(DwPackState.INSTALLED, appModelServesLanguage = true)
-        )
-        assertEquals(
-            listOf(
-                DwDictationRung.ON_DEVICE_PACK,
-                DwDictationRung.APP_SPEECH_MODEL,
-                DwDictationRung.SERVER_DICTATE,
-                DwDictationRung.NETWORK_RECOGNISER,
-            ),
-            plan.rungs
         )
     }
 

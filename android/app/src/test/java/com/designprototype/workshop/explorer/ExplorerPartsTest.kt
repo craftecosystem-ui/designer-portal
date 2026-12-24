@@ -9,12 +9,10 @@ import com.designprototype.workshop.explorer.data.ExplorerJob
 import com.designprototype.workshop.explorer.data.ExplorerJobState
 import com.designprototype.workshop.explorer.data.ExplorerJobStore
 import com.designprototype.workshop.explorer.data.ExplorerKind
-import com.designprototype.workshop.explorer.data.ExplorerPaths
 import com.designprototype.workshop.explorer.data.ExplorerRequest
 import com.designprototype.workshop.explorer.data.ExplorerSize
 import com.designprototype.workshop.explorer.data.ExplorerSniff
 import com.designprototype.workshop.explorer.data.ExplorerStats
-import com.designprototype.workshop.explorer.data.ExplorerText
 import com.designprototype.workshop.explorer.data.ExplorerTransfer
 import com.designprototype.workshop.explorer.data.ExplorerTree
 import com.designprototype.workshop.explorer.data.ExplorerTypeStats
@@ -72,17 +70,5 @@ class ExplorerPartsTest {
         assertEquals("a/b.txt", names.claim("a/../b.txt".replace("../", "")))
         assertEquals("a/b_2.txt", names.claim("a/b.txt"))
         assertEquals("c/d-.txt", names.claim("c/d:.txt"))
-    }
-
-    @QFeature("X6")
-    @Test fun `table cells read as text and a csv names its sheet`() {
-        val sheet = com.designprototype.workshop.explorer.data.ExplorerJson.decodeFromString(
-            com.designprototype.workshop.explorer.data.ExplorerReport.serializer(),
-            """{"sheets":[{"name":"Artisans","columns":["Name","Age"],"rows":[["Giriraj",54,null,{"a":"x"},["p","q"]]],"totalRows":120,"matchedRows":1}]}""",
-        ).sheets.single()
-        assertEquals(listOf("Name", "Age"), sheet.headers)
-        assertEquals(listOf("Giriraj", "54", "", "x", "p, q"), sheet.rows.single().map { com.designprototype.workshop.explorer.data.ExplorerCells.text(it) })
-        assertEquals("1 of 120 rows match", ExplorerText.matches(sheet.matchedRows!!, sheet.totalRows!!))
-        assertEquals("/api/data/report?format=csv&sheet=Artisans&path=w", ExplorerPaths.reportCsv("w", "Artisans"))
     }
 }

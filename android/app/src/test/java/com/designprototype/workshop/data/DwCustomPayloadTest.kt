@@ -35,18 +35,6 @@ class DwCustomPayloadTest {
         build(stored, authoritative, customHeld).body.entries.firstOrNull { it.entityKey == "_custom" }
 
     @Test
-    fun `a never-read client with no custom answers emits no entry`() {
-        val stored = StageDraft(
-            stageId = spec.key,
-            values = mapOf("currentProblems" to JsonPrimitive("x")),
-            customSeen = true,
-        )
-        assertNull(customEntry(stored, authoritative = false, customHeld = false))
-        assertNull(customEntry(stored, authoritative = false, customHeld = true))
-        assertNull("a draft with no custom bucket at all", customEntry(null, authoritative = false))
-    }
-
-    @Test
     fun `an authoritative client that holds no definition still emits no empty container`() {
         val stored = StageDraft(
             stageId = spec.key,

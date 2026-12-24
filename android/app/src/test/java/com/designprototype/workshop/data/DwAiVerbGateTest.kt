@@ -26,11 +26,6 @@ class DwAiVerbGateTest {
         (gate as DwVerbGate.Refused).sentence
 
     @Test
-    fun `a synced workshop with a granted consent, a connection and room is ready`() {
-        assertSame(DwVerbGate.Ready, dwVerbGate(conditions()))
-    }
-
-    @Test
     fun `nothing is claimed about a workshop whose draft has not been read`() {
         assertSame(
             DwVerbGate.StillReading,

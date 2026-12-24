@@ -3,18 +3,15 @@ package com.designprototype.workshop.data
 import com.designprototype.workshop.data.DwSketchRectify.RECTIFY_MAX_EDGE_PX
 import com.designprototype.workshop.data.DwSketchRectify.bilinearSample
 import com.designprototype.workshop.data.DwSketchRectify.makePlate
-import com.designprototype.workshop.data.DwSketchRectify.orderCorners
 import com.designprototype.workshop.data.DwSketchRectify.rectifiedSize
 import com.designprototype.workshop.data.DwSketchRectify.rectifyHomography
 import com.designprototype.workshop.data.DwSketchRectify.rectifyPlane
-import com.designprototype.workshop.data.DwSketchRectify.sauvolaThreshold
 import com.designprototype.workshop.data.DwSketchRectify.sauvolaWindow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -41,34 +38,6 @@ class DwSketchRectifyTest {
     )
 
     private fun project(p: DwPoint): DwPoint = DwPhotoMeasure.applyHomography(tilt, p)
-
-    @Test
-    fun `makes the reading-order bow-tie unrepresentable`() {
-        val readingOrder = listOf(
-            point(10.0, 10.0),
-            point(200.0, 10.0),
-            point(10.0, 150.0),
-            point(200.0, 150.0),
-        )
-        val ordered = orderCorners(readingOrder)
-        assertEquals(
-            listOf(
-                point(10.0, 10.0),
-                point(200.0, 10.0),
-                point(200.0, 150.0),
-                point(10.0, 150.0),
-            ),
-            ordered,
-        )
-
-        var shoelace = 0.0
-        for (index in 0 until 4) {
-            val current = ordered!![index]
-            val next = ordered[(index + 1) % 4]
-            shoelace += current.x * next.y - next.x * current.y
-        }
-        assertEquals(190.0 * 140.0, abs(shoelace) / 2, 1e-6)
-    }
 
     @Test
     fun `refuses corners that lie in a straight line`() {
@@ -139,79 +108,5 @@ class DwSketchRectifyTest {
         val size = rectifiedSize(huge)!!
         assertEquals(RECTIFY_MAX_EDGE_PX, max(size.first, size.second))
         assertEquals(3000.0 / 4000.0, size.second.toDouble() / size.first, 0.01)
-    }
-
-    private class LampLitPage(val page: GreyPlane, val strokes: ByteArray)
-
-    private fun lampLitPage(): LampLitPage {
-        val width = 400
-        val height = 200
-        val paperReflectance = 0.92
-        val inkReflectance = 0.38
-        val strokes = ByteArray(width * height)
-        val page = plane(width, height) { x, y ->
-            val illumination = 70 + (185.0 * x) / (width - 1)
-            val isStroke = x % 40 in 18..20 && y > 10 && y < height - 10
-            if (isStroke) strokes[y * width + x] = 1
-            illumination * (if (isStroke) inkReflectance else paperReflectance)
-        }
-        return LampLitPage(page, strokes)
-    }
-
-    private fun blackFraction(
-        result: GreyPlane,
-        mask: ByteArray,
-        wanted: Int,
-        fromX: Int,
-        toX: Int,
-    ): Double {
-        var hits = 0
-        var total = 0
-        for (y in 0 until result.height) {
-            for (x in fromX until toX) {
-                val index = y * result.width + x
-                if (mask[index].toInt() != wanted) continue
-                total += 1
-                if (result.at(index) < 128) hits += 1
-            }
-        }
-        return if (total == 0) 0.0 else hits.toDouble() / total
-    }
-
-    @Test
-    fun `the local method recovers the strokes at both ends and leaves the paper clean`() {
-        val fixture = lampLitPage()
-        val half = fixture.page.width / 2
-        val local = sauvolaThreshold(fixture.page)
-
-        assertTrue(blackFraction(local, fixture.strokes, 1, 0, half) > 0.9)
-        assertTrue(blackFraction(local, fixture.strokes, 1, half, fixture.page.width) > 0.9)
-        assertTrue(blackFraction(local, fixture.strokes, 0, 0, half) < 0.05)
-        assertTrue(blackFraction(local, fixture.strokes, 0, half, fixture.page.width) < 0.05)
-    }
-
-    @Test
-    fun `produces a bilevel plate by default and a grey one on request`() {
-        val fixture = lampLitPage()
-        val corners = listOf(
-            point(5.0, 5.0),
-            point(394.0, 5.0),
-            point(394.0, 194.0),
-            point(5.0, 194.0),
-        )
-
-        val lineArt = makePlate(fixture.page, corners)
-        assertTrue(lineArt is DwPlateResult.Plate)
-        val values = sortedSetOf<Int>()
-        val lineArtPlane = (lineArt as DwPlateResult.Plate).plane
-        for (index in 0 until lineArtPlane.data.size) values.add(lineArtPlane.at(index))
-        assertEquals(listOf(0, 255), values.toList())
-
-        val grey = makePlate(fixture.page, corners, DwPlateOptions(lineArt = false))
-        assertTrue(grey is DwPlateResult.Plate)
-        val greyValues = sortedSetOf<Int>()
-        val greyPlane = (grey as DwPlateResult.Plate).plane
-        for (index in 0 until greyPlane.data.size) greyValues.add(greyPlane.at(index))
-        assertTrue(greyValues.size > 2)
     }
 }

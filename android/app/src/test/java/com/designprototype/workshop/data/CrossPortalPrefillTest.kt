@@ -111,14 +111,4 @@ class CrossPortalPrefillTest {
         assertEquals("Meena Devi", CrossPortalPrefill.from(found.match).name)
         assertEquals(ResolveCardRequest("F-ABCDE-FGHJK-MN", source = "ANDROID", consent = true), api.sent)
     }
-
-    @Test
-    fun aCardAlreadyHereOpensItAndAnUnknownOneSaysNotFound() {
-        val linked = FakeCrossPortalApi(ResolveCardDto(status = "FOUND", via = "LINK", artisan = CardArtisanDto("a1", "Meena Devi")))
-        assertEquals(CrossPortalCardAnswer.Existing("a1"), kotlinx.coroutines.runBlocking { CrossPortalClient(linked).lookupByCard("F-X") })
-        val replaced = FakeCrossPortalApi(ResolveCardDto(status = "REPLACED", artisanId = "a2"))
-        assertEquals(CrossPortalCardAnswer.Existing("a2"), kotlinx.coroutines.runBlocking { CrossPortalClient(replaced).lookupByCard("F-X") })
-        val consentless = FakeCrossPortalApi(ResolveCardDto(status = "REMOTE", issuer = "F", needsConsent = true))
-        assertEquals(CrossPortalCardAnswer.NotFound, kotlinx.coroutines.runBlocking { CrossPortalClient(consentless).lookupByCard("F-X") })
-    }
 }

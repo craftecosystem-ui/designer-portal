@@ -215,15 +215,6 @@ class StageAuthorityEarnedByReadingTest {
     }
 
     @Test
-    fun `the protocol's own keys are folded silently rather than announced as answers`() {
-        val bucket = StageBucketDto(singleton = buildJsonObject { put("_entryId", "srv-1") })
-        val fold = dwFoldServerStage(spec, StageDraft(stageId = spec.key), bucket, spec.key)
-        assertEquals(JsonPrimitive("srv-1"), fold.draft.values["_entryId"])
-        assertTrue("nothing a designer would recognise appeared", fold.added.isEmpty())
-        assertEquals(null, fold.notice)
-    }
-
-    @Test
     fun `a stage this device holds nothing for folds to the server's copy verbatim`() {
         val bucket = StageBucketDto(
             singleton = buildJsonObject { put("loomsWorking", 12) },

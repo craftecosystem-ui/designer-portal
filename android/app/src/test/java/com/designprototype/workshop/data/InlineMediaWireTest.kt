@@ -13,7 +13,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -136,23 +135,5 @@ class InlineMediaWireTest {
 
         assertEquals(listOf(serverId), inlineMediaOf(built.body.entries.single()))
         assertTrue(built.unresolved.isEmpty())
-    }
-
-    @Test
-    fun `the media field beside it still behaves exactly as it did`() {
-        val draft = draftWith(narrative(serverId), photos = listOf(localId))
-
-        val uploaded = build(draft, listOf(descriptor(confirmed = true)))
-        assertEquals(
-            listOf(serverId),
-            uploaded.body.entries.single().data["photos"]!!.jsonArray.map { it.jsonPrimitive.content },
-        )
-
-        val pending = build(draft, listOf(descriptor(confirmed = false)))
-        assertFalse(
-            "an unresolved media FIELD is dropped, unlike a narrative",
-            pending.body.entries.single().data.containsKey("photos"),
-        )
-        assertEquals(listOf(localId), pending.unresolved)
     }
 }

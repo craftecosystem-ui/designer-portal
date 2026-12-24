@@ -1,7 +1,6 @@
 package com.designprototype.workshop.ui.designworkshop
 
 import com.designprototype.workshop.report.BlockKind
-import com.designprototype.workshop.report.IMAGE_WIDTH_STEP_PCT
 import com.designprototype.workshop.report.ImageBlock
 import com.designprototype.workshop.report.ImageRef
 import com.designprototype.workshop.report.Mark
@@ -76,15 +75,6 @@ class RichTextInlineImageTest {
     }
 
     @Test
-    fun `Enter in a caption leaves the caret in the new paragraph`() {
-        val doc = RichDoc(listOf(image("media-7", "detail")))
-
-        val result = splitBlock(doc, collapsedAt(DocPoint(0, 6)))
-
-        assertEquals(DocPoint(1, 0), result.selection.focus)
-    }
-
-    @Test
     fun `Backspace at the start of a caption removes the whole figure, not just the picture`() {
         val doc = RichDoc(listOf(para("before"), image("media-42", "a loom"), para("after")))
 
@@ -108,40 +98,12 @@ class RichTextInlineImageTest {
     }
 
     @Test
-    fun `Backspace lands the caret at the end of the block above`() {
-        val doc = RichDoc(listOf(para("before"), image("media-42", "a loom")))
-
-        val result = deleteBackward(doc, collapsedAt(DocPoint(1, 0)))
-
-        assertEquals(DocPoint(0, "before".length), result.selection.focus)
-    }
-
-    @Test
     fun `removing the only block leaves one empty paragraph rather than nothing`() {
         val result = removeImage(RichDoc(listOf(image("media-1", ""))), 0)
 
         assertEquals(1, result.doc.blocks.size)
         assertEquals(BlockKind.PARAGRAPH, result.doc.blocks[0].kind)
         assertEquals(DocPoint(0, 0), result.selection.focus)
-    }
-
-    @Test
-    fun `removeImage refuses to act on a block that is not a photograph`() {
-        val doc = RichDoc(listOf(para("keep me")))
-
-        val result = removeImage(doc, 0)
-
-        assertEquals("the document is untouched", 1, result.doc.blocks.size)
-        assertEquals("keep me", result.doc.blocks[0].text)
-    }
-
-    @Test
-    fun `removeImage clamps a caret that names a block outside the document`() {
-        val doc = RichDoc(listOf(para("only")))
-
-        val result = removeImage(doc, 9)
-
-        assertEquals(0, result.selection.focus.block)
     }
 
     @Test
@@ -203,58 +165,11 @@ class RichTextInlineImageTest {
     }
 
     @Test
-    fun `a photograph with no caption still counts as content`() {
-        val doc = RichDoc(listOf(image("media-42", "")))
-
-        assertTrue("the document is not empty", !doc.isEmpty)
-        assertEquals("media-42", storedBlocks(doc)[0]["media"]!!.jsonPrimitive.content)
-    }
-
-    @Test
-    fun `a photograph is placed after the caret's block and never splits the sentence`() {
-        val doc = RichDoc(listOf(para("The loom stands in the courtyard."), para("after")))
-
-        val result = insertImage(doc, collapsedAt(DocPoint(0, 4)), "media-42", "The loom")
-
-        assertEquals(
-            "the sentence is intact and the figure is under it",
-            listOf("The loom stands in the courtyard.", "The loom", "after"),
-            result.doc.blocks.map { it.text },
-        )
-        assertEquals(BlockKind.IMAGE, result.doc.blocks[1].kind)
-        assertEquals(3, result.doc.blocks.size)
-    }
-
-    @Test
-    fun `the caret lands at the end of the new caption`() {
-        val result = insertImage(RichDoc(listOf(para("intro"))), collapsedAt(DocPoint(0, 5)), "m", "a loom")
-
-        assertEquals(DocPoint(1, "a loom".length), result.selection.focus)
-    }
-
-    @Test
     fun `a blank media id is refused rather than inserted as a placeholder`() {
         val doc = RichDoc(listOf(para("intro")))
 
         assertEquals(doc, insertImage(doc, collapsedAt(DocPoint(0, 0)), "   ").doc)
         assertEquals(doc, insertImage(doc, collapsedAt(DocPoint(0, 0)), "").doc)
-    }
-
-    @Test
-    fun `a caption's newline becomes a space rather than a second paragraph`() {
-        val result = insertImage(RichDoc(listOf(para("x"))), collapsedAt(DocPoint(0, 1)), "m", "warp\nweft")
-
-        assertEquals("warp weft", result.doc.blocks[1].text)
-    }
-
-    @Test
-    fun `an over-long media id is truncated to what the parser will keep`() {
-        val long = "m".repeat(200)
-
-        val placed = insertImage(RichDoc(listOf(para("x"))), collapsedAt(DocPoint(0, 0)), long)
-
-        assertEquals(64, placed.doc.blocks[1].media.length)
-        assertEquals(placed.doc.blocks[1].media, fromJson(toJson(placed.doc)).blocks[1].media)
     }
 
     @Test
@@ -315,47 +230,5 @@ class RichTextInlineImageTest {
 
         assertTrue("no figure is printed", blocks.filterIsInstance<ImageBlock>().isEmpty())
         assertEquals("and no orphaned caption either", 1, blocks.size)
-    }
-
-    @Test
-    fun `the width steps and stops at the bounds the parser enforces`() {
-        val doc = RichDoc(listOf(para("x"), image("m", "c")))
-
-        assertEquals(50f, setImageWidth(doc, 1, -10f).doc.blocks[1].widthPct, 0.001f)
-        assertEquals(100f, setImageWidth(doc, 1, 900f).doc.blocks[1].widthPct, 0.001f)
-        assertEquals(10f, setImageWidth(doc, 1, -900f).doc.blocks[1].widthPct, 0.001f)
-    }
-
-    @Test
-    fun `the two width controls step by the web's step and land on the web's ladder`() {
-        assertEquals(15f, IMAGE_WIDTH_STEP_PCT, 0.001f)
-
-        val placed = insertImage(
-            RichDoc(listOf(para("x"))),
-            collapsedAt(DocPoint(0, 1)),
-            "media-42",
-        ).doc
-        assertEquals("placed at the shared default", 70f, placed.blocks[1].widthPct, 0.001f)
-
-        val wider = setImageWidth(placed, 1, IMAGE_WIDTH_STEP_PCT).doc
-        assertEquals(85f, wider.blocks[1].widthPct, 0.001f)
-        assertEquals(
-            "and the second press reaches the ceiling exactly, as it does on the web",
-            100f,
-            setImageWidth(wider, 1, IMAGE_WIDTH_STEP_PCT).doc.blocks[1].widthPct,
-            0.001f,
-        )
-
-        val narrower = setImageWidth(placed, 1, -IMAGE_WIDTH_STEP_PCT).doc
-        assertEquals(55f, narrower.blocks[1].widthPct, 0.001f)
-        assertEquals(40f, setImageWidth(narrower, 1, -IMAGE_WIDTH_STEP_PCT).doc.blocks[1].widthPct, 0.001f)
-    }
-
-    @Test
-    fun `the width command refuses to touch prose`() {
-        val doc = RichDoc(listOf(para("keep me")))
-
-        assertEquals(doc, setImageWidth(doc, 0, 10f).doc)
-        assertEquals("and an index outside the document is a no-op too", doc, setImageWidth(doc, 9, 10f).doc)
     }
 }

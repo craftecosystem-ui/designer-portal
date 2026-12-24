@@ -51,14 +51,6 @@ class DwReferenceScanTest {
             fetchedAt = "",
         )
 
-    private fun refusalOf(step: DwScanStep): String {
-        val settled = step as? DwScanStep.Settled
-            ?: throw AssertionError("expected a settled answer, got $step")
-        val refused = settled.answer as? DwScanAnswer.Refused
-            ?: throw AssertionError("expected a refusal, got ${settled.answer}")
-        return refused.message
-    }
-
     private fun pickOf(step: DwScanStep): DwReferenceOption {
         val settled = step as? DwScanStep.Settled
             ?: throw AssertionError("expected a settled answer, got $step")
@@ -70,21 +62,6 @@ class DwReferenceScanTest {
     private fun messageOf(answer: DwScanAnswer): String =
         (answer as? DwScanAnswer.Refused)?.message
             ?: throw AssertionError("expected a refusal, got $answer")
-
-    @Test
-    fun `a tool tag read into an artisan picker is refused, and the sentence names both and the box`() {
-        val message = refusalOf(
-            dwScanLocalStep(
-                scanned = codeFor(DwWorkshopRecordType.TOOL, "ctool0000000000000000001"),
-                field = artisanBox,
-                list = cachedList(option("cart0000000000000000001")),
-                parentId = "",
-            )
-        )
-        assertTrue("the sentence does not say what was read: $message", message.contains("a tool"))
-        assertTrue("the sentence does not say what is wanted: $message", message.contains("an artisan"))
-        assertTrue("the sentence does not name the box: $message", message.contains("“Artisan”"))
-    }
 
     @Test
     fun `a card for a record this device already holds is picked with no server at all`() {

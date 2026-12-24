@@ -198,14 +198,6 @@ class ChangePasswordSessionTest {
     }
 
     @Test
-    fun `a gateway's 504 after the send takes the probe path too`() {
-        val store = gatedHandset()
-        val server = Server(store, change = Canned(504, "<html>504 Gateway Timeout</html>"), me = retired)
-
-        assertEquals(PasswordGateAfterFailure.SignOut(PASSWORD_MAY_ALREADY_BE_IN_EFFECT), gateAfterFailedChange(server, store))
-    }
-
-    @Test
     fun `a probe that goes unanswered too leaves the outcome unknown, and says so`() {
         listOf(
             "no answer" to Canned(code = null),

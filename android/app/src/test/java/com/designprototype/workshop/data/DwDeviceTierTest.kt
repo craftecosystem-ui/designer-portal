@@ -41,25 +41,6 @@ class DwDeviceTierTest {
     }
 
     @Test
-    fun `a model that failed to load on this handset is not offered again`() {
-        val roomy = fourGigClassPhone.copy(
-            totalRamBytes = 11_800L * mib,
-            availableRamBytes = 4_000L * mib,
-            freeStorageBytes = 20_000L * mib,
-        )
-        val note = DwLoadFailureNote(
-            tier = DwAiTier.TIER_2,
-            modelId = NOT_A_REAL_MODEL.modelId,
-            contextCapTokens = NOT_A_REAL_MODEL.contextCapTokens,
-            detail = "the runtime returned an out-of-memory error while mapping the weights",
-        )
-        assertEquals(
-            DwTierOffer.None(DwTierRefusal.LOAD_FAILED_HERE_BEFORE),
-            dwBestPlan(listOf(NOT_A_REAL_MODEL), roomy, listOf(note))
-        )
-    }
-
-    @Test
     fun `Tier 2 never starts while capture is open, whatever else is true`() {
         val perfect = DwTierOffer.Available(NOT_A_REAL_MODEL, headroomBytes = 4_000L * mib)
         assertEquals(

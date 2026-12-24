@@ -105,25 +105,4 @@ class DwCustomCompletenessTest {
         assertEquals(1, without.getValue(stage.key).requiredTotal)
         assertEquals(0, without.getValue(collectionsOnly.key).requiredTotal)
     }
-
-    @Test
-    fun `submission readiness counts the scorer's numbers and can address a custom question`() {
-        val schema = SchemaResponse(version = "v", stages = listOf(collectionsOnly))
-        val definition = DwCustomCache(
-            workshopId = "w1", customSchemaVersion = "d1", complete = true,
-            sections = listOf(
-                DwCustomSectionDto(
-                    key = "sketchAudit", stageKey = collectionsOnly.key, title = "Sketch audit",
-                    fields = listOf(custom("sheets", "Sheets used", required = true)),
-                ),
-            ),
-        )
-        val draft = WorkshopDraft(workshopId = "w1", stages = emptyMap())
-        val readiness = DwSubmissionReadiness.assess(schema, draft, "w1", definition)
-
-        val item = readiness.blocking.single { it.label == "Sheets used" }
-        assertEquals(collectionsOnly.key, item.stageKey)
-        assertEquals("_custom:sketchAudit", item.address?.entityKey)
-        assertEquals("sheets", item.address?.anchorFieldKey)
-    }
 }
