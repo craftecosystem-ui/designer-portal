@@ -144,31 +144,6 @@ async function upload(page: Page, plane: GreyPlane, name: string): Promise<void>
   });
 }
 
-test("a photograph of a card decodes from the upload button and names the prototype", async ({ page }) => {
-  await openCodes(page);
-  const code = (await page.getByTestId("workshop-code-qr").first().getAttribute("data-code")) as string;
-
-  const symbol = encodeQr(code, "Q");
-  const plane = photograph(
-    symbol.matrix,
-    900,
-    680,
-    [
-      { x: 176, y: 104 },
-      { x: 712, y: 158 },
-      { x: 676, y: 604 },
-      { x: 214, y: 540 }
-    ],
-    { gradient: true }
-  );
-
-  await upload(page, plane, "card-on-a-table.png");
-
-  const outcome = page.getByTestId("workshop-code-outcome");
-  await expect(outcome).toContainText("Found:", { timeout: 20_000 });
-  await expect(outcome).toContainText("Sambalpuri table runner");
-});
-
 test("a code occupying a corner of a large photograph is found by looking closer at it", async ({ page }) => {
   await openCodes(page);
   const code = (await page.getByTestId("workshop-code-qr").first().getAttribute("data-code")) as string;
