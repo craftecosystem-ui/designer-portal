@@ -1160,6 +1160,28 @@ Registered workflows whose file no longer exists on `main` or `integration/featu
 disabled on 2026-12-24 (16 here, 15 in the other portal). The `dynamic/` entries, which are
 Dependabot and CodeQL default setup, were left alone.
 
+### 1.12 Every JDK comes from Amazon Corretto (2026-12-24)
+
+Every `setup-java` step, the one in `.github/actions/bare-runner` included, sets
+`distribution: corretto`. No `java-version` moved: 27 everywhere, 17 in `trace-ort-android.yml` (§1.6).
+Until 24 December 2026 they set `temurin`. That day Adoptium took `api.adoptium.net` offline while it
+investigates a security incident ([adoptium/infrastructure#4634](https://github.com/adoptium/infrastructure/issues/4634)),
+and any Temurin setup that has to ask that API fails. A job kept passing only where setup-java found
+Temurin 27.0.1.1+4 in its Actions caches or in the runner's tool cache.
+
+Why Corretto rather than Zulu, the other vendor that publishes every version the org uses:
+
+- Corretto's index lists 17, 21, 25 and 27 for Linux, macOS and Windows on x64, and for Linux and
+  macOS on aarch64. Those are the same builds Temurin had: 17.0.21.1, 21.0.13.1, 25.0.5.1 and 27.0.1.1.
+- setup-java v6.3.0 reads each archive's SHA-256 from that index and stops when it is missing. For
+  Zulu it skips the check when Azul's metadata has no digest. setup-java cannot verify either
+  vendor's signature (`verify-signature`), so for both the SHA-256 is the check that remains.
+- The org uses one distribution: this portal, the field repository, Colloquia and behavioural-games.
+
+Nothing else here fetches from Adoptium. There is no Gradle toolchain provisioning (foojay), no
+`packages.adoptium.net` apt source and no `eclipse-temurin` image. Going back is the same one-word
+change, once Adoptium has published its findings.
+
 ## 2. Required repository secrets
 
 **Settings → Secrets and variables → Actions → New repository secret.** Names are case-sensitive.
