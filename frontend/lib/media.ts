@@ -9,6 +9,20 @@ import {
 import { LocalRefusalError, StorageError, triageFailure, underlyingError } from "@/lib/failureTriage";
 import { byCount, bytes } from "@/lib/format";
 import { field, questionSequence, recordingFilename, sectionSequence, splitExtension } from "@/lib/naming";
+import {
+  browserOffline,
+  landedFor,
+  landedUpload,
+  MULTIPART_THRESHOLD,
+  PartTagUnreadable,
+  putToStorage,
+  sendResumableParts,
+  startedUpload,
+  StoragePutError,
+  type PartResume,
+  type PartStore,
+  type PartUpload
+} from "@/lib/partUploads";
 import { processingFor, withSpokenLanguage } from "@/lib/transcript/uploadChoice";
 import type { MediaDerivationUpload, MediaFile, MediaType } from "@/lib/types";
 
@@ -126,16 +140,11 @@ const UPLOAD_MAX_ATTEMPTS = 3;
 const RETRIABLE_GATEWAY_CODES = new Set([502, 503, 504]);
 const SAFE_RETRY_ATTEMPTS = 4;
 
-export const MULTIPART_THRESHOLD = 16 * 1024 * 1024;
 const PART_CONCURRENCY = 3;
-const PART_MAX_ATTEMPTS = 3;
 
 export const UPLOAD_CONCURRENCY = 3;
 
 const CHECKSUM_MAX_BYTES = 32 * 1024 * 1024;
-
-const STALL_TIMEOUT_MS = 60_000;
-const FINALIZE_TIMEOUT_MS = 5 * 60_000;
 
 function delay(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -174,8 +183,6 @@ export function audioExtensionForMimeType(mimeType: string | null | undefined): 
 }
 
 const UPLOAD_MISSING_STATUS = 409;
-
-class EtagUnavailableError extends Error {}
 
 function isRetriableApiFailure(error: unknown): boolean {
   const { kind, status } = triageFailure(error);
@@ -256,16 +263,8 @@ export function storageTransportSentence(facts: StorageTransportFacts): string {
   }
 }
 
-function probeTargetFor(uploadUrl: string): string | null {
-  try {
-    const parsed = new URL(uploadUrl);
-    return `${parsed.origin}${parsed.pathname}`;
-  } catch {
-    return null;
-  }
-}
-
-function originOf(uploadUrl: string): string | null {
+function originOf(uploadUrl: string | null): string | null {
+  if (!uploadUrl) return null;
   try {
     return new URL(uploadUrl).origin;
   } catch {
@@ -319,97 +318,23 @@ async function sharpenTransportFailure(error: unknown, signal?: AbortSignal): Pr
   return sharper;
 }
 
-function putBlob({
-  url,
-  headers,
-  body,
-  onProgress,
-  signal
-}: {
-  url: string;
-  headers?: Record<string, string>;
-  body: Blob;
-  onProgress?: (loaded: number, total: number) => void;
-  signal?: AbortSignal;
-}): Promise<{ etag: string | null }> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(new StorageError("Upload cancelled"));
-      return;
-    }
-    const total = body.size;
-    const xhr = new XMLHttpRequest();
-    let stalled = false;
-    let moved = false;
-    let sent = 0;
-    let watchdog: number | null = null;
-    const arm = (ms: number) => {
-      if (watchdog !== null) window.clearTimeout(watchdog);
-      watchdog = window.setTimeout(() => {
-        stalled = true;
-        xhr.abort();
-      }, ms);
-    };
-    const abortFromSignal = () => xhr.abort();
-    const settle = (finish: () => void) => {
-      if (watchdog !== null) window.clearTimeout(watchdog);
-      watchdog = null;
-      signal?.removeEventListener("abort", abortFromSignal);
-      finish();
-    };
-
-    xhr.open("PUT", url, true);
-    Object.entries(headers ?? {}).forEach(([key, value]) => xhr.setRequestHeader(key, value));
-    xhr.timeout = 0;
-    xhr.upload.onprogress = (event) => {
-      arm(STALL_TIMEOUT_MS);
-      if (event.loaded > 0) {
-        moved = true;
-        sent = event.loaded;
-      }
-      if (event.lengthComputable) onProgress?.(event.loaded, event.total);
-    };
-    xhr.upload.onload = () => arm(FINALIZE_TIMEOUT_MS);
-    xhr.onload = () =>
-      settle(() => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          onProgress?.(total, total);
-          resolve({ etag: (xhr.getResponseHeader("ETag") ?? "").replace(/"/g, "") || null });
-        } else {
-          reject(new StorageError("The file couldn't be uploaded.", xhr.status));
-        }
-      });
-    xhr.onerror = () =>
-      settle(() =>
-        reject(
-          new StorageTransportError(
-            {
-              bytesMoved: moved,
-              sentBytes: sent,
-              totalBytes: total,
-              bucketOrigin: originOf(url),
-              pageOrigin: typeof location === "undefined" ? null : location.origin,
-              reach: "unmeasured"
-            },
-            probeTargetFor(url)
-          )
-        )
-      );
-    xhr.onabort = () =>
-      settle(() =>
-        reject(
-          new StorageError(
-            stalled
-              ? `The upload stalled: nothing was sent for ${Math.round(STALL_TIMEOUT_MS / 1000)} seconds.`
-              : "Upload cancelled"
-          )
-        )
-      );
-
-    signal?.addEventListener("abort", abortFromSignal, { once: true });
-    arm(STALL_TIMEOUT_MS);
-    xhr.send(body);
-  });
+function storageFailure(error: unknown): unknown {
+  if (!(error instanceof StoragePutError)) return error;
+  if (error.failure === "refused") return new StorageError("The file couldn't be uploaded.", error.status);
+  if (error.failure === "unreachable" || error.failure === "network") {
+    return new StorageTransportError(
+      {
+        bytesMoved: error.sentBytes > 0,
+        sentBytes: error.sentBytes,
+        totalBytes: error.totalBytes,
+        bucketOrigin: originOf(error.target),
+        pageOrigin: typeof location === "undefined" ? null : location.origin,
+        reach: "unmeasured"
+      },
+      error.target
+    );
+  }
+  return new StorageError(error.message);
 }
 
 async function runPool<T>(items: T[], limit: number, worker: (item: T, index: number) => Promise<void>): Promise<void> {
@@ -484,6 +409,7 @@ type ObjectUploadOptions = {
   onObjectKey?: (objectKey: string) => void;
   signal?: AbortSignal;
   redirectOn401?: boolean;
+  resume?: PartResume;
 };
 
 let multipartAvailable = true;
@@ -500,20 +426,36 @@ async function uploadObject(options: ObjectUploadOptions): Promise<StagedObject>
   const checksum = computeChecksum(file);
   let target: UploadTarget;
   try {
-    target =
-      file.size > MULTIPART_THRESHOLD && multipartAvailable
-        ? await uploadInParts(options, mediaType, mimeType)
-        : await uploadWhole(options, mediaType, mimeType);
+    target = await sendObject(options, mediaType, mimeType);
   } catch (error) {
-    const explained = await sharpenTransportFailure(error, options.signal);
-    if (explained) throw explained;
-    throw error;
+    const failure = storageFailure(error);
+    throw (await sharpenTransportFailure(failure, options.signal)) ?? failure;
   }
   return { ...target, mediaType, mimeType, sizeBytes: file.size, checksum: await checksum };
 }
 
+function sendObject(options: ObjectUploadOptions, mediaType: MediaType, mimeType: string): Promise<UploadTarget> {
+  const landed = landedFor(options.resume, options.file);
+  if (landed) return Promise.resolve({ objectKey: landed.objectKey, bucket: landed.bucket, publicUrl: landed.publicUrl });
+  const inParts = Boolean(options.resume?.saved?.uploadId) || (options.file.size > MULTIPART_THRESHOLD && multipartAvailable);
+  return inParts ? uploadInParts(options, mediaType, mimeType) : uploadWhole(options, mediaType, mimeType);
+}
+
+export async function releaseHeldUpload(upload: PartUpload, redirectOn401 = false): Promise<void> {
+  if (upload.assembled) {
+    await deleteStagedObject(upload.objectKey);
+    return;
+  }
+  if (!upload.uploadId) return;
+  await apiFetch(
+    "/media/multipart/abort",
+    { method: "POST", body: JSON.stringify({ objectKey: upload.objectKey, uploadId: upload.uploadId }) },
+    { redirectOn401 }
+  ).catch(() => undefined);
+}
+
 async function uploadWhole(options: ObjectUploadOptions, mediaType: MediaType, mimeType: string): Promise<UploadTarget> {
-  const { file, linkedRecordType, linkedRecordId, onProgress, onObjectKey, signal, redirectOn401 } = options;
+  const { file, linkedRecordType, linkedRecordId, onProgress, onObjectKey, signal, redirectOn401, resume } = options;
   let lastError: unknown;
   let previousKey: string | null = null;
   for (let attempt = 1; attempt <= UPLOAD_MAX_ATTEMPTS; attempt += 1) {
@@ -536,126 +478,79 @@ async function uploadWhole(options: ObjectUploadOptions, mediaType: MediaType, m
     previousKey = presign.objectKey;
     onObjectKey?.(presign.objectKey);
     try {
-      await putBlob({ url: presign.uploadUrl, headers: presign.headers, body: file, onProgress, signal });
-      return { objectKey: presign.objectKey, bucket: presign.bucket, publicUrl: presign.publicUrl ?? null };
+      await putToStorage({ url: presign.uploadUrl, headers: presign.headers, body: file, onProgress, signal });
     } catch (error) {
-      if (signal?.aborted) throw error;
+      if (signal?.aborted || browserOffline()) throw error;
       lastError = error;
       onProgress?.(0, file.size);
       if (attempt < UPLOAD_MAX_ATTEMPTS) await delay(800 * attempt);
+      continue;
     }
+    const target = { objectKey: presign.objectKey, bucket: presign.bucket, publicUrl: presign.publicUrl ?? null };
+    await resume?.save(landedUpload(target, file));
+    return target;
   }
   throw lastError instanceof Error ? lastError : new StorageError(`“${file.name}” couldn't be uploaded.`);
 }
 
 async function uploadInParts(options: ObjectUploadOptions, mediaType: MediaType, mimeType: string): Promise<UploadTarget> {
   const { file, linkedRecordType, linkedRecordId, onProgress, onObjectKey, signal, redirectOn401 } = options;
-  const create = await apiRetry<MultipartCreateResponse>(
-    "/media/multipart/create",
-    {
-      method: "POST",
-      body: JSON.stringify({
+  const post = <T>(path: string, body: unknown) =>
+    apiRetry<T>(path, { method: "POST", body: JSON.stringify(body) }, { redirectOn401 });
+  let held: PartUpload | null = options.resume?.saved ?? null;
+  const resume: PartResume = {
+    saved: held,
+    save: async (upload) => {
+      held = upload;
+      await options.resume?.save(upload);
+    }
+  };
+  const store: PartStore = {
+    start: async () => {
+      const create = await post<MultipartCreateResponse>("/media/multipart/create", {
         filename: file.name,
         mimeType,
         mediaType,
         sizeBytes: file.size,
         linkedRecordType,
         linkedRecordId
-      })
+      });
+      onObjectKey?.(create.objectKey);
+      return startedUpload(create, file);
     },
-    { redirectOn401 }
-  );
-  onObjectKey?.(create.objectKey);
-
-  const partNumbers = Array.from({ length: create.partCount }, (_, index) => index + 1);
-  const loaded = new Array<number>(create.partCount).fill(0);
-  const etags = new Array<string>(create.partCount);
-  const report = () => onProgress?.(loaded.reduce((sum, value) => sum + value, 0), file.size);
-
-  const presignParts = (numbers: number[]) =>
-    apiRetry<MultipartPartsResponse>(
-      "/media/multipart/presign-parts",
-      {
-        method: "POST",
-        body: JSON.stringify({ objectKey: create.objectKey, uploadId: create.uploadId, partNumbers: numbers })
-      },
-      { redirectOn401 }
-    );
-
-  const urls = (await presignParts(partNumbers)).urls;
-
-  async function sendPart(partNumber: number): Promise<string | null> {
-    let url = urls[String(partNumber)];
-    if (!url) throw new StorageError("The upload couldn't continue. Please try again.");
-    const start = (partNumber - 1) * create.partSize;
-    let lastError: unknown;
-    for (let attempt = 1; attempt <= PART_MAX_ATTEMPTS; attempt += 1) {
-      try {
-        const { etag } = await putBlob({
-          url,
-          body: file.slice(start, Math.min(file.size, start + create.partSize)),
-          onProgress: (sent) => {
-            loaded[partNumber - 1] = sent;
-            report();
-          },
-          signal
-        });
-        return etag;
-      } catch (error) {
-        if (signal?.aborted) throw error;
-        lastError = error;
-        loaded[partNumber - 1] = 0;
-        report();
-        if (error instanceof StorageError && error.status === 403) {
-          const refreshed = await presignParts([partNumber]).catch(() => null);
-          const fresh = refreshed?.urls?.[String(partNumber)];
-          if (fresh) url = fresh;
-        }
-        if (attempt < PART_MAX_ATTEMPTS) await delay(800 * attempt);
-      }
-    }
-    throw lastError instanceof Error ? lastError : new StorageError(`Part ${partNumber} of the file didn't upload.`);
-  }
-
-  try {
-    const firstEtag = await sendPart(1);
-    if (!firstEtag) throw new EtagUnavailableError();
-    etags[0] = firstEtag;
-    await runPool(partNumbers.slice(1), PART_CONCURRENCY, async (partNumber) => {
-      const etag = await sendPart(partNumber);
-      if (!etag) throw new EtagUnavailableError();
-      etags[partNumber - 1] = etag;
-    });
-    const done = await apiRetry<MultipartCompleteResponse>(
-      "/media/multipart/complete",
-      {
-        method: "POST",
-        body: JSON.stringify({
-          objectKey: create.objectKey,
-          uploadId: create.uploadId,
-          parts: etags.map((etag, index) => ({ partNumber: index + 1, etag }))
+    sign: async (upload, partNumbers) =>
+      (
+        await post<MultipartPartsResponse>("/media/multipart/presign-parts", {
+          objectKey: upload.objectKey,
+          uploadId: upload.uploadId,
+          partNumbers
         })
-      },
-      { redirectOn401 }
-    );
-    return { objectKey: done.objectKey, bucket: done.bucket, publicUrl: done.publicUrl ?? null };
+      ).urls,
+    assemble: async (upload) => {
+      const done = await post<MultipartCompleteResponse>("/media/multipart/complete", {
+        objectKey: upload.objectKey,
+        uploadId: upload.uploadId,
+        parts: upload.partsDone
+      });
+      return { ...upload, objectKey: done.objectKey, bucket: done.bucket, publicUrl: done.publicUrl ?? null };
+    },
+    discard: (upload) => releaseHeldUpload(upload, redirectOn401)
+  };
+  try {
+    const done = await sendResumableParts({ file, resume, store, concurrency: PART_CONCURRENCY, onProgress, signal });
+    return { objectKey: done.objectKey, bucket: done.bucket, publicUrl: done.publicUrl };
   } catch (error) {
-    await apiFetch(
-      "/media/multipart/abort",
-      {
-        method: "POST",
-        body: JSON.stringify({ objectKey: create.objectKey, uploadId: create.uploadId })
-      },
-      { redirectOn401 }
-    ).catch(() => undefined);
-    forgetStagedObject(create.objectKey);
-    if (error instanceof EtagUnavailableError) {
-      multipartAvailable = false;
-      loaded.fill(0);
-      report();
-      return uploadWhole(options, mediaType, mimeType);
+    const unreadable = error instanceof PartTagUnreadable;
+    const left = held;
+    if (left && (unreadable || !options.resume)) {
+      await releaseHeldUpload(left, redirectOn401);
+      forgetStagedObject(left.objectKey);
+      await options.resume?.save(null);
     }
-    throw error;
+    if (!unreadable) throw error;
+    multipartAvailable = false;
+    onProgress?.(0, file.size);
+    return uploadWhole({ ...options, resume: options.resume && { saved: null, save: options.resume.save } }, mediaType, mimeType);
   }
 }
 
@@ -1090,13 +985,17 @@ async function linkOrUpload({
   record,
   params,
   onProgress,
-  redirectOn401
+  redirectOn401,
+  resume,
+  signal
 }: {
   file: File;
   record: StageRecord | null;
   params: CompleteParams;
   onProgress?: (loaded: number, total: number) => void;
   redirectOn401?: boolean;
+  resume?: PartResume;
+  signal?: AbortSignal;
 }): Promise<MediaFile> {
   let staged: StagedObject | null = null;
   if (record) {
@@ -1110,16 +1009,18 @@ async function linkOrUpload({
       }
     }
   }
-  const send = () =>
+  const send = (held?: PartResume) =>
     uploadObject({
       file,
       linkedRecordType: params.linkedRecordType,
       linkedRecordId: params.linkedRecordId,
       onProgress,
-      onObjectKey: rememberStagedObject,
-      redirectOn401
+      onObjectKey: held ? undefined : rememberStagedObject,
+      redirectOn401,
+      resume: held,
+      signal
     });
-  if (!staged) staged = await send();
+  if (!staged) staged = await send(resume);
   try {
     const media = await completeUpload(file, staged, params, redirectOn401);
     forgetStagedObject(staged.objectKey);
@@ -1128,7 +1029,8 @@ async function linkOrUpload({
     if (!uploadNeverLanded(error)) throw error;
     forgetStagedObject(staged.objectKey);
   }
-  const again = await send();
+  await resume?.save(null);
+  const again = await send(resume && { saved: null, save: resume.save });
   const media = await completeUpload(file, again, params, redirectOn401);
   forgetStagedObject(again.objectKey);
   return media;
@@ -1291,7 +1193,9 @@ export async function uploadMediaBatch({
   transcribe,
   processingRequests,
   onProgress,
-  redirectOn401
+  redirectOn401,
+  resumeFor,
+  signal
 }: {
   files: File[];
   linkedRecordType?: string | null;
@@ -1307,6 +1211,8 @@ export async function uploadMediaBatch({
   processingRequests?: string[];
   onProgress?: (progress: BatchProgress) => void;
   redirectOn401?: boolean;
+  resumeFor?: (index: number) => PartResume | undefined;
+  signal?: AbortSignal;
 }): Promise<BatchResult> {
   const records = takeStagedFor(files);
   const uploadedByIndex = new Array<MediaFile | null>(files.length).fill(null);
@@ -1344,6 +1250,8 @@ export async function uploadMediaBatch({
         file,
         record: records[index],
         redirectOn401,
+        resume: resumeFor?.(index),
+        signal,
         onProgress: (sent) => {
           loaded[index] = sent;
           report();

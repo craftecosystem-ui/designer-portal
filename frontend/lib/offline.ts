@@ -12,7 +12,8 @@ import {
   schemaRefusalError,
   underlyingIsTransient
 } from "@/lib/failureTriage";
-import { MediaBatchError, uploadMediaBatch, type BatchResult } from "@/lib/media";
+import { MediaBatchError, releaseHeldUpload, uploadMediaBatch, type BatchResult } from "@/lib/media";
+import type { PartResume, PartUpload } from "@/lib/partUploads";
 import { setSpokenLanguages, spokenLanguagesOf, transcribeFlags } from "@/lib/transcript/uploadChoice";
 import { writeBody } from "@/lib/writeBody";
 
@@ -33,6 +34,7 @@ export type OutboxMediaBatch = {
   transcribe?: boolean[];
   spokenLanguages?: (string | null)[];
   stepIndex?: number;
+  uploads?: (PartUpload | null)[];
 };
 
 export function withTranscribeFlags(batch: OutboxMediaBatch): OutboxMediaBatch {
@@ -52,6 +54,23 @@ export function transcribeFlagsFor(batch: OutboxMediaBatch, subset: readonly Fil
     const position = batch.files.indexOf(file);
     return position >= 0 ? Boolean(batch.transcribe?.[position]) : false;
   });
+}
+
+export function uploadsFor(batch: OutboxMediaBatch, subset: readonly File[]): (PartUpload | null)[] {
+  return subset.map((file) => {
+    const position = batch.files.indexOf(file);
+    return position >= 0 ? (batch.uploads?.[position] ?? null) : null;
+  });
+}
+
+function narrowedBatch(batch: OutboxMediaBatch, files: File[], uploads: (PartUpload | null)[]): OutboxMediaBatch {
+  return {
+    ...batch,
+    files,
+    transcribe: transcribeFlagsFor(batch, files),
+    spokenLanguages: files.map((file) => batch.spokenLanguages?.[batch.files.indexOf(file)] ?? null),
+    uploads
+  };
 }
 
 export type OutboxEntry = {
@@ -428,9 +447,36 @@ export async function queueOffline(
   await refreshOutbox();
 }
 
+const sendingEntries = new Map<number, AbortController>();
+
+function heldUploads(entry: OutboxEntry | undefined): PartUpload[] {
+  if (!entry) return [];
+  const sent = new Set(entry.uploadedBatches ?? []);
+  return entry.media.flatMap((batch, index) =>
+    sent.has(index) ? [] : (batch.uploads ?? []).filter((upload): upload is PartUpload => upload !== null)
+  );
+}
+
 export async function discardOutboxEntry(id: number): Promise<void> {
+  sendingEntries.get(id)?.abort();
+  const entry = await tx("readonly", (store) => store.get(id) as IDBRequest<OutboxEntry | undefined>);
   await tx("readwrite", (store) => store.delete(id));
   await refreshOutbox();
+  await Promise.all(heldUploads(entry).map((upload) => releaseHeldUpload(upload)));
+}
+
+async function saveHeldUpload(id: number, batchIndex: number, position: number, upload: PartUpload | null): Promise<void> {
+  await updateEntry(id, (row) => {
+    const batch = row.media[batchIndex];
+    if (!batch || position < 0 || position >= batch.files.length) return null;
+    const uploads = batch.files.map((_, at) => batch.uploads?.[at] ?? null);
+    uploads[position] = upload;
+    return { ...row, media: row.media.map((queued, at) => (at === batchIndex ? { ...queued, uploads } : queued)) };
+  });
+}
+
+function holdsForLater(cause: unknown): boolean {
+  return isPasswordChangeRefusal(cause) || isCredentialExpiry(cause) || underlyingIsTransient(cause);
 }
 
 export async function retryOutboxEntry(id: number): Promise<void> {
@@ -790,6 +836,8 @@ async function runSync(): Promise<SyncResult> {
       progress.created = true;
       if (!(await persistProgress(progress))) continue;
     }
+    const sending = new AbortController();
+    sendingEntries.set(progress.id!, sending);
     try {
       if (!progress.created) {
         try {
@@ -858,6 +906,20 @@ async function runSync(): Promise<SyncResult> {
             mediaFailed.push(...sendable.map((file) => ({ name: file.name })));
             continue;
           }
+          const uploads = uploadsFor(batch, sendable);
+          progress.media = progress.media.map((queued, position) =>
+            position === index ? { ...queued, uploads: queued.files.map((file) => uploads[sendable.indexOf(file)] ?? null) } : queued
+          );
+          const resumeFor = (position: number): PartResume => ({
+            saved: uploads[position] ?? null,
+            save: async (upload) => {
+              uploads[position] = upload;
+              const at = batch.files.indexOf(sendable[position]);
+              const queued = progress.media[index];
+              if (queued?.uploads && at >= 0) queued.uploads[at] = upload;
+              await saveHeldUpload(progress.id!, index, at, upload);
+            }
+          });
           let result: Awaited<ReturnType<typeof uploadMediaBatch>>;
           try {
             restoreSpokenLanguages(batch);
@@ -872,27 +934,39 @@ async function runSync(): Promise<SyncResult> {
               extraMetadata: batch.extraMetadata,
               alwaysTranscribe: batch.alwaysTranscribe ?? batch.transcribeAudio === true,
               transcribe: transcribeFlagsFor(batch, sendable),
-              redirectOn401: false
+              redirectOn401: false,
+              resumeFor,
+              signal: sending.signal
             });
           } catch (error) {
+            if (sending.signal.aborted) {
+              entryGone = true;
+              break;
+            }
             if (isCredentialExpiry(error) || isUnreachable(error) || underlyingIsTransient(error)) throw error;
             mediaFailed.push(...refusedFileNames(error, sendable));
             continue;
           }
-          mediaFailed.push(...result.failed);
           const outstanding = outstandingFiles(batch.files, sendable, result.uploadedByIndex);
           if (outstanding.length) {
-            progress.media = progress.media.map((queued, position) =>
-              position === index ? { ...queued, files: outstanding, transcribe: transcribeFlagsFor(queued, outstanding) } : queued
+            const queued = progress.media[index];
+            progress.media = progress.media.map((entryBatch, position) =>
+              position === index ? narrowedBatch(queued, outstanding, uploadsFor(queued, outstanding)) : entryBatch
             );
           } else {
             uploaded.add(index);
+            progress.media = progress.media.map((entryBatch, position) =>
+              position === index ? { ...entryBatch, uploads: undefined } : entryBatch
+            );
           }
           progress.uploadedBatches = Array.from(uploaded);
-          if (!(await persistProgress(progress))) {
+          if (sending.signal.aborted || !(await persistProgress(progress))) {
             entryGone = true;
             break;
           }
+          const later = result.failed.find((failure) => holdsForLater(failure.cause));
+          if (later && result.failed.every((failure) => holdsForLater(failure.cause))) throw later.cause;
+          mediaFailed.push(...result.failed);
         }
       }
       if (entryGone) continue;
@@ -915,7 +989,8 @@ async function runSync(): Promise<SyncResult> {
 
       const unfiledNouns = emptyPickerKeys(progress).map(referenceFieldNoun);
       if (unfiledNouns.length > 0) sentUnfiled.push(outboxSentUnfiledMessage(progress.label, unfiledNouns));
-      await discardOutboxEntry(progress.id!);
+      await tx("readwrite", (store) => store.delete(progress.id!));
+      await refreshOutbox();
       synced += 1;
     } catch (error) {
       if (isPasswordChangeRefusal(error)) {
@@ -961,6 +1036,8 @@ async function runSync(): Promise<SyncResult> {
       }
       await markFailure(progress, error instanceof Error ? error.message : "This entry couldn't be saved.");
       failed += 1;
+    } finally {
+      sendingEntries.delete(progress.id!);
     }
   }
 
