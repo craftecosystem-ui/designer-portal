@@ -537,7 +537,11 @@ pinned by a test:
    and on-device report agree with the server. The web mounts its (Pehchan-only) capture on the FIRST
    matching field and so offers no camera here; it prints what the save will keep instead. Note the
    asymmetry: `participant.artisanCardNo` is deliberately **not** masked on save, because its capture
-   control exists to write the full Pehchan number off the card.
+   control exists to write the full Pehchan number off the card. Since 2026-12-24 it is masked when
+   SHOWN, by the rule of `Artisan.pehchanCardNumber`: in full to PROFESSOR and above and to the
+   person who recorded it, the last four characters to everyone else, on every stage read, round
+   snapshot and report (`backend/app/services/roster_identity.py`). A save that sends the mask back
+   keeps the stored number.
 4. **The two labels share no word that names a card.** Two rows reading "XXXX XXXX ####" told apart
    only by their labels is how the wrong one gets checked against the wrong card, so the label and
    help text name the other box explicitly and a test asserts the naming words stay disjoint.

@@ -742,7 +742,9 @@ data class ArtisanCreateRequest(
     val location: LocationRequest? = null,
     val formContract: Int? = null,
     val duplicateAcknowledged: List<String>? = null,
-    val consents: List<ArtisanConsentAnswer>? = null
+    val consents: List<ArtisanConsentAnswer>? = null,
+    val fieldRepositoryArtisanId: String? = null,
+    val fieldRepositoryCardInput: String? = null
 )
 
 @OptIn(ExperimentalSerializationApi::class)

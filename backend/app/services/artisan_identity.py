@@ -98,6 +98,16 @@ def mask_aadhaar(value: str | None) -> str | None:
     return f"XXXX XXXX {normalized[-4:]}"
 
 
+def is_identity_mask(value: str | None) -> bool:
+    normalized = normalize_aadhaar(value)
+    return bool(normalized) and is_mask_of(normalized, normalized)
+
+
+def is_mask_of(shown: str | None, number: str | None) -> bool:
+    masked = normalize_aadhaar(mask_aadhaar(number))
+    return bool(masked) and masked == (normalize_aadhaar(shown) or "").upper()
+
+
 _AADHAAR_MASK = re.compile(r"X{8}(?:[0-9]{4}|X{4})")
 
 

@@ -203,6 +203,8 @@ data class CrossPortalPrefill(
             )
         }
 
+        fun hiddenNumber(value: String?): Boolean = value?.contains('X', ignoreCase = true) == true
+
         fun keepTypedPehchan(values: CrossPortalPrefill, typed: String?): CrossPortalPrefill {
             val number = typed?.trim()?.ifBlank { null }
             if (values.pehchanCardNumber != null || number == null) return values
@@ -249,6 +251,8 @@ object CrossPortalCopy {
     const val UNLINK_TITLE = "Unlink from the Field Repository?"
     const val UNLINK_BODY = "Refresh stops. What is already filled in stays."
     const val LINK_AFTER_SYNC = "Link it to the Field Repository from its page once it has synced."
+    const val PEHCHAN_HIDDEN = "From the Field Repository, hidden. Saving keeps the full number."
+    const val REPLACE_NUMBER = "Replace this number"
     const val FIND = "Find"
     const val FILL = "Fill the form"
     const val NOT_THIS = "Not this person"

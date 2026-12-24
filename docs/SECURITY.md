@@ -1409,10 +1409,18 @@ deleted on 2026-12-24, because no browser surface is handed a number it would ha
 - the read-only record page prints "On file" for both numbers and the artisan list a "Pehchan"
   badge;
 - a cross-portal lookup (`POST /cross-portal/artisans/lookup`, any record creator, the agreement
-  ticked, 60 an hour) fills the new record's Pehchan box with the documentation portal's full number
-  when the typed number matches an artisan who has not refused sharing, one never asked included.
-  That is the C27 design in ENVIRONMENT.md: the documentation portal is the source of truth for the
-  Pehchan pair, and the person filling the form records the artisan;
+  ticked, 60 an hour) fills the new record's Pehchan box from the documentation portal when the typed
+  number matches an artisan who has not refused sharing, one never asked included. Since 2026-12-24
+  (owner ruling) only a caller of PROFESSOR or above, judged on the user row, receives the full
+  number; everyone else receives `XXXX XXXX` plus its last four characters, unless the number is the
+  one they typed themselves. The card resolve (`/artisan-cards/resolve`) follows the same rule. The
+  form posts the mask back with `fieldRepositoryArtisanId` (and the card code when the match came from
+  a card); `create_artisan` asks the documentation portal again, stores the full number only when it
+  masks to exactly what was posted, and otherwise refuses the save (422, or 503 while the portal
+  cannot be reached), so a mask is never stored as a number. The stored number's field stamp carries
+  `source: FIELD_REPOSITORY` (also on a refresh that writes it), and the encoder's recorder exemption
+  skips such a number, so the person who saved it still sees only the mask. An older handset that
+  posts the mask without the reference is resolved by the typed Aadhaar;
 - the edit form fills the Pehchan box with what the encoder sent, so the full number only for the
   viewers above; the forms and the card readers (`IdentityCardReader.tsx`, `IdentityCardCapture.tsx`)
   otherwise show a number only while it is being entered from the card or the keyboard, before the
@@ -1472,9 +1480,20 @@ Two consequences a security reader should have in front of them, neither of them
   still takes a full number — that is the other half of the same instruction — and what is stored is
   `XXXX XXXX 9012`. Both clients say so on the control: the web prints what the save will keep while
   the digits are still on screen, and Android's card reader prints the full number on its button for
-  proofreading and commits the mask. `participant.artisanCardNo` is deliberately **not** masked this
-  way — its whole capture control exists to write the full Pehchan number off the card — so the two
-  boxes on one roster row keep different amounts of what is typed, argued at both fields;
+  proofreading and commits the mask. `participant.artisanCardNo` is still **not** masked this way —
+  its capture control exists to write the full Pehchan number off the card, so the two boxes on one
+  roster row keep different amounts of what is typed. **CHANGED 2026-12-24 (owner ruling): kept in
+  full is no longer shown in full.** The roster number is shown under the rule of
+  `Artisan.pehchanCardNumber`: in full to PROFESSOR and above and to the person who recorded it (the
+  `by` of its field stamp, else the entry's creator), and as `XXXX XXXX` plus its last four
+  characters to everyone else. `backend/app/services/roster_identity.py` applies it through
+  `records.identity_number_shown`, the encoder's own masking path, on every stage read
+  (`GET /design-workshops/{id}`, its stage routes, the inspector, oversight and approval views),
+  on round snapshots (masked for everyone below PROFESSOR, since a snapshot keeps no stamps) and on
+  the entries every report is built from. A stage saved back with that mask in place of the stored
+  number keeps the stored number (`keep_stored_numbers` in `save_stage`), so an edit by someone who
+  sees the mask never overwrites it. A value hydration copied from the artisan record was a mask when
+  it was written and stays one for every viewer;
 * clearing the column through `DELETE`-style redaction on `/artisans` no longer removes every
   copy. Four digits survive in every `DwStageEntry.data` that referenced the artisan. See the
   residue paragraph in `backend/app/api/routes/artisans.py`.

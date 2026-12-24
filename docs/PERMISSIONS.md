@@ -2673,6 +2673,19 @@ Report sheets mask Pehchan numbers by the live-read rule (`datareport.exclusions
 the Everything sheet drops every column the export exclusions list. Editing an artisan's name or
 Aadhaar number, by hand or through a Field Repository refresh, withdraws its Aadhaar verification.
 
+A Pehchan card number is shown by one rule wherever it appears: in full to PROFESSOR and above and to
+the person who recorded it, and as `XXXX XXXX` plus its last four characters to everyone else
+(`records.public_encode`, through `records.identity_number_shown` outside an encoded record). It
+covers the artisan record; the workshop roster's `participant.artisanCardNo` on every stage read,
+round snapshot and report (`services/roster_identity.py`; the recorder is the field stamp's `by`, a
+snapshot has none and is masked below PROFESSOR); and the Field Repository prefill
+(`POST /cross-portal/artisans/lookup` and the card resolve), where a caller below PROFESSOR receives
+the mask and the server fetches the full number again when the record is saved. A number filled in
+from the Field Repository is not counted as recorded by the person who saved it: its field stamp
+carries `source: FIELD_REPOSITORY` and the recorder exemption skips it. Saving a roster stage with
+the mask in place of the stored number keeps the stored number. The Ministry export stays masked for
+every reader.
+
 ## 5. Route guards on the web client
 
 The client's half of gating is declared **once**, in `ROUTE_GUARDS` in `frontend/lib/permissions.ts`,

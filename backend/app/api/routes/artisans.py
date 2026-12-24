@@ -26,7 +26,12 @@ from app.services import (
 from app.services.aadhaar import records as aadhaar_records
 from app.services.access import guard_record_edit, with_edit_access
 from app.services.artisan_form_contract import assert_form_contract, take_form_contract
-from app.services.artisan_identity import aadhaar_error, mask_aadhaar, normalize_aadhaar
+from app.services.artisan_identity import (
+    aadhaar_error,
+    is_identity_mask,
+    mask_aadhaar,
+    normalize_aadhaar,
+)
 from app.services.completeness import (
     attach as attach_completeness,
     filter_or_422 as completeness_filter,
@@ -421,6 +426,32 @@ async def list_artisans(
     return page_payload(encoded, total, page, page_size)
 
 
+_CREATE_ONLY_FIELDS = {
+    "duplicateAcknowledged",
+    "consents",
+    "fieldRepositoryArtisanId",
+    "fieldRepositoryCardInput",
+}
+
+
+async def _resolve_shown_pehchan(
+    payload: ArtisanCreate, data: dict[str, Any], aadhaar: str | None, user: Any
+) -> dict[str, str] | None:
+    shown = data.get("pehchanCardNumber")
+    if not is_identity_mask(shown):
+        return None
+    from app.api.routes.cross_portal import PEHCHAN_FROM_FIELD_REPOSITORY, resolve_masked_pehchan
+
+    data["pehchanCardNumber"] = await resolve_masked_pehchan(
+        shown,
+        aadhaar=aadhaar,
+        remote_artisan_id=payload.fieldRepositoryArtisanId,
+        card_input=payload.fieldRepositoryCardInput,
+        user=user,
+    )
+    return PEHCHAN_FROM_FIELD_REPOSITORY
+
+
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create_artisan(
     payload: ArtisanCreate,
@@ -428,8 +459,9 @@ async def create_artisan(
     request: Request = None,  # type: ignore[assignment]
 ) -> dict[str, Any]:
     acknowledged = payload.duplicateAcknowledged
-    data = clean_data(payload.model_dump(exclude={"duplicateAcknowledged", "consents"}))
+    data = clean_data(payload.model_dump(exclude=_CREATE_ONLY_FIELDS))
     aadhaar = _seal_aadhaar(data)
+    sources = await _resolve_shown_pehchan(payload, data, aadhaar, current_user)
     _standardise(apply_artisan_values, data)
     assert_form_contract(take_form_contract(data), data)
     check = await enforce_workshop_submission(current_user, data.get("workshopId"))
@@ -441,7 +473,7 @@ async def create_artisan(
     data = await attach_location(data)
     stamp_workshop_submission(data, check=check)
     data["createdById"] = current_user.id
-    merge_field_provenance(data, current_user, previous=None)
+    merge_field_provenance(data, current_user, previous=None, sources=sources)
     apply_status_policy_create(current_user, data)
     pin_pending_if_late(data, current_user, check=check)
     try:

@@ -7504,6 +7504,8 @@ private fun ArtisanForm(
     )
     val keepsStoredAadhaar = isEdit && storedAadhaarMask != null && aadhaar.isBlank()
     val aadhaarRequired = (!isEdit || !editing.aadhaarNumber.isNullOrBlank()) && !keepsStoredAadhaar
+    val pehchanFromRepository = !isEdit && crossMatch != null && pehchanAvailable == true &&
+        CrossPortalPrefill.hiddenNumber(pehchanNumber)
     val nameFocus = remember { FocusRequester() }
     val placeFocus = remember { FocusRequester() }
     val craftFocus = remember { FocusRequester() }
@@ -7644,7 +7646,9 @@ private fun ArtisanForm(
                 location = locationForBody(isEdit, media.location, editing?.location),
                 formContract = ARTISAN_FORM_CONTRACT,
                 duplicateAcknowledged = if (isEdit) null else PossibleDuplicates.acknowledged(duplicateAcked),
-                consents = if (isEdit) null else consentChoice.consents()
+                consents = if (isEdit) null else consentChoice.consents(),
+                fieldRepositoryArtisanId = crossMatch?.remoteArtisanId?.takeIf { pehchanFromRepository },
+                fieldRepositoryCardInput = fromCard?.takeIf { pehchanFromRepository && crossMatch?.matchedBy == "CARD" }
             )
             val queuedOffline = attempt {
                 trySaveOffline(repository, context, isEdit, "artisan", offlineFormJson.encodeToString(body),
@@ -7919,6 +7923,7 @@ private fun ArtisanForm(
         else OutlinedTextField(
             value = pehchanNumber,
             onValueChange = { pehchanNumber = it.uppercase(); pehchanError = null },
+            readOnly = pehchanFromRepository,
             label = {
                 Text(
                     requiredMarked(
@@ -7931,7 +7936,9 @@ private fun ArtisanForm(
             isError = pehchanError != null,
             supportingText = {
                 val hint = pehchanError
-                    ?: if (pehchanAvailable == true) {
+                    ?: if (pehchanFromRepository) {
+                        CrossPortalCopy.PEHCHAN_HIDDEN
+                    } else if (pehchanAvailable == true) {
                         "The PM Vishwakarma artisan ID printed on the card."
                     } else {
                         "Set \"available\" to Yes to enter a number."
@@ -7943,6 +7950,11 @@ private fun ArtisanForm(
                 .fillMaxWidth()
                 .focusRequester(pehchanFocus)
         )
+        if (pehchanFromRepository && !pehchanLocked) {
+            TextButton(onClick = { pehchanNumber = ""; pehchanError = null }) {
+                Text(CrossPortalCopy.REPLACE_NUMBER)
+            }
+        }
         if (canReadIdentityCards && pehchanAvailable == true && !pehchanLocked) {
             DwIdentityCardControl(
                 targetLabel = "the Pehchan card number",

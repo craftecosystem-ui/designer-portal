@@ -136,6 +136,7 @@ from app.services.identity_ocr import (
 )
 from app.services.market_analysis import analyse, market_findings_payload
 from app.services.report_builder import sign_off_lines
+from app.services.roster_identity import entries_shown_to
 from app.services.pagination import normalize_pagination, page_payload
 from app.services.records import (
     contains,
@@ -1050,7 +1051,7 @@ async def get_design_workshop(
     entries = await entry_rows(workshop_id)
     definition = await load_custom_definition_or_empty(workshop_id)
     summary = workshop_summary(record)
-    summary["stages"] = _stages_payload(entries)
+    summary["stages"] = _stages_payload(entries_shown_to(current_user, entries))
     await resolve_display_names(_provenance_maps(summary["stages"]))
     summary["completeness"] = workshop_completeness(entries, definition=definition)
     summary["transcripts"] = await _transcripts_payload(entries, current_user)
@@ -1196,7 +1197,7 @@ async def list_stages(
     await load_workshop_or_404(workshop_id, current_user)
     entries = await entry_rows(workshop_id)
     definition = await load_custom_definition_or_empty(workshop_id)
-    payload = _stages_payload(entries)
+    payload = _stages_payload(entries_shown_to(current_user, entries))
     await resolve_display_names(_provenance_maps(payload))
     return {
         "stages": payload,
@@ -1219,7 +1220,7 @@ async def get_stage(
         entry_rows(workshop_id, stage_key=stage_key),
         load_custom_definition_or_empty(workshop_id),
     )
-    payload = _stages_payload(entries).get(stage_key) or {
+    payload = _stages_payload(entries_shown_to(current_user, entries)).get(stage_key) or {
         "singleton": {},
         "collections": {},
         "custom": {},
@@ -2775,7 +2776,7 @@ async def _report_inputs(
     transcripts: bool | None = None,
     ai_layers: bool = False,
 ) -> tuple[Any, Any, list[str], str]:
-    entries = await entry_rows(workshop_id)
+    entries = entries_shown_to(viewer, await entry_rows(workshop_id))
     data = assemble_workshop_data(
         record, entries, survey_sittings=await report_survey_sittings(record)
     )

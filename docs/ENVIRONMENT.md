@@ -501,7 +501,10 @@ is no separate Aadhaar key for this link. Each server proves itself to the other
 portal answers only for an artisan whose "Share with the Designer Portal" consent is recorded.
 Every answer is signed over the request it answers (method, path and a fresh nonce), every lookup,
 link, refresh and unlink is written to `CrossPortalAccessLog` on both servers (who asked and which
-record, never a number), and one account may make 60 lookups an hour.
+record, never a number), and one account may make 60 lookups an hour. The documentation portal sends
+the full Pehchan number to this server; this server passes it on in full only to a caller of
+Professor rank or above and sends everyone else the last four characters, then asks again when the
+record is saved and stores the full number (SECURITY.md, the cross-portal lookup bullet).
 
 **Nothing works until all of it is set on BOTH servers** — the flag, `CROSS_PORTAL_TOKEN` and
 `AADHAAR_FINGERPRINT_KEY` (32 characters or more, the same values on the two servers), and `FIELD_REPOSITORY_API_URL` on the designer portal. Anything missing and every `/api/cross-portal/*`

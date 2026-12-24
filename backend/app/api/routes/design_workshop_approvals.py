@@ -43,6 +43,7 @@ from app.services.design_workshops import (
 )
 from app.services.entry_provenance import resolve_display_names
 from app.services.pagination import normalize_pagination, page_payload
+from app.services.roster_identity import entries_shown_to
 from app.services.stage_schema import registry_version
 
 logger = logging.getLogger(__name__)
@@ -86,7 +87,7 @@ async def _read_for_decision(record: Any, user: Any) -> dict[str, Any]:
         review_aids.snapshot_list(workshop_id),
     )
     summary = workshop_summary(record)
-    summary["stages"] = _stages_payload(entries)
+    summary["stages"] = _stages_payload(entries_shown_to(user, entries))
     await resolve_display_names(_provenance_maps(summary["stages"]))
     summary["completeness"] = workshop_completeness(entries, definition=definition)
     summary["schemaVersion"] = registry_version()
@@ -183,10 +184,10 @@ async def read_report_media_for_approval(
 
 @router.get("/{workshop_id}/rounds/{round}")
 async def read_round_snapshot_for_approval(
-    workshop_id: str, round: int, _: Any = Depends(require_approving_authority)
+    workshop_id: str, round: int, current_user: Any = Depends(require_approving_authority)
 ) -> dict[str, Any]:
     await approvals.load_approvable_workshop_or_404(workshop_id)
-    return await review_aids.snapshot_payload(workshop_id, round)
+    return await review_aids.snapshot_payload(workshop_id, round, viewer=current_user)
 
 
 @router.post("/{workshop_id}/report")

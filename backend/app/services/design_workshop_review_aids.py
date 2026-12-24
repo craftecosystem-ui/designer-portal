@@ -13,6 +13,7 @@ from prisma.errors import UniqueViolationError
 
 from app.core.db import db
 from app.services.concurrency import gather_reads
+from app.services.roster_identity import snapshot_shown_to
 from prisma import Json
 
 logger = logging.getLogger(__name__)
@@ -326,7 +327,7 @@ async def snapshot_list(workshop_id: str) -> list[dict[str, Any]]:
     ]
 
 
-async def snapshot_payload(workshop_id: str, round: int) -> dict[str, Any]:
+async def snapshot_payload(workshop_id: str, round: int, *, viewer: Any) -> dict[str, Any]:
     row = await db.dwroundsnapshot.find_first(
         where={"designWorkshopId": workshop_id, "round": round}
     )
@@ -338,7 +339,9 @@ async def snapshot_payload(workshop_id: str, round: int) -> dict[str, Any]:
     return {
         "round": row.round,
         "takenAt": row.takenAt.isoformat() if row.takenAt else None,
-        "stages": row.stages if isinstance(row.stages, dict) else json.loads(str(row.stages)),
+        "stages": snapshot_shown_to(
+            viewer, row.stages if isinstance(row.stages, dict) else json.loads(str(row.stages))
+        ),
     }
 
 

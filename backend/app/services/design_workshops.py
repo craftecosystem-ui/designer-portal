@@ -25,6 +25,7 @@ from app.services import (
     dictation_consent,
     entry_provenance,
     rich_text,
+    roster_identity,
     stage_computed,
     workshop_copy,
 )
@@ -1890,6 +1891,7 @@ async def save_stage(
 
         if entry.merge and previous:
             clean = {**previous, **clean}
+        roster_identity.keep_stored_numbers(entity.key, clean, previous)
 
         held = pending_singletons.get(entity.key)
         if held is not None:

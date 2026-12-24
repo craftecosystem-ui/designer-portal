@@ -246,6 +246,11 @@ async def test_lookup_sends_the_code_never_the_number_and_maps_the_craft(world):
     assert match["fields"]["name"] == "Meena Devi"
     assert match["craft"]["craftId"] == "c-local" and match["craft"]["craftName"] == "Bandhej"
     assert match["identityFields"] == list(cross_portal.IDENTITY_FIELDS)
+    assert match["fields"]["pehchanCardNumber"] == "XXXX XXXX 2345"
+    assert "PEH12345" not in json.dumps(out, default=str)
+    professor = SimpleNamespace(id="u9", role="PROFESSOR")
+    out = await routes.lookup_artisan(routes.LookupIn(aadhaarNumber=AADHAAR, consent=True), professor)
+    assert out["match"]["fields"]["pehchanCardNumber"] == "PEH12345"
 
 
 async def test_a_link_the_other_side_refuses_is_never_written(world):

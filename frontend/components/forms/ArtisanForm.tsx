@@ -72,8 +72,10 @@ import {
 } from "@/components/forms/ArtisanConsentToggle";
 import { CrossPortalFind, CrossPortalLinkPanel } from "@/components/forms/CrossPortalLookup";
 import {
+  fieldRepositoryReference,
   keepTypedPehchan,
   linkToFieldRepository,
+  PEHCHAN_FROM_FIELD_REPOSITORY,
   prefillFromMatch,
   prefillFromRefreshedArtisan,
   type ArtisanPrefill,
@@ -149,10 +151,12 @@ function browserOffline(): boolean {
 function PehchanFields({
   initialAvailable,
   initialNumber,
+  fromFieldRepository = false,
   onDirty
 }: {
   initialAvailable: boolean | null;
   initialNumber?: string | null;
+  fromFieldRepository?: boolean;
   onDirty: () => void;
 }) {
   const baseId = useId();
@@ -218,7 +222,9 @@ function PehchanFields({
             : !available
             ? 'No Pehchan card. Switch "available" to Yes to enter one.'
             : keptMask
-              ? "On file but hidden. Saving leaves it unchanged."
+              ? fromFieldRepository
+                ? PEHCHAN_FROM_FIELD_REPOSITORY
+                : "On file but hidden. Saving leaves it unchanged."
               : "The PM Vishwakarma ID on the card."}
           {keptMask ? (
             <>
@@ -604,7 +610,15 @@ export function ArtisanForm({
         label: `Artisan · ${payload.name || "Untitled"}`,
         endpoint: initial ? `/artisans/${initial.id}` : "/artisans",
         method: initial ? "PATCH" : "POST",
-        body: initial ? payload : { ...payload, consents: artisanCreateConsents(form) },
+        body: initial
+          ? payload
+          : {
+              ...payload,
+              consents: artisanCreateConsents(form),
+              ...(payload.pehchanCardAvailable
+                ? fieldRepositoryReference(textValue(form, "pehchanCardNumber"), crossMatch, fromCard)
+                : {})
+            },
         base: initial ?? null,
         media: [
           {
@@ -1002,6 +1016,7 @@ export function ArtisanForm({
               key={`pehchan-${prefillKey}`}
               initialAvailable={prefill.pehchanCardAvailable ?? (initial ? (initial.pehchanCardAvailable ?? true) : null)}
               initialNumber={prefill.pehchanCardNumber ?? initial?.pehchanCardNumber}
+              fromFieldRepository={!initial && Boolean(crossMatch)}
               onDirty={markDirty}
             />
             {initial?.id ? (

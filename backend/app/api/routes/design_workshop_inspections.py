@@ -38,6 +38,7 @@ from app.services.entry_provenance import resolve_display_names
 from app.services.pagination import normalize_pagination, page_payload
 from app.services.reader_list_filters import apply_reader_list_filters
 from app.services.records import contains
+from app.services.roster_identity import entries_shown_to
 from app.services.stage_schema import registry_version
 
 router = APIRouter(prefix="/design-workshop-inspections", tags=["design-workshops"])
@@ -220,7 +221,7 @@ async def read_workshop_under_inspection(
     entries = await entry_rows(workshop_id)
     definition = await load_definition_or_empty(workshop_id)
     summary = workshop_summary(record)
-    summary["stages"] = _stages_payload(entries)
+    summary["stages"] = _stages_payload(entries_shown_to(current_user, entries))
     await resolve_display_names(_provenance_maps(summary["stages"]))
     summary["completeness"] = workshop_completeness(entries, definition=definition)
     summary["schemaVersion"] = registry_version()
@@ -510,4 +511,4 @@ async def read_round_snapshot_under_inspection(
     workshop_id: str, round: int, current_user: Any = Depends(require_inspector)
 ) -> dict[str, Any]:
     await load_inspectable_workshop_or_404(workshop_id, current_user)
-    return await review_aids.snapshot_payload(workshop_id, round)
+    return await review_aids.snapshot_payload(workshop_id, round, viewer=current_user)

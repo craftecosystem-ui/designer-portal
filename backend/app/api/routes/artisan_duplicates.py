@@ -12,7 +12,12 @@ from app.core.deps import get_value, require_content_admin, require_record_creat
 from app.scale.rate_limit import _TokenBuckets
 from app.schemas.duplicates import DismissIn, DuplicateCheckIn, MergeIn, PairLinkIn
 from app.services import aadhaar_fingerprint, artisan_duplicates, artisan_merge, identity_probe
-from app.services.artisan_identity import aadhaar_error, normalize_aadhaar, normalize_pehchan
+from app.services.artisan_identity import (
+    aadhaar_error,
+    is_identity_mask,
+    normalize_aadhaar,
+    normalize_pehchan,
+)
 from app.services.pagination import normalize_pagination, page_payload
 from app.services.records import public_encode
 
@@ -85,7 +90,11 @@ async def profile_from_form(
             "craftId": craft_id,
             "craftCode": craft_code,
             "aadhaarFingerprint": fingerprint,
-            "pehchanCardNumber": normalize_pehchan(pehchanCardNumber) if pehchanCardNumber else None,
+            "pehchanCardNumber": (
+                None
+                if not pehchanCardNumber or is_identity_mask(pehchanCardNumber)
+                else normalize_pehchan(pehchanCardNumber)
+            ),
         }
     )
 

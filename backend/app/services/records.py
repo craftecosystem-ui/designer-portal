@@ -189,6 +189,22 @@ def mask_identity_number(value: Any) -> Any:
     return mask_aadhaar(value)
 
 
+FIELD_REPOSITORY_SOURCE = "FIELD_REPOSITORY"
+
+
+def filled_from_field_repository(node: Any, key: str) -> bool:
+    extra = _field(node, "extraMetadata")
+    provenance = extra.get("fieldProvenance") if isinstance(extra, dict) else None
+    stamp = provenance.get(key) if isinstance(provenance, dict) else None
+    return isinstance(stamp, dict) and stamp.get("source") == FIELD_REPOSITORY_SOURCE
+
+
+def _recorder_sees_identity(node: dict[str, Any], key: str, viewer_id: str | None) -> bool:
+    if not viewer_id or node.get("createdById") != viewer_id:
+        return False
+    return not filled_from_field_repository(node, key)
+
+
 _NESTED_IDENTITY_MASK = "XXXX XXXX XXXX"
 
 
@@ -197,6 +213,7 @@ _PROVENANCE_STAMP_KEYS = frozenset(
         "by",
         "byName",
         "at",
+        "source",
         "method",
         "methodProvider",
         "methodModelId",
@@ -259,9 +276,9 @@ def _redact_sensitive(
             value["joinCode"] = None
             if "clientKey" in value:
                 value["clientKey"] = None
-        if not unmasked and not (viewer_id and value.get("createdById") == viewer_id):
+        if not unmasked:
             for key in _IDENTITY_KEYS:
-                if key in value:
+                if key in value and not _recorder_sees_identity(value, key, viewer_id):
                     column = value[key]
                     value[key] = (
                         _mask_identity_node(column)
@@ -293,6 +310,11 @@ def _redact_sensitive(
                 item, viewer_id, unmasked, media_urls, media_workshops, presign_ttl, signed_only
             )
     return value
+
+
+def identity_number_shown(value: Any, viewer: Any, *, recorded_by: str | None = None) -> Any:
+    key = _IDENTITY_KEYS[1]
+    return public_encode({key: value, "createdById": recorded_by}, viewer)[key]
 
 
 def public_encode(
@@ -969,7 +991,11 @@ _EXTRA_NOT_CARRIED = frozenset({"workshopSubmission", "fieldProvenance"})
 
 
 def merge_field_provenance(
-    new_data: dict[str, Any], user: Any, previous: Any | None = None
+    new_data: dict[str, Any],
+    user: Any,
+    previous: Any | None = None,
+    *,
+    sources: dict[str, str] | None = None,
 ) -> None:
     from app.core.deps import get_value, is_empty_value, values_match
 
@@ -1020,7 +1046,9 @@ def merge_field_provenance(
                 if field == aadhaar_fingerprint.FINGERPRINT_FIELD
                 else field
             )
-            provenance[key] = stamp | stamps.get(field, {})
+            provenance[key] = stamp | stamps.get(field, {}) | (
+                {"source": sources[field]} if sources and field in sources else {}
+            )
 
     if provenance:
         base_extra["fieldProvenance"] = provenance

@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api";
+import { isMaskedIdentityNumber } from "@/lib/forms";
 import type { ConsentBasis } from "@/lib/questionnaire/enums";
 import type { Artisan } from "@/lib/types";
 
@@ -206,6 +207,21 @@ export function keepTypedPehchan(values: ArtisanPrefill, typed: string | null | 
   const number = typed?.trim();
   if (values.pehchanCardNumber || !number) return values;
   return { ...values, pehchanCardAvailable: true, pehchanCardNumber: number };
+}
+
+export const PEHCHAN_FROM_FIELD_REPOSITORY = "From the Field Repository, hidden. Saving keeps the full number.";
+
+export function fieldRepositoryReference(
+  pehchanCardNumber: string | null,
+  match: CrossPortalMatch | null,
+  cardInput: string | null | undefined
+): { pehchanCardNumber?: string; fieldRepositoryArtisanId?: string; fieldRepositoryCardInput?: string } {
+  if (!match || !pehchanCardNumber || !isMaskedIdentityNumber(pehchanCardNumber)) return {};
+  return {
+    pehchanCardNumber,
+    fieldRepositoryArtisanId: match.remoteArtisanId,
+    ...(match.matchedBy === "CARD" && cardInput ? { fieldRepositoryCardInput: cardInput } : {})
+  };
 }
 
 export function matchSummary(match: CrossPortalMatch): string {

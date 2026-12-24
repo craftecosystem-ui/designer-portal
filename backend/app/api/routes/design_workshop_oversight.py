@@ -56,6 +56,7 @@ from app.services.designers import assignable_designers_payload, workshop_capabl
 from app.services.entry_provenance import resolve_display_names
 from app.services.pagination import normalize_pagination, page_payload
 from app.services.records import contains, public_encode
+from app.services.roster_identity import entries_shown_to
 from app.services.stage_schema import registry_version
 from app.services.uploads import read_upload_bounded
 from app.services.xlsx_report import xlsx_response
@@ -296,7 +297,7 @@ async def read_overseen_workshop(
     entries = await entry_rows(workshop_id)
     definition = await load_definition_or_empty(workshop_id)
     summary = workshop_summary(record)
-    summary["stages"] = _stages_payload(entries)
+    summary["stages"] = _stages_payload(entries_shown_to(current_user, entries))
     await resolve_display_names(_provenance_maps(summary["stages"]))
     summary["completeness"] = workshop_completeness(entries, definition=definition)
     summary["schemaVersion"] = registry_version()
@@ -334,7 +335,7 @@ async def read_overseen_round_snapshot(
     workshop_id: str, round: int, current_user: Any = Depends(require_officer)
 ) -> dict[str, Any]:
     await oversight.load_overseen_workshop_or_404(workshop_id, current_user)
-    return await review_aids.snapshot_payload(workshop_id, round)
+    return await review_aids.snapshot_payload(workshop_id, round, viewer=current_user)
 
 
 

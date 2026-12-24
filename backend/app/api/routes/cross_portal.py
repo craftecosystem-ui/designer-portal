@@ -29,12 +29,14 @@ from app.services import (
 )
 from app.services.aadhaar import records as aadhaar_records
 from app.services.access import guard_record_edit, record_edit_privilege
-from app.services.artisan_identity import normalize_pehchan, validate_aadhaar
+from app.services.artisan_identity import is_mask_of, normalize_pehchan, validate_aadhaar
 from app.services.coverage import coverage_peer_active
 from app.services.cross_portal_client import PeerUnavailable, peer_call
 from app.services.cross_portal_links import log_access as _log
 from app.services.record_design_workshop import assert_may_write_a_record_filed_under
 from app.services.records import (
+    FIELD_REPOSITORY_SOURCE,
+    identity_number_shown,
     merge_field_provenance,
     public_encode,
     require_record,
@@ -59,6 +61,10 @@ REFRESH_PEHCHAN = (
     "The Field Repository says this artisan holds a Pehchan card but has no number for it. "
     "Ask them to add it there, then refresh."
 )
+PEHCHAN_NOT_CONFIRMED = (
+    "The Field Repository did not confirm this Pehchan card number. "
+    "Type it from the card, or set the card to 'No'."
+)
 
 LOOKUPS_PER_HOUR = 60
 
@@ -67,6 +73,9 @@ ACTION_LINK = "LINK"
 ACTION_REFRESH = "REFRESH"
 ACTION_UNLINK = "UNLINK"
 ACTION_RELINK = "RELINK"
+ACTION_RESOLVE = "RESOLVE"
+
+PEHCHAN_FROM_FIELD_REPOSITORY = {"pehchanCardNumber": FIELD_REPOSITORY_SOURCE}
 
 
 def _settings_or_404() -> Any:
@@ -158,6 +167,57 @@ async def _prefill(match: dict[str, Any]) -> dict[str, Any]:
         "craft": await _local_craft(match.get("craft")),
         "statedAddress": match.get("statedAddress"),
     }
+
+
+def _shown_prefill(prefill: dict[str, Any], user: Any, *, typed_pehchan: str | None = None) -> dict[str, Any]:
+    fields = prefill["fields"]
+    number = fields.get("pehchanCardNumber")
+    if number and normalize_pehchan(number) != typed_pehchan:
+        fields["pehchanCardNumber"] = identity_number_shown(number, user)
+    return prefill
+
+
+async def resolve_masked_pehchan(
+    masked: str,
+    *,
+    aadhaar: str | None,
+    remote_artisan_id: str | None,
+    card_input: str | None,
+    user: Any,
+) -> str:
+    settings = get_settings()
+    if not cross_portal.active(settings, needs_url=True):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=PEHCHAN_NOT_CONFIRMED)
+    if card_input and card_input.strip():
+        try:
+            parsed = artisan_card.parse(card_input)
+        except artisan_card.CardParseError:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=CARD_BAD_CHECK
+            ) from None
+        match = await peer_card_match(parsed, user)
+    else:
+        key = cross_portal.aadhaar_key(settings)
+        code = cross_portal.aadhaar_code(aadhaar, key) if aadhaar and key else None
+        match = await _lookup(settings, code, None, user)
+    shared = match.get("fields") if match else None
+    number = normalize_pehchan(shared.get("pehchanCardNumber")) if isinstance(shared, dict) else None
+    confirmed = bool(
+        match
+        and number
+        and (not remote_artisan_id or match.get("artisanId") == remote_artisan_id)
+        and is_mask_of(masked, number)
+    )
+    await _log(
+        user,
+        ACTION_RESOLVE,
+        "MATCH" if confirmed else "NO_MATCH",
+        remote_artisan_id=match.get("artisanId") if match else None,
+        matched_by=match.get("matchedBy") if match else None,
+    )
+    if not confirmed or number is None:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=PEHCHAN_NOT_CONFIRMED)
+    return number
 
 
 async def _assert_may_edit(artisan: Any, user: Any) -> None:
@@ -287,7 +347,7 @@ async def card_prefill(match: dict[str, Any], user: Any) -> dict[str, Any]:
         remote_artisan_id=match["artisanId"],
         matched_by=cross_portal.MATCHED_BY_CARD,
     )
-    prefill = await _prefill(match)
+    prefill = _shown_prefill(await _prefill(match), user)
     prefill["matchedBy"] = cross_portal.MATCHED_BY_CARD
     prefill["cardCode"] = match.get("cardCode")
     return prefill
@@ -338,7 +398,7 @@ async def lookup_artisan(
         remote_artisan_id=match["artisanId"] if match else None,
         matched_by=match.get("matchedBy") if match else None,
     )
-    return {"match": await _prefill(match) if match else None}
+    return {"match": _shown_prefill(await _prefill(match), current_user, typed_pehchan=pehchan) if match else None}
 
 
 @router.get("/artisans/{artisan_id}/link")
@@ -564,7 +624,9 @@ async def refresh_artisan(
         async with db.tx() as tx:
             assert_pehchan_pair(artisan, data, detail=REFRESH_PEHCHAN)
             await guard_record_edit(artisan, current_user, data, "artisan", client=tx)
-            merge_field_provenance(data, current_user, previous=artisan)
+            merge_field_provenance(
+                data, current_user, previous=artisan, sources=PEHCHAN_FROM_FIELD_REPOSITORY
+            )
             resubmit_status(artisan, current_user, data)
             await _guard_identity_conflicts(data, exclude_id=artisan_id)
             await aadhaar_records.withdraw_for_identity_edit(artisan, current_user, data, client=tx)
