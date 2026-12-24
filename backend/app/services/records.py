@@ -18,6 +18,7 @@ from app.services.artisan_identity import (
     FORMER_PEHCHAN_CODES,
     former_pehchan_codes,
     mask_aadhaar,
+    normalize_pehchan,
     same_pehchan,
     with_former_pehchan,
 )
@@ -1020,8 +1021,11 @@ def merge_field_provenance(
     )
     former = former_pehchan_codes(previous_extra)
     was = get_value(previous, "pehchanCardNumber") if previous is not None else None
-    if was and "pehchanCardNumber" in new_data and not same_pehchan(was, new_data["pehchanCardNumber"]):
-        former = with_former_pehchan(former, was)
+    if was and "pehchanCardNumber" in new_data:
+        if not normalize_pehchan(new_data["pehchanCardNumber"]):
+            former = []
+        elif not same_pehchan(was, new_data["pehchanCardNumber"]):
+            former = with_former_pehchan(former, was)
     base_extra.pop(FORMER_PEHCHAN_CODES, None)
     if former:
         base_extra[FORMER_PEHCHAN_CODES] = former
@@ -1066,7 +1070,7 @@ def merge_field_provenance(
 
     if provenance:
         base_extra["fieldProvenance"] = provenance
-    if base_extra:
+    if base_extra or former != former_pehchan_codes(previous_extra):
         new_data["extraMetadata"] = Json(base_extra)
     else:
         new_data.pop("extraMetadata", None)

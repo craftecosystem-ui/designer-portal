@@ -2685,8 +2685,10 @@ the mask and the server fetches the full number again when the record is saved. 
 from the Field Repository is not counted as recorded by the person who saved it: its field stamp
 carries `source: FIELD_REPOSITORY` and the recorder exemption skips it. Saving a roster stage with
 the mask in place of the stored number keeps the stored number. On a linked row, PROFESSOR and above
-may send back only a number the linked artisan holds or held before, which keeps the stored mask;
-any other number is refused with a 422 naming the row, to be corrected on the artisan record. The Ministry export stays
+may send back only a number the linked artisan holds or held before (a deliberate clear of the
+artisan's number forgets the earlier ones), which keeps the stored mask;
+any other number is refused with a 422 naming the row, to be corrected on the artisan record. A row
+whose linked artisan no longer exists counts as unlinked and stores the number as typed. The Ministry export stays
 masked for every reader.
 
 ## 5. Route guards on the web client

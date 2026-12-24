@@ -35,7 +35,7 @@ from app.core.deps import (
     is_content_admin,
     require_content_admin,
 )
-from app.core.validation_errors import VALIDATION_FAILED_CODE, rows_message
+from app.core.validation_errors import VALIDATION_FAILED_CODE
 from app.schemas import design_workshop_approvals as design_workshop_approvals_schema
 from app.schemas import design_workshop_review_loop
 from app.schemas.design_workshops import (
@@ -138,9 +138,9 @@ from app.services.identity_ocr import (
 from app.services.market_analysis import analyse, market_findings_payload
 from app.services.report_builder import sign_off_lines
 from app.services.roster_identity import (
-    LINKED_NUMBER_REFUSAL,
     LINKED_REFUSAL_ROWS,
     entries_shown_to,
+    refusal_message,
 )
 from app.services.pagination import normalize_pagination, page_payload
 from app.services.records import (
@@ -1343,7 +1343,7 @@ async def save_stage_data(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={
                 **result,
-                "message": rows_message(linked_refusals, LINKED_NUMBER_REFUSAL),
+                "message": refusal_message(linked_refusals, result["errors"]),
                 "code": VALIDATION_FAILED_CODE,
             },
         )

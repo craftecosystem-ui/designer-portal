@@ -193,9 +193,33 @@ async def settle_linked_numbers(user: Any, items: list[Any], errors: dict[str, A
     artisans = await _linked_artisans({ref for _, _, ref, _, _ in sent_back})
     refused: list[str] = []
     for item, key, ref, sent, kept in sent_back:
+        if ref not in artisans:
+            continue
         item.data[key] = kept
-        number, former = artisans.get(ref, (None, []))
+        number, former = artisans[ref]
         if not held_pehchan(sent, number, former):
             errors.setdefault(item.error_scope, {})[key] = LINKED_NUMBER_REFUSAL
             refused.append(_row_name(item, positions[id(item)]))
     return list(dict.fromkeys(refused))
+
+
+def refusal_message(rows: list[str], errors: dict[str, Any]) -> str:
+    from app.core.validation_errors import rows_message
+    from app.services.design_workshops import refused_answer_count
+
+    linked = sum(
+        1
+        for fields in errors.values()
+        if isinstance(fields, dict)
+        for message in fields.values()
+        if message == LINKED_NUMBER_REFUSAL
+    )
+    others = refused_answer_count(errors) - linked
+    sentence = rows_message(rows, LINKED_NUMBER_REFUSAL)
+    if others <= 0:
+        return sentence
+    plural = others != 1
+    return (
+        f"{sentence} {others} other answer{'s' if plural else ''} couldn't be saved; the old "
+        f"{'values were' if plural else 'value was'} kept."
+    )

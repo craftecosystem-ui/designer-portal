@@ -544,11 +544,13 @@ pinned by a test:
    keeps the stored number. A linked row stores the mask hydration wrote; for PROFESSOR and above the
    read shows the linked artisan's full number (one batched artisan query per read, none below
    PROFESSOR). A Professor's save that sends that number back, or a number the artisan held before
-   (`Artisan.extraMetadata.formerPehchanCodes`, read in the same query), keeps the stored mask and
+   (`Artisan.extraMetadata.formerPehchanCodes`, read in the same query, and emptied when someone
+   clears the artisan's number on purpose), keeps the stored mask and
    records no edit, so a row nobody touched is never refused; a number the artisan never held is
    refused with a 422 naming the row ("Correct it on the artisan's page, or
    unlink the row first"), which both clients show as a field error on that row, and the rest of the
-   stage is saved.
+   stage is saved; the message ends with the count of any other refused answers. A row whose linked
+   artisan has been deleted is treated as unlinked, so the number is stored as typed.
 4. **The two labels share no word that names a card.** Two rows reading "XXXX XXXX ####" told apart
    only by their labels is how the wrong one gets checked against the wrong card, so the label and
    help text name the other box explicitly and a test asserts the naming words stay disjoint.
