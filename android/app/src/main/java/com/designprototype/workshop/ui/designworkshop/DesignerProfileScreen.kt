@@ -218,65 +218,6 @@ internal val DESIGNER_PROFILE_DICTATED: Set<String> = linkedSetOf(
     "city",
 )
 
-internal val DESIGNER_PROFILE_NOT_DICTATED: Map<String, String> = linkedMapOf(
-    "experienceYears" to
-        "A closed list of whole numbers, 0 to 70, answered by picking rather than by typing. A " +
-            "recogniser spells digits out in words — \"twelve\" — and there is no text box here for " +
-            "the words to land in, so a spoken answer would be discarded with nothing on screen " +
-            "to say why.",
-    "experienceMonths" to
-        "The months half of the same pair, and the same closed list of whole numbers, 0 to 11. " +
-            "Worse than the years box for dictation rather than better: \"six\" and \"sixteen\" " +
-            "differ by one syllable and only one of them is inside the range, so the near-miss is " +
-            "the likely outcome and it is invisible once stored.",
-    "phone" to
-        "Digits, inside ArtisanPhoneField's own dial-code column and shape rule. Spoken digits are " +
-            "the least reliable thing a recogniser returns, and artisanPhoneValidationError would " +
-            "refuse most of what came back — a control that reliably produces a refusal.",
-    "email" to
-        "A recogniser writes \"at\" for the @ sign and punctuates a domain, so this box would " +
-            "reliably produce a value designerEmailRefusal then refuses. It also saves in one PUT " +
-            "with twenty other columns, so a refusal here costs the designer twenty correct answers.",
-    "website" to
-        "The same as the e-mail box and worse: a spoken URL arrives with spaces in it and its dots " +
-            "spelled out as words.",
-    "state" to
-        "A closed vocabulary of thirty-six names answered by picking, not by typing. The corpus is " +
-            "grouped by this column, so a near-miss transcription is the one error that would " +
-            "quietly file a designer in a state they have never worked in.",
-    "pincode" to
-        "Six digits, filtered at the keystroke like the years box. A mis-heard digit inside a " +
-            "fixed-length code is invisible — it is still six digits and still looks like a PIN code.",
-    "empanelmentNo" to
-        "An identifier transcribed from a government order. A mis-heard character is not an " +
-            "annoyance, it is a wrong number printed on every report signed under this name, and " +
-            "nothing downstream can tell it from a right one. The same class as the artisan form's " +
-            "Aadhaar and Pehchan boxes, which have no microphone for the same reason.",
-    "empanelmentDate" to
-        "A calendar field, excluded by name in the instruction. FieldDateField reads dd/mm/yyyy; a " +
-            "recogniser answers \"the third of February twenty nineteen\", and both readings of an " +
-            "ambiguous spoken date are valid dates, so the mistake is not reportable.",
-    "photoMediaId" to
-        "A media slot — a camera button and a gallery picker. There is no text here to speak.",
-    "signatureMediaId" to
-        "A media slot, as the photograph above it. There is no text here to speak.",
-    "cvMediaId" to
-        "A media slot: a document picker, a preview and a Remove button. There is no text here to " +
-            "speak, and the filename comes from the file.",
-    "location" to
-        "Not a box at all — it is the whole address card: two closed dropdowns, a map picker, a " +
-            "GPS reading and its accuracy radius. Its one free-text answer, the village, has a " +
-            "microphone of its own inside that card, which is where the classification for it " +
-            "belongs. A microphone at this level would have nothing to write into.",
-    "empanelmentGrace" to
-        "Not a box at all, and not a value anybody types: it is the SERVER'S answer to \"may " +
-            "this profile be saved without an empanelment number\", read off " +
-            "DesignerProfileDto.empanelmentNoMissing and used to draw one banner and to soften " +
-            "one refusal. It is classified here rather than filtered out of the test because a " +
-            "field in neither table is indistinguishable from a box somebody forgot to " +
-            "classify, which is the whole point of the pair.",
-)
-
 private fun dictates(column: String): Boolean = column in DESIGNER_PROFILE_DICTATED
 
 internal fun ProfileForm.toBody(

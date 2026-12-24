@@ -1389,47 +1389,38 @@ Validation and display, in `backend/app/services/artisan_identity.py`:
 
 **The exact threshold, because this paragraph used to overstate it (corrected 2026-08-22).** It read
 "anything shorter than a full number is masked **entirely**". The real rule is **shorter than
-FOUR**: all three ports — `mask_aadhaar`, `frontend/lib/identityCardText.ts`'s `maskIdentityNumber`
-and Kotlin's `ArtisanIdentity.mask` — branch on `< 4`, so a value of four to eleven digits reveals
-its last four exactly as a full one does. A six-digit malformed legacy value discloses four of its
-six digits. Whether any such value exists is a database question, not a code one.
+FOUR**: both ports, `mask_aadhaar` and Kotlin's `ArtisanIdentity.mask`, branch on `< 4`, so a value
+of four to eleven digits reveals its last four exactly as a full one does. A six-digit malformed
+legacy value discloses four of its six digits. Whether any such value exists is a database question,
+not a code one. Both strip the same separators before counting, whitespace and the dash family, so
+on any input they reveal the same four characters. Change both in the same commit: they are a
+deliberate port, and fixing one of them alone is how a port stops being one.
 
-`ArtisanIdentity.mask`'s KDoc gets the *threshold* right — "anything shorter than four digits" —
-and then repeats the same false justification beside it, "a malformed value can never leak more than
-a well-formed one"; `mask_aadhaar`'s docstring and `maskIdentityNumber`'s restate the overstatement
-whole. So the divergence is between the *comments* and the code rather than between the three
-implementations, which agree on the `< 4` branch — they do **not** agree on what they count before
-applying it, which is the Pehchan note further down. Do not re-broaden the sentence here without
-changing the three functions in the same commit: they are a deliberate three-way port, and fixing
-one of them alone is how a port stops being one.
+**Two ports, both reachable (true as of 2026-12-24).** `mask_aadhaar` runs inside every encoded
+response, and `ArtisanIdentity.mask` renders the handset's Aadhaar detail row through the
+file-private `maskAadhaar` wrapper in `MainActivity.kt`. The web had a third port,
+`maskIdentityNumber` in `frontend/lib/identityCardText.ts`, kept with no caller from 2026-08-22 and
+deleted on 2026-12-24, because no browser surface is handed a number it would have to mask:
 
-**Only two of the three ports are reachable in the product, and the third is kept on purpose
-(recorded 2026-08-22).** `mask_aadhaar` runs inside every encoded response, and
-`ArtisanIdentity.mask` renders the handset's Aadhaar detail row through the file-private
-`maskAadhaar` wrapper in `MainActivity.kt`. The web's `maskIdentityNumber` has **no caller** (its
-last test went on 2026-12-24), because the browser is never handed a number that still needs
-masking — the server masks before the value is on the wire, and the edit form's concern is the opposite direction, `isMaskedIdentityNumber` in
-`components/forms/AadhaarField.tsx`, recognising a mask posted back.
+- the Aadhaar on any response is built from `aadhaarLast4`; the full number is in no column;
+- the Pehchan number is masked by `records._redact_sensitive` for every viewer below Professor who
+  did not record the artisan (the de-masking row in PERMISSIONS.md), and by the field registry on
+  every export;
+- the read-only record page prints "On file" for both numbers and the artisan list a "Pehchan"
+  badge;
+- a cross-portal lookup (`POST /cross-portal/artisans/lookup`, any record creator, the agreement
+  ticked, 60 an hour) fills the new record's Pehchan box with the documentation portal's full number
+  when the typed Aadhaar or Pehchan number matches an artisan who agreed to share. That is the C27
+  design in ENVIRONMENT.md: the documentation portal is the source of truth for the Pehchan pair, and
+  the person filling the form records the artisan;
+- the edit form fills the Pehchan box with what the encoder sent, so the full number only for the
+  viewers above; the forms and the card readers (`IdentityCardReader.tsx`, `IdentityCardCapture.tsx`)
+  otherwise show a number only while it is being entered from the card or the keyboard, before the
+  save drops it (Aadhaar) or stores it on the record (Pehchan).
 
-**It was not deleted, and the reason is worth the paragraph.** An audit brief described the dead
-helper as encoding a *weaker* rule than the live redaction. Run against both real functions, it does
-not. On an all-digit Aadhaar the two are identical. On anything else they diverge, because
-`normalize_aadhaar` removes only whitespace and dashes while `NON_DIGITS` reduces the value to
-digits — and the divergence does not run one way:
-
-| Input | `mask_aadhaar` (live) | `maskIdentityNumber` (dead) |
-|---|---|---|
-| `123456789012` | `XXXX XXXX 9012` | `XXXX XXXX 9012` |
-| `PMVK12` | `XXXX XXXX VK12` | `XXXX XXXX XXXX` |
-| `12A345` | `XXXX XXXX A345` | `XXXX XXXX 2345` |
-
-Each reveals four characters; on a mixed value they are not the *same* four, and the dead one can
-surface a digit the live one masked while masking a letter the live one showed. Neither dominates,
-and no input made the dead helper reveal more than four. **A helper with no caller leaks nothing, so
-the disposition is: keep it, and pin the disagreement here.** The real hazard is the future edit
-that gives it a caller — specifically one that hands it a Pehchan card number, which is uppercase
-alphanumeric, and would then get a mask the server would never have produced. Anyone wiring it up
-owes that reading first.
+The edit form's concern is the opposite direction, `isMaskedIdentityNumber` in
+`components/forms/AadhaarField.tsx`, recognising a mask posted back. A browser surface that ever needs
+a masked number gets it from the server, not from a client port.
 
 **Masking is applied at the encoder, not at the call sites.** It used to be per-call-site, and a
 surface that forgot to call it leaked the full number — which is exactly what happened. Masking at
@@ -1496,9 +1487,9 @@ four-character floor, and can appear in the revealed tail: `XXXX XXXX` plus the 
 *characters* of the card, letters included. That is the same "keep the last four" rule the table
 above states, applied to a string that is not all digits — not a second rule, and not a leak. It is
 recorded here because a reader who assumes digits-only will read the code as broken and is likely
-to "fix" it in the direction that reveals more. The two client ports normalise differently
-(`NON_DIGITS` on the web, `normalizeAadhaar` on the handset); neither masks a Pehchan number,
-because the Pehchan mask happens on the server before the value is ever sent.
+to "fix" it in the direction that reveals more. The handset's `normalizeAadhaar` strips the same
+separators. No client masks a Pehchan number: the encoder masks it for every viewer who may not see
+it in full, and no read-only screen on either client prints it.
 
 ### 4A.2 Everything else about a person
 
