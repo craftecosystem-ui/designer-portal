@@ -12,11 +12,11 @@ from app.schemas.common import (
 )
 from app.schemas.record_names import CRAFT_NAME_REQUIRED, require_linked_record_names
 from app.services.artisan_identity import (
-    is_identity_mask,
     is_masked_aadhaar,
     require_aadhaar,
     validate_aadhaar,
     validate_pehchan,
+    validate_shown_pehchan,
 )
 from app.services.measurement_provenance import (
     DIMENSION_FIELDS,
@@ -93,9 +93,7 @@ class ArtisanCreate(APIModel):
     _location_required = model_validator(mode="after")(require_location)
 
     _clean_aadhaar = field_validator("aadhaarNumber")(lambda cls, v: require_aadhaar(v))
-    _clean_pehchan = field_validator("pehchanCardNumber")(
-        lambda cls, v: v.strip() if is_identity_mask(v) else validate_pehchan(v)
-    )
+    _clean_pehchan = field_validator("pehchanCardNumber")(lambda cls, v: validate_shown_pehchan(v))
 
     @model_validator(mode="after")
     def require_craft(self) -> ArtisanCreate:

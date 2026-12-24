@@ -104,7 +104,7 @@ def is_identity_mask(value: str | None) -> bool:
 
 
 def is_mask_of(shown: str | None, number: str | None) -> bool:
-    masked = normalize_aadhaar(mask_aadhaar(number))
+    masked = (normalize_aadhaar(mask_aadhaar(number)) or "").upper()
     return bool(masked) and masked == (normalize_aadhaar(shown) or "").upper()
 
 
@@ -152,3 +152,14 @@ def validate_pehchan(value: str | None) -> str | None:
     if error:
         raise ValueError(error)
     return normalized
+
+
+PEHCHAN_PART_MASK = "This Pehchan card number has X's in it, so it was copied from a hidden number. Type it from the card."
+
+
+def validate_shown_pehchan(value: str | None) -> str | None:
+    if is_identity_mask(value):
+        return (value or "").strip()
+    if is_masked_aadhaar(value):
+        raise ValueError(PEHCHAN_PART_MASK)
+    return validate_pehchan(value)

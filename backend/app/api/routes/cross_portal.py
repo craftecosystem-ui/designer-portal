@@ -29,7 +29,12 @@ from app.services import (
 )
 from app.services.aadhaar import records as aadhaar_records
 from app.services.access import guard_record_edit, record_edit_privilege
-from app.services.artisan_identity import is_mask_of, normalize_pehchan, validate_aadhaar
+from app.services.artisan_identity import (
+    is_identity_mask,
+    is_mask_of,
+    normalize_pehchan,
+    validate_aadhaar,
+)
 from app.services.coverage import coverage_peer_active
 from app.services.cross_portal_client import PeerUnavailable, peer_call
 from app.services.cross_portal_links import log_access as _log
@@ -377,7 +382,8 @@ async def lookup_artisan(
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
             ) from None
-    pehchan = normalize_pehchan(payload.pehchanCardNumber)
+    typed = payload.pehchanCardNumber
+    pehchan = None if is_identity_mask(typed) else normalize_pehchan(typed)
     if not aadhaar and not pehchan:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
