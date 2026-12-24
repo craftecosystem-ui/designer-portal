@@ -160,14 +160,18 @@ this document learned the hard way (§5); at 0.0.11 (2026-11-04) there are **fou
 * `.github/workflows/recover-backend.yml` — run by hand only. Finds the API instance behind the
   deploy security group (or by `EC2_HOST`), reports what it can see of it, and reboots it only when the
   `reboot` input is ticked and SSH is unreachable. Gates nothing.
-* `.github/workflows/readme-check.yml` (0.0.10) — on a push or pull request that touches `README.md`,
+* `.github/workflows/readme-check.yml` (0.0.10) — on a pull request that touches `README.md`,
   a Markdown file under `docs/`, `.claude/skills/**` or the README kit. Rebuilds the kit's SVGs from
   `docs/readme-kit/kit.json` and fails on drift, checks every SVG and image reference, renders every
   mermaid block in mermaid-cli on the mermaid release github.com ships, renders each file through
   `gh api markdown`, and then opens every file with a mermaid block on github.com with Playwright and
   fails on a block GitHub cannot draw, a label that prints an HTML tag or entity raw, or a label wider
   than its box. Screenshots come back as the `github-mermaid` and `readme-preview` artifacts. The rules
-  are in [readme-kit/README_STYLE.md](readme-kit/README_STYLE.md). Not in `GATING_JOBS`.
+  are in [readme-kit/README_STYLE.md](readme-kit/README_STYLE.md). Not in `GATING_JOBS`. Since
+  2026-12-24 a pull request that leaves the kit and the workflow alone renders through `gh api markdown`
+  and opens on github.com only the Markdown files it changed, and skips github.com when none of them
+  has a mermaid block; a manual run checks every file. A push no longer runs it, because every push to
+  the integration branch also updates its pull request, which ran the same check on the same tree.
 
 ### Why the order is a dependency, not a preference
 
