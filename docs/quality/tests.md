@@ -780,11 +780,25 @@ check of those manifests because CI runs no `sync_data_explorer.py --check` or
 ### Files outside the specs
 
 - `backend/tests/test_role_ladder_parity.py`: the `Mirror` row for `guide-tracks-unit.spec.ts` went
-  with the spec. No other line changed; `KNOWN_NON_MIRRORS` (read by no test) still names the deleted
-  `ministry-desk-unit` and `ministry-exports-unit`.
+  with the spec. `KNOWN_NON_MIRRORS`, which no test read and which named deleted specs, went too.
 - `scripts/sync_data_explorer.py` no longer lists `report-share-unit.spec.ts`; the data-explorer and
   transcript-web trees were synced to the other portal and both manifests rewritten.
 - Docs that named deleted specs now name what holds the rule, or nothing.
+
+### Speed and flake fixes in the same pass
+
+- `trace-bench-unit.spec.ts` runs on request: its bench tests skip unless `TRACE_BENCH` is set or
+  `TRACE_BENCH_OUT` names an output, which `update_baseline.py` and the private corpus run both do.
+  The conformance, parity and preset specs still run on every pull request. This was item 1 of the
+  plan above.
+- `data-explorer-engine-unit.spec.ts` compares the resumed 20 MB download with `Buffer.compare`
+  instead of `toEqual`, which walked it element by element (item 2 of the plan).
+- `workshop-codes-ui.spec.ts` lost "a photograph of a card decodes from the upload button and
+  names the prototype", which timed out in Checks run 51544944164. The `/search` panel upload test
+  decodes the same perspective-and-gradient card, and the corner test with the typed-code test
+  covers naming the prototype. The file keeps 8 tests.
+- On Checks run 51562601112 (5fedea94) the `Unit specs` step took 83 s, against 357 s on the
+  baseline run 51523073106.
 
 ### Coverage given up
 

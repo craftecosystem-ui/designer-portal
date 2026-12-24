@@ -701,8 +701,8 @@ reads `window.innerWidth`**, so the server and first client render agree and not
 - **The bar is fed from `visibleItems`**, the list the sheet draws, so it can offer nothing the
   sheet would not. Groups are `NAV_GROUPS`, an empty group is dropped before the count, and the
   current slot is the one holding the longest-base active entry's label.
-- **`e2e/island-nav-unit.spec.ts` and `IslandBottomNavTest.kt` hold the same rules.** A rule changed
-  in one changes in the other, in the same release.
+- **`e2e/island-nav-unit.spec.ts` holds these rules, and Android's bar follows the same ones.** A rule
+  changed on one client changes on the other, in the same release.
 - **The bar hides for the on-screen keyboard (`visualViewport` 150px short) and while search is
   open — never on scroll.** The header hides on scroll and is `inert` while hidden.
 - **The unread count rides on the slot holding Notifications** (the Account group, or More) and on
@@ -1413,8 +1413,7 @@ subtlety below is a bug already paid for once.
   the same screen one client over, calls — **refuses** it. Neither is reachable from a gesture on
   either client: both choose the target from rows that exist, and the handset abandons outright a
   drag whose arrangement moved underneath it. So it is a difference in what an impossible call does,
-  not in what a designer can see, and it is pinned on both sides (`e2e/drag-reorder-unit.spec.ts`,
-  `DwCollectionDragTest`). Do not unify either one for tidiness without reading the argument at
+  not in what a designer can see, and it is pinned on the web (`e2e/drag-reorder-unit.spec.ts`). Do not unify either one for tidiness without reading the argument at
   `dwMovedTo`'s declaration, which sets out the conditions under which the clamp has nothing to hide.
 
 ---
@@ -1981,7 +1980,7 @@ record's read-only page; editing is a separate, explicit **"Update"** button (ne
   and scroll through `useListMemory` (session storage, recalled in a handler or effect, never during
   render; a page's other filters go in its `filters` bag, strings only).
 - `e2e/record-view-unit.spec.ts` holds what is left of it after 2026-12-24 (the Update gates are the server's, `test_permission_matrix.py`); Android's twin is `ui/RecordOpen.kt` +
-  `Screen.View` (`RecordOpenTest`).
+  `Screen.View`.
 
 ### 13.0 The two shapes of "edit a record", and the link each one needs
 
@@ -2187,7 +2186,7 @@ holds the other twenty-three hand-kept copies — `lib/types.ts`, `AccessLadder.
 across five files in `frontend/e2e/`, seven Kotlin literals across four Android files, seven tuples
 in the Android tests and README.md's Tier/Rank/Powers table — to the same `ROLE_RANK`. Those counts
 moved on 2026-08-27 when the Inspector wave registered its own two tuples, one per client
-(`e2e/design-workshop-inspections-unit.spec.ts` and `InspectionGateTest.kt`), both found by that
+(`e2e/design-workshop-inspections-unit.spec.ts` and `InspectionGateTest.kt`, deleted on 2026-12-24), both found by that
 file's own sweep rather than by hand — do not take a number here on trust; `MIRRORS` is the register. **This line said "Six-tier" and omitted
 DESIGNER until 2026-08-23**, and because every agent is told to load this document before any
 frontend work, it was the upstream source of the same miscount in fourteen other files —

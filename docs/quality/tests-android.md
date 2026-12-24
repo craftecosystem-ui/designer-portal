@@ -765,6 +765,11 @@ A second cut over the app tests, by the levers in the 2026-12-24 brief: client c
 
 What else this pass changed:
 
+- `core-pipeline/BenchTest.kt` runs on request: `core-pipeline/build.gradle.kts` leaves it out of
+  `test` unless `TRACE_BENCH`, `TRACE_BENCH_OUT` or `TRACE_BENCH_CORPUS` is set, which
+  `update_baseline.py` and `trace-bench-private.yml` do. `ConformanceTest` and the other engine
+  tests still run on every pull request. On Android build run 51562600975 the `Unit tests` step took
+  56 s, against 176 s on the baseline run 51523072888.
 - `backend/tests/test_role_ladder_parity.py`: removed the nine `Mirror(...)` rows that registered Kotlin tests this pass deleted or cut (`ui/FieldPermissionsTest.kt`, `ui/AccessRosterNavTest.kt`, `ui/designworkshop/InspectionGateTest.kt`, `SearchRecordRoutingTest.kt`, `ui/IslandBottomNavTest.kt`, `ui/AppSearchTest.kt`, `ui/designworkshop/WorkshopViewerAdminGateTest.kt`, `data/DwWorkshopCreationTest.kt` and `ui/DirectorateTiersTest.kt`) and `_ANDROID_TEST`, the constant only those rows used. Nothing else in that file changed. Its unused `KNOWN_NON_MIRRORS` entries for `ui/RecordOpenTest.kt` (deleted) and `ui/AddPersonCopyTest.kt` (role tests removed), and the `why` of the web inspections row, which names `InspectionGateTest.kt`, are now stale.
 - `docs/tools/check-docs.mjs`: removed the `ROT_BASELINE` entry for `report/ChartLabelSizeTest.kt`, which no longer exists.
 - `docs/SEARCH.md`, `docs/PERMISSIONS.md` and `docs/OPEN_FINDINGS.md` no longer name `AppSearchTest`, `InspectionGateTest` or `DwTier2InstallTest` as current tests.
