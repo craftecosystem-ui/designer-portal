@@ -529,8 +529,9 @@ must be the Python that runs it. Since 0.0.7 (2026-11-01) that is 3.15 everywher
 the runner, runs on **upstream CPython 3.15.3**, a python-build-standalone build pinned by URL and
 SHA-256 and installed on the box root-owned under `/opt/cpython/3.15.3+20261215` (`BOX_PYTHON_*` in
 `deploy-backend.yml`, the same four values in `infra/terraform/user_data.sh`) — not Ubuntu 26.04's own Python and not the deadsnakes
-PPA; `backend/Dockerfile` is on `python:3.15.3-slim-trixie`; CI's backend jobs and `e2e-live.yml` run
-3.15 with `check-latest`, and the backend job warns on any run whose patch differs from the box's pin;
+PPA; `backend/Dockerfile` is on `python:3.15.3-slim-trixie`; every setup-python step that runs the backend pins
+the exact 3.15.3, as documentation-portal's do, and the backend job warns if that ever differs from the box's pin; the four trace-model workflows
+(`trace-models-*.yml`, `trace-ort-android.yml`) stay on 3.14, because onnxruntime 1.32.0 ships no CPython 3.15 wheel;
 and the lock's header records the `--python-version 3.15` it was resolved for. `backend/pyproject.toml` requires `>= 3.14` (0.0.8), not `>= 3.15`, only so Dependabot's pip scan, which supports 3.10 to 3.14,
 keeps reading `backend/`; ruff targets `py315`. The step from 3.14.8 to 3.15 is in
 [RELEASE.md](RELEASE.md) (0.0.7), and the 2026-10-09 reasons it waited are in this file's history.

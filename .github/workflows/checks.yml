@@ -199,8 +199,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.15"
-          check-latest: true
+          python-version: "3.15.3"
           cache: ${{ runner.environment == 'github-hosted' && 'pip' || '' }}
           cache-dependency-path: |
             backend/requirements.lock
@@ -224,7 +223,7 @@ jobs:
           elif [ "$newer" = "ci" ]; then
             echo "::warning::this job tests CPython $here; the API boxes are pinned to $box (BOX_PYTHON_* in deploy-backend.yml and infra/terraform/user_data.sh). Raise the pin to the newest python-build-standalone release that carries $here."
           else
-            echo "::warning::this job tests CPython ${here:-<unknown>}, but the API boxes are pinned to ${box:-<no pin found>} (BOX_PYTHON_* in deploy-backend.yml). CI is behind production here; check what setup-python's check-latest found."
+            echo "::warning::this job tests CPython ${here:-<unknown>}, but the API boxes are pinned to ${box:-<no pin found>} (BOX_PYTHON_* in deploy-backend.yml). CI is behind production here; raise python-version in the workflows to the box's pin."
           fi
 
       - name: Install the backend and its test extras
@@ -612,8 +611,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.15"
-          check-latest: true
+          python-version: "3.15.3"
           cache: pip
           cache-dependency-path: |
             backend/requirements.lock
@@ -900,8 +898,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.15"
-          check-latest: true
+          python-version: "3.15.3"
           cache: ${{ runner.environment == 'github-hosted' && 'pip' || '' }}
           cache-dependency-path: |
             backend/requirements.lock
@@ -1214,8 +1211,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.15"
-          check-latest: true
+          python-version: "3.15.3"
           cache: ${{ runner.environment == 'github-hosted' && 'pip' || '' }}
           cache-dependency-path: |
             backend/requirements.lock
@@ -1327,8 +1323,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.15"
-          check-latest: true
+          python-version: "3.15.3"
           cache: ${{ runner.environment == 'github-hosted' && 'pip' || '' }}
           cache-dependency-path: |
             backend/requirements.lock
@@ -1448,8 +1443,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.15"
-          check-latest: true
+          python-version: "3.15.3"
 
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -1538,7 +1532,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.15"
+          python-version: "3.15.3"
           cache: ${{ runner.environment == 'github-hosted' && 'pip' || '' }}
           cache-dependency-path: |
             backend/requirements.lock
