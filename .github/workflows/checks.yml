@@ -255,10 +255,16 @@ jobs:
       - name: Run the suite
         env:
           REQUIRE_LIBREOFFICE: "1"
+          TIER: ${{ needs.changes.outputs.tier }}
         run: |
           set -uo pipefail
           status=0
-          if ! python -m pytest -rf --durations=15 | tee pytest-output.log; then
+          targets=()
+          if [ "${TIER:-full}" != "fast" ]; then
+            targets=(tests/test_report_budget.py)
+            echo "Full tier: the database shards run every other file, so this job runs only the file that needs LibreOffice."
+          fi
+          if ! python -m pytest -rf --durations=15 "${targets[@]}" | tee pytest-output.log; then
             status=1
           fi
           sentences=$(grep -c '^database: ' pytest-output.log || true)
@@ -939,7 +945,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: |
           set -uo pipefail
-          if ! python ../scripts/ci/pytest_shard.py --index "$SHARD" --total 3 > shard-files.txt; then
+          if ! python ../scripts/ci/pytest_shard.py --index "$SHARD" --total 3 --exclude tests/test_report_budget.py --exclude tests/test_report_options_matrix.py > shard-files.txt; then
             echo "::error::could not split the test files into shards."
             exit 1
           fi
