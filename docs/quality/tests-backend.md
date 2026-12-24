@@ -6706,6 +6706,8 @@ Decided after review:
 - `test_revision_pii_redaction.py::test_a_client_blob_under_an_identity_key_cannot_smuggle_digits` keeps the list-shaped blob, the only input that is not a dict.
 - `test_aadhaar_api.py::test_with_both_flags_off_every_route_is_a_404_even_unauthenticated` keeps all twelve routes. Each route declares its own flag dependency, so each entry is the only check on that route while Aadhaar ships dark.
 - `test_media_naming.py` stays in both portals. `naming.file_name` puts the portal's own `naming_portal.PORTAL` first in every name, and that module is not pinned, so the length fit in `test_a_long_name_keeps_its_tail_and_its_number` differs between the portals.
+- The field repository deletes its copies of `test_data_explorer_memory.py`, `test_data_explorer_round5.py`, `test_data_transcripts_paging.py` and `test_data_transcripts_docx.py`. The copies here run the same code, pinned in `shared/transcription.sha256`, with the portal-specific collaborators patched.
+- It deletes its copy of `test_data_explorer_reach.py` too. The copy here runs only pinned code, and the field repository's own path through its `data_browser` is proved there by `test_data_explorer_reach_db.py::test_every_by_workshop_folder_counts_what_its_zip_walk_holds`.
 
 Checks no test makes any more:
 
