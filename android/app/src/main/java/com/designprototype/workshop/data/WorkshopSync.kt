@@ -186,6 +186,7 @@ data class SyncPassResult(
     val blockedByRefusal: Int = 0,
     val stoppedOffline: Boolean = false,
     val skipped: Boolean = false,
+    val handedOff: Boolean = false,
 ) {
     val didAnything: Boolean get() =
         workshopsCreated > 0 || workshopsResumed > 0 || stagesSent > 0 || mediaUploaded > 0

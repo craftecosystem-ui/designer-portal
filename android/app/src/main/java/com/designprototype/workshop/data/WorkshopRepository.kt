@@ -4250,8 +4250,7 @@ class WorkshopRepository(
         return retryOutboxEntry(context, entryId)
     }
 
-    private suspend fun syncOutboxFromScreen(context: Context): Int =
-        whileAttended(handOff = { BackgroundSync.requestSoon(context) }) { syncOutbox(context) } ?: 0
+    suspend fun syncOutboxFromScreen(context: Context): Int = screenPass(context) { syncOutbox(context) } ?: 0
 
     suspend fun retryOutboxEntry(context: Context, entryId: String): OutboxRetryResult {
         val online = isOnline(context)
@@ -4639,10 +4638,10 @@ class WorkshopRepository(
     }
 
     suspend fun retryDesignWorkshopSync(context: Context, workshopId: String): SyncPassResult =
-        WorkshopSyncEngine.retryWorkshop(context, this, workshopId)
+        screenPass(context) { WorkshopSyncEngine.retryWorkshop(context, this, workshopId) } ?: SyncPassResult(handedOff = true)
 
     suspend fun syncDesignWorkshops(context: Context): SyncPassResult =
-        WorkshopSyncEngine.syncAll(context, this)
+        screenPass(context) { WorkshopSyncEngine.syncAll(context, this) } ?: SyncPassResult(handedOff = true)
 
     private sealed interface ReplayOutcome {
         data object Synced : ReplayOutcome

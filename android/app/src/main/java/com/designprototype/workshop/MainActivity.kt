@@ -1390,7 +1390,7 @@ private fun RepositoryApp(
         rootLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
             try {
                 while (true) {
-                    val _ = attempt { repository.syncOutbox(appContext) }
+                    val _ = attempt { repository.syncOutboxFromScreen(appContext) }
                     outboxCounts = attempt { repository.outboxCounts(appContext) }.getOrDefault(outboxCounts)
                     pendingUploads = outboxCounts.waiting
                     if (user?.let { FieldPermissions.canManageAccessRoster(it) } == true) {

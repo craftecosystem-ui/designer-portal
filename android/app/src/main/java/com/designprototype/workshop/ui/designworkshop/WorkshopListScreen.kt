@@ -497,6 +497,7 @@ fun WorkshopListScreen(
                     val result = attempt { repository.syncDesignWorkshops(appContext) }.getOrNull()
                     when {
                         result == null -> onError("Couldn't start the sync.")
+                        result.handedOff -> Unit
                         result.skipped -> onMessage(
                             "Offline. Everything is saved and will upload later."
                         )
@@ -597,6 +598,7 @@ fun WorkshopListScreen(
                             }.getOrNull()
                             when {
                                 result == null -> onError("Couldn't send “${row.title}”.")
+                                result.handedOff -> Unit
                                 result.skipped -> onMessage(
                                     "Offline. “${row.title}” is saved and will upload later."
                                 )
