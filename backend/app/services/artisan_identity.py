@@ -160,6 +160,6 @@ PEHCHAN_PART_MASK = "This Pehchan card number has X's in it, so it was copied fr
 def validate_shown_pehchan(value: str | None) -> str | None:
     if is_identity_mask(value):
         return (value or "").strip()
-    if is_masked_aadhaar(value):
+    if "XXXX" in (normalize_aadhaar(value) or "").upper():
         raise ValueError(PEHCHAN_PART_MASK)
     return validate_pehchan(value)

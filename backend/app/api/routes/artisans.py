@@ -438,7 +438,7 @@ async def _resolve_shown_pehchan(
     payload: ArtisanCreate, data: dict[str, Any], aadhaar: str | None, user: Any
 ) -> dict[str, str] | None:
     shown = data.get("pehchanCardNumber")
-    if not is_identity_mask(shown):
+    if not isinstance(shown, str) or not is_identity_mask(shown):
         return None
     from app.api.routes.cross_portal import PEHCHAN_FROM_FIELD_REPOSITORY, resolve_masked_pehchan
 
