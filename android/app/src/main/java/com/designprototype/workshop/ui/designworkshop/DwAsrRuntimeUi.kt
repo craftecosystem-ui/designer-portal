@@ -18,6 +18,7 @@ import com.designprototype.workshop.data.DwAsrVerification
 import com.designprototype.workshop.data.DwConnection
 import com.designprototype.workshop.data.DwDeviceMeasurement
 import com.designprototype.workshop.data.attempt
+import com.designprototype.workshop.data.receive
 import com.designprototype.workshop.data.clientAppInterceptor
 import com.designprototype.workshop.data.dwAsrArtifactFor
 import com.designprototype.workshop.data.dwAsrMayInstall
@@ -231,7 +232,7 @@ internal class DwAsrRuntimeController(
         onPercent: suspend (Int?) -> Unit,
     ) {
         val request = Request.Builder().url(artifact.url).get().build()
-        client.newCall(request).execute().use { response ->
+        client.newCall(request).receive { response ->
             if (!response.isSuccessful) {
                 throw IllegalStateException(speechPackRefusalClause(response.code))
             }

@@ -2,6 +2,7 @@ package com.designprototype.workshop.questionnaire.data
 
 import com.designprototype.workshop.data.Naming
 import com.designprototype.workshop.data.StorageHttp
+import com.designprototype.workshop.data.await
 import android.content.Context
 import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.questionnaire.portal.QuestionnairePortal
@@ -82,7 +83,7 @@ class QuestionnaireV2 private constructor(context: Context) {
                 .url(QuestionnairePortal.apiBaseUrl.trimEnd('/') + "/questionnaire/recordings/$recordingId/download")
                 .apply { QuestionnairePortal.token(app)?.let { header("Authorization", "Bearer $it") } }
                 .build()
-            client.newCall(request).execute().use { it.header("Location") }
+            client.newCall(request).await().use { it.header("Location") }
         }.getOrNull()
     }
 

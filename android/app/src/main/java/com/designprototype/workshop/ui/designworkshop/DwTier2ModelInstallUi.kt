@@ -26,6 +26,7 @@ import com.designprototype.workshop.data.DwTransferMeter
 import com.designprototype.workshop.data.DwTransferPhase
 import com.designprototype.workshop.data.DwTransferReadout
 import com.designprototype.workshop.data.attempt
+import com.designprototype.workshop.data.receive
 import com.designprototype.workshop.data.clientAppInterceptor
 import com.designprototype.workshop.data.dwIsDiskFull
 import com.designprototype.workshop.data.dwParseContentRangeStart
@@ -192,7 +193,7 @@ internal class DwTier2ModelController(
         }
         val builder = Request.Builder().url(artifact.url)
         if (startFrom > 0L) builder.header("Range", "bytes=$startFrom-")
-        client.newCall(builder.build()).execute().use { response ->
+        client.newCall(builder.build()).receive { response ->
             if (!response.isSuccessful) throw IllegalStateException("fetch answered ${response.code}")
             if (startFrom > 0L && !dwRangeHonoured(
                     response.code,

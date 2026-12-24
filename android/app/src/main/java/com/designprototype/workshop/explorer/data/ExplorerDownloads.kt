@@ -12,6 +12,8 @@ import com.designprototype.workshop.explorer.portal.ExplorerPortal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
+import com.designprototype.workshop.data.attempt
+import com.designprototype.workshop.data.await
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -238,10 +240,10 @@ object ExplorerDownloads {
 
     private fun ExplorerSystemStatus.done(job: ExplorerJob): Long = maxOf(downloaded, job.doneBytes)
 
-    fun resolveSigned(context: Context, path: String): String? = runCatching {
+    suspend fun resolveSigned(context: Context, path: String): String? = attempt {
         val client = ExplorerPortal.client(context).newBuilder().followRedirects(false).followSslRedirects(false).build()
         val url = ExplorerPaths.resolve(ExplorerPortal.baseUrl(), path)
-        client.newCall(Request.Builder().url(url).get().build()).execute().use { response ->
+        client.newCall(Request.Builder().url(url).get().build()).await().use { response ->
             if (response.code !in 300..399) return@use null
             val location = response.header("Location") ?: return@use null
             location.takeIf { ExplorerPaths.absolute(it) }

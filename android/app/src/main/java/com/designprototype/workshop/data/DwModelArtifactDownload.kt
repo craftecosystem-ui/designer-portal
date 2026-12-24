@@ -37,8 +37,8 @@ fun dwSha256OfFile(file: File): String {
     return digest.digest().joinToString("") { "%02x".format(it) }
 }
 
-fun dwServerAcceptsRanges(client: OkHttpClient, url: String): Boolean = attempt {
-    client.newCall(Request.Builder().url(url).head().build()).execute().use { response ->
+suspend fun dwServerAcceptsRanges(client: OkHttpClient, url: String): Boolean = attempt {
+    client.newCall(Request.Builder().url(url).head().build()).await().use { response ->
         response.isSuccessful &&
             response.header("Accept-Ranges")?.contains("bytes", ignoreCase = true) == true
     }
@@ -63,7 +63,7 @@ suspend fun dwFetchResumable(
 
     val builder = Request.Builder().url(url).get()
     if (askedFrom > 0L) builder.header("Range", "bytes=$askedFrom-")
-    client.newCall(builder.build()).execute().use { response ->
+    return client.newCall(builder.build()).receive { response ->
         if (response.code == 401) throw signedOut()
         if (!response.isSuccessful) throw IllegalStateException("the file was not available")
         val startFrom = dwResumeStartAfterResponse(response.code, response.header("Content-Range"), askedFrom)
@@ -90,7 +90,7 @@ suspend fun dwFetchResumable(
         if (startFrom + written != expectedBytes) {
             throw IllegalStateException("the connection closed before the whole file arrived")
         }
-        return written
+        written
     }
 }
 

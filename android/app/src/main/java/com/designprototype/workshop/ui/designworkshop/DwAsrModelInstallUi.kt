@@ -52,6 +52,8 @@ import com.designprototype.workshop.data.dwAsrEndpointStateOf
 import com.designprototype.workshop.data.dwAsrManifestVerdict
 import com.designprototype.workshop.data.dwAsrModelFileUrl
 import com.designprototype.workshop.data.dwFetchResumable
+import com.designprototype.workshop.data.await
+import com.designprototype.workshop.data.receive
 import com.designprototype.workshop.data.dwAsrModelSourceFor
 import com.designprototype.workshop.data.DwDeviceMeasurement
 import com.designprototype.workshop.data.DwRecognitionSupport
@@ -714,7 +716,7 @@ internal class DwAsrModelController(
 
         val builder = Request.Builder().url(artifact.url).get()
         if (startFrom > 0L) builder.header("Range", "bytes=$startFrom-")
-        client.newCall(builder.build()).execute().use { response ->
+        client.newCall(builder.build()).receive { response ->
             if (!response.isSuccessful) {
                 throw IllegalStateException("the file was not available")
             }
@@ -753,8 +755,8 @@ internal class DwAsrModelController(
         }
     }
 
-    private fun serverAcceptsRanges(url: String): Boolean = attempt {
-        client.newCall(Request.Builder().url(url).head().build()).execute().use { response ->
+    private suspend fun serverAcceptsRanges(url: String): Boolean = attempt {
+        client.newCall(Request.Builder().url(url).head().build()).await().use { response ->
             response.isSuccessful &&
                 response.header("Accept-Ranges")?.contains("bytes", ignoreCase = true) == true
         }
