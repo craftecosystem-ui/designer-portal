@@ -362,23 +362,7 @@ async def build_payload(
     async def none() -> Any:
         return None
 
-    (
-        approvals,
-        approval_items,
-        approvals_late,
-        approvals_late_items,
-        inspections,
-        sanctions,
-        sanctions_late,
-        sanctions_new,
-        records,
-        stages_late,
-        stages_late_items,
-        new_handed_in,
-        new_registered,
-        coverage_in,
-        coverage_of,
-    ) = await gather_reads(
+    reads: list[Any] = await gather_reads(
         _memo(shared, "approvals", design_workshop_approvals.awaiting_counts)
         if approver
         else none(),
@@ -435,6 +419,23 @@ async def build_payload(
         _count_or_zero(scope, ended, {"submissionRound": {"gt": 0}}, shared=shared, key="coverageIn"),
         _count_or_zero(scope, ended, shared=shared, key="coverageOf"),
     )
+    (
+        approvals,
+        approval_items,
+        approvals_late,
+        approvals_late_items,
+        inspections,
+        sanctions,
+        sanctions_late,
+        sanctions_new,
+        records,
+        stages_late,
+        stages_late_items,
+        new_handed_in,
+        new_registered,
+        coverage_in,
+        coverage_of,
+    ) = reads
 
     inspections = inspections or []
     inspections_late = [

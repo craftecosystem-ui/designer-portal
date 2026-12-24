@@ -523,7 +523,7 @@ and a developer's venv resolve to the **same** versions; before it, three machin
 the index offered that day, which is how an unpinned transitive dependency turns a green branch red
 overnight with no commit behind it.
 
-**It is compiled for Python 3.15 in a Linux container.** 3.15 because the owner's rule is the newest
+**It is compiled for Python 3.15 on Linux.** 3.15 because the owner's rule is the newest
 stable release of everything, production included, and because the Python that resolves the lock
 must be the Python that runs it. Since 0.0.7 (2026-11-01) that is 3.15 everywhere: every release venv, built on
 the runner, runs on **upstream CPython 3.15.3**, a python-build-standalone build pinned by URL and
@@ -531,24 +531,26 @@ SHA-256 and installed on the box root-owned under `/opt/cpython/3.15.3+20261211`
 `deploy-backend.yml`, the same four values in `infra/terraform/user_data.sh`) — not Ubuntu 26.04's own Python and not the deadsnakes
 PPA; `backend/Dockerfile` is on `python:3.15.3-slim-trixie`; CI's backend jobs and `e2e-live.yml` run
 3.15 with `check-latest`, and the backend job warns on any run whose patch differs from the box's pin;
-and the lock's header says it was compiled with Python 3.15. `backend/pyproject.toml` requires `>= 3.14` (0.0.8), not `>= 3.15`, only so Dependabot's pip scan, which supports 3.10 to 3.14,
+and the lock's header records the `--python-version 3.15` it was resolved for. `backend/pyproject.toml` requires `>= 3.14` (0.0.8), not `>= 3.15`, only so Dependabot's pip scan, which supports 3.10 to 3.14,
 keeps reading `backend/`; ruff targets `py315`. The step from 3.14.8 to 3.15 is in
 [RELEASE.md](RELEASE.md) (0.0.7), and the 2026-10-09 reasons it waited are in this file's history.
-Linux and not a developer's Windows venv, because a lock compiled there carries that platform's
+Linux and not a developer's Windows venv, because a lock resolved for Windows carries that platform's
 environment markers: `uvloop` is marker-excluded on Windows and would silently drop out of the
-production install. Refresh it deliberately, never as a side effect of something else:
+production install. Refresh it deliberately, never as a side effect of something else. Since
+2026-12-24 it is compiled with uv, which resolves for the box's platform and Python from any machine,
+with no container:
 
 ```bash
-docker run --rm -v "$PWD/backend:/w" -w /w python:3.15-slim sh -c \
-  "pip install -q pip-tools && pip-compile -q --strip-extras --extra dev --upgrade \
-   --output-file requirements.lock pyproject.toml"
+cd backend
+uv pip compile pyproject.toml --extra dev --upgrade --python-version 3.15 \
+  --python-platform x86_64-unknown-linux-gnu -o requirements.lock
 ```
 
 `--upgrade` moves every pin to its newest release, which is what the repository's "latest stable
 everywhere" rule asks for; drop it to keep every pin that still satisfies `pyproject.toml` and resolve
-only what a range change forces. `python:3.15-slim` suffices while every pin installs without a
-compiler; if a future dependency needs a compiler just to report its metadata, use
-`python:3.15`, the full image.
+only what a range change forces. `--python-platform` is what keeps `uvloop` in the lock when the
+command runs on Windows. Compile both portals' locks the same day, so every package they share
+carries the same pin.
 
 Two traps, both already sprung once:
 
@@ -556,10 +558,9 @@ Two traps, both already sprung once:
   roughly 400 MB of wheels that `backend/pyproject.toml` explicitly forbids on the API box.
   Measured on the way in on 2026-09-03: `--all-extras` produced a lock carrying `onnxruntime`,
   `rembg`, `numpy` and `scipy`.
-* **Use the command above, not the one in the lock's own `pip-compile` header.** The header never
-  records `--upgrade`, so it reproduces a compile, not a refresh. (Older pip-tools also wrote
-  `--no-index` into it, which passed for real resolves against no index at all; pip-tools 7.6.2,
-  which compiled the current lock, no longer does.)
+* **Use the command above, not the one in the lock's own header.** The header never records
+  `--upgrade`, so it reproduces a compile, not a refresh. (Older pip-tools also wrote `--no-index`
+  into it, which passed for real resolves against no index at all.)
 
 ### 1.4 Publishing the Android release — one ordering constraint
 
@@ -770,7 +771,7 @@ closes it: **github-actions weekly** (Monday 04:00 Asia/Kolkata, at most 3 open 
 prefix), plus **npm on `/frontend`** and **pip on `/backend`** monthly, minor-and-patch grouped and
 majors left individual, plus **gradle on `/android`** monthly since 2026-10-09 (the Kotlin compiler
 and its two plugins grouped so they move as one, and the Gradle wrapper bumped with the rest). It
-does **not** refresh `backend/requirements.lock` — that is pip-compile
+does **not** refresh `backend/requirements.lock` — that is uv pip compile
 output, so a pip PR moves the range in `pyproject.toml` and the lock has to be recompiled in the same
 PR (§1.3). `pip` also ignores **ruff** (minor and major). It used to ignore **bcrypt** entirely, for
 passlib's sake; since 2026-10-09 passlib is gone and a bcrypt bump is an ordinary one, gated by

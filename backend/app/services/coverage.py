@@ -957,7 +957,7 @@ async def read_corpus(client: Any, user: Any) -> Corpus:
     if scope is not None:
         dw_where["AND"].append(scope)
 
-    results = await gather_reads(
+    results: list[Any] = await gather_reads(
         *(
             getattr(client, _DELEGATES[bucket]).group_by(
                 by=list(FIELD_COLUMNS[bucket]),

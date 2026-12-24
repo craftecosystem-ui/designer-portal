@@ -288,7 +288,7 @@ async def register_summary(
     grouped = {name: int(counts[index + 1]) for index, name in enumerate(names)}
 
     queried = [key for key in register.ATTENTION_KEYS if register.attention_clause(key) is not None]
-    answers = await gather_reads(
+    answers: list[Any] = await gather_reads(
         *(
             db.designworkshop.count(where={"AND": [base, register.attention_clause(key)]})
             for key in queried
