@@ -35,6 +35,7 @@ from app.core.deps import (
     is_content_admin,
     require_content_admin,
 )
+from app.core.validation_errors import VALIDATION_FAILED_CODE, rows_message
 from app.schemas import design_workshop_approvals as design_workshop_approvals_schema
 from app.schemas import design_workshop_review_loop
 from app.schemas.design_workshops import (
@@ -136,7 +137,11 @@ from app.services.identity_ocr import (
 )
 from app.services.market_analysis import analyse, market_findings_payload
 from app.services.report_builder import sign_off_lines
-from app.services.roster_identity import entries_shown_to
+from app.services.roster_identity import (
+    LINKED_NUMBER_REFUSAL,
+    LINKED_REFUSAL_ROWS,
+    entries_shown_to,
+)
 from app.services.pagination import normalize_pagination, page_payload
 from app.services.records import (
     contains,
@@ -1328,9 +1333,19 @@ async def save_stage_data(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown stage")
 
     result = await save_stage(workshop_id, spec, payload, current_user, resubmits=True)
+    linked_refusals = result.pop(LINKED_REFUSAL_ROWS, None)
     if str(getattr(before, "status", "") or "").endswith("NEEDS_REVISION"):
         await _notify_if_handed_in(
             before, await db.designworkshop.find_unique(where={"id": workshop_id}), current_user
+        )
+    if linked_refusals:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                **result,
+                "message": rows_message(linked_refusals, LINKED_NUMBER_REFUSAL),
+                "code": VALIDATION_FAILED_CODE,
+            },
         )
     if result["errors"] and payload.submit:
         raise HTTPException(

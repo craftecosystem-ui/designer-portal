@@ -991,22 +991,26 @@ object WorkshopSyncEngine {
                     }
                     return false
                 }
-                tally.refused++
-                val refusal = e.refusal("this stage could not be saved.")
-                noteStage(context, draft.workshopId, spec.key) {
-                    it.copy(
-                        failure = if (refusal.schemaSkew) {
-                            skewSentence("This stage", refusal.message)
-                        } else {
-                            refusal.message
-                        },
-                        failedAt = Instant.now().toString(),
-                        permanent = true,
-                        skewRun = if (refusal.schemaSkew) APP_RUN else null,
-                        attempts = it.attempts + 1,
-                    )
+                val refused = refusedStageResult(e)
+                if (refused == null) {
+                    tally.refused++
+                    val refusal = e.refusal("this stage could not be saved.")
+                    noteStage(context, draft.workshopId, spec.key) {
+                        it.copy(
+                            failure = if (refusal.schemaSkew) {
+                                skewSentence("This stage", refusal.message)
+                            } else {
+                                refusal.message
+                            },
+                            failedAt = Instant.now().toString(),
+                            permanent = true,
+                            skewRun = if (refusal.schemaSkew) APP_RUN else null,
+                            attempts = it.attempts + 1,
+                        )
+                    }
+                    continue
                 }
-                continue
+                refused
             }
 
             recordStageSent(context, draft.workshopId, spec.key, signature, built, result)
@@ -1090,7 +1094,7 @@ object WorkshopSyncEngine {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
-            return StagePush.NotSent
+            refusedStageResult(e) ?: return StagePush.NotSent
         }
         recordStageSent(context, workshopId, spec.key, signature, built, result)
         bump()
@@ -1329,6 +1333,16 @@ private suspend fun noteMediaFailure(
 
 internal fun dwRefusedAnswerCount(errors: Map<String, JsonElement>): Int =
     errors.values.sumOf { entry -> (entry as? JsonObject)?.size ?: 1 }
+
+private val stageRefusalJson = Json { ignoreUnknownKeys = true }
+
+internal fun refusedStageResult(error: Throwable): StageSaveResultDto? {
+    val http = error as? HttpException ?: return null
+    if (http.code() != 422) return null
+    val detail = errorBodyObject(peekErrorBody(http))?.get("detail") as? JsonObject ?: return null
+    if ((detail["errors"] as? JsonObject).isNullOrEmpty()) return null
+    return attempt { stageRefusalJson.decodeFromJsonElement(StageSaveResultDto.serializer(), detail) }.getOrNull()
+}
 
 private suspend fun recordStageSent(
     context: Context,

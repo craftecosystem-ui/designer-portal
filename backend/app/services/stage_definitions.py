@@ -603,7 +603,7 @@ STAGE_3 = StageSpec(
                     max_value=110,
                     details="The age recorded when the artisan was documented.",
                 ),
-                fromref(
+                f(
                     "artisanCardNo",
                     "Artisan ID / card number",
                     T,
@@ -614,7 +614,9 @@ STAGE_3 = StageSpec(
                     help="The Artisan Pehchan Card number.",
                     details=(
                         "Shown in full to Professors and above and to whoever entered it here; "
-                        "everyone else sees its last four characters only."
+                        "everyone else sees its last four characters only. Filled in from the "
+                        "linked record: a Professor corrects a linked number on the artisan's "
+                        "page, and other edits stay on this report."
                     ),
                 ),
                 fromref(

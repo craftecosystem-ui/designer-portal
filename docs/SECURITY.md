@@ -1495,8 +1495,11 @@ Two consequences a security reader should have in front of them, neither of them
   sees the mask never overwrites it. A value hydration copied from the artisan record is stored as a
   mask; for a viewer of PROFESSOR or above the stage read swaps it for the linked artisan's full
   number, fetched for every linked row of the read in one batched query and only when the stored
-  mask is that number's mask, and a save that sends that full number back keeps the stored mask, so
-  the stage entry does not come to hold it while the link stands. Below PROFESSOR nothing is fetched;
+  mask is that number's mask. A save by PROFESSOR or above that sends a full number on a linked row
+  reads those artisans in one batched query: the linked artisan's own number keeps the stored mask
+  with no edit recorded, so the stage entry does not come to hold it while the link stands, and any
+  other number is refused with a 422 that names the row and marks the field, the rest of the stage
+  being saved. Below PROFESSOR nothing is fetched;
 * clearing the column through `DELETE`-style redaction on `/artisans` no longer removes every
   copy. Four digits survive in every `DwStageEntry.data` that referenced the artisan. See the
   residue paragraph in `backend/app/api/routes/artisans.py`.

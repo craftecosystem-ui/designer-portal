@@ -1921,6 +1921,7 @@ async def save_stage(
         if client_key:
             claimed_client_keys.add((entity.key, client_key))
 
+    linked_refusals = await roster_identity.settle_linked_numbers(user, pending, errors)
     await hydrate_entries(pending, workshop_id=workshop_id)
     await derive_stage_craft_names(pending)
 
@@ -2221,6 +2222,7 @@ async def save_stage(
         "transcriptionConsentRefusal": consent_note,
         "schemaVersion": registry_version(),
         "customSchemaVersion": definition.version,
+        **({roster_identity.LINKED_REFUSAL_ROWS: linked_refusals} if linked_refusals else {}),
     }
 
 

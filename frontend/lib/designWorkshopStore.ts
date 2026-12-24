@@ -54,6 +54,7 @@ import {
   triageFailure
 } from "@/lib/failureTriage";
 import { APP_RUN_ID, blocksRetry } from "@/lib/offline";
+import { stageRefusalResult } from "@/lib/stageSaveOutcome";
 import { sessionTitle } from "@/lib/naming";
 
 const DB_NAME = "design-workshop-drafts";
@@ -2205,25 +2206,29 @@ async function runSync(): Promise<DwSyncResult> {
         } catch (error) {
           const answered = error instanceof ApiError;
           if (!answered || stageRefusalIsPassLevel(error)) throw error;
-          const said = error.message;
-          const schemaRefusal = isSchemaRefusal(error);
-          await noteStageFailure(
-            draft.localId,
-            stageKey,
-            failure(
-              schemaRefusal
-                ? `Stage “${stageKey}” couldn't be sent: ${said} Your work is safe. Reload to update the app.`
-                : error.status === 403
-                  ?
-                    `Stage “${stageKey}” couldn't be saved: ${said} It's safe on this device.`
-                  : `Stage “${stageKey}” couldn't be saved: ${said} Correct the answer, then Try again.`,
-              true,
-              (stage.failure?.attempts ?? 0) + 1,
-              schemaRefusal ? APP_RUN_ID : null
-            )
-          );
-          result.failed += 1;
-          continue;
+          const refused = stageRefusalResult(error);
+          if (!refused) {
+            const said = error.message;
+            const schemaRefusal = isSchemaRefusal(error);
+            await noteStageFailure(
+              draft.localId,
+              stageKey,
+              failure(
+                schemaRefusal
+                  ? `Stage “${stageKey}” couldn't be sent: ${said} Your work is safe. Reload to update the app.`
+                  : error.status === 403
+                    ?
+                      `Stage “${stageKey}” couldn't be saved: ${said} It's safe on this device.`
+                    : `Stage “${stageKey}” couldn't be saved: ${said} Correct the answer, then Try again.`,
+                true,
+                (stage.failure?.attempts ?? 0) + 1,
+                schemaRefusal ? APP_RUN_ID : null
+              )
+            );
+            result.failed += 1;
+            continue;
+          }
+          saved = refused;
         }
 
         const rejected = refusedAnswersToShow(saved.refusedAnswers, saved.errors);

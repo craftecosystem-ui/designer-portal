@@ -4,7 +4,7 @@ import copy
 from typing import Any
 
 from app.core.db import db
-from app.services.artisan_identity import is_identity_mask, is_mask_of
+from app.services.artisan_identity import is_identity_mask, is_mask_of, normalize_aadhaar
 from app.services.entry_provenance import entry_provenance
 from app.services.records import identity_number_shown
 from app.services.stage_schema import REFERENCE_HYDRATION
@@ -12,6 +12,13 @@ from app.services.stage_schema import REFERENCE_HYDRATION
 ROSTER_IDENTITY_FIELDS: dict[str, tuple[str, ...]] = {"participant": ("artisanCardNo",)}
 
 ARTISAN_NUMBER = "pehchanCardNumber"
+
+LINKED_NUMBER_REFUSAL = (
+    "This card number comes from the linked artisan record. Correct it on the artisan's page, "
+    "or unlink the row first."
+)
+
+LINKED_REFUSAL_ROWS = "linkedNumberRefusals"
 
 LINKED_NUMBERS: dict[str, tuple[tuple[str, str], ...]] = {
     entity_key: tuple(
@@ -126,20 +133,57 @@ async def snapshot_shown_to(viewer: Any, stages: dict[str, Any]) -> dict[str, An
 
 
 def keep_stored_numbers(entity_key: str, data: dict[str, Any], stored: dict[str, Any]) -> None:
-    linked = dict(LINKED_NUMBERS.get(entity_key, ()))
     for key in ROSTER_IDENTITY_FIELDS.get(entity_key, ()):
         sent, kept = data.get(key), stored.get(key)
-        if not isinstance(sent, str) or not isinstance(kept, str) or sent == kept:
-            continue
-        mask_sent_back = is_identity_mask(sent) and not is_identity_mask(kept) and is_mask_of(sent, kept)
-        ref_key = linked.get(key)
-        linked_number_sent_back = (
-            ref_key is not None
-            and bool(data.get(ref_key))
-            and data.get(ref_key) == stored.get(ref_key)
-            and is_identity_mask(kept)
-            and not is_identity_mask(sent)
-            and is_mask_of(kept, sent)
-        )
-        if mask_sent_back or linked_number_sent_back:
+        if (
+            isinstance(sent, str)
+            and isinstance(kept, str)
+            and is_identity_mask(sent)
+            and not is_identity_mask(kept)
+            and is_mask_of(sent, kept)
+        ):
             data[key] = kept
+
+
+def _same_number(sent: str, number: str | None) -> bool:
+    return bool(number) and (normalize_aadhaar(sent) or "").upper() == (normalize_aadhaar(number) or "").upper()
+
+
+def _row_name(item: Any, position: int) -> str:
+    entity = item.entity
+    name = str(item.data.get(entity.label_field) or "").strip() if entity.label_field else ""
+    row = f"{entity.title}, row {position}"
+    return f"{row} ({name})" if name else row
+
+
+async def settle_linked_numbers(user: Any, items: list[Any], errors: dict[str, Any]) -> list[str]:
+    if not _sees_every_number(user):
+        return []
+    sent_back: list[tuple[Any, str, str, str, str]] = []
+    positions: dict[int, int] = {}
+    seen: dict[str, int] = {}
+    for item in items:
+        seen[item.entity.key] = positions[id(item)] = seen.get(item.entity.key, 0) + 1
+        for key, ref_key in LINKED_NUMBERS.get(item.entity.key, ()):
+            sent, kept, ref = item.data.get(key), item.previous.get(key), item.data.get(ref_key)
+            if (
+                isinstance(sent, str)
+                and sent
+                and not is_identity_mask(sent)
+                and isinstance(kept, str)
+                and is_identity_mask(kept)
+                and isinstance(ref, str)
+                and ref
+                and ref == item.previous.get(ref_key)
+            ):
+                sent_back.append((item, key, ref, sent, kept))
+    if not sent_back:
+        return []
+    numbers = await _linked_numbers({ref for _, _, ref, _, _ in sent_back})
+    refused: list[str] = []
+    for item, key, ref, sent, kept in sent_back:
+        item.data[key] = kept
+        if not _same_number(sent, numbers.get(ref)):
+            errors.setdefault(item.error_scope, {})[key] = LINKED_NUMBER_REFUSAL
+            refused.append(_row_name(item, positions[id(item)]))
+    return list(dict.fromkeys(refused))
