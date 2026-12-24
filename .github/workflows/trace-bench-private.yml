@@ -163,7 +163,7 @@ jobs:
         working-directory: android
         env:
           TRACE_BENCH_HEAP: 10g
-        run: ./gradlew :core-pipeline:test --tests com.offlinetracer.pipeline.BenchTest --console=plain
+        run: ./gradlew :core-pipeline:test --tests com.offlinetracer.pipeline.BenchTest --rerun --console=plain
 
       - name: Set up Node
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}

@@ -90,7 +90,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$TRACE_MODELS_OUT"
-          ./gradlew :core-models:test --console=plain 2>&1 | tee "$TRACE_MODELS_OUT/gradle-core-models.log"
+          ./gradlew :core-models:test --rerun --console=plain 2>&1 | tee "$TRACE_MODELS_OUT/gradle-core-models.log"
 
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

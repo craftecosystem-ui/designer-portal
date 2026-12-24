@@ -1755,6 +1755,16 @@ the reason and the field choices. Nothing merges automatically. The duplicate ch
 birth year in place of the date of birth and no identifier values. It is rate-limited to 30 a minute
 per user.
 
+## 5A. Code scanning results left open
+
+Each row is an open CodeQL alert that is a false positive and that no sensible code change makes
+CodeQL see as one. Nothing here is dismissed from a workflow or a script; the owner decides in the
+Security tab.
+
+| Alert | Where | Why it is a false positive |
+|---|---|---|
+| `js/xss-through-dom`, documentation-portal #58, which replaced #49 on 2026-12-24 | `frontend/components/questionnaire/UploadSheet.tsx`, `mediaDuration` | The `src` is `URL.createObjectURL(file)` for the file just chosen: a `blob:` URL the browser mints, with no text from the page in it, and the line loads it only when it starts with `blob:`. The element is never attached to the document and is used only to read the duration. CodeQL carries the file's taint through `createObjectURL`, and its prefix check guards only a different flow state. designer-portal has the same code and no alert. |
+
 ## 6. Configuration reference (security-relevant environment variables)
 
 | Variable | Default | Effect |
