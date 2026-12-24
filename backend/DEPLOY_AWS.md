@@ -2,7 +2,7 @@
 
 > **Where the box stands on 4 Nov 2026.** The API runs on a **t3.medium** (4 GiB, encrypted gp3) on
 > **Ubuntu 26.04.1**, instance `i-06c0f0069a6ee942f`, launched 10 Oct 2026. The interpreter is **upstream
-> CPython 3.15.3** from the pinned python-build-standalone build `20261211` (3.15.2 from 0.0.7), releases are
+> CPython 3.15.3** from the pinned python-build-standalone build `20261215` (3.15.2 from 0.0.7), releases are
 > **blue/green** on ports 8000 and 8001 behind nginx, and the release venv is built on the GitHub runner.
 > Measured that day: API 281 MB and worker 186 MB PSS, 46 MB of swap in use. Sections that describe the
 > 24.04 box, the t3.micro or t3.small, deadsnakes or Python 3.12 and 3.14 are the record of how it got here.
@@ -89,21 +89,21 @@ sudo apt install -y git libatomic1 curl ca-certificates openssl
 # directory beside the target, the digest checked BEFORE anything is unpacked, the standard library
 # byte-compiled as root (the units' user cannot write __pycache__ there), and one rename into a
 # root-owned directory named for the version and the build.
-PY_VERSION=3.14.8 PY_BUILD=20261009
+PY_VERSION=3.15.3 PY_BUILD=20261215
 PY_URL="https://github.com/astral-sh/python-build-standalone/releases/download/${PY_BUILD}/cpython-${PY_VERSION}%2B${PY_BUILD}-x86_64-unknown-linux-gnu-install_only.tar.gz"
-PY_SHA256=83f9cb480b702548c592443f86209cf0fc03448d90692df257f095c01791dccc
+PY_SHA256=77d546b24ce1aa47a12680ce41ed6daab65f55777fe56de6592a1bab71dbe49f
 PY_HOME="/opt/cpython/${PY_VERSION}+${PY_BUILD}"
 sudo install -d -o root -g root -m 0755 /opt/cpython
 STAGE="$(sudo mktemp -d /opt/cpython/.incoming.XXXXXX)"
 sudo curl -fsSL -o "$STAGE/python.tar.gz" "$PY_URL"
 echo "${PY_SHA256}  $STAGE/python.tar.gz" | sudo sha256sum -c -   # stop here if this says FAILED
 sudo tar -xzf "$STAGE/python.tar.gz" -C "$STAGE" --no-same-owner && sudo rm -f "$STAGE/python.tar.gz"
-sudo "$STAGE/python/bin/python3.14" -I -m compileall -q "$STAGE/python/lib/python3.14"
+sudo "$STAGE/python/bin/python3.15" -I -m compileall -q "$STAGE/python/lib/python3.15"
 echo "$PY_SHA256" | sudo tee "$STAGE/python/.pbs-sha256" >/dev/null   # the deploy checks this marker
 echo "$PY_URL" | sudo tee "$STAGE/python/.pbs-url" >/dev/null
 sudo chown -R root:root "$STAGE/python" && sudo chmod -R go-w "$STAGE/python"
 sudo mv -T "$STAGE/python" "$PY_HOME" && sudo rm -rf "$STAGE"
-"$PY_HOME/bin/python3.14" -VV
+"$PY_HOME/bin/python3.15" -VV
 
 # The release layout the deploy expects. See §3.1 — do not clone into /home/ubuntu/app/backend.
 mkdir -p /home/ubuntu/app/releases/manual/backend
@@ -119,11 +119,11 @@ cp -a /tmp/repo/backend/. /home/ubuntu/app/releases/manual/backend/
 ln -sfn /home/ubuntu/app/releases/manual /home/ubuntu/app/current
 cd /home/ubuntu/app/current/backend
 
-"$PY_HOME/bin/python3.14" -m venv .venv
+"$PY_HOME/bin/python3.15" -m venv .venv
 # FROM THE LOCK, and then the project with NO dependency resolution. `pip install -e .` on its own
 # re-resolves this project's declared ranges and can lift a pin the lock had settled, which is the
 # whole property the lock exists to have — CI, this box and a developer's venv resolving to the same
-# versions. See docs/CI.md §1.3 for how the lock is refreshed (in a container, deliberately).
+# versions. See docs/CI.md §1.3 for how the lock is refreshed (with uv, deliberately).
 ./.venv/bin/pip install -r requirements.lock
 ./.venv/bin/pip install -e . --no-deps
 # Through the script, not a bare `prisma generate`: it adds the one line that keeps the generated

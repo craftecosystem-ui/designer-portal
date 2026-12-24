@@ -527,7 +527,7 @@ overnight with no commit behind it.
 stable release of everything, production included, and because the Python that resolves the lock
 must be the Python that runs it. Since 0.0.7 (2026-11-01) that is 3.15 everywhere: every release venv, built on
 the runner, runs on **upstream CPython 3.15.3**, a python-build-standalone build pinned by URL and
-SHA-256 and installed on the box root-owned under `/opt/cpython/3.15.3+20261211` (`BOX_PYTHON_*` in
+SHA-256 and installed on the box root-owned under `/opt/cpython/3.15.3+20261215` (`BOX_PYTHON_*` in
 `deploy-backend.yml`, the same four values in `infra/terraform/user_data.sh`) — not Ubuntu 26.04's own Python and not the deadsnakes
 PPA; `backend/Dockerfile` is on `python:3.15.3-slim-trixie`; CI's backend jobs and `e2e-live.yml` run
 3.15 with `check-latest`, and the backend job warns on any run whose patch differs from the box's pin;
