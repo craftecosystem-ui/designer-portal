@@ -1410,9 +1410,9 @@ deleted on 2026-12-24, because no browser surface is handed a number it would ha
   badge;
 - a cross-portal lookup (`POST /cross-portal/artisans/lookup`, any record creator, the agreement
   ticked, 60 an hour) fills the new record's Pehchan box with the documentation portal's full number
-  when the typed Aadhaar or Pehchan number matches an artisan who agreed to share. That is the C27
-  design in ENVIRONMENT.md: the documentation portal is the source of truth for the Pehchan pair, and
-  the person filling the form records the artisan;
+  when the typed number matches an artisan who has not refused sharing, one never asked included.
+  That is the C27 design in ENVIRONMENT.md: the documentation portal is the source of truth for the
+  Pehchan pair, and the person filling the form records the artisan;
 - the edit form fills the Pehchan box with what the encoder sent, so the full number only for the
   viewers above; the forms and the card readers (`IdentityCardReader.tsx`, `IdentityCardCapture.tsx`)
   otherwise show a number only while it is being entered from the card or the keyboard, before the
