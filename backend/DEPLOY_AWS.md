@@ -137,7 +137,7 @@ finds in `~/.cache/prisma-python/nodeenv`:
 
 ```bash
 cd /home/ubuntu/app/current/backend
-export PRISMA_NODEENV_CACHE_DIR="$HOME/.cache/prisma-python/nodeenv-26.15.0"   # = PRISMA_CLI_NODE_VERSION
+export PRISMA_NODEENV_CACHE_DIR="$HOME/.cache/prisma-python/nodeenv-26.15.1"   # = PRISMA_CLI_NODE_VERSION
 export PRISMA_USE_GLOBAL_NODE=false PRISMA_USE_NODEJS_BIN=false
 set -a; . ./.env; set +a
 ./.venv/bin/python -m prisma migrate status
