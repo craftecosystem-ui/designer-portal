@@ -423,7 +423,9 @@ directory below, so one artifact is one prefix. The manifest is
 `model-artifacts/trace-models-opset17/manifest.json`; the upstream checkpoints are mirrored at
 `model-artifacts/teed-biped-5-source/5_model.pth` and
 `model-artifacts/nafnet-sidd-width32-source/NAFNet-SIDD-width32.pth`. Published keys are immutable: the
-workflow refuses to overwrite one with different bytes unless dispatched with `replace`.
+workflow refuses to overwrite one with different bytes unless dispatched with `replace`. Dispatched with
+`publish` off, it runs the export and its checks against PyTorch and keeps the files as a run artifact only,
+which is how a toolchain upgrade is checked without touching the bucket.
 
 ### 5.2 The operator step
 

@@ -8,6 +8,11 @@ on:
         required: false
         default: false
         type: boolean
+      publish:
+        description: Publish to the model bucket; off runs the export and its checks against PyTorch only
+        required: false
+        default: true
+        type: boolean
   push:
     branches:
       - feature/trace-models
@@ -56,7 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
-          python -m pip install onnx==1.23.2 onnxruntime==1.32.0 onnxscript==0.7.2 numpy==2.5.5
+          python -m pip install onnx==1.24.0 onnxruntime==1.32.0 onnxscript==0.7.2 numpy==2.5.5
           python -m pip freeze | sort > "$RUNNER_TEMP/pip-freeze.txt"
 
       - name: Fetch the model code at the pinned commits
@@ -113,6 +118,7 @@ jobs:
           retention-days: 30
 
       - name: Publish the exports, the manifest and the source mirrors
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
         run: |
           set -euo pipefail
           if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${BUCKET:-}" ]; then
