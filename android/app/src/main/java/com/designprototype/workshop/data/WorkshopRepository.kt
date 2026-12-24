@@ -306,7 +306,7 @@ class WorkshopRepository(
 
     private val referenceReads = SharedReads(loaderScope)
 
-    private val storageClient = StorageHttp.client
+    private val storageClient = StorageHttp
 
     private val offlineJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val ARTISAN_CLEARABLE_COLUMNS = listOf(
