@@ -701,7 +701,7 @@ reads `window.innerWidth`**, so the server and first client render agree and not
 - **The bar is fed from `visibleItems`**, the list the sheet draws, so it can offer nothing the
   sheet would not. Groups are `NAV_GROUPS`, an empty group is dropped before the count, and the
   current slot is the one holding the longest-base active entry's label.
-- **`e2e/island-nav-unit.spec.ts` mirrors `IslandBottomNavTest.kt` case for case.** A rule changed
+- **`e2e/island-nav-unit.spec.ts` and `IslandBottomNavTest.kt` hold the same rules.** A rule changed
   in one changes in the other, in the same release.
 - **The bar hides for the on-screen keyboard (`visualViewport` 150px short) and while search is
   open — never on scroll.** The header hides on scroll and is `inert` while hidden.
@@ -1495,8 +1495,8 @@ input, and no single-box code input — on any surface of either app, web or And
    another control, the same on every card, tile, upload row and outbox row.
 <!-- shared:form-primitives:end -->
 
-**`e2e/form-primitives-rule-unit.spec.ts` fails the build** on a line that starts with `<select`, a
-native date input, or `autoComplete="one-time-code"` anywhere but `OtpCodeInput`. A checkbox used as a
+**`frontend/eslint.config.mjs` fails the lint** on a plain `<select>` outside `components/ui/calendar.tsx`
+and on a native date input, anywhere under `app/` and `components/`. A checkbox used as a
 setting cannot be told from one choosing rows by a scan, so that half is held by review: **a checkbox
 chooses ROWS (select these three records); a switch changes a SETTING.**
 
@@ -1626,8 +1626,7 @@ five. What that means when you add or touch a screen:
   text. `MediaActionColorsTest` measures every pair; the web `MEDIA_ACTION_CLASS` is the same pair.
 - **Another person's two-step status** (the users screen on both clients) is a read-only fact and is
   written "Turned on" / "Not turned on" — not a switch the reader cannot press, and never "On"/"Off".
-- **Held by tests.** Web `e2e/form-primitives-rule-unit.spec.ts` also refuses `? "On" : "Off"`,
-  `: ON"` / `: OFF"` and a `<DateField` outside `CalendarField`/`FieldInput`; Android
+- **Held by tests.** On the web these state words are held by review; Android
   `FormPrimitivesRuleTest` refuses a bare `Switch(` outside `AppToggle.kt`, an "On"/"Off" or ": ON"
   state word, and a `FieldDateField(` outside the date files.
 - **Not swept, on purpose:** action menus (Android's "Add Another Step" and the island bottom nav's
@@ -1981,7 +1980,7 @@ record's read-only page; editing is a separate, explicit **"Update"** button (ne
   media, the interview list, design workshops and questionnaires — remembers search, page, filters
   and scroll through `useListMemory` (session storage, recalled in a handler or effect, never during
   render; a page's other filters go in its `filters` bag, strings only).
-- `e2e/record-view-unit.spec.ts` holds all of it; Android's twin is `ui/RecordOpen.kt` +
+- `e2e/record-view-unit.spec.ts` holds what is left of it after 2026-12-24 (the Update gates are the server's, `test_permission_matrix.py`); Android's twin is `ui/RecordOpen.kt` +
   `Screen.View` (`RecordOpenTest`).
 
 ### 13.0 The two shapes of "edit a record", and the link each one needs
@@ -2165,11 +2164,12 @@ The single HTTP entry point. `buildQuery` + `listResource` + `PageResult` on top
   `ApiFetchOptions.revalidateFromHttpCache` switches that call to `cache: "no-cache"` so the browser
   stores the response and revalidates it with `If-None-Match`; `fetchStageRegistry` in
   `lib/designWorkshops.ts` sets it for `GET /design-workshops/schema` and **nothing else in the
-  client does** — `e2e/registry-conditional-get-unit.spec.ts` counts the opt-ins and fails at two.
+  client does**.
   That endpoint qualifies because it is a pure server-side constant with an `ETag`, byte-identical
   for every caller; a record LIST does not, and one served from a stale store is the silent-emptiness
   bug (§17). The `cache` key is set **after** the `init` spread, so a caller cannot reach the browser
-  cache through its own `RequestInit`. Sizes and the server half: `docs/SCALABILITY.md` §9.1.
+  cache through its own `RequestInit`; `e2e/registry-conditional-get-unit.spec.ts` pins that. Sizes
+  and the server half: `docs/SCALABILITY.md` §9.1.
 - A 204 returns `undefined as T`; a non-JSON response returns the raw **text** cast to `T` — a typed
   call against a `text/plain` endpoint compiles and lies.
 - ⚠ **There is no server-side data fetching anywhere** (the token lives in localStorage), so every page
@@ -2254,7 +2254,7 @@ entry only removes the link — `/users`, `/review`, `/data` and the create form
   posts, restore, and generating the report. The web mirrors it on every screen that writes a
   workshop: `useHeldPostRefusal(workshopId)` + `<HeldPostNotice>`
   (`components/designworkshop/HeldPostNotice.tsx`) draw `heldPostEditRefusal`'s sentence — the
-  server's own words, pinned by `e2e/admin-serve-as-unit.spec.ts` — above the controls, which are
+  server's own words — above the controls, which are
   held exactly as a save in flight holds them (or hidden where a whole form would be pointless), and
   any 403 that still arrives is shown verbatim. The answer is asked only for an account that may
   appoint; "none known" is never "none", so the server's 403 stays the last word. Nobody appoints

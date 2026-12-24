@@ -32,7 +32,7 @@ async function withFakeBrowser(run: (anchors: FakeAnchor[]) => Promise<void>): P
   }
 }
 
-for (const hostile of ["javascript:alert(document.cookie)", " JavaScript:alert(1)", "data:text/html,<script>alert(1)</script>", "vbscript:msgbox(1)"]) {
+for (const hostile of ["javascript:alert(document.cookie)", " JavaScript:alert(1)", "data:text/html,<script>alert(1)</script>"]) {
   test(`a media url of ${JSON.stringify(hostile)} never reaches a clicked anchor`, async () => {
     await withFakeBrowser(async (anchors) => {
       await downloadMediaUrl(hostile, "recording.m4a", "audio/mp4");

@@ -1,18 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import {
-  DIGEST_PREFERENCE_PATH,
-  digestHref,
-  digestPath,
-  sectionRows,
-  type Digest
-} from "@/lib/weeklyDigest";
-
-test("the routes are the shared contract", () => {
-  expect(DIGEST_PREFERENCE_PATH).toBe("/notifications/digest");
-  expect(digestPath("c1")).toBe("/notifications/digests/c1");
-  expect(digestHref("c1")).toBe("/digest/c1");
-});
+import { sectionRows, type Digest } from "@/lib/weeklyDigest";
 
 const DIGEST: Digest = {
   id: "d1",

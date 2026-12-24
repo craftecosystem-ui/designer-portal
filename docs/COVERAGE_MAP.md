@@ -53,7 +53,7 @@ were carved from (dashed outline, "shown inside … (parent)"); the three Delhi 
 are listed in the table only. Nothing is invented for them.
 
 No tile server, no mapping library and no third-party request: the coverage bundle is held to that by
-`frontend/e2e/coverage-unit.spec.ts`. (The record forms' location picker still uses MapTiler; that is
+a `no-restricted-syntax` rule in `frontend/eslint.config.mjs`. (The record forms' location picker still uses MapTiler; that is
 outside this view.)
 
 ## LGD codes
@@ -102,7 +102,7 @@ The designer portal's handset has no coverage view: ministry surfaces are web-on
 | Counts, filters, the 1 April IST turn, gaps, sparse units, caps, no identity or address keys, the Field Repository row | `test_map_coverage.py` |
 | Who reads the map and who maps a place; 409 / 422; the audit row | `test_map_coverage.py` (route tests) |
 | The shapes decode, codes match the register, depiction points, outline tolerance, centroids inside | `test_coverage_shapes.py` and the build's own refusal |
-| No tile server or mapping library in the coverage bundle; the caption | `frontend/e2e/coverage-unit.spec.ts` |
+| No tile server or mapping library in the coverage bundle | the coverage block of `frontend/eslint.config.mjs` |
 | The view, filters, district panel, gaps and unmatched flow | `frontend/e2e/map-coverage.spec.ts` |
 | The variables are documented | [ENVIRONMENT.md](ENVIRONMENT.md) |
 

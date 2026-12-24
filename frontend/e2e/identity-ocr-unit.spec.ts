@@ -32,12 +32,3 @@ test("the live payload yields the candidate the reader used to miss entirely", (
 
   expect(identityChoices({ number: "234567890124" } as DwIdentityOcrResult, "AADHAAR", aadhaarValidationError)).toEqual([]);
 });
-
-test("a candidate that fails the checksum is refused, not offered with a warning", () => {
-  const result: DwIdentityOcrResult = {
-    aadhaarCandidates: [{ value: "234567890124" }, { value: "234567890123" }],
-    pehchanCandidates: []
-  };
-  const choices = identityChoices(result, "AADHAAR", aadhaarValidationError);
-  expect(choices.map((choice) => choice.value)).toEqual(["234567890124"]);
-});

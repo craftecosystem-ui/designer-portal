@@ -333,8 +333,9 @@ output of `aadhaar_candidates` run under the backend venv, so nothing fails when
 the handset's rule stop agreeing. Two of the three ports are checked against the source of truth and
 one is checked against its author's reading of it.
 
-The web port is not kept true by care. `e2e/identity-card-web-unit.spec.ts` carries a twelve-row
-agreement table whose right-hand side is the **verbatim output of the server's own function**,
+The web port is not kept true by care. `e2e/identity-card-web-unit.spec.ts` carries a three-row
+agreement table (a VID alone, a misread and the whole card; twelve rows until 2026-12-24) whose
+right-hand side is the **verbatim output of the server's own function**,
 printed by running it under the backend venv on 2026-08-09 — not transcribed from reading the
 Python. One of the rows is the text Tesseract actually returned from a rendered card in section 2,
 VID and enrolment number and pin code included. A change to either side that makes them disagree
@@ -373,7 +374,10 @@ card.
 **It never auto-commits, and a candidate that fails the checksum is refused rather than warned
 about** — unchanged, and the same on both routes, because both converge on the same filter and the
 same `aadhaarValidationError`. There is exactly one Aadhaar checksum on this client and neither new
-module has an opinion of its own about what a valid number is; `aadhaarProblem` is passed in.
+module has an opinion of its own about what a valid number is; `aadhaarProblem` is passed in. The
+browser route's refusal is the `misread` row of `e2e/identity-card-web-unit.spec.ts`; the server's is
+`test_result_from_reply_keeps_only_checksum_valid_numbers_and_masks_them` in
+`backend/tests/test_workshop_transcripts.py`.
 
 **Nothing logs a number.** No console call on any path in either new module, and every string a
 surface prints outside the confirm panel is a count or a mask.
@@ -432,7 +436,7 @@ mechanical guard behind it.
 |---|---|
 | The `TextDetector` / `BarcodeDetector` / `FaceDetector` availability table (§1) | **A dated probe on one Windows 11 machine, 2026-08-09.** Nothing re-runs it. It is the measurement named by revisit condition 2, so re-launch the browsers rather than trusting the table; browser support moves and this table cannot. Firefox and WebKit are marked *not measured* and must stay that way until somebody launches them. |
 | Tesseract.js bundle sizes and accuracy (§2) | Read from the published package on 2026-08-09. Re-check against npm before repeating a number. |
-| That the two parsers agree (§6) | **`frontend/e2e/identity-card-web-unit.spec.ts`** — a twelve-row table whose right-hand side is the verbatim output of `aadhaar_candidates` in `backend/app/services/identity_ocr.py`, printed by running it. This is the one claim in the document that fails loudly and in seconds when it stops being true. `frontend/e2e/identity-ocr-unit.spec.ts` does the same for the wire shape. **Nothing does this for the third port.** The Android column of that table is kept true by reading — re-read `IdentityCardText.kt` against `aadhaar_candidates` whenever either moves, until somebody pins it. |
+| That the two parsers agree (§6) | **`frontend/e2e/identity-card-web-unit.spec.ts`** — a table (three rows since 2026-12-24) whose right-hand side is the verbatim output of `aadhaar_candidates` in `backend/app/services/identity_ocr.py`, printed by running it. This is the one claim in the document that fails loudly and in seconds when it stops being true. `frontend/e2e/identity-ocr-unit.spec.ts` does the same for the wire shape. **Nothing does this for the third port.** The Android column of that table is kept true by reading — re-read `IdentityCardText.kt` against `aadhaar_candidates` whenever either moves, until somebody pins it. |
 | The zero-bundle-bytes claim (§4) | `frontend/components/designworkshop/IdentityCardReader.tsx` and `frontend/lib/identityCardText.ts` must stay free of any imported recogniser. A `grep -ri tesseract frontend/` is the whole check, and it is worth running rather than assuming, because this decision is exactly the kind that gets undone by one convenient `npm i`. **It does not return nothing, and expecting nothing is how a check gets ignored:** there is exactly one hit, a prose comment in `frontend/e2e/identity-card-web-unit.spec.ts` explaining where a fixture's text came from. One hit, in that file, is the passing state. A hit in `frontend/package.json`, `frontend/lib/` or `frontend/components/` is the failure. |
 
 **The §6 third row: corrected in place on 2026-08-15, and why "left as written" was the wrong

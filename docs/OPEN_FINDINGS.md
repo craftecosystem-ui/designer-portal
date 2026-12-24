@@ -1207,8 +1207,8 @@ were unreachable and the ministry desk said so on screen. Built on 2026-10-10 in
 The ministry desk's notice of the missing step and the paragraph that rendered it are deleted; the desk ends with "Reports to
 approve". Pinned by `backend/tests/test_design_workshop_approvals.py`,
 `backend/tests/test_design_workshop_approvals_db.py` (every role, rule 7, the states, the freeze,
-finality, one audit row per decision, the race), `backend/tests/test_design_workshop_review_loop.py`,
-`backend/tests/test_role_ladder_parity.py` and `frontend/e2e/ministry-desk-unit.spec.ts`.
+finality, one audit row per decision, the race), `backend/tests/test_design_workshop_review_loop.py`
+and `backend/tests/test_role_ladder_parity.py`.
 
 ### [MEDIUM] An inspector on the handset could not read the correction suggestions on a workshop, file one, or send a report back (android) — **CLOSED 2026-10-10**
 
@@ -1316,9 +1316,8 @@ URL a short-lived signature whatever `MEDIA_PRESIGNED_READS` says, no `objectKey
 write. Both workshop reads carry `customSections`. The web draws both with
 `frontend/components/designworkshop/ReaderWorkshopMedia.tsx`. Pinned per role, admitted and refused —
 an inspector of another workshop, a post holder not posted to it, and the roles neither surface
-admits — by `backend/tests/test_reader_media_and_pool_directory.py`, and on the web by
-`frontend/e2e/workshop-reader-media-unit.spec.ts`. The handset's inspection screen is not changed by
-this entry.
+admits — by `backend/tests/test_reader_media_and_pool_directory.py`. The handset's inspection
+screen is not changed by this entry.
 
 ### [LOW] The inspection list had a search box and no filters (backend, frontend) — **CLOSED 2026-10-10**
 
@@ -1355,7 +1354,7 @@ the layer's own `deletedAt`/`deletedById`) and `GET /api/design-workshops/{id}/a
 (one layer with its full text, withheld exactly as the list withholds it, and its own history). The
 panel offers "Read this layer" and "Show its decision history" per row and the workshop's whole
 history at the top. Pinned by `backend/tests/test_ai_layer_history.py` (the designer, an admin, and a
-designer with no access to the workshop) and `frontend/e2e/admin-gap-features-unit.spec.ts`.
+designer with no access to the workshop).
 
 ### [MEDIUM] A co-designer's first sign-in link could not be re-issued, and an import issued none (backend, frontend) — **CLOSED 2026-10-10**
 
@@ -1870,9 +1869,8 @@ its receipt ([PERMISSIONS.md](PERMISSIONS.md) §1.2). Pinned by
 `test_a_temporary_password_is_the_flag_on_an_account_that_has_one`,
 `test_the_access_approval_lifts_an_account_and_withdraws_its_links` and
 `test_the_access_approval_leaves_a_temporary_password_at_its_tier` in
-`backend/tests/test_auth_identity_and_password_links.py`; the screen's half by
-`frontend/e2e/users-provisioning-unit.spec.ts`. The handset decodes the answer as the roster row and
-skips the key, so an approval made on a phone does not say that the tier was held back.
+`backend/tests/test_auth_identity_and_password_links.py`. The handset decodes the answer as the
+roster row and skips the key, so an approval made on a phone does not say that the tier was held back.
 
 ### [MEDIUM] The review queue's edit changed a record or a file of a workshop its reviewer holds a post on, and re-filed a record with no filing gate at all (backend) — **CLOSED 2026-10-09**
 
@@ -2544,9 +2542,9 @@ close to the handset's wording on purpose so a designer who uses both surfaces i
 event in two vocabularies. It is stored on the stage record as `foldNote` rather than raised as a
 toast, because the read that produced it may have happened while the designer was on another screen.
 
-**Pinned by** `e2e/stage-fold-unit.spec.ts`, 14 cases, including the three that a naive fold gets
-wrong: an empty string IS an opinion and is not overwritten; a row already held is not added a second
-time (matched on `_clientKey` then `_entryId`); and a fold that only SWEEPS still speaks.
+**Pinned by** `e2e/stage-fold-unit.spec.ts`, five tests, including the two that a naive fold gets
+wrong: an empty string IS an opinion and is not overwritten; and a row already held is not added a
+second time (matched on `_clientKey` then `_entryId`).
 
 **Its residual cost, stated rather than hidden:** the notice is written to the draft and there is no
 UI drawing `foldNote` yet, so today the sentence is recorded and not shown. The data defect — the

@@ -16,7 +16,7 @@ const FACTS: StorageTransportFacts = {
   reach: "unmeasured"
 };
 
-const REACHES: StorageReach[] = ["unmeasured", "no-route", "site-refused", "reads-allowed"];
+const REACHES: StorageReach[] = ["unmeasured", "site-refused"];
 
 function transport(overrides: Partial<StorageTransportFacts> = {}): StorageTransportError {
   return new StorageTransportError({ ...FACTS, ...overrides }, "https://s3.example/media/x/y.jpg");

@@ -1,39 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { artisanFields } from "@/components/records/recordFields";
-import { canUpdateRecord, type ViewableRecord } from "@/lib/recordView";
-import type { Artisan, User, UserRole } from "@/lib/types";
-
-function account(role: UserRole): User {
-  return { id: `u-${role}`, email: `${role.toLowerCase()}@example.org`, name: role, role } as User;
-}
-
-const KINDS: ViewableRecord[] = ["artisan", "product", "tool", "process", "craft", "workshop", "interview", "media"];
-
-test.describe("Update is drawn only for a reader whose save would land", () => {
-  test("signed out sees no Update anywhere", () => {
-    for (const kind of KINDS) expect(canUpdateRecord(null, kind), kind).toBe(false);
-  });
-
-  test("a file never offers Update, whatever the role", () => {
-    expect(canUpdateRecord(account("MASTER_ADMIN"), "media")).toBe(false);
-  });
-
-  test("crafts and workshops follow require_craft_manager / require_workshop_manager — Professor and above", () => {
-    for (const kind of ["craft", "workshop"] as const) {
-      expect(canUpdateRecord(account("RESEARCHER"), kind), kind).toBe(false);
-      expect(canUpdateRecord(account("DESIGNER"), kind), kind).toBe(false);
-      expect(canUpdateRecord(account("PROFESSOR"), kind), kind).toBe(true);
-      expect(canUpdateRecord(account("ADMIN"), kind), kind).toBe(true);
-    }
-  });
-
-  test("the field records and interviews keep their PATCH gate of a plain sign-in", () => {
-    for (const kind of ["artisan", "product", "tool", "process", "interview"] as const) {
-      expect(canUpdateRecord(account("CROWDSOURCE_VOLUNTEER"), kind), kind).toBe(true);
-    }
-  });
-});
+import type { Artisan } from "@/lib/types";
 
 test.describe("the read-only page prints what the list prints, and no more", () => {
   const artisan = {

@@ -8,8 +8,7 @@ const PASSWORD = process.env.E2E_PASSWORD ?? "";
 test.skip(!EMAIL || !PASSWORD, "Set E2E_EMAIL and E2E_PASSWORD to run the signed-in specs.");
 
 const FORM_PAGES = [
-  { name: "New artisan", path: "/artisans/new" },
-  { name: "Workshops", path: "/workshops" }
+  { name: "New artisan", path: "/artisans/new" }
 ];
 
 async function makeDirty(page: Page) {

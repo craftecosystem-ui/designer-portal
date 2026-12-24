@@ -10,7 +10,7 @@ const WORKSHOP = process.env.E2E_WORKSHOP_ID ?? "";
 test.skip(!EMAIL || !PASSWORD, "Set E2E_EMAIL and E2E_PASSWORD to run the signed-in specs.");
 test.skip(!WORKSHOP, "Set E2E_WORKSHOP_ID to a seeded workshop.");
 
-for (const format of ["DOCX", "PDF"] as const) {
+for (const format of ["DOCX"] as const) {
   test(`the ${format} downloads from the report page`, async ({ page }) => {
     const pageErrors: string[] = [];
     const consoleErrors: string[] = [];

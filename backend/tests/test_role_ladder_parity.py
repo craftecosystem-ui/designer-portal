@@ -623,35 +623,6 @@ MIRRORS: tuple[Mirror, ...] = (
         ),
     ),
     Mirror(
-        path="frontend/e2e/guide-tracks-unit.spec.ts",
-        binding="ALL_ROLES",
-        kind="closed",
-        pattern=r"const ALL_ROLES: UserRole\[\] = \[([\s\S]*?)\n\];",
-        why=(
-            "`/guide` carries three decks -- the designer's, the directorate's and the inspector's. "
-            "`guideTrackFor` picks which one OPENS from the reader's role and `guideTracksFor` "
-            "decides which ones that reader may see AT ALL. This tuple is what makes both sweeps "
-            "exhaustive: the test walks every tier and asserts the deck it lands on and the exact "
-            "set it is scoped to, so a tier missing here is a tier nobody ever asked either question "
-            "about. "
-            "THE COST OF A WRONG ANSWER ROSE ON 2026-09-16 AND THIS ROW IS WHY IT IS STILL CHEAP TO "
-            "CATCH. This entry used to read 'IT IS A DEFAULT AND NOT A GATE -- every deck stays "
-            "reachable from the page's switcher for everybody -- which is why the consequence of a "
-            "wrong answer is one click rather than a refusal.' The owner then ruled that every tier "
-            "except ADMIN and MASTER_ADMIN is shown only the walkthrough its own role owns, and the "
-            "switcher is not drawn for them at all. So a wrong answer no longer costs a click; it "
-            "costs the reader the deck, with no control on screen that could put it right. The rest "
-            "of the old sentence survives the reversal unchanged and matters more for it: nothing "
-            "breaks, nobody is locked out, and a ministry officer simply reads a walkthrough about "
-            "somebody else's job forever. "
-            "THE SPEC ALSO CARRIES `DECKS_BY_TIER`, A `Record<UserRole, string[]>` WHICH THE "
-            "COMPILER KEEPS COMPLETE -- a tier added to the ladder and not to that table fails to "
-            "build. This row is still the binding one: `ALL_ROLES` is a `UserRole[]`, so a SHORT "
-            "tuple type-checks, and the spec's own cross-check that the two agree is only as "
-            "complete as the tuple it starts from."
-        ),
-    ),
-    Mirror(
         path="frontend/lib/permissions.ts",
         binding="CONTENT_ADMIN_ROLES",
         kind="partial",

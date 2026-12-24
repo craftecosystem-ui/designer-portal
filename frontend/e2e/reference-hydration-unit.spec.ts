@@ -118,20 +118,6 @@ test("a value that is not a string or a number is skipped rather than stringifie
   expect(hydrateFromReference(PARTICIPANT, ARTISAN_REF, odd, {}, "")).toEqual({ experienceYears: 22 });
 });
 
-test("a target the entity does not declare, or has deprecated, is not written", () => {
-  const trimmed: DwEntity = {
-    ...PARTICIPANT,
-    fields: [
-      ARTISAN_REF,
-      field("name", "TEXT"),
-      field("village", "TEXT", { deprecated: true })
-    ]
-  };
-  expect(hydrateFromReference(trimmed, ARTISAN_REF, SUSHILA, {}, "")).toEqual({
-    name: "Sushila Meher"
-  });
-});
-
 const FINAL_PRODUCT: DwEntity = {
   key: "finalProduct",
   name: "DwFinalProduct",

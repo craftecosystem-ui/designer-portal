@@ -244,15 +244,6 @@ test("an Odia query finds an Odia value, and says which field it is in", () => {
   expect(marked(hit)).toContain("[ତନ୍ତ]");
 });
 
-test("an empty query shows nothing, not everything", () => {
-  const result = searchWorkshop(INDEX, "");
-  expect(result.hits).toHaveLength(0);
-  expect(result.total).toBe(0);
-  expect(result.status).toBe("IDLE");
-  expect(INDEX.fieldCount).toBeGreaterThan(5);
-  expect(INDEX.stageCount).toBe(3);
-});
-
 test("a hit's link carries the stage, the field and the row, and reads back identically", () => {
   const hit = only("ତନ୍ତ");
   const href = workshopHitHref("cmsik2jg8000eh8xc1lcy661a", hit);

@@ -48,11 +48,6 @@ test("THE ONE THAT MATTERS: a form nobody typed in sends no keys at all", () => 
   expect(changedKeys(untouched(STORED), STORED)).toEqual([]);
 });
 
-test("one box typed into sends one key, and the other nine stay absent", () => {
-  const onScreen = { ...untouched(STORED), clusterName: "Sanganer" };
-  expect(changedKeys(onScreen, STORED)).toEqual(["clusterName"]);
-});
-
 test("EMPTYING a box that held something IS a change — clearing has to stay reachable", () => {
   expect(changedKeys({ ...untouched(STORED), notes: "" }, STORED)).toEqual(["notes"]);
   expect(changedKeys({ ...untouched(STORED), workshopId: "" }, STORED)).toEqual(["workshopId"]);

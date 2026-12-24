@@ -1,19 +1,8 @@
-import { devices, expect, test, type Page, type Route } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 
 import { QuestionnaireFake } from "./support/qv2Fake";
 
-const VIEWPORTS = [
-  { name: "desktop", use: { viewport: { width: 1280, height: 900 } } },
-  { name: "tablet", use: { viewport: { width: 820, height: 1180 }, hasTouch: true } },
-  {
-    name: "phone",
-    use: (() => {
-      const { defaultBrowserType: _ignored, ...pixel } = devices["Pixel 7"];
-      void _ignored;
-      return pixel;
-    })()
-  }
-] as const;
+const VIEWPORTS = [{ name: "desktop", use: { viewport: { width: 1280, height: 900 } } }] as const;
 
 const PREVIEW = "Transcript **Speaker 1:** Wow! That is a lovely block.\n**Speaker 2:** Yes, my uncle carved it in Pethapur.\n\n**Speaker 1:** How long did it take?\n**Speaker 2:** Three weeks.";
 

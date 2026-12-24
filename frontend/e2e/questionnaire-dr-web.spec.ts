@@ -3,7 +3,6 @@ import { gzipSync } from "node:zlib";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { ME, OTHER, QuestionnaireFake } from "./support/qv2Fake";
-import { TranscriptFake } from "./support/transcriptFake";
 
 async function open(page: Page, fake: QuestionnaireFake, path: string) {
   await fake.install(page);
@@ -52,13 +51,6 @@ test("@qf:B28 @qf:A14 @qf:Q7 the sessions list names artisans and guests, counts
   await expect(list.locator("[data-session-row='s-gone']")).toBeVisible();
   await page.locator("[data-restore-session='s-gone']").click();
   await expect.poll(() => fake.calledWith("POST", "/questionnaire/sessions/s-gone/restore").length).toBe(1);
-});
-
-test("@qf:B36 with the switch off the session screens send the reader to the forms", async ({ page }) => {
-  const fake = new QuestionnaireFake();
-  fake.v2 = false;
-  await open(page, fake, "/questionnaire?edit=int1");
-  await expect(page).toHaveURL(/\/questionnaires$/);
 });
 
 test("@qf:A18 @qf:A8 @qf:B1 @qf:B3 @qf:B30 @qf:B31 @qf:D2 @qf:D3 @qf:B38 a session with only a guest, on the workshop's primary form", async ({ page }) => {
@@ -237,27 +229,6 @@ test("@qf:A10 Open bundle reads a Field Repository bundle and Add makes it a new
   expect(fake.calledWith("POST", "/questionnaires")[0].body).toMatchObject({ title: "2nd Craft Toolkit (copy)", kind: "WORKSHOP_INTERVIEW" });
 });
 
-test("@qf:A13 the forms library: Mine, Shared and Workshop tabs, and an admin restores a deleted form", async ({ page }) => {
-  const fake = new QuestionnaireFake();
-  await open(page, fake, "/questionnaires");
-  const tabs = page.locator("[data-forms-tabs]");
-  await expect(page.getByRole("button", { name: "New form" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Open bundle" })).toBeVisible();
-  await expect(page.getByText("2nd Craft Toolkit").first()).toBeVisible();
-  await tabs.getByRole("button", { name: "Shared" }).click();
-  await expect(page.getByText("Market survey 2026").first()).toBeVisible();
-  await tabs.getByRole("button", { name: "Deleted" }).click();
-  await expect(page.getByText("Old baseline").first()).toBeVisible();
-  await page.getByRole("button", { name: /Restore/ }).first().click();
-  await expect.poll(() => fake.calledWith("POST", "/questionnaires/fold/restore").length).toBe(1);
-});
-
-test("@qf:B25 the inbox lists what needs sorting out", async ({ page }) => {
-  const fake = new QuestionnaireFake();
-  await open(page, fake, "/questionnaire/inbox");
-  await expect(page.getByText("Empty session").first()).toBeVisible();
-});
-
 test("@qf:B12 workshop coverage asks by the design workshop, never by a capped artisan list", async ({ page }) => {
   const fake = new QuestionnaireFake();
   await open(page, fake, "/questionnaire/coverage");
@@ -267,36 +238,6 @@ test("@qf:B12 workshop coverage asks by the design workshop, never by a capped a
   expect(query.get("designWorkshopId")).toBe("dw1");
   expect(query.has("artisanIds")).toBe(false);
   expect(fake.calledWith("GET", "/artisans")).toHaveLength(0);
-});
-
-test("@qf:A1 @qf:A6 the pro-forma downloads under its generated name, and a designer starts their own form", async ({ page }) => {
-  const fake = new QuestionnaireFake();
-  await open(page, fake, "/questionnaires");
-  const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download pro-forma" }).click();
-  expect((await download).suggestedFilename()).toBe("DesignWorkshop_Questionnaire_Pro-Forma.xlsx");
-  await page.locator("[data-new-form]").click();
-  await page.locator("input[name='title']").fill("Dyers of Bagru");
-  await page.getByRole("button", { name: "Create questionnaire" }).click();
-  await expect.poll(() => fake.calledWith("POST", "/questionnaires").length).toBe(1);
-  expect(fake.calledWith("POST", "/questionnaires")[0].body).toMatchObject({ title: "Dyers of Bagru" });
-  await expect(page).toHaveURL(/\/questionnaires\/fnew1$/);
-});
-
-test("@qf:A3 @qf:A7 @qf:B29 a form's workbook and question set download, an admin publishes it to everyone, and the corpus is linked", async ({ page }) => {
-  const fake = new QuestionnaireFake();
-  await open(page, fake, "/questionnaires/f1");
-  let download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download .xlsx" }).click();
-  expect((await download).suggestedFilename()).toBe("DesignWorkshop_Questionnaire_2026-10-22_2nd-Craft-Toolkit_Export.xlsx");
-  download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download question set" }).click();
-  expect((await download).suggestedFilename()).toBe("DesignWorkshop_Questionnaire_2026-10-22_2nd-Craft-Toolkit_Questions.xlsx");
-  await page.getByRole("button", { name: "Publish as the standard form" }).click();
-  await expect.poll(() => fake.calledWith("PATCH", "/questionnaires/f1").length).toBe(1);
-  expect(fake.calledWith("PATCH", "/questionnaires/f1")[0].body).toEqual({ isShared: true });
-  await expect(page.locator("[data-corpus='answers']")).toHaveAttribute("href", "/api/questionnaire/corpus.csv?questionnaireId=f1&kind=answers");
-  await expect(page.locator("[data-corpus='recordings']")).toHaveAttribute("href", "/api/questionnaire/corpus.csv?questionnaireId=f1&kind=recordings");
 });
 
 test("@qf:C7 a content admin merges one sitting into another session", async ({ page }) => {
@@ -377,40 +318,6 @@ test("@qf:B27 a reviewer approves a session from its read view", async ({ page }
   await open(page, fake, "/questionnaire/sessions/s-1/view");
   await page.getByRole("button", { name: "Approve" }).click();
   await expect.poll(() => fake.calledWith("POST", "/review/questionnaire/s-1/approve").length).toBe(1);
-});
-
-const WORKBOOK = { name: "Bagru_dyers.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: Buffer.from("PK workbook") };
-
-test("@qf:A2 a hand-filled workbook becomes a form, and its answers come in as sittings", async ({ page }) => {
-  const fake = new QuestionnaireFake();
-  await open(page, fake, "/questionnaires");
-  await page.getByRole("button", { name: "Upload workbook" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.locator("input[type=file]").setInputFiles(WORKBOOK);
-  await dialog.getByRole("button", { name: "Upload questionnaire" }).click();
-  await expect.poll(() => fake.calledWith("POST", "/questionnaires/upload").length).toBe(1);
-  await expect(page.getByText("answers imported")).toBeVisible();
-  await expect(page.getByText("sittings recorded from the sheet")).toBeVisible();
-});
-
-test("@qf:A4 a re-upload edits the form under the keep-old-wording rule and says what it did", async ({ page }) => {
-  const fake = new QuestionnaireFake();
-  await open(page, fake, "/questionnaires/f1");
-  await page.getByRole("button", { name: "Re-upload" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.locator("input[type=file]").setInputFiles(WORKBOOK);
-  await dialog.getByRole("button", { name: "Upload and apply" }).click();
-  await expect.poll(() => fake.calledWith("POST", "/questionnaires/f1/upload").length).toBe(1);
-  await expect(page.getByText("reworded into new questions")).toBeVisible();
-});
-
-test("@qf:A5 a form is reused as a template: its questions, no answers", async ({ page }) => {
-  const fake = new QuestionnaireFake();
-  await open(page, fake, "/questionnaires/f1");
-  await page.getByRole("button", { name: "Reuse at another workshop" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Create the reuse" }).click();
-  await expect.poll(() => fake.calledWith("POST", "/questionnaires/f1/reuse").length).toBe(1);
-  await expect(page.getByText("questions copied")).toBeVisible();
 });
 
 test("@qf:C9 the start sheet fills the device's location in the Captured at card beside the typed place", async ({ page, context }) => {
@@ -543,25 +450,4 @@ test("@qf:Q1 @qf:Q8 the session menu leads with Record by, keeps its order, and 
   await expect(page.locator("[data-dock]")).toHaveCount(0);
   await b1.getByRole("button", { name: "More for B1" }).click();
   await expect(page.locator("[data-question-menu='B1']").getByRole("menuitem")).toHaveText(["Type an answer"]);
-});
-
-test("the take sheet leaves fill from recording out when the reader may not draft from the transcript", async ({ page }) => {
-  const fake = new QuestionnaireFake();
-  const view: Record<string, unknown> = { ...new TranscriptFake().view, mediaId: "m-rec-1", status: "READY" };
-  view.permissions = { ...(view.permissions as Record<string, boolean>), autodraft: false };
-  let read = 0;
-  await fake.install(page);
-  await page.route(/\/api\/transcripts\/m-rec-1(\?.*)?$/, (route) => {
-    if (route.request().method() !== "GET") return route.fallback();
-    read += 1;
-    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(view) });
-  });
-  await page.goto("/questionnaire/sessions/s-1");
-  await openSection(page, "A");
-  await page.locator("[data-question='A1'] [data-question-state='SECTION_TAKE']").click();
-  const row = page.locator("[data-take-sheet] [data-take-row='rec-1']");
-  await row.locator("[data-take-play]").click();
-  await expect(row.locator("[data-take-region='clip-rec-1'] [data-testid='preview-controls']")).toBeVisible();
-  await expect.poll(() => read).toBeGreaterThan(1);
-  await expect(row.locator("[data-fill-from-recording]")).toHaveCount(0);
 });

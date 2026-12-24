@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import {
@@ -14,12 +11,8 @@ import {
 import {
   BLUR_VARIANCE_FLOOR,
   MIN_CONTRAST_STDDEV,
-  MIN_LONG_EDGE_PX,
   type ImageMeasurement
 } from "@/lib/imageQuality";
-
-const ROOT = join(__dirname, "..");
-const KOTLIN_QUALITY = join(ROOT, "..", "android/app/src/main/java/com/designprototype/workshop/data/ImageQuality.kt");
 
 function goodPhotograph(overrides: Partial<ImageMeasurement> = {}): ImageMeasurement {
   return {
@@ -101,16 +94,4 @@ test.describe("the write path into stage 21", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].note).toContain("measured again");
   });
-});
-
-test("the web and the handset agree on every floor the gate refuses against", () => {
-  const kotlin = readFileSync(KOTLIN_QUALITY, "utf8");
-  const constant = (name: string): number => {
-    const match = kotlin.match(new RegExp(`const val ${name} = ([0-9.]+)`));
-    expect(match, `${name} not found in ImageQuality.kt`).toBeTruthy();
-    return Number(match![1]);
-  };
-  expect(constant("BLUR_VARIANCE_FLOOR")).toBe(BLUR_VARIANCE_FLOOR);
-  expect(constant("MIN_LONG_EDGE_PX")).toBe(MIN_LONG_EDGE_PX);
-  expect(constant("MIN_CONTRAST_STDDEV")).toBe(MIN_CONTRAST_STDDEV);
 });

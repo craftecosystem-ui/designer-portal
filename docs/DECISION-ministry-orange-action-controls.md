@@ -51,9 +51,8 @@ carried a case called
 
 which enforced it by forbidding the strings `.field-button`, `.field-button-secondary`,
 `.field-input`, `.file-trigger` and `:focus-visible` anywhere in the block. The repository's own
-shorthand for that rule is **OQ-2**, and it is still named as OQ-2 on the ministry desk card's test
-in `frontend/e2e/ministry-desk-unit.spec.ts`, where it survives in the one place it was not
-overruled — see §5.
+shorthand for that rule is **OQ-2**, and it survives on the ministry desk card, the one place it
+was not overruled — see §5.
 
 **That file was rewritten, not deleted.** Deleting it would have destroyed the argument and the two
 measurements together, and the measurements are the part that is still load-bearing. The test now
@@ -301,7 +300,7 @@ survivals are still absent from the block — and the table below. Both halves a
 | Every ministry ink and ground carries its `dark:` pair, and the primary's absence is the argued one | `ministry-surface-unit` (removed 2026-12-13), "every ministry rule carries its dark pair" |
 | AppShell stamps the surface only on a page it is serving | The same file, "AppShell stamps the attribute, and only on a page it is serving" — it pins the `!blocked` half by its source line |
 | A dialog raised from a ministry page carries the surface with it | The same file, "a dialog raised from a ministry page carries the surface with it", against `frontend/components/dialogs/FieldDialog.tsx` |
-| The desk card stays a SURFACE accent, and OQ-2 still forbids an action control on it | `frontend/e2e/ministry-desk-unit.spec.ts`, "the accent is a surface accent: the tiles turn, the focus ring does not" and "every ministry ink and ground on the card carries its dark pair" |
+| The desk card stays a SURFACE accent, and OQ-2 still forbids an action control on it | Review: its spec went on 2026-12-24 with the other colour and copy tests |
 | The block still targets recipe classes only | `ministry-surface-unit` (removed 2026-12-13), "the scoped block never reaches a utility class" |
 | Which routes are ministry, and who may open them | `ROUTE_GUARDS` in `frontend/lib/permissions.ts`, and [PERMISSIONS.md](PERMISSIONS.md) — this document decides only what colour they are drawn in |
 

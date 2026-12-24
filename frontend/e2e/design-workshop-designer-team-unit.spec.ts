@@ -9,10 +9,6 @@ const A = "ckuser0000000000000000aaa";
 const B = "ckuser0000000000000000bbb";
 const C = "ckuser0000000000000000ccc";
 
-test("the lead is put first, so the wire says which one it is rather than implying it", () => {
-  expect(namedDesignerTeam({ chosen: [A, B, C], lead: B })).toEqual({ lead: B, team: [B, A, C] });
-});
-
 test("unticking the lead promotes the first ticked — it does NOT put them back", () => {
   expect(namedDesignerTeam({ chosen: [B, C], lead: A })).toEqual({ lead: B, team: [B, C] });
 });

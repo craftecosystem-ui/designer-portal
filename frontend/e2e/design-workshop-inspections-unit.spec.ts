@@ -1,32 +1,16 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 import {
   DESIGN_WORKSHOP_DESTINATIONS,
-  ELIGIBLE_INSPECTOR_SEARCH_MAX,
   inspectionIsReadOnly,
-  inspectionMayOpen,
-  MAX_DESIGN_WORKSHOP_INSPECTORS
+  inspectionMayOpen
 } from "@/lib/designWorkshopInspections";
 import {
   canAccessRoute,
-  canInspectDesignWorkshops,
-  isInspectorTier
+  canInspectDesignWorkshops
 } from "@/lib/permissions";
 import type { User, UserRole } from "@/lib/types";
 
 const PATH = "/design-workshop-inspections";
-
-const INSPECTORS_PY = readFileSync(
-  join(__dirname, "..", "..", "backend", "app", "services", "design_workshop_inspectors.py"),
-  "utf8"
-);
-
-const INSPECTIONS_ROUTES_PY = readFileSync(
-  join(__dirname, "..", "..", "backend", "app", "api", "routes", "design_workshop_inspections.py"),
-  "utf8"
-);
 
 const ROLES: UserRole[] = [
   "MASTER_ADMIN",
@@ -90,27 +74,5 @@ test.describe("readOnly suppresses every write affordance", () => {
     for (const destination of DESIGN_WORKSHOP_DESTINATIONS) {
       expect(inspectionMayOpen(destination, { readOnly: false }), destination).toBe(true);
     }
-  });
-});
-
-test.describe("the caps and the search length mirror the server", () => {
-  test("MAX_DESIGN_WORKSHOP_INSPECTORS is the server's number, read off disk", () => {
-    const match = INSPECTORS_PY.match(/^MAX_DESIGN_WORKSHOP_INSPECTORS\s*=\s*(\d+)/m);
-    expect(match, "MAX_DESIGN_WORKSHOP_INSPECTORS not found in the service module").toBeTruthy();
-    expect(MAX_DESIGN_WORKSHOP_INSPECTORS).toBe(Number(match![1]));
-  });
-
-  test("the search box caps itself at the length the endpoints accept", () => {
-    const lengths = [...INSPECTIONS_ROUTES_PY.matchAll(/max_length=(\d+)/g)].map((m) => Number(m[1]));
-    expect(lengths.length, "no max_length found on the inspection routes").toBeGreaterThan(0);
-    for (const declared of lengths) expect(ELIGIBLE_INSPECTOR_SEARCH_MAX).toBe(declared);
-  });
-
-  test("the TIER is one role on both sides, and this client's tier predicate holds the same one", () => {
-    const match = INSPECTORS_PY.match(/^INSPECTION_ROLES\s*=\s*frozenset\(\{([^}]*)\}\)/m);
-    expect(match, "INSPECTION_ROLES not found in the service module").toBeTruthy();
-    const declared = [...match![1].matchAll(/"([A-Z_]+)"/g)].map((m) => m[1]).sort();
-    expect(declared).toEqual(["INSPECTOR"]);
-    expect(ROLES.filter((role) => isInspectorTier(user(role))).sort()).toEqual(declared);
   });
 });

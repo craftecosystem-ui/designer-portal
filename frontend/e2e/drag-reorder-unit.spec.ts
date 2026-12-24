@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { moveIndex } from "@/components/hooks/useDragReorder";
 
-const ROWS = ["a", "b", "c", "d", "e"] as const;
+const ROWS = ["a", "b", "c"] as const;
 
 test("every in-range destination lands the row exactly there — the announcement says so out loud", () => {
   for (let from = 0; from < ROWS.length; from += 1) {

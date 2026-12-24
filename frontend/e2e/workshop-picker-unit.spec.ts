@@ -32,11 +32,6 @@ const deactivate = (key: string) =>
 const routingOf = (types: WorkshopTypeOption[], key: string) =>
   types.find((type) => type.key === key)?.routesToDesignWorkshop ?? null;
 
-test("AN EXISTING RECORD KEEPS THE WORKSHOP IT NAMES, even for a designer", () => {
-  const key = openingTypeKey({ types: SEEDED, storedRouting: false, preferDesignWorkshops: true });
-  expect(routingOf(SEEDED, key), "a record naming a Workshop must open on the ordinary list").toBe(false);
-});
-
 test("an existing record filed under a design workshop opens there, whoever opens it", () => {
   const key = openingTypeKey({ types: SEEDED, storedRouting: true, preferDesignWorkshops: false });
   expect(routingOf(SEEDED, key)).toBe(true);

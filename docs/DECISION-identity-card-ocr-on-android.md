@@ -747,9 +747,9 @@ Fixed by mirroring the server's set, never re-deriving it:
 - Web — `IdentityCardCapture` reads `useAuth()` and `canRunDesignWorkshops(user)`, and renders
   nothing otherwise. The check sits with every other hook and folds into the existing early return,
   and the route probe is skipped entirely for an account that could not use the answer.
-- Pinned by `frontend/e2e/identity-ocr-unit.spec.ts`, which asserts that the same Professor passes
-  `canCreateRecords` and fails `canRunDesignWorkshops` — the two rules not nesting is the whole
-  reason the control needs a guard of its own.
+- `frontend/e2e/design-workshop-create-gate-unit.spec.ts` asserts that a Professor fails
+  `canRunDesignWorkshops`, though a Professor may create records; the two rules not nesting is the
+  whole reason the control needs a guard of its own.
 
 The stage form was never exposed: the whole design-workshop destination is already behind
 `canRunDesignWorkshops` in `AppNavigation.kt` and `ROUTE_GUARDS`.

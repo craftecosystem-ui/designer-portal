@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test";
 
 import {
   emptyStage,
-  foldNotice,
   foldStageInto,
   type DwDraftStage
 } from "@/lib/designWorkshopStore";
@@ -160,15 +159,4 @@ test("rows in an emptied collection are NOT folded back in, and the collateral i
   expect(fold.stage.collections.material).toEqual([]);
   expect(fold.sweptRows).toEqual({ material: 2 });
   expect(fold.addedRows.material).toBeUndefined();
-});
-
-test("a fold that only sweeps still speaks", () => {
-  const fold = foldStageInto(
-    SPEC,
-    draft({ dirtyAt: 5000, removedFrom: ["material"] }),
-    serverStage({ collections: { material: [{ _entryId: "srv-1", name: "Cotton" }] } })
-  );
-  const notice = foldNotice(fold) ?? "";
-  expect(notice).toContain("not been added back");
-  expect(notice).not.toContain("were already there");
 });

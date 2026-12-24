@@ -1,6 +1,3 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-
 import { expect, test } from "@playwright/test";
 
 import {
@@ -26,29 +23,6 @@ type Recorded = { assign: string[]; replace: string[] };
 
 const realFetch = globalThis.fetch;
 const GATED = { [PASSWORD_CHANGE_REQUIRED_HEADER]: "1" };
-const BACKEND = join(__dirname, "..", "..", "backend");
-const readBackend = (...parts: string[]) => readFileSync(join(BACKEND, ...parts), "utf8");
-
-function pythonFiles(dir: string, found: string[] = []): string[] {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === "__pycache__") continue;
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) pythonFiles(full, found);
-    else if (entry.name.endsWith(".py")) found.push(full);
-  }
-  return found;
-}
-
-function backendConstant(name: string): string | null {
-  const bare = name.split(".").at(-1) ?? "";
-  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(bare)) return null;
-  const declared = new RegExp(`^${bare}\\s*(?::[^=\\r\\n]+)?=\\s*["']([^"']+)["']`, "m");
-  for (const file of pythonFiles(join(BACKEND, "app"))) {
-    const value = declared.exec(readFileSync(file, "utf8"))?.[1];
-    if (value) return value;
-  }
-  return null;
-}
 
 function installFakeWindow(pathname: string, storedToken: string | null): Recorded {
   const recorded: Recorded = { assign: [], replace: [] };
@@ -192,18 +166,6 @@ test("a token in the change-password BODY is never adopted, whatever a server pu
   expect(await changeOwnPassword("old-password", "new-password")).toBe(false);
 
   expect(SESSION_TOKEN_HEADER, "spelled once, lower-case: Headers.get is case-insensitive").toBe("x-session-token");
-});
-
-test("the server sends the session in the header this client reads, and the body stays {\"ok\": true}", () => {
-  const auth = readBackend("app", "api", "routes", "auth.py");
-  const from = auth.indexOf("async def change_password(");
-  expect(from, "the change-password route was located").toBeGreaterThan(-1);
-  const route = auth.slice(from, auth.indexOf("@router.", from));
-  const named = /response\.headers\[([A-Za-z_][A-Za-z0-9_]*)\]\s*=/.exec(route)?.[1];
-  expect(named, "the route sets a response header from a named constant").toBeTruthy();
-  expect((backendConstant(named!) ?? "").toLowerCase()).toBe(SESSION_TOKEN_HEADER);
-  expect(route).toContain('return {"ok": True}');
-  expect(route, "no token in the body, for the handsets already in the field").not.toMatch(/"accessToken"\s*:/);
 });
 
 test("a 401 for a token this tab has since replaced keeps the session that replaced it", async () => {

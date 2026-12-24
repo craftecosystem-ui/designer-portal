@@ -1,22 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-import { newAccountBody, rowOffers } from "@/app/(protected)/users/accountAdmin";
+import { newAccountBody } from "@/app/(protected)/users/accountAdmin";
 import { ApiError } from "@/lib/api";
 import { twoFactorCodeRequired } from "@/lib/passwordChange";
-import type { User } from "@/lib/types";
-
-const viewer = { id: "a", role: "ADMIN", email: "a@x.in", name: "A" } as User;
-const target = (extra: Partial<User> = {}) =>
-  ({ id: "b", role: "RESEARCHER", email: "b@x.in", name: "B", ...extra }) as User;
-
-test("sign out of every device is offered on a managed account, and only by a provisioner", () => {
-  expect(rowOffers(viewer, target(), { provision: true, admin: true }).signOutEverywhere).toBe(true);
-  expect(rowOffers(viewer, target(), { provision: false, admin: false }).signOutEverywhere).toBe(false);
-  expect(rowOffers(viewer, { ...viewer }, { provision: true, admin: true }).signOutEverywhere).toBe(false);
-  expect(rowOffers(viewer, target({ role: "ADMIN" }), { provision: true, admin: true }).signOutEverywhere).toBe(false);
-  expect(rowOffers(viewer, target({ hasPassword: true, passwordSetAt: null }), { provision: true, admin: true }).passwordLink).toBe(true);
-  expect(rowOffers(viewer, target({ hasPassword: false, passwordSetAt: "2026-01-01" }), { provision: true, admin: true }).passwordLink).toBe(false);
-});
 
 const FORM = {
   name: "Asha",

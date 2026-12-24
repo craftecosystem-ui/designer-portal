@@ -15,7 +15,7 @@ also generate any past month, or the current month to date, on `/ministry-export
 | Android | none — ministry authoring is web-only ([DECISION-ministry-surfaces-web-only.md](DECISION-ministry-surfaces-web-only.md)) |
 | Schema | `20261018120000_ministry_export_packs`: `MinistryExportRecipient`, `MinistryExportPack`, `MinistryExportDownload` ([DATA_MODEL.md](DATA_MODEL.md) §6) |
 | Infra | `infra/terraform/main.tf`: the `AppMinistryExports` IAM statement and the `expire-ministry-exports` lifecycle rule; `variables.tf`: `ministry_export_days` |
-| Tests | `backend/tests/test_ministry_exports_schedule.py`, `_queue.py`, `_routes.py`, `_mail.py`, `test_ministry_pack_sheets.py`; `frontend/e2e/ministry-exports-unit.spec.ts` |
+| Tests | `backend/tests/test_ministry_exports_schedule.py`, `_queue.py`, `_routes.py`, `_mail.py`, `test_ministry_pack_sheets.py` |
 
 ---
 
@@ -128,7 +128,7 @@ Mail needs `MAIL_FROM_ADDRESS` as for every other message; without it the packs 
 | Claim | Kept true by |
 |---|---|
 | Every route is 404 while the switch is off | `test_ministry_exports_routes.py::test_every_route_is_a_404_while_the_switch_is_off` |
-| The three tiers, and one refusal on both surfaces | `test_ministry_exports_routes.py` (role matrix), `frontend/e2e/ministry-exports-unit.spec.ts`, `test_role_ladder_parity.py` |
+| The three tiers, and one refusal on both surfaces | `test_ministry_exports_routes.py` (role matrix), `test_role_ladder_parity.py` |
 | One pack per month and scheme; a rerun changes nothing | `test_ministry_exports_schedule.py` |
 | One pack per pass, stale builds recovered, no READY row without files | `test_ministry_exports_queue.py` |
 | No contact details, links, signatures or twelve-digit runs in a pack | `test_ministry_pack_sheets.py` |

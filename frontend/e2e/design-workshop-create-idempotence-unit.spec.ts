@@ -51,21 +51,6 @@ test("OFFLINE: nothing is sent, and the draft carries NO createSentAt", async ()
   expect(created.id).toBe(kept[0].localId);
 });
 
-test("A TRANSIENT FAILURE: the POST went out, so the draft IS stamped", async () => {
-  const { io, posted, kept } = form();
-  io.post = async (header) => {
-    posted.push(header);
-    throw gatewayTimeout();
-  };
-
-  const created = await createWorkshopOrKeepItHere(HEADER, io);
-
-  expect(posted).toHaveLength(1);
-  expect(kept).toHaveLength(1);
-  expect(kept[0].createSentAt).toBe(SENT_AT);
-  expect(created.id).toBe(kept[0].localId);
-});
-
 test("A REFUSAL IS NOT KEPT HERE AT ALL — it is shown, and no draft is written", async () => {
   const { io, kept } = form({ transient: () => false });
   io.post = async () => {

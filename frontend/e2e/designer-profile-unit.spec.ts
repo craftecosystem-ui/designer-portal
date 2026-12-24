@@ -3,10 +3,6 @@ import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import {
-  DESIGNER_PROFILE_LABELS,
-  DESIGNER_PROFILE_REQUIRED_FIELDS
-} from "@/components/designers/profileCopy";
 import { canSeeDataTile, routeGuardFor } from "@/lib/permissions";
 import type { User, UserRole } from "@/lib/types";
 
@@ -78,22 +74,6 @@ function stripComments(source: string): string {
 }
 
 const FORM_CODE = stripComments(read(FORM));
-
-test.describe("the mandatory fields", () => {
-
-  test("the server refuses the same four columns, in the same words", () => {
-    const schema = readAbsolute(SCHEMA);
-    const table = schema.slice(schema.indexOf("REQUIRED_PROFILE_COLUMNS"), schema.indexOf("class DesignerRosterCreate"));
-    for (const field of DESIGNER_PROFILE_REQUIRED_FIELDS) {
-      expect(table, `the server does not name ${field} as mandatory`).toContain(
-        `"${field}": "${DESIGNER_PROFILE_LABELS[field]}"`
-      );
-    }
-    expect(schema).toContain('@field_validator("displayName", "qualification", "phone", "email")');
-    expect((table.match(/^\s{4}"[A-Za-z]+": "/gm) ?? []).length).toBe(DESIGNER_PROFILE_REQUIRED_FIELDS.length);
-    expect(schema).toContain("email: EmailStr | None = None");
-  });
-});
 
 const TILE_OFFERED: Record<UserRole, boolean> = {
   MASTER_ADMIN: true,

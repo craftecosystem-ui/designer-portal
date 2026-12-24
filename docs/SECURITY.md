@@ -1405,10 +1405,9 @@ one of them alone is how a port stops being one.
 **Only two of the three ports are reachable in the product, and the third is kept on purpose
 (recorded 2026-08-22).** `mask_aadhaar` runs inside every encoded response, and
 `ArtisanIdentity.mask` renders the handset's Aadhaar detail row through the file-private
-`maskAadhaar` wrapper in `MainActivity.kt`. The web's `maskIdentityNumber` has **no production
-caller**: `frontend/e2e/identity-card-web-unit.spec.ts` is the only file that imports it, because the
-browser is never handed a number that still needs masking — the server masks before the value is on
-the wire, and the edit form's concern is the opposite direction, `isMaskedIdentityNumber` in
+`maskAadhaar` wrapper in `MainActivity.kt`. The web's `maskIdentityNumber` has **no caller** (its
+last test went on 2026-12-24), because the browser is never handed a number that still needs
+masking — the server masks before the value is on the wire, and the edit form's concern is the opposite direction, `isMaskedIdentityNumber` in
 `components/forms/AadhaarField.tsx`, recognising a mask posted back.
 
 **It was not deleted, and the reason is worth the paragraph.** An audit brief described the dead

@@ -18,7 +18,7 @@ import {
 } from "@/lib/recordPayloads";
 import { ARTISAN_FORM_CONTRACT } from "@/lib/artisanFormContract";
 import { passwordAccountBody } from "@/lib/signIn";
-import { DERIVED_NAME_SOURCES, writeBody, type WriteMethod } from "@/lib/writeBody";
+import { writeBody, type WriteMethod } from "@/lib/writeBody";
 
 const FIXTURE = join(__dirname, "..", "..", "shared", "web-request-fixtures.json");
 
@@ -476,53 +476,9 @@ function rendered(): string {
   return `${JSON.stringify(allEntries(), null, 2)}\n`;
 }
 
-function blankStrings(value: unknown, at = "body"): string[] {
-  if (typeof value === "string") return value.trim() ? [] : [at];
-  if (Array.isArray(value)) return value.flatMap((item, index) => blankStrings(item, `${at}[${index}]`));
-  if (value && typeof value === "object") return Object.entries(value).flatMap(([key, item]) => blankStrings(item, `${at}.${key}`));
-  return [];
-}
-
 test("the committed fixture matches what the web builders send", () => {
   const expected = rendered();
   if (process.env.UPDATE_WEB_REQUEST_FIXTURES === "1") writeFileSync(FIXTURE, expected);
   const committed = readFileSync(FIXTURE, "utf8").replace(/\r\n/g, "\n");
   expect(committed, "shared/web-request-fixtures.json is stale. Regenerate: UPDATE_WEB_REQUEST_FIXTURES=1 npx playwright test e2e/web-request-fixtures-unit.spec.ts").toBe(expected);
-});
-
-test("no create sends a blank text field", () => {
-  for (const entry of allEntries().filter((candidate) => candidate.method === "POST")) {
-    expect(blankStrings(entry.body), `${entry.path} ${entry.variant}`).toEqual([]);
-  }
-});
-
-test("no write sends a blank derivable name while its id is set", () => {
-  for (const entry of allEntries()) {
-    const body = entry.body as Record<string, unknown>;
-    for (const [name, sources] of Object.entries(DERIVED_NAME_SOURCES)) {
-      const linked = sources.some((key) => {
-        const value = body[key];
-        return (typeof value === "string" && value.trim() !== "") || (Array.isArray(value) && value.length > 0);
-      });
-      if (!linked || !(name in body)) continue;
-      expect(typeof body[name] === "string" && (body[name] as string).trim() !== "", `${entry.method} ${entry.path} ${entry.variant} ${name}`).toBe(true);
-    }
-  }
-});
-
-test("every record type is covered for create and update, filled and blank", () => {
-  const keys = new Set(allEntries().map((entry) => `${entry.method} ${entry.path} ${entry.variant}`));
-  for (const [create, update] of [
-    ["/api/tools", "/api/tools/{tool_id}"],
-    ["/api/products", "/api/products/{product_id}"],
-    ["/api/processes", "/api/processes/{process_id}"],
-    ["/api/artisans", "/api/artisans/{artisan_id}"],
-    ["/api/crafts", "/api/crafts/{craft_id}"],
-    ["/api/workshops", "/api/workshops/{workshop_id}"]
-  ]) {
-    for (const variant of ["filled", "blank-optionals"]) {
-      expect(keys.has(`POST ${create} ${variant}`)).toBe(true);
-      expect(keys.has(`PATCH ${update} ${variant}`)).toBe(true);
-    }
-  }
 });

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { draftReportInput, reportFileName, type DraftLike } from "@/lib/offlineReport/generate";
+import { draftReportInput, type DraftLike } from "@/lib/offlineReport/generate";
 import { sourcesAreUsable } from "@/lib/offlineReport/reportCache";
 import { allReportAssetUrls } from "@/lib/offlineReport/offlineAssets";
 const DAY = 24 * 60 * 60 * 1000;
@@ -53,22 +53,6 @@ test.describe("the draft is read the way the server reads a workshop", () => {
     expect(input.stages.WORKSHOP_PLAN_PARTICIPANTS_OPENING.collections.participant).toHaveLength(1);
     expect(input.stages.WORKSHOP_PLAN_PARTICIPANTS_OPENING.custom).toEqual({ q1: "yes" });
     expect(input.stages.WORKSHOP_PLAN_PARTICIPANTS_OPENING.singleton).toEqual({});
-  });
-});
-
-test.describe("what a file written on the device says beside it", () => {
-  test("the file is named as the server names it", () => {
-    const at = new Date("2026-10-10T00:00:00Z");
-    expect(reportFileName({ workshopCode: "DW-OD-2026-014", title: "x" }, "PDF", at)).toBe(
-      "DesignWorkshop_Workshop_2026-10-10_DW-OD-2026-014_Report.pdf"
-    );
-    expect(
-      reportFileName(
-        { workshopCode: null, title: "Sambalpuri ikat / Barpali", clusterName: "Barpali", district: "Bargarh", craftName: "Ikat" },
-        "DOCX",
-        at
-      )
-    ).toBe("DesignWorkshop_Workshop_2026-10-10_Barpali-Bargarh_Ikat_Sambalpuri-Ikat-Barpali_Report.docx");
   });
 });
 

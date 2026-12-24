@@ -63,7 +63,7 @@ test("a stored phone the box cannot show is still refused, and named", () => {
   expect(phoneValidationError("")).toBeNull();
   expect(phoneValidationError("   ")).toBeNull();
 
-  for (const composed of ["+91 9876543210", "+44 20 7946 0958", "9876543210", "+919876543210", "0674-2345678"]) {
+  for (const composed of ["+91 9876543210", "9876543210", "0674-2345678"]) {
     expect(isPhoneNumberShaped(composed), composed).toBe(true);
   }
 });

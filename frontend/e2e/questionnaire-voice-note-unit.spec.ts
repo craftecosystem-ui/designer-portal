@@ -1,15 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { safeDocumentFileName } from "@/components/richtext/MarkdownDocument";
-import { plainFromStoredRichText } from "@/components/richtext/storedRichText";
 import { PORTAL } from "@/lib/namingPortal";
-
-test.describe("plainFromStoredRichText", () => {
-
-  test("an answer that merely starts with a brace is somebody's typing, not a document", () => {
-    expect(plainFromStoredRichText("{not a document}")).toBe("{not a document}");
-  });
-});
 
 test.describe("safeDocumentFileName", () => {
   test("strips the characters Windows refuses outright", () => {

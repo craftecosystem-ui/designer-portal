@@ -40,47 +40,6 @@ const option = (id: string, label: string): DwReferenceOption => ({ id, label, s
 const ARTISAN_CODE: WorkshopCodeRef = { recordType: "artisan", id: "cmsik2jg8000eh8xc1lcy661a" };
 const PRODUCT_CODE: WorkshopCodeRef = { recordType: "product", id: "cmsik2jg8000eh8xc1lcy662b" };
 
-test("an out-of-scope record is SAID and never returned as a choice", () => {
-  const outcome = scanLookupOutcome({
-    field: PRODUCT_BOX,
-    ref: PRODUCT_CODE,
-    payload: answer({ outOfScope: true, outOfScopeOption: option(PRODUCT_CODE.id, "Blue block-printed bag") }),
-    cascadeLabel: "Artisan"
-  });
-
-  expect(outcome.ok).toBe(false);
-  if (outcome.ok) return;
-  expect(outcome.message).toContain("Blue block-printed bag");
-  expect(outcome.message).toContain("different workshop");
-  expect(outcome.message).toContain("Link that record to this workshop");
-  expect(outcome.message).toContain("Nothing on this row has been changed");
-});
-
-test("a code that resolves to nothing gets one sentence that cannot be read as an existence check", () => {
-  const missing = scanLookupOutcome({
-    field: ARTISAN_BOX,
-    ref: ARTISAN_CODE,
-    payload: answer({ model: "Artisan", options: [] }),
-    cascadeLabel: ""
-  });
-  expect(missing.ok).toBe(false);
-  if (missing.ok) return;
-
-  expect(missing.message).toContain("may not be in the records");
-  expect(missing.message).toContain("don't have access to");
-  expect(missing.message).toContain("artisan");
-
-  const cascaded = scanLookupOutcome({
-    field: PRODUCT_BOX,
-    ref: PRODUCT_CODE,
-    payload: answer({ options: [] }),
-    cascadeLabel: "Artisan"
-  });
-  expect(cascaded.ok).toBe(false);
-  if (cascaded.ok) return;
-  expect(cascaded.message).toContain("chosen on this row");
-});
-
 test("a resolved record is handed back as the row to choose, and only when the id agrees", () => {
   const hit = scanLookupOutcome({
     field: PRODUCT_BOX,

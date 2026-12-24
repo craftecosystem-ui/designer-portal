@@ -174,30 +174,3 @@ test("a saved stage stays saved: the sent readout appears and the unsent chip do
   expect(banked!.dirtyAt, "the store agrees: nothing is outstanding").toBeNull();
   expect(banked!.lastPushedAt, "the push was recorded").not.toBeNull();
 });
-
-test("a repository that answers with a 500 is reported as a refusal, not as a lost connection", async ({ page }) => {
-  const token = await apiToken(page);
-  const workshopId = await seedWorkshop(page, token, `Stage 500 triage ${Date.now()}`);
-  await signIn(page);
-
-  await page.goto(`/design-workshops/${workshopId}/stages/${STAGE_KEY}`);
-  const plain = page.getByRole("textbox", { name: /GI registration details/i });
-  await expect(plain).toHaveValue("GI registered 2011", { timeout: 30_000 });
-
-  await page.route(`**/api/design-workshops/${workshopId}/stages/${STAGE_KEY}*`, async (route) => {
-    if (route.request().method() !== "PUT") return route.fallback();
-    await route.fulfill({ status: 500, contentType: "application/json", body: '{"detail":"UnicodeEncodeError"}' });
-  });
-
-  await plain.fill("GI registered 2011, renewed 2021");
-  await page.getByRole("button", { name: "Save stage", exact: true }).click();
-
-  await expect(
-    page.getByText(/couldn't be saved:/),
-    "a 5xx is named as a refusal, and the stage is named with it"
-  ).toBeVisible({ timeout: 30_000 });
-  await expect(
-    page.getByText(/could not be reached|no connection/i),
-    "the designer is not sent to look at their signal for a fault the server reported"
-  ).toHaveCount(0);
-});

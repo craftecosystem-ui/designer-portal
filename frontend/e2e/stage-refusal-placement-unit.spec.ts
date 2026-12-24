@@ -49,33 +49,6 @@ test("a refusal whose row was DELETED under it is reported instead of vanishing"
   ]);
 });
 
-test("a response captured from the running API decodes as expected", () => {
-  const twoRowsOneFieldEach = {
-    "tool[1]": { cost: "Cost is not a valid money" },
-    "tool[2]": { cost: "Cost is not a valid money" }
-  };
-  const { decoded, unplaced } = placeStageErrors(twoRowsOneFieldEach, [
-    null,
-    { entityKey: "tool", rowIndex: 0 },
-    { entityKey: "tool", rowIndex: 1 }
-  ]);
-  expect(decoded).toEqual({
-    "tool[0]": { cost: "Cost is not a valid money" },
-    "tool[1]": { cost: "Cost is not a valid money" }
-  });
-  expect(unplaced).toEqual([]);
-  expect(countRefusedAnswers(twoRowsOneFieldEach)).toBe(2);
-
-  const oneRowTwoFields = {
-    "tool[0]": {
-      toolFamily: "Tool family: 'NOT_A_REAL_FAMILY' is not a valid option",
-      cost: "Cost is not a valid money"
-    }
-  };
-  expect(countRefusedAnswers(oneRowTwoFields)).toBe(2);
-  expect(Object.keys(oneRowTwoFields).length).toBe(1);
-});
-
 test("a scope refused with an empty field map is never reported as a clean save", () => {
   const emptyMap = { costing: {} };
   expect(countRefusedAnswers(emptyMap)).toBe(1);

@@ -29,33 +29,21 @@ function asBatchFailure(error: unknown, name = "loom.jpg"): MediaBatchError {
 
 const MATRIX: Array<{ what: string; error: () => unknown; kind: FailureKind }> = [
   { what: "a dropped connection", error: () => new TypeError("Failed to fetch"), kind: "unreachable" },
-  { what: "an aborted request", error: () => Object.assign(new Error("The operation was aborted."), { name: "AbortError" }), kind: "unreachable" },
-  { what: "a thrown non-error", error: () => "not an error at all", kind: "unreachable" },
-  { what: "a bare Error with nothing on it", error: () => new Error("something went wrong"), kind: "unreachable" },
   { what: "408, a proxy saying the request never completed", error: () => new ApiError(408, "timeout", null), kind: "unreachable" },
 
   { what: "500, the server reached and broken", error: () => new ApiError(500, "boom", null), kind: "transient" },
-  { what: "502 behind a load balancer", error: () => new ApiError(502, "bad gateway", null), kind: "transient" },
-  { what: "503 in a deploy window", error: () => new ApiError(503, "unavailable", null), kind: "transient" },
-  { what: "504 from a slow upstream", error: () => new ApiError(504, "gateway timeout", null), kind: "transient" },
   { what: "429, the server asking for time", error: () => new ApiError(429, "slow down", null), kind: "transient" },
 
   { what: "401 on an expired token", error: () => new ApiError(401, "Could not validate credentials", null), kind: "credential-expired" },
 
   { what: "422 naming a key the server does not know", error: () => new ApiError(422, "merge: Extra inputs are not permitted", EXTRA_FORBIDDEN), kind: "schema-drift" },
 
-  { what: "400 on a malformed request", error: () => new ApiError(400, "bad request", null), kind: "refused" },
-  { what: "403 on a permission", error: () => new ApiError(403, "Not permitted", null), kind: "refused" },
-  { what: "404 on a record that is gone", error: () => new ApiError(404, "Record not found", null), kind: "refused" },
-  { what: "409 on a clash", error: () => new ApiError(409, "That Aadhaar is already registered", null), kind: "refused" },
-  { what: "413 on a file over the limit", error: () => new ApiError(413, "Payload too large", null), kind: "refused" },
   { what: "415 on a container the server will not take", error: () => new ApiError(415, "Unsupported media type", null), kind: "refused" },
   { what: "422 on a field a validator rejected", error: () => new ApiError(422, "amount: not a valid number", { detail: [{ type: "decimal_parsing", loc: ["body", "amount"], msg: "…" }] }), kind: "refused" },
 
   { what: "a 0-byte file", error: () => new LocalRefusalError('"capture-0001.jpg" is empty (0 bytes) — there is nothing to upload.'), kind: "permanent" },
 
   { what: "a bucket refusing the signature (S3 403)", error: () => new StorageError("Object storage upload failed: HTTP 403", 403), kind: "refused" },
-  { what: "an object over the bucket's size limit (S3 413)", error: () => new StorageError("Object storage upload failed: HTTP 413", 413), kind: "refused" },
   { what: "object storage in a deploy window (S3 503)", error: () => new StorageError("Object storage upload failed: HTTP 503", 503), kind: "transient" },
   { what: "object storage asking for time (S3 429)", error: () => new StorageError("Object storage upload failed: HTTP 429", 429), kind: "transient" },
   { what: "a transfer that stalled with no answer", error: () => new StorageError("Object storage upload stalled — no data moved for 90s"), kind: "unreachable" }

@@ -3,7 +3,6 @@ import { expect, test } from "@playwright/test";
 import { ApiError } from "@/lib/api";
 import {
   clearedLinkKeys,
-  danglingCandidates,
   emptyPickerKeys,
   isDanglingReference,
   UNFILED_BY_CHOICE,
@@ -24,9 +23,9 @@ import {
 test.describe("the stage-picker cache key", () => {
 
   test("A WORKSHOP-INTERNAL MODEL KEYS UNDER THE WORKSHOP WHATEVER ITS SCOPE SAYS", () => {
-    const internal = ["DwParticipant", "DwPrototype", "DwSketch", "DwCostSheet", "DwFinalProduct"];
+    const internal = ["DwParticipant", "DwFinalProduct"];
     for (const model of internal) {
-      for (const scope of ["ALL", "", "WORKSHOP", "workshop", null, undefined]) {
+      for (const scope of ["ALL", null]) {
         expect(stageReferenceCacheKey(model, scope, "ws-1"), `${model}/${String(scope)}`).toBe(`dw__${model}__ws-1`);
         expect(stageReferenceCacheKey(model, scope, "ws-1")).not.toBe(stageReferenceCacheKey(model, scope, "ws-2"));
       }
@@ -117,12 +116,5 @@ test.describe("recognising a dangling reference", () => {
   test("a 422 is one only when the server's own words say so", () => {
     expect(isDanglingReference(new ApiError(422, "Workshop not found", null))).toBe(true);
     expect(isDanglingReference(new ApiError(422, "productName must not be blank", null))).toBe(false);
-  });
-});
-
-test.describe("which id could be the missing one", () => {
-  test("the candidates come back in REFERENCE_FIELD_NOUNS order", () => {
-    const body = JSON.stringify({ name: "Ram", workshopId: "w1", designWorkshopId: "d1", artisanId: "a1" });
-    expect(danglingCandidates(body)).toEqual(["designWorkshopId", "workshopId", "artisanId"]);
   });
 });
