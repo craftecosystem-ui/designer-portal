@@ -20,6 +20,7 @@ on:
       - .github/workflows/trace-models-export.yml
       - scripts/trace_models/export.py
       - scripts/trace_models/publish.sh
+      - scripts/trace_models/same_model.py
 
 permissions:
   contents: read
@@ -117,21 +118,49 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Publish the exports, the manifest and the source mirrors
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
+      - name: Check the exports against the bucket, then publish what is new
+        env:
+          PUBLISH: ${{ (github.event_name != 'workflow_dispatch' || inputs.publish) && 'true' || 'false' }}
         run: |
           set -euo pipefail
           if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${BUCKET:-}" ]; then
             echo "::error::MODEL_ARTIFACTS_PUBLISH_AWS_* or the MODEL_ARTIFACTS_BUCKET variable is not set"
             exit 1
           fi
-          pub=scripts/trace_models/publish.sh
+          pub="$GITHUB_WORKSPACE/scripts/trace_models/publish.sh"
+          plan="$RUNNER_TEMP/publish-plan.tsv"
+          done_list="$RUNNER_TEMP/published.tsv"
+          : > "$plan"
+          : > "$done_list"
+          cd "$RUNNER_TEMP/out"
+          export CHECK_ONLY=true PLAN="$plan"
           bash "$pub" "$RUNNER_TEMP/weights/5_model.pth" "$TEED_SOURCE_KEY" false
           bash "$pub" "$RUNNER_TEMP/weights/NAFNet-SIDD-width32.pth" "$NAFNET_SOURCE_KEY" false
-          cd "$RUNNER_TEMP/out"
-          for f in teed-biped-5-opset17/*.onnx nafnet-sidd-width32-opset17/*.onnx trace-models-opset17/required-operators.config trace-models-opset17/manifest.json trace-models-opset17/pip-freeze.txt; do
-            bash "$GITHUB_WORKSPACE/$pub" "$f" "model-artifacts/$f" "$REPLACE"
+          for f in teed-biped-5-opset17/*.onnx nafnet-sidd-width32-opset17/*.onnx trace-models-opset17/required-operators.config; do
+            bash "$pub" "$f" "model-artifacts/$f" "$REPLACE"
           done
+          changed="$(awk -F'\t' '($1 == "new" || $1 == "replace") && $2 ~ /\.onnx$/ {n++} END {print n + 0}' "$plan")"
+          kept="$(awk -F'\t' '$1 == "equivalent" {n++} END {print n + 0}' "$plan")"
+          if [ "$changed" -gt 0 ] && [ "$kept" -gt 0 ]; then
+            echo "::error::this build adds or replaces ${changed} model(s) and re-exports ${kept} published one(s) that differ only in the exporter's version stamp, so no one manifest would describe the bucket. Dispatch with replace, or export with the toolchain that published them."
+            exit 1
+          fi
+          if [ "$changed" -gt 0 ]; then
+            for f in trace-models-opset17/manifest.json trace-models-opset17/pip-freeze.txt; do
+              bash "$pub" "$f" "model-artifacts/$f" "$REPLACE"
+            done
+          else
+            echo "Every model matches what is published, so the published manifest and pip freeze still describe the bucket and stay as they are. This run's copies are in the run artifact."
+          fi
+          if [ "$PUBLISH" != "true" ]; then
+            echo "Publish is off: the bucket was read and nothing was written."
+            exit 0
+          fi
+          export CHECK_ONLY=false PLAN="$done_list"
+          awk -F'\t' '$1 == "new" || $1 == "replace" {print $4 "\t" $2}' "$plan" | while IFS=$'\t' read -r f k; do
+            bash "$pub" "$f" "$k" "$REPLACE"
+          done
+          echo "Published $(wc -l < "$done_list") file(s)."
 
       - name: Summary
         if: always()
@@ -152,4 +181,11 @@ jobs:
             echo
             echo "Operators:"
             jq -r '.opsConfig.lines[]' "$m" | sed 's/^/    /'
+            p="$RUNNER_TEMP/publish-plan.tsv"
+            if [ -s "$p" ]; then
+              echo
+              echo "| bucket check | key | sha256 |"
+              echo "|---|---|---|"
+              awk -F'\t' '{print "| " $1 " | " $2 " | `" $3 "` |"}' "$p"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
