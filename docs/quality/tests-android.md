@@ -761,6 +761,7 @@ A second cut over the app tests, by the levers in the 2026-12-24 brief: client c
 | Area | Files before | Tests before | Files after | Tests after |
 |---|---:|---:|---:|---:|
 | app JVM unit (src/test) | 352 | 1236 | 307 | 1000 |
+| app instrumented (src/androidTest) | 40 | 92 | 38 | 90 |
 
 What else this pass changed:
 
@@ -801,7 +802,7 @@ Deleted, 45 files and 100 tests:
 - `ui/CoverageEntitlementTest.kt` (1): An in-memory per-session flag; trivial.
 - `ui/DataSearchRulesTest.kt` (2): Result routing is UI; the unified search decode is UnifiedSearchParsingTest.
 - `ui/DesignerScanAuditTest.kt` (1): Client copy of the create-artisan gate on a scan card plus its copy; the server refuses the create.
-- `ui/DimensionUnitsTest.kt` (1): DimensionUnits.kt is pinned identical in both portals by shared/android-common.sha256; documentation-portal's DimensionUnitsTest holds the same table row and three more cases.
+- `ui/DimensionUnitsTest.kt` (1): DimensionUnits.kt is pinned identical in both portals by shared/android-common.sha256; documentation-portal's DimensionUnitsTest holds every row of this file's table in its own, and three more cases.
 - `ui/DirectorateTiersTest.kt` (3): Client copy of the directorate tiers' server sets; the backend tests the sets.
 - `ui/FieldPermissionsTest.kt` (4): Client copy of DESIGN_WORKSHOP_ROLES, the rank ladder and the content-admin set; the backend tests them and test_role_ladder_parity.py holds the client's ladder to the server's.
 - `ui/IslandBottomNavTest.kt` (1): Which nav entries sit behind More for each role; layout over a client copy of the role menu.
@@ -893,3 +894,12 @@ Trimmed, 136 tests from 69 files:
 - `ui/designworkshop/RichTextInlineImageTest.kt` (-12): caret placement, width controls, guard variants and a duplicate of RichTextFilledParityTest's image-only case; the cases that lose text or a photograph stay. Removed: `Enter in a caption leaves the caret in the new paragraph`; `Backspace lands the caret at the end of the block above`; `removeImage refuses to act on a block that is not a photograph`; `removeImage clamps a caret that names a block outside the document`; `a photograph with no caption still counts as content`; `a photograph is placed after the caret's block and never splits the sentence`; `the caret lands at the end of the new caption`; `an over-long media id is truncated to what the parser will keep`; `a caption's newline becomes a space rather than a second paragraph`; `the width steps and stops at the bounds the parser enforces`; `the two width controls step by the web's step and land on the web's ladder`; `the width command refuses to touch prose`.
 - `ui/designworkshop/RichTextStructuralGuardTest.kt` (-3): negative variants and a constant set. Removed: `the guard is not a blanket skip - prose still loses its kind, align and level`; `the guard on the target kind is not a blanket refusal`; `isStructural names exactly the two kinds whose content is not their spans`.
 - `ui/questionnaires/QuestionnaireEditRevealTest.kt` (-1): which sections open; UI. Removed: `sections nobody touched stay closed`.
+
+### App instrumented tests
+
+Deleted, 2 files and 2 tests:
+
+- `explorer/ReportOptionsSheetUiTest.kt` (1): Counts and a one-tap button on the report sheet; UI. X6 stays on ExplorerScreenUiTest and ExplorerTablesStateTest. Deleted in both portals.
+- `questionnaire/ReviewScreenUiTest.kt` (1): The review screen's summary on a device; UI, and InterviewShotsTest still draws the review and carries Q6. Deleted in both portals.
+
+Every other instrumented class stays. The `*ShotsTest` boards are owner-mandated, and this pass did not review them for duplicate shots; the classes named by a workflow or by `scripts/ci/interview_device.sh` stay whole; `explorer/ExplorerFiltersUiTest.kt` stays because `explorer/shots/DesignShotsTest.kt` builds its boards from that class's fakes. The device tests of the APK signer check, the custom-section store, the stage-authority migration, the trace runtime, the legacy clips, the spoken-language re-transcription, the consent wait on the start sheet and the top search reaching every record cover behaviour no JVM test reaches.
