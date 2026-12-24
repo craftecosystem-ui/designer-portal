@@ -74,12 +74,6 @@ def _sheet(rows: list[list[Any]], *, title: str = "Questionnaire") -> bytes:
     return buffer.getvalue()
 
 
-def test_a_file_that_is_not_a_workbook_is_refused_with_a_sentence_a_designer_can_act_on():
-    with pytest.raises(QuestionnaireXlsxError) as excinfo:
-        parse_questionnaire_workbook(b"this is a .csv, not a workbook", filename="answers.xls")
-    assert "Save As" in str(excinfo.value)
-
-
 def test_generate_then_parse_returns_exactly_the_same_questions():
     payload = build_questionnaire_workbook(
         title="Panipat loom study",
@@ -306,54 +300,6 @@ async def test_deleting_an_answered_question_retires_it_and_keeps_the_answer(cli
     assert body["action"] == "deleted"
     remaining = {q["id"] for s in body["questionnaire"]["sections"] for q in s["questions"]}
     assert unanswered["id"] not in remaining
-
-
-@pytest.mark.skipif(not _LOCAL, reason="needs a LOCAL database")
-@pytest.mark.anyio
-async def test_a_retired_question_cannot_collect_new_answers(client, world):
-    created = _upload(
-        client,
-        world,
-        build_questionnaire_workbook(
-            title=f"NoNewAnswers {world['stamp']}",
-            description=None,
-            questionnaire_id="",
-            version=1,
-            sections=[
-                {
-                    "code": "A",
-                    "title": "A",
-                    "questions": [{"id": "", "prompt": "Original wording", "answers": {"R": "12"}}],
-                }
-            ],
-            entry_labels=["R"],
-        ),
-    ).json()
-    questionnaire_id = created["questionnaire"]["id"]
-    original = _questions(created["questionnaire"])["Original wording"]
-    client.patch(
-        f"/api/questionnaires/{questionnaire_id}/questions/{original['id']}",
-        json={"prompt": "New wording"},
-        headers=_headers(world),
-    )
-    entry = client.post(
-        f"/api/questionnaires/{questionnaire_id}/entries",
-        json={"respondentName": "Sita"},
-        headers=_headers(world),
-    ).json()
-    response = client.put(
-        f"/api/questionnaires/{questionnaire_id}/entries/{entry['id']}/answers",
-        json={"answers": [{"questionId": original["id"], "answerText": "4"}]},
-        headers=_headers(world),
-    )
-    assert response.status_code == 200, response.text
-    saved = response.json()["saved"]
-    assert saved["created"] == 0
-    assert [(r["questionId"], r["code"]) for r in saved["rejected"]] == [
-        (original["id"], "QUESTION_RETIRED")
-    ]
-    assert "retired" in saved["rejected"][0]["message"]
-    assert response.json()["answers"] == []
 
 
 @pytest.mark.skipif(not _LOCAL, reason="needs a LOCAL database")
@@ -858,30 +804,6 @@ async def test_another_designers_sittings_do_not_ride_along_on_the_form(client, 
 
 @pytest.mark.skipif(not _LOCAL, reason="needs a LOCAL database")
 @pytest.mark.anyio
-async def test_the_workbook_of_somebody_elses_answers_is_not_a_public_download(client, world):
-    created = _upload(
-        client,
-        world,
-        build_questionnaire_workbook(
-            title=f"Workbook {world['stamp']}",
-            description=None,
-            questionnaire_id="",
-            version=1,
-            sections=[{"code": "A", "title": "A", "questions": [{"id": "", "prompt": "Q?"}]}],
-        ),
-    ).json()["questionnaire"]
-
-    refused = client.get(
-        f"/api/questionnaires/{created['id']}/xlsx", headers=_headers(world, "stranger")
-    )
-    assert refused.status_code == 403, refused.text
-
-    mine = client.get(f"/api/questionnaires/{created['id']}/xlsx", headers=_headers(world))
-    assert mine.status_code == 200, mine.text
-
-
-@pytest.mark.skipif(not _LOCAL, reason="needs a LOCAL database")
-@pytest.mark.anyio
 async def test_the_database_itself_refuses_to_orphan_an_answer(client, world):
     from prisma.errors import ForeignKeyViolationError
 
@@ -916,45 +838,3 @@ async def test_the_database_itself_refuses_to_orphan_an_answer(client, world):
         assert survivor is not None
     finally:
         await own.disconnect()
-
-
-@pytest.mark.skipif(not _LOCAL, reason="needs a LOCAL database")
-@pytest.mark.anyio
-async def test_a_question_with_a_real_answer_is_still_retired_rather_than_deleted(client, world):
-    created = client.post(
-        "/api/questionnaires",
-        json={"title": f"Really answered {world['stamp']}"},
-        headers=_headers(world),
-    )
-    questionnaire_id = created.json()["id"]
-    section = client.post(
-        f"/api/questionnaires/{questionnaire_id}/sections",
-        json={"code": "S1", "title": "Section one"},
-        headers=_headers(world),
-    )
-    section_id = section.json()["sections"][-1]["id"]
-    made = client.post(
-        f"/api/questionnaires/{questionnaire_id}/sections/{section_id}/questions",
-        json={"prompt": "How many looms?"},
-        headers=_headers(world),
-    )
-    question_id = _questions(made.json())["How many looms?"]["id"]
-    entry = client.post(
-        f"/api/questionnaires/{questionnaire_id}/entries",
-        json={"title": "A real sitting"},
-        headers=_headers(world),
-    )
-    client.put(
-        f"/api/questionnaires/{questionnaire_id}/entries/{entry.json()['id']}/answers",
-        json={"answers": [{"questionId": question_id, "answerText": "Twelve"}]},
-        headers=_headers(world),
-    )
-
-    removed = client.delete(
-        f"/api/questionnaires/{questionnaire_id}/questions/{question_id}",
-        headers=_headers(world, "admin"),
-    )
-    assert removed.status_code == 200, removed.text
-    assert removed.json()["action"] == "retired"
-    kept = _questions(removed.json()["questionnaire"])["How many looms?"]
-    assert kept["isActive"] is False

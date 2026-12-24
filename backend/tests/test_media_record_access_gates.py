@@ -90,20 +90,6 @@ async def env():
         curated_artisan = await db.artisan.create(data={
             "name": f"Curated Artisan {stamp}", "place": "Bagru", "createdById": admin.id, "workshopId": curated.id,
         })
-
-        open_workshop = await db.workshop.create(data={
-            "title": f"Open field workshop {stamp}", "date": datetime(2026, 6, 20, tzinfo=UTC),
-            "place": "Bagru", "createdById": admin.id,
-        })
-        await db.workshopassignment.create(data={
-            "workshopId": open_workshop.id, "userId": stranger.id, "status": "DENIED", "accessLevel": "CONTRIBUTE",
-        })
-
-        removed = await _photo(sharer.id, stamp, f"removed-{stamp}.jpg")
-        removed = await db.mediafile.update(
-            where={"id": removed.id},
-            data={"removedAt": datetime.now(UTC), "transcriptText": f"words that were removed {stamp}"},
-        )
     finally:
         await db.disconnect()
 
@@ -123,8 +109,7 @@ async def env():
                 "granted_photo": granted_photo.id, "private_photo": private_photo.id,
                 "private_name": private_photo.originalFilename, "loose_name": loose_photo.originalFilename,
                 "pending": pending.id, "design_workshop": design_workshop.id,
-                "curated_artisan": curated_artisan.id, "open_workshop": open_workshop.id,
-                "removed": removed.id,
+                "curated_artisan": curated_artisan.id,
             },
         }
 

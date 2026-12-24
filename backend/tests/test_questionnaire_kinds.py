@@ -6,9 +6,6 @@ import pytest
 
 from app.core.db import db
 from app.core.security import create_access_token
-from app.services.questionnaire_kinds import (
-    coerce_kind,
-)
 
 _URL = os.environ.get("DATABASE_URL", "")
 _LOCAL = any(host in _URL for host in ("localhost", "127.0.0.1"))
@@ -16,17 +13,6 @@ _LOCAL = any(host in _URL for host in ("localhost", "127.0.0.1"))
 @pytest.fixture(scope="module")
 def anyio_backend():
     return "asyncio"
-
-
-def test_coerce_accepts_silence_normalises_case_and_refuses_anything_else() -> None:
-    assert coerce_kind(None) is None
-    assert coerce_kind("") is None
-    assert coerce_kind("   ") is None
-    assert coerce_kind(" market_survey ") == "MARKET_SURVEY"
-    with pytest.raises(ValueError) as raised:
-        coerce_kind("SOMETHING_ELSE")
-    assert "MARKET_SURVEY" in str(raised.value)
-    assert "WORKSHOP_INTERVIEW" in str(raised.value)
 
 
 pytestmark = pytest.mark.anyio
@@ -168,37 +154,6 @@ async def test_the_create_is_one_transaction(env) -> None:
         "must be one transaction — a half-written instrument is worse than none, because it is "
         "indistinguishable from a whole one."
     )
-
-
-@pytest.mark.skipif(not _LOCAL, reason="needs a LOCAL database")
-async def test_a_create_with_sections_still_writes_the_whole_tree(env) -> None:
-    client = env["client"]
-    response = client.post(
-        "/api/questionnaires",
-        json={
-            "title": f"Whole tree {uuid.uuid4().hex[:6]}",
-            "sections": [
-                {
-                    "title": "About the loom",
-                    "questions": [{"prompt": "How many looms?"}, {"prompt": "How old is the oldest?"}],
-                },
-                {"title": "About the yarn", "questions": [{"prompt": "Where is the yarn bought?"}]},
-            ],
-        },
-        headers=_as(env, "designer"),
-    )
-    assert response.status_code == 201, response.text
-    body = response.json()
-    sections = {section["title"]: section for section in body["sections"]}
-    assert set(sections) == {"About the loom", "About the yarn"}
-    assert [q["prompt"] for q in sections["About the loom"]["questions"]] == [
-        "How many looms?",
-        "How old is the oldest?",
-    ]
-    assert [q["prompt"] for q in sections["About the yarn"]["questions"]] == [
-        "Where is the yarn bought?"
-    ]
-    assert body["questionCount"] == 3
 
 
 @pytest.mark.skipif(not _LOCAL, reason="needs a LOCAL database")

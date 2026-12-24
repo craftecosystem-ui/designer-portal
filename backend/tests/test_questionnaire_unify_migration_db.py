@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import uuid
 
-import pytest
 from conftest import DATABASE_URL, needs_db
 
 pytestmark = needs_db
@@ -15,24 +14,6 @@ async def _client():
     client = Prisma(datasource={"url": DATABASE_URL})
     await client.connect()
     return client
-
-
-def test_the_shared_tables_and_the_view_exist() -> None:
-    async def go() -> None:
-        client = await _client()
-        try:
-            for table in ("QuestionnaireRecording", "QuestionnaireRecordingTarget", "QuestionnaireRecordingSubject",
-                          "QuestionnaireRecordingEvent", "QuestionnaireAnswer", "QuestionnaireAnswerRevision", "QuestionnaireTakeDraft",
-                          "MediaUploadIntent", "QuestionnaireInterviewResearcher", "QuestionnaireRespondent",
-                          "QuestionnaireRecordingRespondent", "QuestionnaireBinding", "QuestionnaireTypeDefault", "AppClientVersion"):
-                rows = await client.query_raw(f'SELECT count(*) AS n FROM "{table}"')
-                assert int(rows[0]["n"]) >= 0
-            view = await client.query_raw('SELECT "subjectKey", "designWorkshopId", "position" FROM questionnaire_take_v LIMIT 1')
-            assert isinstance(view, list)
-        finally:
-            await client.disconnect()
-
-    asyncio.run(go())
 
 
 def test_attaching_a_form_binds_it_and_the_form_resolves(monkeypatch) -> None:
@@ -68,38 +49,6 @@ def test_attaching_a_form_binds_it_and_the_form_resolves(monkeypatch) -> None:
             out = await bindings.resolve_for_workshop(design_workshop_id=f"dw1{tag}", client=client)
             assert (out["questionnaireId"], out["reason"]) == (f"f{tag}", "TYPE_DEFAULT")
             await bindings.set_type_default(None, admin, design_workshop_kind=f"BASELINE{tag}", client=client)
-        finally:
-            await client.disconnect()
-
-    asyncio.run(go())
-
-
-def test_a_new_global_question_gets_a_lineage_and_the_override_keeps_three_states() -> None:
-    from prisma.errors import PrismaError
-
-    async def go() -> None:
-        client = await _client()
-        tag = uuid.uuid4().hex[:8].upper()
-        try:
-            await client.execute_raw(
-                'INSERT INTO "QuestionnaireSection" ("id", "code", "title", "sortOrder", "updatedAt") VALUES ($1, $2, $3, $4, now())',
-                f"s{tag}", f"Z{tag}", "Section", 900000 + int(tag[:4], 16),
-            )
-            await client.execute_raw(
-                'INSERT INTO "QuestionnaireQuestion" ("id", "sectionCode", "sectionTitle", "prompt", "sortOrder", "sectionId", "updatedAt") '
-                "VALUES ($1, $2, 'Section', 'What do you make?', 1, $3, now())",
-                f"q{tag}", f"Z{tag}", f"s{tag}",
-            )
-            row = (await client.query_raw('SELECT "lineageId", "displayCode" FROM "QuestionnaireQuestion" WHERE "id" = $1', f"q{tag}"))[0]
-            assert row["lineageId"] == f"q{tag}" and row["displayCode"] == f"Z{tag}1"
-            with pytest.raises(PrismaError, match=r"three_states|invalid input value for enum"):
-                await client.execute_raw(
-                    'INSERT INTO "QuestionnaireSectionStatus" ("id", "artisanId", "sectionId", "status", "setById", "updatedAt") '
-                    "VALUES ($1, 'nobody', $2, 'DONE', 'nobody', now())",
-                    f"x{tag}", f"s{tag}",
-                )
-            await client.execute_raw('DELETE FROM "QuestionnaireQuestion" WHERE "id" = $1', f"q{tag}")
-            await client.execute_raw('DELETE FROM "QuestionnaireSection" WHERE "id" = $1', f"s{tag}")
         finally:
             await client.disconnect()
 

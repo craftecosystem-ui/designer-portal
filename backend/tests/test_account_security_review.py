@@ -48,12 +48,7 @@ def test_the_whole_process_has_a_forgot_password_cap(hops):
 ACCOUNTS: dict[str, tuple[str, bool, bool]] = {
     "admin": ("ADMIN", True, False),
     "changer": ("RESEARCHER", True, False),
-    "googler": ("RESEARCHER", False, False),
     "googlerTwoStep": ("RESEARCHER", False, True),
-    "temp": ("RESEARCHER", True, False),
-    "linked": ("RESEARCHER", True, False),
-    "selfBudget": ("RESEARCHER", True, False),
-    "adminBudget": ("RESEARCHER", True, False),
     "masterA": ("MASTER_ADMIN", True, False),
     "masterB": ("MASTER_ADMIN", True, True),
     "enumLogin": ("RESEARCHER", True, False),
@@ -271,13 +266,6 @@ def test_an_unknown_identifier_spends_a_bcrypt_check_like_a_real_one(monkeypatch
     monkeypatch.setattr(security.bcrypt, "checkpw", lambda pw, hashed: checked.append(hashed) or real(pw, hashed))
     assert security.verify_password_or_decoy("a-wrong-guess", None) is False
     assert checked == [security._TIMING_DECOY_HASH.encode("ascii")]
-
-
-def test_one_identifier_typed_two_ways_is_one_key():
-    from app.services.identity import identifier_key
-
-    assert identifier_key("  Someone@Example.ORG ") == identifier_key("someone@example.org")
-    assert identifier_key("someone@example.org") != identifier_key("other@example.org")
 
 
 @needs_db

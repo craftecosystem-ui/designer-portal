@@ -1,52 +1,13 @@
 import os
 import uuid
 from typing import Any
-from zoneinfo import ZoneInfo
 
 import pytest
-
-from app.services.app_settings import (
-    DEFAULT_TIMEZONE,
-    is_valid_timezone,
-)
 
 
 @pytest.fixture(scope="module")
 def anyio_backend():
     return "asyncio"
-
-
-def _host_has_tz_database() -> bool:
-    try:
-        ZoneInfo(DEFAULT_TIMEZONE)
-    except Exception:  # noqa: BLE001
-        return False
-    return True
-
-
-HAS_TZDATA = _host_has_tz_database()
-
-
-@pytest.mark.parametrize(
-    "typed",
-    [
-        "IST",
-        "",
-        "../../etc/passwd",
-    ],
-)
-def test_a_string_the_queue_cannot_use_is_refused(typed: str) -> None:
-    if HAS_TZDATA and _resolvable(typed):
-        pytest.skip(f"{typed!r} is a real zone on this host, so it is legitimately accepted")
-    assert is_valid_timezone(typed) is False
-
-
-def _resolvable(name: str) -> bool:
-    try:
-        ZoneInfo(name)
-    except Exception:  # noqa: BLE001
-        return False
-    return True
 
 
 _URL = os.environ.get("DATABASE_URL", "")

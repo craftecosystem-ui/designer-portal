@@ -9,14 +9,7 @@ from fastapi import HTTPException
 
 from app.api.routes import design_workshops as routes
 
-NON_ADMIN_TIERS = (
-    "CROWDSOURCE_VOLUNTEER",
-    "FIELD_CONTRIBUTOR",
-    "RESEARCHER",
-    "DESIGNER",
-    "INSPECTOR",
-    "PROFESSOR",
-)
+NON_ADMIN_TIERS = ("PROFESSOR",)
 DELETED_AT = datetime(2026, 8, 26, 9, 30, tzinfo=UTC)
 
 

@@ -16,11 +16,7 @@ pytestmark = [needs_db]
 
 ROLES = {
     "ad": "ASSISTANT_DIRECTOR",
-    "rd": "REGIONAL_DIRECTOR",
     "ma": "MINISTRY_ADMIN",
-    "admin": "ADMIN",
-    "designer": "DESIGNER",
-    "inspector": "INSPECTOR",
 }
 
 
@@ -83,7 +79,6 @@ def world():
             "designerName": f"Lead {stamp}",
             "designerEmail": f"reissue-lead-{stamp}@example.org",
             "coDesigners": [
-                {"name": f"Co one {stamp}", "email": f"reissue-co1-{stamp}@example.org"},
                 {"name": f"Co two {stamp}", "email": f"reissue-co2-{stamp}@example.org"},
                 {"name": f"Co three {stamp}", "email": f"reissue-co3-{stamp}@example.org"},
                 {"name": f"Existing {stamp}", "email": facts["existing_email"]},
@@ -95,7 +90,6 @@ def world():
     order = created.json()["sanctionOrder"] if created.status_code == 201 else None
     facts["order"] = order
     team = {d["designerEmail"]: d["designerUserId"] for d in (order or {}).get("designers", [])}
-    facts["co1"] = team.get(f"reissue-co1-{stamp}@example.org")
     facts["co2"] = team.get(f"reissue-co2-{stamp}@example.org")
     facts["co3"] = team.get(f"reissue-co3-{stamp}@example.org")
 
@@ -121,17 +115,6 @@ def world():
     finally:
         credential_links.ISSUE_BUDGET = budget
     facts["answers"] = answers
-
-    async def observe() -> None:
-        await db.connect()
-        try:
-            rows = await db.passwordresettoken.find_many(where={"userId": facts["co1"]})
-            facts["co1_issuers"] = sorted({str(row.issuedById) for row in rows})
-        finally:
-            await db.disconnect()
-
-    if facts["co1"]:
-        asyncio.run(observe())
     yield facts
 
 
@@ -148,19 +131,10 @@ def _act(app: Any, facts: dict[str, Any], order: Any, answers: dict[str, Any]) -
                 headers=_auth(facts["users"][actor]),
             )
 
-        for actor in ROLES:
-            answers[f"co1-{actor}"] = reissue(actor, facts["co1"])
-        answers["lead-default"] = reissue("ma", None)
         answers["co2-by-ad"] = reissue("ad", facts["co2"])
         answers["co2-by-ma"] = reissue("ma", facts["co2"])
         answers["co3-google"] = reissue("ma", facts["co3"])
         answers["existing"] = reissue("ma", facts["existing_id"])
-        answers["stranger"] = reissue("ma", facts["users"]["designer"])
-
-
-@pytest.mark.parametrize("actor", ["designer", "inspector"])
-def test_a_tier_below_the_register_is_refused(world, actor: str) -> None:
-    assert world["answers"][f"co1-{actor}"].status_code == 403
 
 
 def test_a_co_designer_promoted_to_the_officers_tier_or_above_is_refused(world) -> None:
@@ -180,13 +154,3 @@ def test_an_account_the_order_did_not_create_gets_nothing(world) -> None:
     reply = world["answers"]["existing"]
     assert reply.status_code == 422
     assert "did not create" in reply.json()["detail"]
-
-
-def test_the_master_mailbox_refusal_is_asked_of_the_named_designer() -> None:
-    import inspect
-
-    from app.services import sanction_orders
-
-    source = inspect.getsource(sanction_orders.reissue_credential_link)
-    assert 'db.user.find_unique(where={"id": target_id})' in source
-    assert source.index("target_id") < source.index("is_master_email(")

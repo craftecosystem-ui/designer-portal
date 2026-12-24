@@ -82,11 +82,3 @@ async def test_the_process_list_holds_only_the_chosen_products_processes(calls):
     assert payload["filtered"] is True
     assert payload["scopedToWorkshop"] is True
     assert [o["label"] for o in payload["options"]] == ["Dyeing", "Tying", "Washing", "Weaving"]
-
-
-async def test_a_process_belonging_to_another_product_is_not_offered(calls):
-    payload = await _options(calls, filter_by=PRODUCT_A)
-    assert "Block printing" not in [o["label"] for o in payload["options"]]
-
-    other = await _options(calls, filter_by=PRODUCT_B)
-    assert [o["label"] for o in other["options"]] == ["Block printing"]

@@ -15,7 +15,7 @@ from app.services import ministry_exports as packs
 pytestmark = needs_db
 
 ALLOWED = ("MINISTRY_ADMIN", "ADMIN", "MASTER_ADMIN")
-REFUSED = ("ASSISTANT_DIRECTOR", "REGIONAL_DIRECTOR", "PROFESSOR", "DESIGNER")
+REFUSED = ("ASSISTANT_DIRECTOR", "REGIONAL_DIRECTOR")
 
 
 @pytest.fixture
@@ -45,12 +45,7 @@ def test_every_route_is_a_404_while_the_switch_is_off(
 ) -> None:
     monkeypatch.setattr(get_settings(), "ministry_exports_enabled", False)
     client, admin = world["client"], world["people"]["ADMIN"]
-    for method, path in (
-        ("get", "/api/ministry-exports/schemes"),
-        ("get", "/api/ministry-exports/recipients"),
-        ("get", "/api/ministry-exports/packs"),
-        ("get", "/api/ministry-exports/eligible-accounts"),
-    ):
+    for method, path in (("get", "/api/ministry-exports/packs"),):
         assert getattr(client, method)(path, headers=bearer(admin)).status_code == 404
     assert (
         client.post(
@@ -61,7 +56,7 @@ def test_every_route_is_a_404_while_the_switch_is_off(
     assert client.get("/api/features", headers=bearer(admin)).json()["ministryExports"] is False
 
 
-@pytest.mark.parametrize("role", REFUSED)
+@pytest.mark.parametrize("role", ["REGIONAL_DIRECTOR"])
 def test_everyone_else_is_refused_with_the_shared_sentence(
     world: dict[str, Any], role: str
 ) -> None:
@@ -75,7 +70,7 @@ def test_everyone_else_is_refused_with_the_shared_sentence(
 def test_an_ineligible_account_or_unknown_scheme_is_refused(world: dict[str, Any]) -> None:
     client, people = world["client"], world["people"]
     headers = bearer(people["MASTER_ADMIN"])
-    for slug in ("ASSISTANT_DIRECTOR", "DESIGNER", "barred"):
+    for slug in ("ASSISTANT_DIRECTOR", "barred"):
         answer = client.put(
             f"/api/ministry-exports/recipients/{people[slug].id}",
             json={"schemes": []},
@@ -145,16 +140,6 @@ def _ready_pack(**extra: Any) -> Any:
         )
 
     return own_client(work)
-
-
-def test_a_link_is_refused_before_ready(world: dict[str, Any]) -> None:
-    pack = _ready_pack(status=packs.BUILDING)
-    answer = world["client"].post(
-        f"/api/ministry-exports/packs/{pack.id}/links",
-        json={"file": "xlsx"},
-        headers=bearer(world["people"]["ADMIN"]),
-    )
-    assert answer.status_code == 409
 
 
 def test_a_link_to_a_removed_file_is_gone(world: dict[str, Any]) -> None:

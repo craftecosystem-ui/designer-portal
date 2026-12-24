@@ -325,20 +325,6 @@ def test_a_suspended_admin_cannot_mint_a_token(api) -> None:
     assert api.access.accessroster.attempts == {"boss@example.com": 1}
 
 
-def test_a_rejected_admin_cannot_mint_a_token(api) -> None:
-    api.table("user", [_account("boss", "ADMIN", "correct-horse-battery")])
-    api.admit("boss@example.com", "REJECTED")
-
-    response = api.request(
-        "POST", "/api/datasets/token",
-        json={"email": "boss@example.com", "password": "correct-horse-battery"},
-    )
-
-    assert response.status_code == 403, response.text
-    assert "not approved" in response.json()["detail"].lower()
-    assert response.headers.get("X-Access-Status") == "REJECTED"
-
-
 def test_an_admin_with_no_allow_list_row_is_refused_rather_than_admitted(api) -> None:
     api.table("user", [_account("boss", "ADMIN", "correct-horse-battery")])
 
@@ -402,27 +388,6 @@ def test_media_is_owned_by_its_uploader_not_its_creator(api) -> None:
 
 def _rows(n: int) -> list[SimpleNamespace]:
     return [SimpleNamespace(id=f"id{i:03d}", name=f"row {i}") for i in range(n)]
-
-
-def test_the_stream_walks_by_keyset_and_never_by_offset(api) -> None:
-    table = api.table("craft", _rows(5))
-
-    async def run() -> list[Any]:
-        seen: list[Any] = []
-        async for batch in datasets._stream_rows(datasets.DATASETS["crafts"], {}):
-            seen.extend(batch)
-        return seen
-
-    monkey_batch = datasets.STREAM_BATCH
-    try:
-        datasets.STREAM_BATCH = 2
-        collected = asyncio.run(run())
-    finally:
-        datasets.STREAM_BATCH = monkey_batch
-
-    assert [r.id for r in collected] == [f"id{i:03d}" for i in range(5)]
-    assert _Rows._after(table.wheres[0]) is None
-    assert [_Rows._after(w) for w in table.wheres[1:]] == ["id001", "id003"]
 
 
 def test_ndjson_emits_one_complete_record_per_line_and_declares_the_total(api) -> None:

@@ -20,7 +20,7 @@ Two caveats apply to these measurements:
 
 - **The CodeGraph index was not used for proof.** It follows `main`, which is 269 commits behind this base, so every "zero references" claim rests on the grep instead.
 - **No test suites ran.** pytest needs a database. Two new tests need none and were run alone with `--noconftest`:
-  - `tests/test_env_file.py` passes.
+  - `tests/test_env_file.py` passes (deleted in the second test prune, 2026-12-24).
   - `tests/test_artisan_duplicates_remote_view.py` passes on the fix and fails on the base version of `routes/artisan_duplicates.py`.
 
 ### Verifying each fix

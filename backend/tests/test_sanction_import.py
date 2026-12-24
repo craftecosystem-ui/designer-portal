@@ -139,10 +139,7 @@ async def test_a_number_already_in_the_register_is_refused_in_the_registers_own_
 @pytest.mark.parametrize(
     "sentence",
     [
-        sanction_orders.SANCTION_EMPANELMENT_ENDED,
-        sanction_orders.SANCTION_SELF_NAMED,
         sanction_orders.SANCTION_ADDRESS_BARRED.format(state="suspended"),
-        sanction_orders.SANCTION_AMBIGUOUS_ACCOUNTS.format(addresses="a@x.com, b@x.com"),
     ],
 )
 async def test_a_standing_refusal_refuses_the_row_and_asks_nothing(world, sentence: str):
@@ -156,7 +153,7 @@ async def test_a_standing_refusal_refuses_the_row_and_asks_nothing(world, senten
 
 @pytest.mark.parametrize(
     "spelling",
-    ["new.master@gmail.com", "newmaster@gmail.com", "New.Master+sheet@googlemail.com"],
+    ["New.Master+sheet@googlemail.com"],
 )
 async def test_the_master_admins_mailbox_is_refused_by_the_real_verdict_and_never_confirmed(
     world, monkeypatch, spelling

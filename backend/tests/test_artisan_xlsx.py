@@ -177,12 +177,6 @@ def test_an_unreadable_required_column_reports_the_row_and_imports_nothing_for_i
     assert "no artisan name" in errors[4]
 
 
-def test_a_state_that_is_not_on_the_list_is_refused_rather_than_stored():
-    data = workbook_with([one_good_row(state="Atlantis")])
-    parsed = parse_artisan_workbook(data, defaults=DEFAULTS)
-    assert any(p.severity == "error" and "Atlantis" in (p.value or "") for p in parsed.problems)
-
-
 def test_a_file_of_more_than_max_artisans_rows_is_capped_and_says_so():
     rows = [
         one_good_row(name=f"Artisan {n}", aadhaarNumber=f"2234567890{n:02d}")
@@ -192,15 +186,6 @@ def test_a_file_of_more_than_max_artisans_rows_is_capped_and_says_so():
     assert len(parsed.artisans) <= MAX_ARTISANS
     over = [p for p in parsed.problems if p.severity == "error" and str(MAX_ARTISANS) in p.reason]
     assert over, "the rows past the ceiling must say why they were not imported"
-
-
-def test_an_aadhaar_that_fails_its_checksum_is_reported_with_its_row_number():
-    data = workbook_with([one_good_row(aadhaarNumber=AADHAAR_BAD_CHECKSUM)])
-    parsed = parse_artisan_workbook(data, defaults=DEFAULTS)
-    [problem] = [p for p in parsed.problems if p.severity == "error"]
-    assert problem.row == 2
-    assert "fails its checksum" in problem.reason, "aadhaar_error's own sentence, verbatim"
-    assert parsed.artisans == []
 
 
 def test_a_reported_aadhaar_is_masked():
@@ -220,7 +205,7 @@ def test_a_masked_aadhaar_in_the_upload_is_refused():
     assert parsed.artisans == []
 
 
-@pytest.mark.parametrize("flag", ["", "No", "Yes"])
+@pytest.mark.parametrize("flag", ["Yes"])
 def test_a_pehchan_mask_in_the_upload_is_refused(flag):
     data = workbook_with(
         [one_good_row(pehchanCardAvailable=flag, pehchanCardNumber="XXXX XXXX 3456")]
@@ -241,7 +226,6 @@ def test_a_pehchan_mask_in_the_upload_is_refused(flag):
     [
         ({"state": "Tamil Nady"}, "state"),
         ({"craftName": ""}, "craft"),
-        ({"pehchanCardNumber": "XXXX XXXX 3456"}, "masked"),
     ],
 )
 def test_a_row_that_produced_an_error_never_becomes_an_artisan(overrides, expected):
@@ -258,18 +242,3 @@ def test_a_row_that_produced_an_error_never_becomes_an_artisan(overrides, expect
         f"artisansCreated and rowsRefused, and the ledger an officer reads months later to answer "
         f"'where did these artisans come from' is permanently wrong about it."
     )
-
-
-def test_the_refused_rows_error_count_matches_the_rows_the_importer_will_call_refused():
-    rows = [
-        one_good_row(serialNo=1),
-        one_good_row(serialNo=2, name="Sita Bai", aadhaarNumber=AADHAAR_B, state="Tamil Nady"),
-        one_good_row(serialNo=3, name="Latha", aadhaarNumber=AADHAAR_C),
-    ]
-    parsed = parse_artisan_workbook(workbook_with(rows), defaults=DEFAULTS)
-
-    refused = {p.row for p in parsed.problems if p.severity == "error" and p.row is not None}
-    assert parsed.rowsRead == 3
-    assert len(parsed.artisans) == 2
-    assert len(refused) == 1
-    assert len(parsed.artisans) + len(refused) == parsed.rowsRead

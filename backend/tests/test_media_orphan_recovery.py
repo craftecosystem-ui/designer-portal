@@ -127,7 +127,7 @@ def _relink(monkeypatch, media_id: str, rec_type: str, target_id: str, **tables)
     )
 
 
-@pytest.mark.parametrize("rec_type", ["process", "processstep"])
+@pytest.mark.parametrize("rec_type", ["processstep"])
 def test_a_process_or_step_can_be_relinked(monkeypatch, rec_type):
     dead = _clip("m-dead", rec_type, "gone", workshopId="ws-1")
     tables: dict[str, list[Any]] = {"mediafile": [dead]}

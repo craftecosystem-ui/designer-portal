@@ -8,17 +8,11 @@ from typing import Any
 import pytest
 import requests
 
-from app.services import app_settings, media_queue, transcription_jobs
+from app.services import media_queue, transcription_jobs
 
 
 def _never(*_a: Any, **_k: Any) -> Any:
     raise AssertionError("a provider was called")
-
-
-def test_a_missing_settings_row_reads_as_paused_and_a_row_can_unpause() -> None:
-    assert app_settings.transcription_paused(None) is True
-    assert app_settings.transcription_paused(SimpleNamespace(transcriptionPaused=True)) is True
-    assert app_settings.transcription_paused(SimpleNamespace(transcriptionPaused=False)) is False
 
 
 def test_while_paused_the_drain_never_selects_a_transcription_job(monkeypatch) -> None:

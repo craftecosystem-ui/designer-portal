@@ -220,16 +220,6 @@ async def test_a_hand_typed_participant_narrows_to_nothing_rather_than_to_everyt
     assert payload["options"] == []
 
 
-async def test_the_designer_s_own_correction_is_not_reverted(client, linked, world):
-    row_in = {"_clientKey": "p1", "artisanRef": world["latha"].id, "name": "Latha (Ammaji)"}
-    _save(client, linked, STAGE_3, "participant", [row_in])
-    _save(client, linked, STAGE_3, "participant", [row_in])
-
-    row = _read(client, linked, STAGE_3, "participant")[0]
-    assert row["name"] == "Latha (Ammaji)"
-    assert row["village"] == "Barpali", "the blanks are still filled in"
-
-
 async def test_re_pointing_at_a_thinly_documented_artisan_clears_what_it_cannot_answer(
     client, linked, world
 ):

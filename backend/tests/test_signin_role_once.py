@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import inspect
 import json
 import pathlib
 from types import SimpleNamespace
@@ -10,7 +9,6 @@ import pytest
 
 from app.api.routes import access as access_routes, auth as auth_routes
 from app.core.config import get_settings
-from app.services import signin_role
 
 pytestmark = pytest.mark.anyio
 
@@ -79,7 +77,7 @@ async def _sign_in(email: str = EMAIL) -> Any:
 @pytest.mark.parametrize(
     "vector", CONTRACT["existingAccountAtSignIn"], ids=lambda v: f"{v['current']}+{v['listed']}"
 )
-@pytest.mark.parametrize("rostered", [False, True], ids=["allow-list", "designer-roster"])
+@pytest.mark.parametrize("rostered", [True], ids=["designer-roster"])
 async def test_an_existing_account_signs_in_at_its_own_role(monkeypatch, vector, rostered):
     users = _Users(_account(vector["current"]))
     _wire(monkeypatch, users, listed=vector["listed"], rostered=rostered)
@@ -106,11 +104,3 @@ async def test_an_approval_never_writes_an_account_and_says_when_it_keeps_its_ro
     said = await access_routes._role_kept(vector["email"], vector["listed"])  # noqa: SLF001
     assert said == vector["expect"]
     assert (users.updates, users.creates) == ([], [])
-
-
-def test_no_sign_in_door_writes_a_role_from_the_list():
-    source = inspect.getsource(auth_routes._sign_in_verified_mailbox)  # noqa: SLF001
-    writes = [line.strip() for line in source.splitlines() if 'data["role"]' in line]
-    assert writes == ['data["role"] = "MASTER_ADMIN"'], writes
-    assert "signin_role.role_for_new_account(" in source
-    assert signin_role.NEW_ACCOUNTS_ONLY

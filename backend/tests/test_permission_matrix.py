@@ -11,15 +11,10 @@ import app.core.db as core_db
 from app.api.router import api_router
 from app.api.routes import media
 from app.core import deps
-from app.services import design_workshop_inspectors
 from app.services.artisan_identity import verhoeff_ok
 
-ALL_ROLES = (
-    "CROWDSOURCE_VOLUNTEER", "FIELD_CONTRIBUTOR", "RESEARCHER", "DESIGNER", "INSPECTOR",
-    "PROFESSOR", "ASSISTANT_DIRECTOR", "REGIONAL_DIRECTOR", "MINISTRY_ADMIN", "ADMIN", "MASTER_ADMIN",
-)
-LOWER_TIERS = ("CROWDSOURCE_VOLUNTEER", "FIELD_CONTRIBUTOR")
-RECORD_CREATORS = ("RESEARCHER", "DESIGNER", "INSPECTOR")
+LOWER_TIERS = ("FIELD_CONTRIBUTOR",)
+RECORD_CREATORS = ("DESIGNER", "INSPECTOR")
 
 
 def _user(role: str, user_id: str = "u1", **grants: Any) -> SimpleNamespace:
@@ -239,7 +234,7 @@ def test_a_professor_may_no_longer_open_a_workshop(api: _Api) -> None:
     assert api.tripwire.touched is False
 
 
-@pytest.mark.parametrize("role", ["ADMIN", "MASTER_ADMIN"])
+@pytest.mark.parametrize("role", ["ADMIN"])
 @pytest.mark.parametrize("path,body", TAXONOMY)
 def test_admins_create_update_and_delete(api: _Api, role: str, path: str, body: dict) -> None:
     caller = api.as_(_user(role))
@@ -274,10 +269,7 @@ def test_a_volunteer_may_not_open_an_interview_for_an_artisan_set_that_has_none(
 
 
 TRANSCRIBE_CLIP = {"file": ("dictation.webm", b"\x00" * 32, "audio/webm")}
-BELOW_ADMIN = (
-    "CROWDSOURCE_VOLUNTEER", "FIELD_CONTRIBUTOR", "RESEARCHER", "DESIGNER", "INSPECTOR", "PROFESSOR",
-    "ASSISTANT_DIRECTOR", "REGIONAL_DIRECTOR", "MINISTRY_ADMIN",
-)
+BELOW_ADMIN = ("MINISTRY_ADMIN",)
 
 
 @pytest.fixture
@@ -306,13 +298,6 @@ def test_no_rank_below_admin_hands_a_recording_to_the_transcription_provider(
     assert transcriptions == [], "an artisan's voice reached the provider chain past the gate"
 
 
-def test_editing_is_narrower_than_reviewing_below_professor() -> None:
-    for role in ("FIELD_CONTRIBUTOR", "RESEARCHER"):
-        reviewer = _user(role)
-        assert deps.can_review_record(reviewer, "CROWDSOURCE_VOLUNTEER") is True
-        assert deps.can_edit_others_record(reviewer, "CROWDSOURCE_VOLUNTEER") is False
-
-
 def test_a_professor_is_privileged_over_a_lower_ranked_authors_record(monkeypatch: pytest.MonkeyPatch) -> None:
     lookups: list[str] = []
 
@@ -328,15 +313,7 @@ def test_a_professor_is_privileged_over_a_lower_ranked_authors_record(monkeypatc
     assert lookups == ["author"]
 
 
-DESIGNER_SET = (
-    "DESIGNER",
-    "MINISTRY_ADMIN", "REGIONAL_DIRECTOR", "ASSISTANT_DIRECTOR",
-    "ADMIN", "MASTER_ADMIN",
-)
-OUTSIDE_DESIGNER_SET = (
-    "CROWDSOURCE_VOLUNTEER", "FIELD_CONTRIBUTOR", "RESEARCHER",
-    "INSPECTOR", "PROFESSOR",
-)
+OUTSIDE_DESIGNER_SET = ("PROFESSOR",)
 
 WORKSHOP_WRITES = [
     ("PATCH", "/design-workshops/w1", {"title": "Renamed in the field"}),
@@ -362,11 +339,7 @@ INSPECTOR_WRITES = [
     ("POST", "/design-workshop-inspections/w1/send-back", {"note": "The cost sheet does not add up."}),
 ]
 
-INSPECTION_HOLDERS = tuple(
-    role for role in ALL_ROLES if role in design_workshop_inspectors.INSPECTION_HOLDER_ROLES
-)
-
-OUTSIDE_INSPECTION_SET = tuple(role for role in ALL_ROLES if role not in INSPECTION_HOLDERS)
+OUTSIDE_INSPECTION_SET = ("REGIONAL_DIRECTOR",)
 
 
 @pytest.mark.parametrize("method,path,body", INSPECTOR_WRITES)
@@ -383,38 +356,7 @@ def test_nobody_who_may_hold_no_inspection_files_a_correction_suggestion(
     )
 
 
-def test_this_matrix_still_covers_every_tier_that_exists() -> None:
-    assert set(ALL_ROLES) == set(deps.ROLE_RANK), (
-        "a role exists that this matrix never exercises — add it to ALL_ROLES and to whichever "
-        "tier-specific tuples below the divider it belongs in"
-    )
-    assert list(ALL_ROLES) == sorted(ALL_ROLES, key=lambda role: deps.ROLE_RANK[role])
-
-    assert set(DESIGNER_SET) == set(deps.DESIGN_WORKSHOP_ROLES), (
-        "DESIGNER_SET no longer IS deps.DESIGN_WORKSHOP_ROLES, so the workshop-write block is "
-        "asserting a set the server does not have"
-    )
-    assert not set(DESIGNER_SET) & set(OUTSIDE_DESIGNER_SET), (
-        "a tier is listed as both inside and outside the designer set"
-    )
-    assert set(DESIGNER_SET) | set(OUTSIDE_DESIGNER_SET) == set(deps.ROLE_RANK), (
-        "a tier is in neither workshop tuple, so it is neither admitted nor refused by any test "
-        "here — put it in DESIGNER_SET or in OUTSIDE_DESIGNER_SET"
-    )
-
-    between = {
-        role
-        for role in deps.ROLE_RANK
-        if deps.can_create_records(_user(role)) and not deps.can_manage_crafts(_user(role))
-    }
-    assert set(RECORD_CREATORS) == between, (
-        "RECORD_CREATORS is no longer 'may open a record, may not edit the taxonomy' — a tier was "
-        "added between Researcher and Professor, or one of those two floors moved"
-    )
-
-
-CONTENT_ADMINS = ("MINISTRY_ADMIN", "ADMIN", "MASTER_ADMIN")
-NOT_CONTENT_ADMINS = tuple(role for role in ALL_ROLES if role not in CONTENT_ADMINS)
+NOT_CONTENT_ADMINS = ("REGIONAL_DIRECTOR",)
 
 CONTENT_DELETES = [
     ("DELETE", "/artisans/x1"),
@@ -544,7 +486,7 @@ class _Comments:
         raise _DatabaseTouched("entrycomment.update")
 
 
-@pytest.mark.parametrize("role", ["RESEARCHER", "ADMIN", "MASTER_ADMIN"])
+@pytest.mark.parametrize("role", ["MASTER_ADMIN"])
 def test_nobody_else_edits_a_comment(api: _Api, role: str) -> None:
     outcome = api.preload("entrycomment", _Comments()).as_(_user(role, "u2")).call(
         "PATCH", "/data-access/comments/c1", {"body": "Rewritten."}

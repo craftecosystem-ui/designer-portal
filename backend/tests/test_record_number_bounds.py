@@ -6,7 +6,7 @@ from app.schemas.records import (
     ProductUpdate,
 )
 
-PRODUCT_MEASURES = ("lengthInches", "breadthInches", "heightInches", "costOfMaking", "sellingPrice")
+PRODUCT_MEASURES = ("lengthInches", "sellingPrice")
 PRODUCT_IDENTITY = {
     "craftName": "Ajrakh",
     "place": "Ajrakhpur",

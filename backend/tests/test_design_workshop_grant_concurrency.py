@@ -15,7 +15,6 @@ CREATOR_ID = "cmgrantrace0000000000000c"
 ISSUER_ID = "cmgrantrace0000000000000i"
 ALICE_ID = "cmgrantrace0000000000000a"
 BOB_ID = "cmgrantrace0000000000000b"
-CAROL_ID = "cmgrantrace00000000000000"
 TOKEN_ID = "cmgrantrace0000000000000t"
 
 
@@ -219,26 +218,6 @@ def test_a_second_redeemer_does_not_delete_the_first_redeemers_viewer_row(world)
         assert row.grantedById == ISSUER_ID
 
     assert world.recordaccesstoken.rows[0].usesConsumed == 2
-
-
-def test_a_redemption_does_not_resurrect_a_viewer_an_admin_has_removed(world):
-    world.designworkshopviewer.rows.append(
-        SimpleNamespace(
-            designWorkshopId=WORKSHOP_ID,
-            userId=CAROL_ID,
-            grantedById=CREATOR_ID,
-            tokenId=None,
-            createdAt=datetime.now(UTC),
-        )
-    )
-    world.designworkshopviewer.rows = [
-        row for row in world.designworkshopviewer.rows if row.userId != CAROL_ID
-    ]
-
-    assert _redeem(_user(ALICE_ID), world.code)["outcome"] == "FULL"
-
-    held = {row.userId for row in world.designworkshopviewer.rows}
-    assert held == {ALICE_ID}, "a scan must not undo an administrator's removal"
 
 
 def test_a_race_with_an_admin_granting_the_same_person_settles_to_one_row(world):

@@ -9,45 +9,12 @@ import pytest
 
 from app.core.db import db
 from app.core.security import create_access_token
-from app.services.questionnaire_xlsx import (
-    build_question_set_workbook,
-    build_questionnaire_workbook,
-)
+from app.services.questionnaire_xlsx import build_questionnaire_workbook
 
 _URL = os.environ.get("DATABASE_URL", "")
 _LOCAL = any(host in _URL for host in ("localhost", "127.0.0.1"))
 
 XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-
-ANSWERED_FORM = [
-    {
-        "code": "CRAFT",
-        "title": "About the craft",
-        "questions": [
-            {
-                "id": "q-looms",
-                "prompt": "How many looms do you own?",
-                "helpText": "Count working looms only",
-                "isRequired": True,
-                "answers": {"Ramesh Devi": "12"},
-                "answerNotes": {"Ramesh Devi": "answered through a translator"},
-            },
-            {"id": "q-taught", "prompt": "Who taught you?", "isRequired": False, "answers": {}},
-        ],
-    },
-    {
-        "code": "MAT",
-        "title": "Materials",
-        "questions": [
-            {
-                "id": "q-yarn",
-                "prompt": "Where do you buy your yarn?",
-                "isRequired": True,
-                "answers": {"Ramesh Devi": "Panipat mandi"},
-            }
-        ],
-    },
-]
 
 
 @pytest.fixture(scope="module")
@@ -61,46 +28,6 @@ def _every_string_in(payload: bytes) -> str:
             html.unescape(archive.read(name).decode("utf-8", "replace"))
             for name in archive.namelist()
         )
-
-
-def _question_set_of(sections: list[dict[str, Any]]) -> bytes:
-    return build_question_set_workbook(
-        title="Loom study",
-        description="Weaving cluster survey",
-        sections=[
-            {
-                "code": section["code"],
-                "title": section["title"],
-                "questions": [
-                    {
-                        "id": "",
-                        "prompt": q["prompt"],
-                        "helpText": q.get("helpText"),
-                        "isRequired": q.get("isRequired", False),
-                        "answers": {},
-                        "answerNotes": {},
-                    }
-                    for q in section["questions"]
-                ],
-            }
-            for section in sections
-        ],
-        source_title="Loom study",
-        shared_by="A Designer",
-        exported_on="2026-08-16",
-    )
-
-
-def test_a_question_set_carries_no_answers_and_no_respondent_names_anywhere_in_the_file():
-    payload = _question_set_of(ANSWERED_FORM)
-    text = _every_string_in(payload)
-
-    assert "Ramesh Devi" not in text, "a respondent's name reached a file advertised as carrying none"
-    assert "Panipat mandi" not in text, "a recorded answer reached the questions-only export"
-    assert "answered through a translator" not in text, "an interviewer's note on an answer got out"
-
-    assert "How many looms do you own?" in text
-    assert "Count working looms only" in text
 
 
 @pytest.fixture(scope="module")

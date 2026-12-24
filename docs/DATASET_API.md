@@ -341,7 +341,7 @@ password — which is why they are tabulated separately rather than folded into 
 | `429` | The account's second step is locked: ten wrong codes ([SECURITY.md](SECURITY.md) §3.7). Body: `{"detail": "Too many attempts. Try again later."}` |
 | `429` | Ten failed credential attempts for **this account** within five minutes, counted across this route and `POST /api/auth/login` together. A correct password is refunded and never counts. Body: `{"detail": "Too many failed credential attempts for this account. Wait a few minutes and try again — a correct password does not count against this limit."}` Deliberately a 429 and not a 401, so the per-network budget does not charge the same refusal a second time. |
 
-Tests: `backend/tests/test_dataset_api.py`, `backend/tests/test_dataset_token_budget.py`.
+Tests: `backend/tests/test_dataset_api.py`, `backend/tests/test_dataset_token_budget.py`, and the `REJECTED` admin's 403 in `backend/tests/test_platform_access_gate.py`.
 
 ---
 

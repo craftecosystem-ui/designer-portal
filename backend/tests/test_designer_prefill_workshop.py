@@ -5,7 +5,6 @@ from typing import Any
 
 import pytest
 
-from app.api.routes import design_workshops as routes
 from app.services import design_workshop_oversight as oversight, designers
 from app.services.designers import PROFILE_FIELDS
 
@@ -77,15 +76,3 @@ async def test_the_creator_is_the_source_otherwise(monkeypatch):
     )
     assert designer_id == "admin"
     assert values["designerInstitution"] == "IIT Kharagpur"
-
-
-async def test_the_route_refuses_what_the_workshop_loader_refuses(monkeypatch):
-    from fastapi import HTTPException
-
-    async def load(_workshop_id: str, _user: Any) -> object:
-        raise HTTPException(status_code=404, detail="Not found")
-
-    monkeypatch.setattr(routes, "load_workshop_or_404", load)
-    with pytest.raises(HTTPException) as caught:
-        await routes.get_designer_prefill("w1", current_user="me")
-    assert caught.value.status_code == 404

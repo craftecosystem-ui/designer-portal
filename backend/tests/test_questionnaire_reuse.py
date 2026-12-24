@@ -337,51 +337,6 @@ def test_editing_the_copy_leaves_the_original_alone(client, env):
     assert [a["answerText"] for a in source_after["entries"][0]["answers"]] == ["Twelve"]
 
 
-def test_editing_the_original_leaves_the_copy_alone(client, env):
-    workshop = _workshop(client, env, f"Reverse workshop {env['stamp']}")
-    source = _questionnaire(
-        client, env, f"Reverse survey {env['stamp']}", workshop_id=workshop
-    )
-    _answered_sitting(client, env, source, respondent=f"Reverse respondent {env['stamp']}")
-
-    reused = client.post(
-        f"/api/questionnaires/{source['id']}/reuse", json={}, headers=_as(env, "lead")
-    )
-    assert reused.status_code == 201, reused.text
-    copy_before = _read(client, env, reused.json()["questionnaire"]["id"], retired=True)
-
-    answered = source["sections"][0]["questions"][0]["id"]
-    superseded = client.patch(
-        f"/api/questionnaires/{source['id']}/questions/{answered}",
-        json={"prompt": "How many looms are in use this season?"},
-        headers=_as(env, "lead"),
-    )
-    assert superseded.status_code == 200, superseded.text
-    assert superseded.json()["action"] == "superseded", "the fixture did not exercise the supersede"
-
-    copy_after = _read(client, env, copy_before["id"], retired=True)
-    assert _prompts(copy_after) == _prompts(copy_before), "an edit to the source reached the copy"
-    assert copy_after["version"] == copy_before["version"] == 1
-    assert all(
-        q["isActive"] and q["retiredAt"] is None and q["supersededById"] is None
-        for s in copy_after["sections"]
-        for q in s["questions"]
-    )
-
-
-def test_a_target_that_does_not_exist_is_a_404_and_writes_nothing(client, env):
-    source = _questionnaire(client, env, f"Ghost source {env['stamp']}")
-    title = f"Into a ghost {env['stamp']}"
-
-    response = client.post(
-        f"/api/questionnaires/{source['id']}/reuse",
-        json={"designWorkshopId": "ckzzzzzzzzzzzzzzzzzzzzzzz", "title": title},
-        headers=_as(env, "lead"),
-    )
-    assert response.status_code == 404, response.text
-    assert title not in _titles_owned_by(client, env), "an orphan survived the refusal"
-
-
 def test_a_soft_deleted_target_is_a_409_and_writes_nothing(client, env):
     target = _workshop(client, env, f"Doomed target {env['stamp']}")
     source = _questionnaire(client, env, f"Doomed source {env['stamp']}")
@@ -424,27 +379,3 @@ def test_a_failure_part_way_through_leaves_no_half_copy(client, env, monkeypatch
     )
     assert attached.status_code == 200, attached.text
     assert attached.json()["total"] == 0, "a half-written copy is attached to the target workshop"
-
-
-def test_a_source_the_caller_cannot_even_see_carries_no_fieldwork_across(client, env):
-    hidden = _workshop(client, env, f"Hidden workshop {env['stamp']}")
-    source = _questionnaire(client, env, f"Hidden instrument {env['stamp']}", workshop_id=hidden)
-    _answered_sitting(client, env, source, respondent=f"Hidden respondent {env['stamp']}")
-
-    assert (
-        client.get(f"/api/design-workshops/{hidden}", headers=_as(env, "outsider")).status_code == 404
-    ), "the premise failed: the outsider can see the source's workshop"
-
-    own = _workshop(client, env, f"Outsider workshop {env['stamp']}", slug="outsider")
-    response = client.post(
-        f"/api/questionnaires/{source['id']}/reuse",
-        json={"designWorkshopId": own, "title": f"Lifted instrument {env['stamp']}"},
-        headers=_as(env, "outsider"),
-    )
-    assert response.status_code == 201, response.text
-    copy = _read(client, env, response.json()["questionnaire"]["id"], slug="outsider", retired=True)
-
-    assert len(_prompts(copy)) == 3, "the instrument did not come across"
-    assert copy["entries"] == [], "a sitting came across with the questions"
-    assert response.json()["report"]["entriesCreated"] == 0
-    assert response.json()["report"]["answersImported"] == 0

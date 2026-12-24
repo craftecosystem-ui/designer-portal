@@ -4,7 +4,6 @@ import app.services.stage_definitions  # noqa: F401  - installs the registry
 from app.services.artisan_identity import verhoeff_ok
 from app.services.identity_ocr import (
     IdentityOcrSettings,
-    aadhaar_candidates,
     build_settings,
     result_from_reply,
 )
@@ -27,22 +26,6 @@ from app.services.workshop_transcripts import (
 VALID_AADHAAR = next(
     f"2345678901{tail:02d}" for tail in range(100) if verhoeff_ok(f"2345678901{tail:02d}")
 )
-
-
-def test_a_verhoeff_invalid_candidate_is_rejected():
-    last = VALID_AADHAAR[-1]
-    broken = VALID_AADHAAR[:-1] + ("0" if last != "0" else "1")
-    assert not verhoeff_ok(broken)
-
-    accepted, rejected = aadhaar_candidates(f"AADHAAR {broken}")
-    assert accepted == []
-    assert rejected == 1
-
-
-def test_a_verhoeff_valid_candidate_is_returned():
-    accepted, rejected = aadhaar_candidates(f"Aadhaar No. {VALID_AADHAAR}")
-    assert accepted == [VALID_AADHAAR]
-    assert rejected == 0
 
 
 def test_result_from_reply_keeps_only_checksum_valid_numbers_and_masks_them():

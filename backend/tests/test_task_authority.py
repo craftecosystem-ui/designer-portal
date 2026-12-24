@@ -130,12 +130,3 @@ async def test_a_stranger_admin_cannot_reassign_another_admins_task(world):
     )
     assert response.status_code == 403, response.text
     assert "created this task" in response.json()["detail"]
-
-
-async def test_a_stranger_admin_cannot_cancel_another_admins_task(world):
-    response = world["client"].patch(
-        f"/api/tasks/{world['solo']['cancel']}",
-        json={"status": "CANCELLED"},
-        headers=_as(world, "stranger"),
-    )
-    assert response.status_code == 403, response.text

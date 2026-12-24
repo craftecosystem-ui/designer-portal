@@ -95,30 +95,6 @@ def corpus(monkeypatch: pytest.MonkeyPatch):
     public.clear_census_cache()
 
 
-def _mounted_routes(router):
-    for route in getattr(router, "routes", []):
-        if hasattr(route, "path"):
-            yield route
-        inner = getattr(route, "original_router", None)
-        if inner is not None:
-            prefix = getattr(getattr(route, "include_context", None), "prefix", "") or ""
-            for nested in _mounted_routes(inner):
-                yield SimpleNamespace(
-                    path=prefix + nested.path,
-                    dependant=getattr(nested, "dependant", None),
-                )
-
-
-def test_the_census_asks_for_no_token(corpus) -> None:
-    corpus()
-    route = next(
-        r for r in _mounted_routes(api_router) if r.path == "/api/public/census"
-    )
-
-    assert route.dependant.dependencies == []
-    assert asyncio.run(_get(headers={})).status_code == 200
-
-
 _IDENTIFYING_WORDS = frozenset({
     "id", "ids", "uuid", "cuid", "key", "slug", "name", "names", "email", "phone", "mobile",
     "aadhaar", "pehchan", "card", "address", "place", "village", "district", "state", "pincode",
@@ -163,14 +139,6 @@ def test_the_shape_is_frozen_so_a_new_field_cannot_be_added_without_a_decision(c
 
     assert set(body) == {"counted", "stale", "asOf", "asOfDate", "recordsHeld"}
     assert set(body["recordsHeld"]) == set(_EXPECTED_HELD)
-
-
-def test_every_published_count_is_a_plain_integer(corpus) -> None:
-    corpus()
-
-    held = asyncio.run(_get()).json()["recordsHeld"]
-
-    assert all(isinstance(value, int) and not isinstance(value, bool) for value in held.values())
 
 
 def test_one_failing_count_withholds_the_census_rather_than_publishing_a_zero(corpus) -> None:

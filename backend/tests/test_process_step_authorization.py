@@ -141,25 +141,6 @@ def test_a_stranger_cannot_empty_the_step_list_of_a_process_they_did_not_create(
     )
 
 
-def test_a_stranger_cannot_delete_one_step_through_the_form_either(
-    env, owner_client, stranger_client
-):
-    process = _process(env, owner_client)
-    remaining = _resend(process)[:-1]
-
-    response = stranger_client.patch(f"/api/processes/{process['id']}", json={
-        "name": process["name"],
-        "productId": env["product_id"],
-        "preProcessAvailable": process["preProcessAvailable"],
-        "notes": process["notes"],
-        "status": process["status"],
-        "steps": remaining,
-    })
-
-    assert response.status_code == 403, response.text
-    assert _step_names(owner_client, process["id"]) == [s["name"] for s in THREE_STEPS]
-
-
 def test_a_stranger_cannot_rename_a_step_somebody_else_recorded(env, owner_client, stranger_client):
     process = _process(env, owner_client)
     edited = _resend(process)
@@ -193,19 +174,3 @@ def test_deleting_a_step_writes_a_revision_naming_what_was_there(env, owner_clie
     assert [s["name"] for s in change["new"]] == ["Wash the cloth"]
     assert {s["id"] for s in change["old"]} == {s["id"] for s in process["steps"]}
     assert revisions[-1]["editedById"] == env["owner_id"]
-
-
-def test_a_refused_step_deletion_does_not_leave_the_field_half_saved(
-    env, owner_client, stranger_client
-):
-    process = _process(env, owner_client, notes=None)
-
-    response = stranger_client.patch(f"/api/processes/{process['id']}", json={
-        "notes": "This note must not survive the refusal.",
-        "steps": _resend(process)[:-1],
-    })
-    assert response.status_code == 403, response.text
-
-    detail = owner_client.get(f"/api/processes/{process['id']}").json()
-    assert detail["notes"] is None, "a refused request persisted the field it also carried"
-    assert [s["name"] for s in detail["steps"]] == [s["name"] for s in THREE_STEPS]

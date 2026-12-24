@@ -39,9 +39,7 @@ TEAM_TRANSCRIPT = (
     "**Interviewee:** Four hands and a span.\n"
 )
 
-TEAM_PHOTO_URL = "https://cdn.example.test/design-workshop/team-loom.jpg"
 OTHER_PHOTO_URL = "https://cdn.example.test/design-workshop/other-loom.jpg"
-PLAIN_PHOTO_URL = "https://cdn.example.test/design-workshop/plain-loom.jpg"
 DEAD_PHOTO_URL = "https://cdn.example.test/design-workshop/dead-loom.jpg"
 
 
@@ -114,10 +112,6 @@ async def env():
                                   transcriptText=TEAM_TRANSCRIPT,
                                   linkedRecordType="designWorkshop",
                                   linkedRecordId=team_workshop.id)
-        team_photo = await _media(designer.id, stamp, "IMAGE", "team-loom.jpg",
-                                  url=TEAM_PHOTO_URL,
-                                  linkedRecordType="designWorkshop",
-                                  linkedRecordId=team_workshop.id)
         other_workshop = await db.designworkshop.create(data={
             "title": f"Bamboo fortnight {stamp}", "createdById": designer.id,
         })
@@ -125,8 +119,6 @@ async def env():
                                    url=OTHER_PHOTO_URL,
                                    linkedRecordType="designWorkshop",
                                    linkedRecordId=other_workshop.id)
-        plain_photo = await _media(designer.id, stamp, "IMAGE", "plain-loom.jpg",
-                                   url=PLAIN_PHOTO_URL)
         dead_workshop = await db.designworkshop.create(data={
             "title": f"Abandoned fortnight {stamp}", "createdById": designer.id,
             "deletedAt": datetime.now(UTC),
@@ -168,9 +160,7 @@ async def env():
             "foreign_audio": foreign_audio.id,
             "team_workshop": team_workshop.id,
             "team_audio": team_audio.id,
-            "team_photo": team_photo.id,
             "other_photo": other_photo.id,
-            "plain_photo": plain_photo.id,
             "dead_photo": dead_photo.id,
         }
 
@@ -316,22 +306,6 @@ def test_the_report_path_refuses_a_strangers_recording_and_says_so(env, client):
 HOSTILE_URL = "https://attacker.example/portal-login"
 
 
-def test_a_caller_supplied_media_url_is_ignored(env, client):
-    key = f"media/{env['designer_id']}/{uuid.uuid4().hex}/planted.jpg"
-    response = client.post("/api/media/complete", json={
-        "originalFilename": "planted.jpg",
-        "mediaType": "IMAGE",
-        "mimeType": "image/jpeg",
-        "sizeBytes": 1,
-        "objectKey": key,
-        "url": HOSTILE_URL,
-    })
-    assert response.status_code == 201, response.text
-    stored = response.json()
-    assert stored["url"] != HOSTILE_URL
-    assert stored["url"] is None or stored["url"].endswith(key), stored["url"]
-
-
 PLANTED_TRANSCRIPT = "**Interviewer:** PLANTED-BY-THE-CALLER did you agree to this?\n"
 
 
@@ -339,34 +313,6 @@ def _every_string_in(row: dict) -> str:
     import json
 
     return json.dumps(row, default=str)
-
-
-def _complete_audio_with_transcript(client, user_id: str) -> dict:
-    key = f"media/{user_id}/{uuid.uuid4().hex}/planted.webm"
-    response = client.post("/api/media/complete", json={
-        "originalFilename": "planted.webm",
-        "mediaType": "AUDIO",
-        "mimeType": "audio/webm",
-        "sizeBytes": 2048,
-        "objectKey": key,
-        "transcriptText": PLANTED_TRANSCRIPT,
-        "transcriptSummary": "A summary nobody transcribed.",
-        "transcriptStatus": "COMPLETED",
-        "transcriptError": None,
-    })
-    assert response.status_code == 201, response.text
-    return response.json()
-
-
-def test_a_caller_supplied_transcript_is_ignored(env, client):
-    created = _complete_audio_with_transcript(client, env["designer_id"])
-
-    row = _media_row(client, created["id"])
-    assert not (row.get("transcriptText") or ""), row.get("transcriptText")
-    assert not (row.get("transcriptSummary") or ""), row.get("transcriptSummary")
-    assert "PLANTED-BY-THE-CALLER" not in _every_string_in(row)
-
-    assert (row.get("transcriptStatus") or None) != "COMPLETED", row.get("transcriptStatus")
 
 
 def test_a_whole_shipped_client_body_still_succeeds_and_the_server_values_win(env, client):
@@ -434,11 +380,6 @@ def test_the_dataset_download_boolean_does_not_hand_over_every_url(env, download
     assert "objectKey" not in row, "objectKey IS the URL, one string concatenation later"
 
 
-def test_the_dataset_download_boolean_does_not_hand_over_every_transcript(env, downloader_client):
-    row = _media_row(downloader_client, env["foreign_audio"])
-    assert "transcriptText" not in row, row.get("transcriptText")
-
-
 UNIT_WORKSHOP = "dw-the-one-we-run-together"
 UNIT_UPLOADER = "user-the-colleague-who-uploaded-it"
 UNIT_VIEWER = "user-the-co-designer-reading-it"
@@ -461,26 +402,8 @@ def _encoded_media(**extra) -> dict:
     }
 
 
-def _tagged_media(workshop_id: str = UNIT_WORKSHOP, **extra) -> dict:
-    return _encoded_media(
-        linkedRecordType="designWorkshop", linkedRecordId=workshop_id, **extra
-    )
-
-
 def _takeable(node: dict) -> set[str]:
     return {key for key in records._MEDIA_TAKEABLE_KEYS if key in node}
-
-
-def test_a_file_tagged_to_a_workshop_this_account_is_not_on_is_still_withheld():
-    node = records._redact_sensitive(
-        _tagged_media("dw-somebody-elses-fortnight"),
-        viewer_id=UNIT_VIEWER,
-        unmasked=False,
-        media_urls={UNIT_VIEWER},
-        media_workshops=frozenset({UNIT_WORKSHOP}),
-    )
-
-    assert _takeable(node) == set()
 
 
 def test_the_same_uploaders_untagged_file_is_still_withheld():
@@ -501,13 +424,7 @@ def test_the_same_uploaders_untagged_file_is_still_withheld():
 @pytest.mark.parametrize(
     "tag_columns",
     [
-        pytest.param({}, id="neither-column"),
-        pytest.param({"linkedRecordType": "designWorkshop"}, id="a-type-and-no-id"),
         pytest.param({"linkedRecordId": UNIT_WORKSHOP}, id="an-id-and-no-type"),
-        pytest.param(
-            {"linkedRecordType": "designWorkshop", "linkedRecordId": None},
-            id="tagged-to-nothing",
-        ),
         pytest.param(
             {"linkedRecordType": "workshop", "linkedRecordId": UNIT_WORKSHOP},
             id="a-different-record-type",

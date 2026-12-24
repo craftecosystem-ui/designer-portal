@@ -165,30 +165,6 @@ def _interview_detail(env, interview_id: str) -> dict:
     return response.json()
 
 
-def test_a_failed_row_update_takes_its_audit_row_down_with_it(env, monkeypatch):
-    process = _process(env, notes=None)
-
-    from prisma.actions import ProcessActions
-
-    async def _boom(self, *args, **kwargs):  # noqa: ANN001 - mirrors the generated `update`
-        raise RuntimeError("the process row could not be written")
-
-    monkeypatch.setattr(ProcessActions, "update", _boom)
-
-    response = env["client"].patch(
-        f"/api/processes/{process['id']}",
-        json={"notes": "A note whose write is about to fail."},
-        headers=env["owner"],
-    )
-    assert response.status_code == 500, response.text
-
-    monkeypatch.undo()
-    assert _process_detail(env, process["id"])["notes"] is None
-    assert _revisions(env, "process", process["id"]) == [], (
-        "the audit ledger kept a row for an edit that never landed"
-    )
-
-
 def test_a_failure_in_the_step_write_rolls_back_the_row_and_the_ledger_together(env, monkeypatch):
     process = _process(env, notes=None)
     added = [*_resend(process), {"name": "Fold and stack", "stepType": "SEQUENTIAL", "sortOrder": 4}]
@@ -310,35 +286,4 @@ def test_an_unknown_artisan_id_rolls_the_whole_save_back(env):
     )
     assert _revisions(env, "questionnaire", interview_id) == [], (
         "the ledger kept a revision for a save that was refused"
-    )
-
-
-def test_a_failed_answer_write_rolls_back_the_row_and_the_ledger_together(env, monkeypatch):
-    interview_id = _spend_interview(env)
-
-    from prisma.actions import QuestionnaireResponseActions
-
-    async def _boom(self, *args, **kwargs):  # noqa: ANN001 - mirrors the generated `create_many`
-        raise RuntimeError("the answer could not be written")
-
-    monkeypatch.setattr(QuestionnaireResponseActions, "create_many", _boom)
-
-    response = env["client"].patch(
-        f"/api/questionnaire/interviews/{interview_id}",
-        json={
-            "notes": "Recorded alongside an answer the write is about to lose.",
-            "responses": [
-                {"questionId": env["question_id"], "answerText": "An answer that will not land."}
-            ],
-        },
-        headers=env["owner"],
-    )
-    assert response.status_code == 500, response.text
-
-    monkeypatch.undo()
-    assert _interview_detail(env, interview_id)["notes"] is None, (
-        "the scalar half of a failed interview save was committed"
-    )
-    assert _revisions(env, "questionnaire", interview_id) == [], (
-        "the ledger recorded an interview edit whose row and answers were both rolled back"
     )

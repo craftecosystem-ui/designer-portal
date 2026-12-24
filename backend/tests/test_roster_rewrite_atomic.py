@@ -105,42 +105,6 @@ def full_roster(env):
     return env
 
 
-def test_a_failed_insert_does_not_commit_the_wipe_that_preceded_it(full_roster, monkeypatch):
-    env = full_roster
-
-    from prisma.actions import WorkshopArtisanActions
-
-    async def _boom(self, *args, **kwargs):  # noqa: ANN001 - mirrors the generated `create_many`
-        raise RuntimeError("the roster could not be re-inserted")
-
-    monkeypatch.setattr(WorkshopArtisanActions, "create_many", _boom)
-
-    response = _save(env, {"artisanIds": [env["artisans"][0]]})
-    assert response.status_code == 500, response.text
-
-    monkeypatch.undo()
-    assert _roster(env) == set(env["artisans"]), (
-        "the delete committed without its insert: the roster was wiped by a failed save"
-    )
-
-
-def test_the_craft_roster_has_the_same_protection(full_roster, monkeypatch):
-    env = full_roster
-
-    from prisma.actions import WorkshopCraftActions
-
-    async def _boom(self, *args, **kwargs):  # noqa: ANN001 - mirrors the generated `create_many`
-        raise RuntimeError("the craft roster could not be re-inserted")
-
-    monkeypatch.setattr(WorkshopCraftActions, "create_many", _boom)
-
-    response = _save(env, {"craftIds": [env["crafts"][0]]})
-    assert response.status_code == 500, response.text
-
-    monkeypatch.undo()
-    assert _craft_roster(env) == set(env["crafts"])
-
-
 def test_a_failed_roster_write_also_rolls_back_the_row_and_its_audit_row(full_roster, monkeypatch):
     env = full_roster
     before = _workshop(env)

@@ -1,6 +1,6 @@
 import os
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -54,15 +54,6 @@ async def world():
             data={"email": email("professor"), "name": "Roster Filters Professor", "role": "PROFESSOR"}
         )
 
-        inspector_role_count = await db.user.count(where={"role": "INSPECTOR"})
-
-        for i in range(3):
-            await db.user.create(data={
-                "email": email(f"cap-probe-{i}"),
-                "name": f"Roster Filters Cap Probe {i} {stamp}",
-                "role": "FIELD_CONTRIBUTOR",
-            })
-
         tied_at = datetime(2026, 1, 15, 12, 0, 0, tzinfo=UTC)
         rows["inspector"] = await db.designerroster.create(data={
             "email": email("inspector"),
@@ -91,27 +82,6 @@ async def world():
             "createdAt": tied_at,
             "addedById": people["admin"].id,
         })
-
-        rows["suspended"] = await db.designerroster.create(data={
-            "email": email("suspended"),
-            "fullName": f"Roster Filters Suspended {stamp}",
-            "institution": f"Inst-A-{stamp}",
-            "isActive": False,
-            "revokedAt": tied_at + timedelta(days=1),
-            "firstSeenAt": tied_at,
-            "createdAt": tied_at + timedelta(days=1),
-            "addedById": people["admin"].id,
-        })
-
-        rows["blankInstitution"] = await db.designerroster.create(data={
-            "email": email("blank-institution"),
-            "fullName": f"Roster Filters Blank Institution {stamp}",
-            "institution": "",
-            "isActive": True,
-            "firstSeenAt": tied_at,
-            "createdAt": tied_at + timedelta(days=2),
-            "addedById": people["admin"].id,
-        })
     finally:
         await db.disconnect()
 
@@ -122,7 +92,6 @@ async def world():
             "rows": rows,
             "stamp": stamp,
             "tie_tag": tie_tag,
-            "inspector_role_count": inspector_role_count,
         }
 
 

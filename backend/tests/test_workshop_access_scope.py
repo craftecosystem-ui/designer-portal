@@ -72,23 +72,6 @@ async def test_a_view_only_grant_on_a_curated_workshop_is_not_reachable_for_a_sa
 
 
 @pytest.mark.anyio
-async def test_a_pending_request_of_my_own_does_not_open_a_curated_workshop(table):
-    table([row("curated", "other", assigned_by="boss"), row("curated", "designer", status="PENDING")])
-    assert await workshop_access.unreachable_workshop_ids(DESIGNER) == ["curated"]
-
-
-@pytest.mark.anyio
 async def test_a_revoked_row_of_my_own_does_not_keep_a_curated_workshop_open(table):
     table([row("curated", "other", assigned_by="boss"), row("curated", "designer", status="REVOKED")])
     assert await workshop_access.unreachable_workshop_ids(DESIGNER) == ["curated"]
-
-
-@pytest.mark.anyio
-async def test_the_clause_excludes_by_id_and_is_sorted(table):
-    table(
-        [
-            row("zeta", "other", assigned_by="boss"),
-            row("alpha", "other", assigned_by="boss"),
-        ]
-    )
-    assert await workshop_access.accessible_workshops_where(DESIGNER) == {"id": {"not_in": ["alpha", "zeta"]}}

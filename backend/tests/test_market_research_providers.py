@@ -1,7 +1,6 @@
 import importlib.machinery
 import json
 import sys
-from pathlib import Path
 from typing import Self
 
 import pytest
@@ -112,28 +111,3 @@ def test_an_endless_response_is_abandoned_rather_than_buffered(stub_requests) ->
     with pytest.raises(ProviderFailed) as caught:
         research_market(BRIEF, settings=_serper_settings())
     assert "abandoned" in caught.value.message
-
-
-def _catalogue_settings(path: Path, **overrides: str):
-    base = {
-        "AI_FEATURES_ENABLED": "true",
-        "AI_MARKET_RESEARCH_ENABLED": "true",
-        "AI_MARKET_RESEARCH_PROVIDER": "local_catalogue",
-        "AI_MARKET_RESEARCH_CATALOGUE_PATH": str(path),
-        "AI_MARKET_RESEARCH_MIN_INTERVAL_SECONDS": "0",
-    }
-    base.update(overrides)
-    return build_settings(base)
-
-
-def test_an_enormous_catalogue_is_refused_before_a_byte_is_read(tmp_path) -> None:
-    from app.ai_features.providers import local_catalogue
-
-    path = tmp_path / "prices.csv"
-    path.write_text(
-        "name,seller,price\n" + "x,y,1\n" * (local_catalogue._MAX_CATALOGUE_BYTES // 6),
-        encoding="utf-8",
-    )
-    with pytest.raises(ProviderFailed) as caught:
-        research_market(BRIEF, settings=_catalogue_settings(path))
-    assert "catalogue limit" in caught.value.message

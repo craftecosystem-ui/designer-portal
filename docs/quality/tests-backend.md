@@ -6682,3 +6682,1593 @@ performance lane, and `test_trace_engine_parity.py` belongs to the trace engine 
 - `test_plain_yaml_block_scalars_are_data`: per-format variant; one case per language family is kept
 - `test_generated_and_minified_content`: scope variant; the exclusions case is kept
 - `test_check_write_and_out`: CLI write plumbing; lex errors are kept
+
+## Second pass, 2026-12-24
+
+A second prune of `backend/tests/`, ordered by the CI timings and then by kind, under `docs/trace-programme/TEST_PRUNE_RULES.md`. Edits were deletions only: whole files, whole tests, parametrize cases and loop variants, plus the helpers and seed rows that lost their last reader. No kept assertion was loosened. Where a line in the first-pass sections above names a test or a count that this pass changed, the lists below are current.
+
+The levers:
+
+- Exhaustive role, tier and route fan-outs cut to their boundary cases: the highest tier a rule refuses and the lowest it admits. Lists read from `shared/` stay whole.
+- One behaviour tested at two layers keeps the cheaper test that still holds the assertion.
+- Byte-identical copies of shared code are tested once, in this portal.
+- Banned kinds deleted: source-text reads, copy, mock-only, constants, framework behaviour and internal helpers.
+
+Counted with `count_tests.py`: 459 files and 2751 `def test_` before, 453 and 2293 after. Cases are the collected cases from the integration run before this pass, less the cases removed here.
+
+| | Files | Tests | Cases |
+|---|---:|---:|---:|
+| Before | 459 | 2751 | 5346 |
+| After | 453 | 2293 | 3205 |
+
+Decided after review:
+
+- `test_revision_pii_redaction.py::test_a_client_blob_under_an_identity_key_cannot_smuggle_digits` keeps the list-shaped blob, the only input that is not a dict.
+- `test_aadhaar_api.py::test_with_both_flags_off_every_route_is_a_404_even_unauthenticated` keeps all twelve routes. Each route declares its own flag dependency, so each entry is the only check on that route while Aadhaar ships dark.
+- `test_media_naming.py` stays in both portals. `naming.file_name` puts the portal's own `naming_portal.PORTAL` first in every name, and that module is not pinned, so the length fit in `test_a_long_name_keeps_its_tail_and_its_number` differs between the portals.
+
+Checks no test makes any more:
+
+- Two route checks were deleted as source-text: one that every verb counts a refused run against the daily cap, and the `ai_layers.check_placement` refusal of an impossible rung.
+- Four ministry rules lost their only test: the sanction-order delete authority and its 409, admins left out of the designer directory, the weekly-digest kill switch, and a negative sanction amount.
+- The tree sort test orders name ascending, recorded descending and duration ascending. No test orders by size, type, added or modified, or by name descending.
+- A14 in `docs/DATA_EXPLORER.md`: statement counts that stay flat as a folder grows, and the manifest memory bound. These were performance checks.
+
+Nothing was kept whole only because a workflow names it, and no CI job or step is left empty. `failing_first.json`, `targeted.txt`, `targeted-0.0.4-fix.txt` and the `pyproject.toml` per-file ignores name nothing that was deleted. `ruff format --check` already failed on 375 test files at the base commit, and no edited file is formatted worse than it was.
+
+By area, with every deleted file and test and its reason:
+
+| Area | Files before | Files after | Tests before | Tests after | Cases before | Cases after |
+|---|---:|---:|---:|---:|---:|---:|
+| Sign-in, passwords, two-step, providers and Aadhaar | 34 | 34 | 293 | 255 | 455 | 337 |
+| Permissions, access gate, rosters and privacy | 25 | 25 | 177 | 152 | 644 | 306 |
+| Design workshop access, approvals, grants and oversight | 28 | 28 | 207 | 159 | 308 | 181 |
+| Designers, workshops and outcomes | 28 | 28 | 137 | 112 | 159 | 115 |
+| Stages, custom sections, ratings, reviews and tasks | 20 | 18 | 154 | 119 | 1092 | 132 |
+| Annual plan, sanction orders, ministry exports, badges, digests, notifications and usage | 42 | 42 | 229 | 189 | 302 | 209 |
+| Record writes, provenance, references and rich text | 24 | 24 | 168 | 138 | 264 | 224 |
+| Platform: idempotency, rate limits, proxies, request contract, releases and tool links | 29 | 28 | 132 | 109 | 218 | 179 |
+| AI features, dictation, transcript insights and media access | 45 | 44 | 265 | 230 | 392 | 265 |
+| Data explorer, data report routes, datasets, search and exports | 36 | 36 | 187 | 126 | 206 | 135 |
+| Artisans, crafts, maps, geography and cross-portal | 41 | 39 | 195 | 167 | 405 | 340 |
+| Questionnaire | 15 | 15 | 92 | 69 | 113 | 88 |
+| Shared trees: transcription, data explorer units, field voices, questionnaire, archive | 31 | 31 | 255 | 208 | 470 | 376 |
+| Left to other lanes and the lane coordinator, or off limits this pass | 61 | 61 | 260 | 260 | 318 | 318 |
+| **Total, backend/tests** | **459** | **453** | **2751** | **2293** | **5346** | **3205** |
+
+### Sign-in, passwords, two-step, providers and Aadhaar
+
+Deleted tests:
+
+`test_aadhaar_fingerprint.py`
+
+- `test_seal_replaces_the_number_with_its_fingerprint_and_last_four`: same behaviour at two layers: test_the_register_stores_a_fingerprint_finds_duplicates_and_leaks_nothing reads the stored row back (fingerprint, last four, no number)
+- `test_the_lookup_matches_the_fingerprint_only`: internal helper exercised through a public path: the register test looks numbers up by POST and GET and misses a fresh one
+- `test_an_encoded_artisan_carries_the_mask_and_never_the_fingerprint`: same behaviour at two layers: the register test reads the artisan as designer and admin and asserts the mask and no fingerprint; the legacy-column branch is dead (column dropped)
+- `test_the_edit_history_records_one_valueless_aadhaar_change`: same behaviour at two layers: the register test edits the number and asserts the revisions endpoint carries neither number nor fingerprint
+- `test_the_drop_migration_ships_guarded`: source-text read of an applied migration file plus a constant; the migration is immutable once applied
+
+`test_aadhaar_offline.py`
+
+- `test_qr_signed_by_an_untrusted_key_is_refused`: same refusal at two layers: test_aadhaar_api.py::test_tampered_qr_is_refused_and_changes_nothing posts a QR signed by an untrusted key and asserts signature_invalid
+
+`test_aadhaar_online.py`
+
+- `test_correct_otp_authenticates`: same happy path at two layers: test_aadhaar_api.py::test_online_otp_verifies_an_account_and_throttles verifies an OTP through the route with the same FakeAsa
+
+`test_account_provisioning.py`
+
+- `test_an_address_is_one_account_in_any_letter_case`: same 409 as test_one_step_account_creation.py::test_a_duplicate_names_the_existing_account (upper-cased address, exact detail and existing id)
+
+`test_account_security_review.py`
+
+- `test_one_identifier_typed_two_ways_is_one_key`: internal helper exercised through the route: test_an_unknown_address_answers_exactly_as_a_real_one_does sends the respelled address and gets 429, and a different address starts fresh
+
+`test_auth_identity_and_password_links.py`
+
+- `test_a_token_longer_than_the_cap_is_refused_before_any_hmac`: same refusal over HTTP in test_both_doors_give_one_answer_over_http[over-long], which also proves both doors answer it alike
+- `test_the_fingerprint_changes_when_the_password_changes`: internal helper exercised through the public path: test_password_change_enforcement.py::test_a_token_ends_when_the_password_it_was_opened_with_does
+- `test_the_account_budget_closes_after_enough_failures`: same budget at the route: test_change_password_budget.py::test_a_stolen_session_cannot_guess_the_current_password_forever and test_account_security_review.py::test_an_unknown_address_answers_exactly_as_a_real_one_does ([401]*10 + [429])
+- `test_one_account_is_one_bucket_however_it_was_addressed`: separate buckets per identifier are shown at the route by test_account_security_review.py::test_an_unknown_address_answers_exactly_as_a_real_one_does (the second address starts fresh at 401)
+- `test_nobody_may_reset_their_own_credentials_through_a_provisioning_door`: same refusal at the routes: test_account_provisioning.py::test_nobody_sets_their_own_password_or_flag_here and ::test_nobody_mints_themselves_a_link
+- `test_the_access_approval_never_writes_an_existing_account`: mock-built copy of test_account_provisioning.py::test_an_approval_never_changes_an_existing_account_or_its_links (role kept, link still valid)
+- `test_every_password_field_shares_one_ceiling`: framework behaviour and a constant: Pydantic max_length on four schemas plus MAX_PASSWORD_LENGTH == 200; the byte cap that bounds bcrypt work is test_password_hash_compat.py
+- `test_two_password_accounts_on_one_mailbox_refuse_the_google_sign_in`: mock-built copy of test_account_provisioning.py::test_two_password_accounts_on_one_mailbox_are_refused_rather_than_guessed (409, no account made)
+- `test_the_access_line_for_a_link_check_never_carries_the_token`: same redacted line asserted through the installed logger by test_importing_the_application_puts_the_filter_on_uvicorns_access_logger
+- `test_the_filter_never_raises_over_a_line_it_cannot_read`: mock-driven failure of an internal helper that pins fail-open logging; not a security, data or contract guard
+- `test_the_rate_limiter_treats_both_doors_alike`: constants: asserts two paths are absent from private prefix tuples
+
+`test_auth_limitations.py`
+
+- `test_a_stale_google_token_is_refused`: same refusal (stale Google proof, x-confirm-provider, no hash written) in test_forgot_password_and_account_help.py::test_without_a_fresh_provider_sign_in_it_is_asked_to_confirm, which also sends no proof at all
+- `test_a_fresh_google_token_sets_the_password_and_tells_the_owner`: covered: fresh Google proof sets the first password in test_forgot_password_and_account_help.py::test_a_provider_only_account_sets_a_first_password_with_a_fresh_provider_sign_in; the PASSWORD_ADDED mail in test_account_security_review.py::test_a_first_password_on_a_two_step_account_needs_the_code
+- `test_a_two_step_account_needs_the_code_after_the_proof`: same flow (missing code, wrong code, no hash, right code) in test_account_security_review.py::test_a_first_password_on_a_two_step_account_needs_the_code, the copy both portals hold
+- `test_a_proof_issued_beyond_the_future_leeway_is_not_fresh`: internal helper (_issued_recently) exercised through the route by test_a_google_token_issued_in_the_future_is_refused
+
+`test_identity_masking.py`
+
+- `test_the_registry_and_the_api_mask_the_card_number_identically`: formatter consistency; the full number never printed is test_no_surface_built_from_the_registry_prints_a_full_number, the Aadhaar mask on exports is test_aadhaar_fingerprint.py::test_every_export_surface_prints_the_mask_from_the_last_four
+- `test_both_masked_numbers_are_dropped_and_real_ones_are_kept`: internal helper exercised through a public path: test_saving_the_form_with_both_numbers_masked_writes_neither and test_a_real_new_card_number_still_saves drive the same function through PATCH; a real Aadhaar saving is the fingerprint register/edit test
+
+`test_join_card_issuer_removed.py`
+
+- `test_a_removed_designer_cannot_readmit_themselves_with_their_own_card`: variant of test_a_card_stops_admitting_anyone_once_its_issuer_is_removed: redeem() refuses on _issuer_still_admits before it looks at who redeems, so the issuer and a colleague take the same path
+
+`test_oidc_sign_in.py`
+
+- `test_a_token_signed_by_an_unpublished_key_is_refused`: same branch as test_a_tampered_payload_is_refused (the stranger key carries kid rsa-1, so both fail the signature under the published key); the route-level forged token is test_oidc_sign_in_admission.py::test_a_forged_token_is_refused_with_one_sentence_and_no_detail
+
+`test_password_change_enforcement.py`
+
+- `test_a_flagged_account_is_refused_with_the_status_the_header_and_the_sentence`: same refusal (401, header, sentence) at real routes in test_everything_else_is_a_401_that_says_why, which also proves the routes call the guard
+- `test_every_bearer_token_the_application_mints_is_bound_to_a_password`: source-text read (ast over app/*.py); both mint sites are proved bound by test_a_session_opened_with_a_temporary_password_ends_when_it_is_replaced, test_a_sign_in_that_raced_a_reset_is_refused_on_first_use and test_a_dataset_token_is_retired_for_good_by_a_new_password_or_a_raised_flag
+- `test_changing_the_password_releases_the_account_and_hands_back_a_session`: covered: release, fresh token and cleared flag by test_a_session_opened_with_a_temporary_password_ends_when_it_is_replaced; the unbound old token ending by test_account_security_review.py::test_a_password_change_ends_tokens_that_carry_no_fingerprint
+- `test_a_voluntary_change_ends_the_other_sessions_too`: covered: other sessions ending by test_a_session_opened_with_a_temporary_password_ends_when_it_is_replaced (same credential binding), an unflagged change by test_a_browser_may_send_the_change_and_read_the_token_it_hands_back, sign-in with the new password by test_a_dataset_token_is_retired_for_good_by_a_new_password_or_a_raised_flag
+
+`test_secret_verdicts.py`
+
+- `test_a_verdict_written_under_a_different_pepper_is_ignored_not_trusted`: follows from two kept tests: test_the_fingerprint_is_peppered_so_a_guessed_key_cannot_be_confirmed_from_a_dump (a new pepper changes the fingerprint) and test_rotating_the_environment_key_invalidates_its_verdict (a fingerprint mismatch voids the verdict through the same _still_describes_current_key)
+
+`test_signin_role_contract.py`
+
+- `test_the_vectors_at_sign_in_never_move_an_existing_account`: asserts the vector file against itself and calls no code; test_signin_role_once.py::test_an_existing_account_signs_in_at_its_own_role drives sign-in over the same existingAccountAtSignIn vectors
+
+`test_signin_role_once.py`
+
+- `test_no_sign_in_door_writes_a_role_from_the_list`: source-text read (inspect.getsource); test_an_existing_account_signs_in_at_its_own_role asserts no role reaches any update
+
+`test_two_factor.py`
+
+- `test_disable_with_an_authenticator_code`: one disable proof per portal: test_setup_enable_status_new_codes_and_disable disables through the route and signs in without a challenge; an authenticator code reaching disable is test_disable_and_recovery_codes_spend_the_same_budget[disable]
+
+`test_user_identity_cache.py`
+
+- `test_every_module_that_writes_a_user_row_also_invalidates_the_identity_cache`: source-text read: regex over every backend .py file plus a hard-coded writer list; behaviour stays guarded by test_a_demotion_lands_on_the_next_request_once_the_write_invalidates and the TTL backstop test
+- `test_a_missing_user_is_never_cached_so_it_401s_every_single_time`: query-count and internal cache state; a deleted account refused is test_a_deleted_account_stops_authenticating_immediately
+
+Cases cut:
+
+- `test_aadhaar_fingerprint.py::test_an_aadhaar_in_a_logged_query_string_is_redacted`, 4 to 2: exhaustive variants: "+" and "-" are the same character class as space; kept no separator and the %20 branch
+- `test_aadhaar_fingerprint.py::test_every_spelling_of_one_number_is_one_fingerprint`, 4 to 3: exhaustive variants: one spelling per separator class kept (whitespace, ASCII hyphen, Unicode dash); surrounding spaces are the whitespace class
+- `test_aadhaar_fingerprint.py::test_no_key_means_nothing_is_stored_or_matched`, 1 to 1: exhaustive variants: loop of 3 keys cut to missing (None) and too short; "" is the same length check
+- `test_aadhaar_fingerprint.py::test_only_the_normalised_number_is_ever_fingerprinted`, 6 to 3: exhaustive variants: one input per refusal branch kept (unnormalised spaced, full-width digits, non-string None)
+- `test_aadhaar_kms_signing.py::test_the_boot_check_refuses_the_wrong_kind_of_key`, 4 to 3: exhaustive variants: one case per refused condition (spec RSA_4096, usage, state); ECC is the same spec check
+- `test_aadhaar_log_retention.py::test_the_archive_period_cannot_be_set_below_five_years`, 2 to 1: exhaustive variants: 4 years is the edge below five; 0 is the same refusal
+- `test_aadhaar_names.py::test_names_that_are_different_people_do_not`, 6 to 3: exhaustive variants: the nearest refusals kept (similar first name, single shared token, empty name)
+- `test_aadhaar_names.py::test_names_that_are_the_same_person_match`, 12 to 3: exhaustive variants: one case per loosest accepting rule kept (initials, spelling variants, one name contains the other)
+- `test_aadhaar_offline.py::test_anything_that_is_not_a_secure_qr_is_refused_as_such`, 5 to 3: exhaustive variants: one input per refusal branch kept (non-digit "hello", zlib "12345", zero "0")
+- `test_aadhaar_online.py::test_invalid_numbers_never_leave_the_server`, 1 to 1: exhaustive variants: loop of 4 bad numbers cut to 12 digits failing the UID rule and 13 digits
+- `test_account_provisioning.py::test_each_provisioning_tier_creates_an_account_that_signs_in_at_once`, 3 to 1: exhaustive variants: 3 provisioning tiers cut to MINISTRY_ADMIN, the lowest that provisions; admin and master create accounts in kept tests
+- `test_account_provisioning.py::test_no_account_is_created_on_a_mailbox_another_account_uses`, 1 to 1: loop variants: 3 actor/spelling pairs cut to 2 (dot-less; dotted, +tag, googlemail); the third was the same Gmail fold
+- `test_account_provisioning.py::test_no_account_is_moved_onto_another_accounts_mailbox_and_its_owner_keeps_everything`, 1 to 1: loop variants: ministry and admin cut to admin, who skips the bar checks so only the mailbox check stops the move
+- `test_account_provisioning.py::test_nobody_sets_their_own_password_or_flag_here`, 3 to 2: exhaustive variants: 3 provisioning tiers cut to the lowest (MINISTRY_ADMIN) and the highest (MASTER_ADMIN)
+- `test_account_provisioning.py::test_revoking_a_link_needs_the_same_authority_as_issuing_it`, 1 to 1: loop variants: admin and ministry refused cut to admin, the highest tier refused for a peer's link
+- `test_account_provisioning.py::test_the_tiers_that_promote_but_do_not_provision_are_refused`, 3 to 1: exhaustive variants: 3 refused tiers cut to REGIONAL_DIRECTOR, the highest that may not provision
+- `test_auth_identity_and_password_links.py::test_a_link_is_redeemable_while_its_issuer_could_still_manage_the_account`, 8 to 3: exhaustive variants: kept no issuer, master issuer on a master, and the equal-rank edge (MINISTRY_ADMIN on MINISTRY_ADMIN); a non-master issuer still allowed is test_account_provisioning.py::test_a_link_cannot_be_redeemed_with_the_temporary_password (ministry link redeemed through set-password, which calls issuer_still_manages), promotion past the issuer is ::test_a_promotion_withdraws_the_links_a_lower_provisioner_issued
+- `test_auth_identity_and_password_links.py::test_a_password_link_is_authorised_on_the_target`, 11 to 3: exhaustive variants: kept MINISTRY_ADMIN on its own tier refused, on REGIONAL_DIRECTOR allowed, REGIONAL_DIRECTOR (highest non-provisioner) refused; admin/master peers are route-tested in test_account_provisioning.py and test_account_security_review.py
+- `test_auth_identity_and_password_links.py::test_only_a_credentials_value_leaves_the_access_line`, 7 to 3: exhaustive variants: kept every credential name (mixed case), a percent-encoded name, and look-alike names left alone; Token=, empty value, no credential and empty query dropped
+- `test_auth_identity_and_password_links.py::test_only_an_admin_carries_an_ended_empanelment_onto_an_active_one`, 4 to 2: exhaustive variants: kept MINISTRY_ADMIN refused (highest non-admin) and ADMIN allowed (lowest admin), the is_admin edge in assert_not_escaping_a_bar
+- `test_auth_identity_and_password_links.py::test_the_master_admins_mailbox_is_every_spelling_of_it_and_its_account_only_one`, 1 to 1: loop variants: 4 spellings cut to the dotless +tag googlemail one; route spellings are in test_account_provisioning.py::test_nobody_but_a_master_admin_puts_an_account_on_any_spelling_of_its_mailbox
+- `test_auth_identity_and_password_links.py::test_the_masters_google_sign_in_promotes_no_account_somebody_else_holds_a_password_to`, 4 to 3: exhaustive variants: DESIGNER dropped; ADMIN (highest non-master holding a password) refused, the master's own and a password-less account promoted
+- `test_auth_identity_and_password_links.py::test_the_provisioning_script_never_repeats_what_was_typed`, 4 to 3: --password case is test_account_provisioning.py::test_the_password_comes_from_the_environment_and_is_never_echoed (argvPassword); the three argparse echo paths stay
+- `test_identity_masking.py::test_no_surface_built_from_the_registry_prints_a_full_number`, 2 to 1: vacuous case: the artisan row holds no full Aadhaar number (only fingerprint and last four), so the AADHAAR case cannot fail; PEHCHAN kept
+- `test_identity_photo_retention.py::test_anything_that_is_not_the_word_store_resolves_to_discard`, 3 to 1: exhaustive variants: kept the truthy non-string (True); None is test_over_http_a_body_with_no_decision_at_all_still_deletes, an unknown word is test_the_stamp_cannot_be_talked_into_saying_store, "discard" is the plain value
+- `test_identity_photo_retention.py::test_only_the_designer_set_may_decide`, 3 to 2: exhaustive variants: kept RESEARCHER (just below DESIGNER) and PROFESSOR (ranked above DESIGNER yet outside the set); FIELD_CONTRIBUTOR is the same refusal
+- `test_jwt_compat.py::test_a_token_jose_minted_decodes_to_the_same_claims`, 3 to 1: exhaustive variants: session, dataset and legacy tokens take the one decode path; session kept
+- `test_jwt_compat.py::test_what_jose_refused_is_refused`, 3 to 2: exhaustive variants: kept alg none and a malformed token; the empty string is the same malformed branch
+- `test_oidc_sign_in.py::test_a_yahoo_address_needs_email_verified`, 4 to 2: exhaustive variants: _truthy accepts only True or "true"/"1"; kept a missing claim (None) and the string "false"
+- `test_oidc_sign_in.py::test_an_algorithm_outside_rs256_and_es256_is_refused_before_any_key_is_read`, 3 to 2: exhaustive variants: one allow-list check; kept alg none and HS256 (algorithm confusion); RS512 is the same refusal
+- `test_one_step_account_creation.py::test_strictly_below_and_only_master_makes_an_admin`, 7 to 3: exhaustive variants: kept admin->ADMIN refused and master->ADMIN allowed (only master makes an admin) and admin->MINISTRY_ADMIN allowed; the 3 ministry cases are test_account_provisioning.py::test_a_ministry_admin_creates_only_below_its_own_tier, and a non-provisioner refused is test_account_provisioning.py::test_the_tiers_that_promote_but_do_not_provision_are_refused[regional]
+- `test_password_change_enforcement.py::test_a_credential_claim_this_code_could_not_have_written_is_refused`, 5 to 3: exhaustive variants: one case per branch of deps.py (not a string: None; not ASCII; well-formed but wrong); 42 and "" repeated the first and last
+- `test_password_change_enforcement.py::test_every_allow_listed_route_lets_a_flagged_account_through`, 1 to 1: loop variants: 7 allow-listed routes cut to the 5 with no other cover (/api/auth/me, logout, consent GET and POST, release check); /api/me and change-password are reached by a flagged account at the route in test_change_password_budget.py::test_the_temporary_password_cannot_be_chosen_again
+- `test_password_change_enforcement.py::test_everything_else_is_a_401_that_says_why`, 6 to 2: exhaustive variants: 6 routes cut to one read (GET /api/users/directory) and one write (POST /api/questionnaires); every route goes through the one get_current_user check
+- `test_password_hash_compat.py::test_a_hash_passlib_wrote_answers_as_it_did`, 16 to 8: exhaustive variants: one case per edge of verify_password (wrong text, UTF-8, the 72-byte cut both ways, a cut inside a character, NUL, exactly 4096 bytes and 4097); repeats of the same edge dropped
+- `test_password_hash_compat.py::test_what_passlib_refused_to_hash_is_still_refused`, 3 to 2: exhaustive variants: the ASCII over-length case is the weaker copy of the 2049 x 2-byte one (over the byte cap while under it in characters); NUL stays
+- `test_provider_secret_hygiene.py::test_no_provider_call_carries_its_key_in_the_url`, 5 to 2: exhaustive variants: kept gemini (the one provider whose API takes ?key=, the leak this guards) and whisper as a header-auth provider; elevenlabs, deepgram and openai-chat send the key the same way
+- `test_provider_secret_hygiene.py::test_redact_secrets_blanks_a_credential_in_a_query_string`, 4 to 2: exhaustive variants: kept access_token and the case-insensitive X-Amz-Signature; key= is redacted through the public path in test_a_job_failure_is_redacted_before_it_reaches_the_error_column
+- `test_runtime_database_url.py::test_a_local_dsn_is_returned_character_for_character`, 1 to 1: exhaustive variants: loop of 6 DSNs cut to one per local-host rule (loopback 127.0.0.1, named host db, private 10.x)
+- `test_signin_role_once.py::test_an_existing_account_signs_in_at_its_own_role`, 8 to 4: exhaustive variants: the shared vectors stay whole; the local rostered axis cut to designer-roster, the only branch that could raise a role (an existing account returns before the roster is read)
+- `test_two_factor.py::test_a_microsoft_or_yahoo_sign_in_is_challenged`, 2 to 1: exhaustive variants: Microsoft and Yahoo both pass through login_with_oidc to the one challenge point in login(); Microsoft kept
+- `test_two_factor.py::test_rfc_6238_appendix_b_sha1_vectors`, 6 to 3: exhaustive variants: kept the smallest, a mid and the 64-bit-counter RFC vectors (the set FR already runs)
+
+Helpers removed with their last user:
+
+- `test_aadhaar_fingerprint.py`: `BACKEND,DROP_MIGRATION`: constants lost their last user with test_the_drop_migration_ships_guarded
+- `test_account_provisioning.py`: `_run_the_script_scenarios`: 9 of 15 script runs had no reader (dry, made, final and 6 google-only runs); its unused stamp argument went with them
+- `test_account_provisioning.py`: `_the_mailbox_parity`: world["parity"] had no reader (its test went in the first pass); the seed now returns people only
+- `test_account_provisioning.py`: `world`: dead seed rows no kept test reads: assistant, googleOnly, adminBarred, 3 ended empanelments, 7 of 8 BARRED_ACCOUNTS, PLANTS, ACTIVE_EMPANELMENTS, barredGmail, legacyCase, leg.acy pending row
+- `test_account_security_review.py`: `world`: dead seed rows no kept test reads: googler, temp, linked, selfBudget, adminBudget
+- `test_auth_limitations.py`: `mail_on`: fixture lost its last user; mailer import with it
+- `test_auth_limitations.py`: `world`: dead seed rows no kept test reads: fresh, stale, microsoft, twoStep, rekey, backfillA, backfillB, yahoo, ordering, microsoftTwoStep
+- `test_change_password_budget.py`: `world`: dead seed rows no kept test reads: sharer, googler
+- `test_jwt_compat.py`: `JOSE_TOKENS,JOSE_CLAIMS[dataset,legacy-no-cred]`: vector entries lost their last user
+- `test_one_step_account_creation.py`: `world`: dead seed row: the ministry actor lost its last reader with the cut cases
+- `test_password_change_enforcement.py`: `world`: dead seed rows: changer, adminFlagged, master, googler, voluntary, googlePassword; NEW_PASSWORD, ast and Path lost their last user
+- `test_suspension_revokes_sessions.py`: `world`: dead seed rows no kept test reads: demoted, relabelled, twicebarred, empanelledbypatch, workshopprofessor (ADMITTED_AS left empty, its only entry was that seed)
+- `test_two_factor.py`: `ON,OFF[yahoo,disable,pending,plain,stale,no-leak,fully-locked,mail,lapsed,window,concurrent-http,escalate,decay-25,decay-23]`: seeded accounts that no remaining test uses (14 users and 14 roster rows fewer in the module fixture)
+- `test_user_identity_cache.py`: `BACKEND_ROOT,_CountingUsers.query_count,_Identity.get_many`: helpers lost their last user (get_many had none already)
+
+Kept although slow:
+
+- `test_account_provisioning.py::test_a_password_set_for_somebody_else_is_temporary_and_ends_their_sessions`: 2.8 s: sleep(1.1) is the one-second session cut-off; the only DR test that an admin-set password is temporary and ends sessions
+- `test_account_provisioning.py::world`: module setup billed to the first test (8.7 s): seeds and 6 script runs every kept test reads; dead seeds and runs removed above
+- `test_account_security_review.py::test_an_unknown_address_answers_exactly_as_a_real_one_does`: 3.3 s each: 11 known + 11 unknown attempts against the fixed-cost decoy hash are the assertion; login and dataset-token are separate lookups, each must not enumerate
+- `test_change_password_budget.py::test_the_temporary_password_cannot_be_chosen_again`: 7.8 s: _ACCOUNT_FAILURES + 2 re-typed passwords, each a bcrypt check, are the assertion that a refused re-type is not charged as a guess; the only test of that rule
+- `test_password_change_enforcement.py::test_a_dataset_token_is_retired_for_good_by_a_new_password_or_a_raised_flag`: 4.3 s: three password changes and a sleep(1.1) for the one-second cut-off; the only test that dataset tokens end on a new password or a raised flag
+- `test_two_factor.py::test_setup_enable_status_new_codes_and_disable`: 3.68 s (bcrypt of 20 recovery codes): the one enrol, regenerate and disable journey; bcrypt cost is lowered separately
+
+### Permissions, access gate, rosters and privacy
+
+Deleted tests:
+
+`test_admin_serve_as.py`
+
+- `test_is_admin_is_still_exactly_the_two_platform_tiers`: trivial constants: is_admin is a set literal; a widening fails test_permission_matrix.py::test_no_rank_below_admin_hands_a_recording_to_the_transcription_provider[MINISTRY_ADMIN]
+- `test_nobody_grants_themselves_designer_access`: same refusal at the route in test_nobody_appoints_themselves_to_any_of_the_four_posts (viewers PUT)
+- `test_the_questionnaire_form_patch_refuses_a_holder_everything_and_writes_nothing`: mocked handler; same refusals with read-back at the route in test_a_post_holder_files_no_record_into_the_workshop_and_takes_none_out[questionnaire] and test_a_post_holder_edits_and_deletes_no_record_filed_under_their_workshop[questionnaire]
+- `test_a_content_admin_holding_a_post_is_still_refused_the_workshop`: tier variant of test_a_post_holder_cannot_write_the_workshop_even_through_the_admin_route (content-admin post holder refused the stage write and the delete)
+
+`test_directorate_tiers.py`
+
+- `test_no_directorate_tier_needs_a_designer_roster_row_and_none_can_suspend_it`: trivial constants: asserted ROLE_RANK numbers
+
+`test_dw_inspector_scope.py`
+
+- `test_an_inspector_with_no_scope_row_cannot_open_a_workshop`: same 404 as test_an_inspector_assigned_elsewhere_is_refused_this_workshop and test_an_admin_with_no_inspection_sees_an_empty_list_and_not_everything
+- `test_an_inspector_cannot_save_a_stage`: same rule before the database in test_dw_inspector_scope_gate.py::test_an_inspector_is_refused_every_write_door_before_the_database (stage PUT)
+- `test_the_inspection_surface_refuses_a_role_that_can_hold_no_inspection`: same rule before the database in test_dw_inspector_scope_gate.py::test_every_tier_that_cannot_hold_an_inspection_is_refused_the_surface
+- `test_only_an_admin_assigns_an_inspection`: same rule before the database (nothing written) in test_dw_inspector_scope_gate.py::test_only_an_assigner_reads_or_writes_the_inspection_roster
+- `test_a_co_designer_on_the_workshop_cannot_inspect_it`: same separation refusal (viewer row = designer access) in test_admin_serve_as.py::test_an_author_never_inspects_or_supervises_the_workshop
+- `test_a_designer_cannot_be_assigned_an_inspection`: same tier refusal in test_admin_serve_as.py::test_a_role_that_may_not_inspect_is_still_a_422[DESIGNER]; the route wiring stays in test_a_barred_inspector_is_refused
+- `test_no_route_anywhere_updates_or_deletes_a_correction_suggestion`: route-table shape
+
+`test_dw_inspector_scope_gate.py`
+
+- `test_an_inspector_still_writes_no_workshop_content`: trivial constants: asserted the literal value of WRITABLE_TABLES
+- `test_an_inspection_row_does_not_satisfy_has_viewer_grant`: internal helper exercised through the route by test_dw_inspector_scope.py::test_an_inspection_row_is_invisible_on_the_designer_surface
+- `test_a_viewer_row_does_not_satisfy_has_inspection_scope`: internal helper exercised through the route by test_dw_inspector_scope.py::test_a_viewer_row_is_invisible_on_the_inspection_surface
+
+`test_inspector_tier.py`
+
+- `test_an_inspector_may_not_review_a_peer_or_anyone_above`: same rank comparison as test_directorate_tiers.py::test_no_directorate_tier_reviews_a_peer_or_anybody_above_it
+- `test_an_inspector_has_no_design_workshop_authority`: constants; the refusal at the route is test_dw_inspector_scope_gate.py::test_an_inspector_is_refused_every_write_door_before_the_database
+- `test_an_inspector_is_not_an_admin`: trivial constants: is_admin is a set literal; has_rank is a comparison
+
+`test_permission_matrix.py`
+
+- `test_editing_is_narrower_than_reviewing_below_professor`: same two predicates at the stronger edge (INSPECTOR, highest tier below the PROFESSOR edit floor) in test_inspector_tier.py::test_an_inspector_may_not_rewrite_what_it_may_review
+- `test_this_matrix_still_covers_every_tier_that_exists`: trivial constants: asserted the file's own tier tuples equal deps sets; with every list cut to boundary cases there is nothing left to keep in step
+
+`test_revision_pii_redaction.py`
+
+- `test_clearing_a_phone_number_does_not_copy_it_into_the_ledger`: subset of test_no_redacted_column_leaks_its_value_on_retraction, which clears phone among every redacted field
+
+`test_roster_rewrite_atomic.py`
+
+- `test_a_failed_insert_does_not_commit_the_wipe_that_preceded_it`: subsumed by test_a_failed_roster_write_also_rolls_back_the_row_and_its_audit_row (artisan rewrite then craft failure, both rosters, the row and the ledger checked)
+- `test_the_craft_roster_has_the_same_protection`: subsumed by test_a_failed_roster_write_also_rolls_back_the_row_and_its_audit_row (same failure point, more checked)
+
+`test_viewer_grant_role_gate.py`
+
+- `test_an_inspector_holding_a_viewer_row_still_cannot_come_through_this_door`: same role check (read and edit share it) as test_a_grant_is_not_honoured_once_the_account_leaves_the_workshop_roles[INSPECTOR]
+- `test_an_admin_holding_a_post_on_the_workshop_cannot_write_it`: same rule at the route in test_admin_serve_as.py::test_a_post_holder_cannot_write_the_workshop_even_through_the_admin_route (write refused, read kept)
+
+Cases cut:
+
+- `test_admin_serve_as.py::test_a_post_holder_files_no_record_into_the_workshop_and_takes_none_out`, 6 to 6: loop variants: assert_payload_workshop has two branches (record filed under the held workshop, destination is the held workshop); unfile and move in kept, move out and file-a-loose-record-in dropped; all 6 kinds kept (each route wires the guard itself)
+- `test_admin_serve_as.py::test_a_post_holder_rewrites_nothing_of_their_workshop_from_the_review_queue`, 6 to 2: exhaustive variants: one route with two branches (media vs every filed record); artisan and media kept
+- `test_admin_serve_as.py::test_a_role_that_may_not_inspect_is_still_a_422`, 4 to 2: exhaustive variants: REGIONAL_DIRECTOR (highest tier outside INSPECTION_HOLDER_ROLES) and DESIGNER kept
+- `test_app_url_guard.py::test_production_refuses_to_boot_on_a_local_or_plain_http_app_url`, 8 to 4: exhaustive variants: one URL per branch of app_url_problem (empty, not https, local host name, private address)
+- `test_directorate_tiers.py::test_a_token_containing_the_word_admin_still_passes_no_admin_gate`, 3 to 1: exhaustive variants: MINISTRY_ADMIN is the one token containing ADMIN
+- `test_directorate_tiers.py::test_deleting_a_record_and_acting_on_somebody_elses_stay_content_admin_or_owner`, 3 to 2: exhaustive variants: REGIONAL_DIRECTOR (highest refused) and MINISTRY_ADMIN (lowest allowed) kept
+- `test_directorate_tiers.py::test_each_tier_mints_at_or_below_itself_and_is_refused_everything_above`, 3 to 1: exhaustive variants: one rank comparison; MINISTRY_ADMIN (refused ADMIN and MASTER_ADMIN, both sentences) kept
+- `test_directorate_tiers.py::test_each_tier_reviews_exactly_the_tiers_ranked_strictly_below_it`, 3 to 1: exhaustive variants: one rank comparison; ASSISTANT_DIRECTOR (first tier above the PROFESSOR floor) kept
+- `test_directorate_tiers.py::test_no_directorate_tier_reviews_a_peer_or_anybody_above_it`, 3 to 1: exhaustive variants: MINISTRY_ADMIN (the tier just below ADMIN) kept
+- `test_directorate_tiers.py::test_no_rank_buys_design_workshop_authority_because_every_one_of_those_gates_is_a_set`, 3 to 2: exhaustive variants: ASSISTANT_DIRECTOR and MINISTRY_ADMIN cover both branches (REGIONAL_DIRECTOR mirrors ASSISTANT_DIRECTOR)
+- `test_directorate_tiers.py::test_provisioning_did_not_make_any_directorate_tier_an_admin`, 3 to 2: exhaustive variants: REGIONAL_DIRECTOR (refused) and MINISTRY_ADMIN (may provision) kept
+- `test_directorate_tiers.py::test_the_three_tiers_read_design_workshop_data_on_screen_and_cannot_export_it`, 3 to 1: exhaustive variants: MINISTRY_ADMIN (highest tier refused export) kept
+- `test_dw_inspector_scope.py::test_a_suggestion_on_a_report_nobody_handed_in_is_refused_and_writes_no_row`, 4 to 1: exhaustive variants: every status outside UNDER_REVIEW takes one branch; COMPLETE (the status before handing in) kept
+- `test_dw_inspector_scope_gate.py::test_every_tier_that_cannot_hold_an_inspection_is_refused_the_surface`, 14 to 2: exhaustive variants: computed set of 7 tiers cut to REGIONAL_DIRECTOR, the highest tier outside INSPECTION_HOLDER_ROLES; both paths kept
+- `test_dw_inspector_scope_gate.py::test_only_an_assigner_reads_or_writes_the_inspection_roster`, 12 to 4: exhaustive variants: 6 tiers cut to REGIONAL_DIRECTOR (highest below OVERSIGHT_ASSIGNER_ROLES) and INSPECTOR (holds inspections, assigns none)
+- `test_inspector_tier.py::test_an_inspector_holds_nothing_gated_at_professor_or_admin`, 6 to 2: exhaustive variants: two PROFESSOR-floor predicates kept (INSPECTOR is the highest tier below that floor); crafts and workshops are refused at the route in test_permission_matrix.py, admin-only predicates are far from the edge
+- `test_inspector_tier.py::test_an_inspector_may_not_rewrite_what_it_may_review`, 1 to 1: loop variants: DESIGNER (highest tier below INSPECTOR) kept
+- `test_permission_matrix.py::test_a_researcher_or_designer_cannot_create_or_update_a_craft_or_workshop`, 6 to 4: exhaustive variants: RESEARCHER dropped; INSPECTOR (highest below the PROFESSOR floor) and DESIGNER (design-workshop tier) kept
+- `test_permission_matrix.py::test_a_volunteer_may_not_open_an_interview_for_an_artisan_set_that_has_none`, 2 to 1: exhaustive variants: FIELD_CONTRIBUTOR (highest refused) kept
+- `test_permission_matrix.py::test_admins_create_update_and_delete`, 4 to 2: exhaustive variants: MASTER_ADMIN dropped, ADMIN (lowest of the two) kept
+- `test_permission_matrix.py::test_no_rank_below_admin_hands_a_recording_to_the_transcription_provider`, 9 to 1: exhaustive variants: 9 tiers cut to MINISTRY_ADMIN, the highest tier require_admin refuses
+- `test_permission_matrix.py::test_no_role_below_the_content_admins_deletes`, 184 to 23: exhaustive variants: 8 tiers cut to REGIONAL_DIRECTOR (highest below CONTENT_ADMIN_ROLES); all 23 delete routes kept
+- `test_permission_matrix.py::test_nobody_else_deletes_a_form`, 24 to 3: exhaustive variants: 8 tiers cut to REGIONAL_DIRECTOR (highest non-admin); all 3 routes kept, including DELETE /questionnaires/x1/questions/q1, now the only guard of that refusal after the qdr deletions (coordinator request)
+- `test_permission_matrix.py::test_nobody_else_edits_a_comment`, 3 to 1: exhaustive variants: MASTER_ADMIN (highest tier, still not the author) kept
+- `test_permission_matrix.py::test_nobody_else_edits_a_form`, 48 to 6: exhaustive variants: 8 tiers cut to REGIONAL_DIRECTOR (highest non-admin); all 6 edits kept, including PATCH /questionnaires/x1/sections/s1 {isActive: false}, now the only guard of that refusal after the qdr deletions (coordinator request)
+- `test_permission_matrix.py::test_nobody_else_reuploads_a_forms_workbook`, 8 to 1: exhaustive variants: 8 tiers cut to REGIONAL_DIRECTOR (highest non-admin)
+- `test_permission_matrix.py::test_nobody_outside_the_designer_set_writes_a_workshop`, 15 to 3: exhaustive variants: 5 tiers cut to PROFESSOR (highest rank refused); INSPECTOR on these doors stays in test_dw_inspector_scope_gate.py::test_an_inspector_is_refused_every_write_door_before_the_database
+- `test_permission_matrix.py::test_nobody_who_may_hold_no_inspection_files_a_correction_suggestion`, 14 to 2: exhaustive variants: computed set of 7 tiers cut to REGIONAL_DIRECTOR, the highest tier outside INSPECTION_HOLDER_ROLES
+- `test_permission_matrix.py::test_the_two_bottom_tiers_cannot_open_a_new_record`, 8 to 4: exhaustive variants: CROWDSOURCE_VOLUNTEER dropped, FIELD_CONTRIBUTOR (highest below the RESEARCHER floor) kept on every create route
+- `test_platform_access_gate.py::test_every_existing_role_still_signs_in_after_the_migration`, 7 to 2: exhaustive variants: the grandfathering is one generic INSERT for every account plus one for the designer roster; ADMIN (who must get back in to admit the rest) and DESIGNER (second INSERT) kept; MASTER_ADMIN signs in by break-glass anyway
+- `test_platform_access_gate.py::test_signing_in_at_any_other_role_puts_nobody_on_the_designer_roster`, 1 to 1: loop variants: 6 roles cut to ADMIN (a design-workshop role) and CROWDSOURCE_VOLUNTEER (not one)
+- `test_revision_pii_redaction.py::test_a_client_blob_under_an_identity_key_cannot_smuggle_digits`, 6 to 4: exhaustive variants: the old/new placeholder branch, its near miss (extra key), the forged-placeholder near miss and the list-shaped blob (the only input that is not a dict) kept; the other two shapes fall into the same whole-mask branch
+- `test_viewer_grant_role_gate.py::test_a_grant_is_not_honoured_once_the_account_leaves_the_workshop_roles`, 4 to 2: exhaustive variants: PROFESSOR (highest rank outside DESIGN_WORKSHOP_ROLES) and INSPECTOR kept
+
+Helpers removed with their last user:
+
+- `test_access_roster.py`: `world seed status rows and date rows, ANCHOR, DATE_ROW_SPECS`: seed rows unread since the first pass (only the two tied rows are read)
+- `test_admin_serve_as.py`: `_grant _Delegate _serving, world seed purpose 'kept', REVIEWED rows, unfiled run_ladder/parity/listed reads and their seed rows`: helpers and seed data lost their last user (nothing read 'kept', 'listed' or 'parity'); speeds up the module fixture
+- `test_directorate_tiers.py`: `DIRECTORATE, REVIEW_REACH rows for REGIONAL_DIRECTOR and MINISTRY_ADMIN`: lost their last user
+- `test_dw_inspector_scope.py`: `ACCOUNTS professor selfinspector workedonit, self_made/worked_on seeds, STAGE_1`: seed rows and constant lost their last user
+- `test_permission_matrix.py`: `ALL_ROLES DESIGNER_SET INSPECTION_HOLDERS CONTENT_ADMINS`: constants and design_workshop_inspectors import lost their last user
+- `test_platform_access_gate.py`: `ACCOUNTS master researcher contributor barred masterBarred designerUnempanelled, REFUSED barred masterBarred, empanelled roster row`: seed rows lost their last user (six were already unread before this pass)
+- `test_roster_and_version_live.py`: `env seed access/designer roster rows and two sign-in stamps with a sleep`: seed data unread since the first pass; removes a sleep
+- `test_roster_filters.py`: `world seed cap-probe users, suspended and blank-institution rows, inspector_role_count`: seed rows unread since the first pass
+- `test_viewer_grant_role_gate.py`: `_posts_held`: lost its last user
+
+Kept although slow:
+
+- `test_admin_serve_as.py`: module fixture seeds every record kind for the post-holder separation rules (KEEP 1); seed trimmed, the per-kind route wiring kept
+- `test_platform_access_gate.py`: cited by its migration as the lock-out guard (KEEP 2); module fixture now seeds 12 accounts instead of 18
+
+### Design workshop access, approvals, grants and oversight
+
+Deleted tests:
+
+`test_design_workshop_access_requests.py`
+
+- `test_a_valid_code_is_not_what_lets_the_request_through`: only reads the request's source column; that a request admits nobody until granted is held by test_granting_a_request_puts_the_designer_on_the_workshop_for_real (404 before the grant)
+- `test_a_designer_cannot_read_or_decide_the_queue`: same refusal as test_design_workshop_access_gate.py::test_only_an_admin_reads_or_decides_the_queue[DESIGNER], which runs without a database
+
+`test_design_workshop_approvals.py`
+
+- `test_an_approval_is_two_writes_guarded_on_status_round_and_what_was_read`: internal plan shape; the guarded write is held through the route by test_design_workshop_approvals_db.py (stale read, wrong round, not handed in, two approvals at once, one audit row)
+- `test_the_migration_carries_its_checks_keys_and_indexes`: source-text read of a migration file; CI applies the migration to a fresh database and the approvals DB tests write those columns
+
+`test_design_workshop_data.py`
+
+- `test_an_unanswered_entity_yields_NO_ROW_rather_than_a_row_of_blanks`: export formatting detail (blank row vs no row); nothing is lost either way
+
+`test_design_workshop_data_access.py`
+
+- `test_the_new_capability_does_not_widen_the_designer_set`: constant-set pins; PROFESSOR refused by the designer gate is test_design_workshop_gate.py, the view set's edge is test_inspector_sits_below_the_view_set (highest refused) and test_exporting_is_strictly_narrower_than_viewing (PROFESSOR, lowest allowed)
+- `test_the_taxonomy_is_hidden_from_an_account_that_may_not_read_it`: menu listing; the by-design-workshop tree checks scope.design_workshops itself before it reads anything
+- `test_a_withheld_workbook_names_what_it_is_missing`: wording and layout of the withheld-sheet notice; the withholding itself is held by test_report_extras_withhold_design_workshops.py
+
+`test_design_workshop_designer_scope.py`
+
+- `test_the_allow_list_arm_of_the_rule_also_refuses_a_ticked_account`: create and PUT viewers share _assert_every_id_may_be_granted; the allow-list arm is held by test_design_workshop_viewers.py::test_an_account_the_allow_list_bars_is_neither_offered_nor_granted, create's use of the check by test_one_ineligible_id_anywhere_in_the_list_refuses_the_WHOLE_create
+- `test_an_unticked_designer_cannot_LIST_the_workshop`: same scope as test_a_search_cannot_reach_past_the_scope; the unfiltered list's clause is held by test_design_workshop_designer_scope_gate.py::test_a_designer_gets_the_visibility_clause_in_the_query
+- `test_an_unticked_designer_cannot_READ_the_workshop_by_id`: same 404 as test_design_workshop_viewers.py::test_a_colleague_with_no_grant_still_cannot_open_the_workshop
+- `test_the_refusal_is_BYTE_IDENTICAL_to_an_id_that_does_not_exist`: same loader rule as test_design_workshop_designer_scope_gate.py::test_the_refusal_cannot_be_told_apart_from_a_workshop_that_does_not_exist, which runs without a database
+- `test_mineOnly_is_not_a_way_around_the_scope`: same rule as test_design_workshop_designer_scope_gate.py::test_mineOnly_narrows_to_the_callers_OWN_and_does_not_fall_back_to_everything; the lead listing the workshop stays in test_ticking_two_designers_puts_BOTH_of_them_on_the_workshop
+- `test_a_designer_off_the_workshop_cannot_reach_its_STAGES_either`: same loader as the PATCH and stage-save refusals in test_an_unticked_designer_cannot_adopt_anything_into_it
+
+`test_design_workshop_designer_scope_gate.py`
+
+- `test_every_named_designer_can_open_it_and_the_unnamed_one_cannot`: same as test_design_workshop_designer_scope.py::test_ticking_two_designers_puts_BOTH_of_them_on_the_workshop and test_design_workshop_viewers.py::test_a_colleague_with_no_grant_still_cannot_open_the_workshop on a real database
+- `test_a_designer_removed_from_the_workshop_is_refused_again_immediately`: same as test_design_workshop_viewers.py::test_the_creator_keeps_their_own_workshop_when_the_viewer_set_is_emptied (the dropped viewer gets 404 at once)
+
+`test_design_workshop_grant_concurrency.py`
+
+- `test_a_redemption_does_not_resurrect_a_viewer_an_admin_has_removed`: cannot fail: the removed viewer is taken out of the fake before the redemption runs, so nothing in redeem can bring it back
+
+`test_design_workshop_grant_tokens.py`
+
+- `test_only_an_admin_may_print_a_card_for_more_than_one_person`: same mint_grant rule driven through the route by test_design_workshop_grant_gate.py::test_only_an_admin_may_ask_for_a_card_that_lets_more_than_one_person_in
+
+`test_design_workshop_provisional_isolation.py`
+
+- `test_a_stranger_has_no_foothold_and_no_grant`: the stranger is refused by test_may_capture_is_the_only_predicate_that_says_yes_to_a_foothold; a stranger with no rows returning None is trivial
+
+`test_design_workshop_review_loop.py`
+
+- `test_a_round_of_zero_is_refused_by_the_plan`: the database's DwInspectionFeedback_round_check (pinned by test_the_migration_matches_the_model) refuses the write anyway; the assertions are about the message's wording
+- `test_the_enum_migrations_are_alter_type_only`: source-text read of applied migrations; CI's migrate deploy on a fresh database fails the same way if they change
+
+`test_design_workshop_search_text.py`
+
+- `test_media_references_never_reach_the_column`: search-quality detail; media ids are opaque, nothing private reaches the column
+- `test_the_pehchan_carry_is_excluded_under_the_key_the_registry_actually_uses`: constant pin; artisanCardNo kept out of the text is asserted by test_a_participants_contact_details_are_never_searchable
+
+`test_design_workshop_send_back_guard.py`
+
+- `test_a_workshop_that_left_review_writes_nothing_and_is_answered_as_such`: mock-only: passes the fake's update count straight back
+- `test_the_send_back_refuses_inside_the_transaction_so_the_suggestion_rolls_back_too`: source-text read (inspect.getsource)
+
+`test_design_workshop_viewers.py`
+
+- `test_the_put_replaces_the_whole_set_and_is_idempotent`: same replace-the-whole-set rule as test_the_creator_keeps_their_own_workshop_when_the_viewer_set_is_emptied, which also proves the dropped viewer loses the workshop
+
+`test_design_workshops.py`
+
+- `test_media_never_prints_as_text`: report display of a media cell; the ids are opaque and leak nothing
+- `test_no_column_is_both_writable_and_refused`: constant-set invariant; the PATCH refusal is held by test_an_immutable_field_is_refused_by_name_and_nothing_beside_it_is_written
+- `test_a_header_patch_cannot_make_a_decision_edge`: source-text read (inspect.getsource) plus the decision-edge loop already in test_design_workshop_review_loop.py::test_the_four_decision_edges_are_refused_to_a_header_patch
+- `test_a_header_patch_cannot_archive_an_approved_report`: held by test_design_workshop_review_loop.py::test_approved_has_no_edge_a_header_patch_may_make (no patchable edge out of APPROVED) and the route freeze in test_design_workshop_approvals_db.py::test_an_approved_report_is_frozen_to_its_designers
+- `test_a_field_the_body_never_mentions_is_not_in_the_write_at_all`: internal helper _header_patch_data; held through the route by test_an_edit_writes_what_it_names_and_leaves_everything_else_alone
+- `test_an_explicit_null_survives_all_the_way_to_the_write`: internal helper _header_patch_data; held through the route by test_an_explicit_null_clears_the_stored_value_and_a_missing_key_does_not
+- `test_the_immutable_refusal_names_every_field_it_objected_to_not_the_first`: Pydantic message wording and extra=forbid (framework); the refusal is held at the route by test_an_immutable_field_is_refused_by_name_and_nothing_beside_it_is_written
+- `test_an_oversized_page_size_is_refused_rather_than_clamped`: framework behaviour (FastAPI Query bound); only the error code is at stake
+
+`test_workshop_access_rerequest.py`
+
+- `test_the_rerequest_no_longer_jumps_the_queue`: admin queue display order; the two kept tests hold the re-request's state and its audit trail
+
+`test_workshop_access_scope.py`
+
+- `test_a_pending_request_of_my_own_does_not_open_a_curated_workshop`: same only-GRANTED-opens branch as test_a_revoked_row_of_my_own_does_not_keep_a_curated_workshop_open
+- `test_the_clause_excludes_by_id_and_is_sorted`: clause shape is held by test_a_view_only_grant_on_a_curated_workshop_is_not_reachable_for_a_save; the sort order is incidental
+
+`test_workshop_creation_rights.py`
+
+- `test_a_designer_may_not_open_a_workshop`: a lower case of the same floor as test_every_tier_below_the_ministry_is_refused
+- `test_the_create_gate_is_wired_to_the_route`: source-text read (inspect.getsource); the route's gate is held by test_every_tier_below_the_ministry_is_refused[PROFESSOR]
+- `test_the_design_workshop_create_gate_is_wired_to_its_route`: source-text read (inspect.getsource); the route's gate is held by test_a_designer_may_not_open_a_design_workshop
+
+`test_workshop_oversight_reassignment.py`
+
+- `test_the_reassignment_never_writes_the_officers_own_name_into_the_report`: the name write is move_the_leads_profile_onto_the_workshop with the officer as actor, asserted by test_naming_a_different_lead_in_the_set_moves_the_column_and_the_access_together
+- `test_dropping_the_named_designer_while_others_remain_is_refused`: same refusal as test_workshop_oversight_unit.py::test_dropping_the_lead_while_others_remain_is_refused_and_writes_nothing, which runs without a database
+
+`test_workshop_oversight_unit.py`
+
+- `test_neither_predicate_admits_a_missing_user`: trivial None guard on set-membership predicates; every caller sits behind a signed-in dependency
+- `test_a_designer_is_refused_the_officers_own_surface_and_an_admin_is_not`: assert_oversight_surface is may_hold_oversight plus a raise; the predicate and the holder set are held by test_exactly_the_roles_that_may_hold_a_slot_reach_the_officer_surface; the rest is wording
+- `test_setting_both_capacities_at_once_is_one_transaction`: source-text read (inspect.getsource)
+- `test_the_whole_team_write_never_replaces_the_viewer_set_wholesale`: source-text read (inspect.getsource); the outcome is held by test_workshop_oversight_reassignment.py (co-designer kept, removed rows named)
+- `test_eligibility_is_asked_of_the_added_ids_and_never_of_the_removed_ones`: source-text read (inspect.getsource)
+- `test_an_appointer_may_be_appointed_and_never_by_themselves`: constant-set pins plus self-appointment through the internal separation_refusals; self-appointment to all four posts is held at the routes by test_admin_serve_as.py::test_nobody_appoints_themselves_to_any_of_the_four_posts
+
+Cases cut:
+
+- `test_design_workshop_access_decide_guard.py::test_a_requester_who_became_an_admin_cannot_be_refused`, 2 to 1: exhaustive variants: ADMIN kept, the lowest tier that holds implicit access; MASTER_ADMIN takes the same branch
+- `test_design_workshop_access_gate.py::test_a_bad_code_is_refused_before_the_database_is_asked_anything`, 3 to 1: exhaustive variants: the damaged check letters kept; the grammar variants are held by test_design_workshop_grant_tokens.py::test_a_damaged_or_foreign_card_is_refused_by_the_grammar_alone
+- `test_design_workshop_access_gate.py::test_an_unknown_decision_is_refused_before_the_row_is_read`, 1 to 1: exhaustive variants: the loop over three tokens cut to PENDING, a real status that is not a decision
+- `test_design_workshop_access_gate.py::test_only_an_admin_reads_or_decides_the_queue`, 8 to 4: exhaustive variants: four refused roles cut to DESIGNER (the requester) and PROFESSOR (the highest refused tier listed), both routes kept
+- `test_design_workshop_approvals.py::test_approved_and_handed_on_are_frozen_and_a_legacy_submitted_is_not`, 1 to 1: exhaustive variants: the loop over five unfrozen statuses cut to NEEDS_REVISION, where a withdrawal lands
+- `test_design_workshop_approvals.py::test_the_approving_authority_is_the_ministry_admin_and_the_master_admin_and_nobody_else`, 1 to 1: exhaustive variants: the loop over all 11 roles cut to REGIONAL_DIRECTOR refused, MINISTRY_ADMIN and MASTER_ADMIN allowed; the set pin and the ADMIN refusal stay
+- `test_design_workshop_approvals_db.py::test_every_role_outside_the_authority_is_refused_every_route`, 6 to 2: exhaustive variants: six roles cut to ADMIN (the platform tier above the authority) and REGIONAL_DIRECTOR (just below); routes cut from six to the list and approve, every route's dependency is held by test_design_workshop_approvals.py::test_every_approvals_route_stands_behind_the_authority_and_the_literal_comes_first
+- `test_design_workshop_approvals_db.py::test_hand_on_records_the_office_and_is_final_to_every_header_edit`, 1 to 1: exhaustive variants: three header-edit targets cut to ARCHIVED, the one edge a legacy SUBMITTED may still take
+- `test_design_workshop_gate.py::test_everyone_else_is_refused_by_the_ROUTE_and_not_only_by_the_menu`, 4 to 2: exhaustive variants: four refused tiers cut to RESEARCHER (just below DESIGNER) and PROFESSOR (the higher tier a rank check would wrongly admit)
+- `test_design_workshop_gate.py::test_nobody_else_may_start_one_and_a_DESIGNER_is_the_point`, 5 to 1: exhaustive variants: five refused tiers cut to PROFESSOR, the highest listed; DESIGNER refused at the create route is test_workshop_creation_rights.py::test_a_designer_may_not_open_a_design_workshop
+- `test_design_workshop_grant_gate.py::test_a_card_for_a_record_with_no_membership_is_refused_from_the_body_alone`, 1 to 1: exhaustive variants: the loop over four record types cut to ARTISAN; every non-membership type takes the same branch
+- `test_design_workshop_grant_gate.py::test_a_damaged_card_is_refused_before_the_database_is_asked_anything`, 3 to 1: exhaustive variants: one damaged card kept to prove the refusal comes before any database read; the grammar variants are test_design_workshop_grant_tokens.py::test_a_damaged_or_foreign_card_is_refused_by_the_grammar_alone
+- `test_design_workshop_grant_gate.py::test_only_an_admin_may_ask_for_a_card_that_lets_more_than_one_person_in`, 9 to 2: exhaustive variants: three roles x three counts cut to PROFESSOR (highest refused listed) with maxUses 2 (the smallest multi-use) and None (unlimited)
+- `test_design_workshop_grant_tokens.py::test_a_damaged_or_foreign_card_is_refused_by_the_grammar_alone`, 3 to 2: exhaustive variants: the damaged check and the never-synced LOCAL id kept; the empty string is the trivial case
+- `test_design_workshop_review_loop.py::test_a_blank_note_is_refused`, 1 to 1: exhaustive variants: three blanks cut to whitespace only, the case that needs the strip
+- `test_design_workshop_review_loop.py::test_can_edit_others_record_is_still_false_for_an_inspector`, 1 to 1: exhaustive variants: the loop over all 11 creator roles cut to CROWDSOURCE_VOLUNTEER, the lowest and most permissive; an inspector is below the PROFESSOR floor for every creator
+- `test_design_workshop_viewers.py::test_an_account_the_allow_list_bars_is_neither_offered_nor_granted`, 2 to 1: exhaustive variants: one barred allow-list state (SUSPENDED) kept; REJECTED is the same set-membership refusal
+- `test_design_workshop_viewers.py::test_an_id_postgres_cannot_hold_is_a_422_not_a_500`, 2 to 1: exhaustive variants: nul byte kept; the lone surrogate takes the same refusal
+- `test_design_workshop_viewers.py::test_only_an_admin_may_administer_viewers`, 4 to 1: exhaustive variants: four non-admin accounts cut to PROFESSOR, the highest refused tier in the fixture; a granted colleague refused re-granting stays in test_a_grant_does_not_carry_the_power_to_re_grant
+- `test_design_workshops.py::test_a_stored_non_finite_number_is_never_dressed_up_as_an_amount`, 3 to 1: exhaustive variants: the stored "nan" string kept; inf and a float nan take the same non-finite branch
+- `test_design_workshops.py::test_emptying_a_not_null_column_is_a_422_naming_it_and_never_a_500`, 3 to 2: exhaustive variants: None (the NOT NULL write that would be a 500) and whitespace (needs the strip) kept; the empty string is between them
+- `test_workshop_creation_rights.py::test_every_tier_below_the_ministry_is_refused`, 8 to 2: exhaustive variants: every tier below 48 cut to PROFESSOR (the edit gate's floor, the shipped regression) and REGIONAL_DIRECTOR (highest refused)
+- `test_workshop_oversight_unit.py::test_a_workshop_whose_report_has_been_filed_refuses_a_designer_reassignment`, 5 to 2: exhaustive variants: every closed status cut to PRE_SUBMISSION (first closed state) and APPROVED; the other cases only vary the remedy wording
+- `test_workshop_oversight_unit.py::test_an_author_cannot_supervise_the_workshop`, 2 to 1: exhaustive variants: the two authorship kinds come from a fake and only change the wording; DESIGNER_ACCESS kept
+- `test_workshop_oversight_unit.py::test_exactly_a_ministry_admin_and_the_two_platform_tiers_may_assign`, 11 to 2: exhaustive variants: every role cut to REGIONAL_DIRECTOR refused and MINISTRY_ADMIN allowed
+- `test_workshop_oversight_unit.py::test_exactly_the_roles_that_may_hold_a_slot_reach_the_officer_surface`, 11 to 2: exhaustive variants: every role cut to PROFESSOR refused and ASSISTANT_DIRECTOR allowed; the test still pins the whole holder set
+- `test_workshop_oversight_unit.py::test_exactly_the_three_ministry_posts_are_officers`, 11 to 3: exhaustive variants: every role cut to PROFESSOR refused (just below), ASSISTANT_DIRECTOR allowed (lowest officer), ADMIN refused (just above)
+
+Helpers removed with their last user:
+
+- `test_design_workshop_approvals.py`: `MIGRATION`: constant lost its last user
+- `test_design_workshop_designer_scope.py`: `NO_SUCH_WORKSHOP`: constant lost its last user
+- `test_design_workshop_designer_scope_gate.py`: `CO`: constant lost its last user
+- `test_design_workshop_grant_concurrency.py`: `CAROL_ID`: constant lost its last user
+- `test_design_workshop_review_loop.py`: `ENUM_MIGRATIONS`: constant lost its last user (with the _statements helper)
+- `test_workshop_creation_rights.py`: `WORKSHOP_CREATE_FLOOR`: constant lost its last user with the computed parameter list
+- `test_workshop_oversight_unit.py`: `INSPECTABLE`: constant lost its last user
+- `test_workshop_oversight_unit.py`: `_body_without_docstring`: lost its last user with the three source-text tests (and the ast, inspect, textwrap imports)
+
+Kept although slow:
+
+- `test_approval_sees_layer_and_section_changes.py`: both tests are the failing_first proofs sec-approval-sees-layer-and-section-changes; the 16 s is the module fixture (TestClient start-up, seeding, an AI layer), nothing to cut
+- `test_design_workshop_approvals_db.py`: approve-as-admin journey on a real database (authority, rule seven, stale read, freeze, withdrawal, hand-on, audit rows, the race); 3.6 s is the module fixture
+- `test_design_workshop_viewers.py`: grant security on a real database (no grant 404, grant reads and writes, no delete, no re-grant, eligibility, allow-list, questionnaire reach); 4.1 s is the module fixture seeding 23 accounts
+- `test_workshop_oversight_reassignment.py`: the six left each write viewer rows or the cover name on a real database (access moved, co-designer kept, last designer off, blanked name not re-promoted, lead move, unfile deletes nothing); the per-test fixture seeds six accounts
+
+### Designers, workshops and outcomes
+
+Deleted tests:
+
+`test_batch_timezone.py`
+
+- `test_a_string_the_queue_cannot_use_is_refused`: internal helper is_valid_timezone is exercised through PUT /api/settings in test_an_unusable_timezone_is_refused_and_nothing_is_written ("IST"); the empty and path-like strings test ZoneInfo's own key checks
+
+`test_designer_empanelment_auto.py`
+
+- `test_signing_in_again_creates_nothing_and_moves_nothing`: one row per address is held by the stronger test_two_simultaneous_sign_ins_for_one_new_designer_leave_exactly_one_row; the row it re-read was auto-created, so no admin note was at stake
+- `test_editing_a_barred_rows_role_to_designer_empanels_nobody`: same status != ACTIVE guard in _empanel_an_admitted_designer as test_editing_a_waiting_rows_role_to_designer_approves_nobody, which also proves the sign-in stays refused
+
+`test_designer_prefill_workshop.py`
+
+- `test_the_route_refuses_what_the_workshop_loader_refuses`: mock-only: patches load_workshop_or_404 to raise and asserts the route re-raises it
+
+`test_designer_profile_location.py`
+
+- `test_the_wire_body_still_carries_every_column_the_serializer_reads`: duplicate: the same PROFILE_FIELDS <= DesignerProfileUpdate.model_fields check is test_designer_prefill_contract.py::test_the_wire_body_accepts_every_column_the_prefill_reads; the experienceMonths membership is a constant
+- `test_the_months_can_be_retracted_on_an_artisan_patch`: trivial constant: asserts experienceMonths is in _CLEARABLE_COLUMNS, then calls the generic clean_data that test_record_write_path.py and test_record_patch_clearing.py drive
+
+`test_designer_roster.py`
+
+- `test_an_active_roster_row_lets_a_designer_in`: an active row admitting a password sign-in is the 200 that ends test_suspending_a_row_ends_access_and_restoring_gives_it_back
+- `test_a_suspended_designer_is_told_they_are_suspended`: same 403 SUSPENDED_DETAIL on the password path as test_suspending_a_row_ends_access_and_restoring_gives_it_back
+- `test_a_designer_who_was_never_empanelled_is_empanelled_by_the_allow_list`: duplicate of test_designer_empanelment_auto.py::test_an_allow_listed_designer_with_no_empanelment_is_empanelled_at_sign_in (same sign-in, same row fields)
+- `test_the_google_path_is_gated_too`: the Google path refusing a revoked row is test_a_revocation_is_not_walked_around_by_a_second_spelling here and the restore tests in test_designer_empanelment_auto.py
+- `test_google_sign_in_without_a_roster_row_promotes_nobody`: variant of test_an_existing_account_below_designer_is_not_promoted_by_signing_in: a roster row does not promote, so no row cannot either
+- `test_gmail_dots_are_not_part_of_the_address`: internal helper canonical_email: dots, plus tag and googlemail are canonicalised together through the route in test_adding_a_gmail_equivalent_address_is_a_409_that_says_so and test_an_aliased_sign_in_reaches_the_row_stored_as_the_mailbox
+- `test_a_plus_tag_is_not_part_of_the_address`: internal helper canonical_email: plus tag covered by test_adding_a_gmail_equivalent_address_is_a_409_that_says_so (cl.ash+desk@googlemail.com)
+- `test_googlemail_is_gmail`: internal helper canonical_email: googlemail covered by test_an_aliased_sign_in_reaches_the_row_stored_as_the_mailbox and the 409 test
+
+`test_designer_roster_names.py`
+
+- `test_a_suspended_empanelment_is_still_never_revived_by_the_name_carrying_path`: same existing-row return in ensure_empanelled as test_designer_empanelment_auto.py::test_a_revoked_empanelment_is_never_revived_by_signing_in, which also checks the 403 and the admin's note
+
+`test_interview_version.py`
+
+- `test_the_interview_route_asks_then_claims_before_any_other_write`: source-text read of routes/questionnaire.py; the claim itself is held by test_a_claim_moves_the_version_only_while_it_still_holds_the_value_read and test_a_lost_claim_is_the_same_409_as_a_stale_precondition
+
+`test_session_details_version_db.py`
+
+- `test_a_stale_edit_of_another_field_is_refused_only_on_the_field_it_changes`: first half of test_record_by_follows_the_session_and_a_stale_switch_is_refused_only_on_record_by: a note edit, then a stale edit of another field refused with a diff naming only that field
+
+`test_workshop_copy.py`
+
+- `test_unconfirmed_copied_text_does_not_count_toward_completeness`: same rule at the route in test_a_verified_copy_is_marked_and_not_counted, which reads the copied field as missing and the typed one as present
+
+`test_workshop_designer_naming.py`
+
+- `test_naming_a_designer_copies_THEIR_profile_and_never_asks_about_the_admin`: same rule at the route in test_designer_roster.py::test_a_workshop_opened_for_a_NAMED_designer_carries_the_DESIGNERS_details, which also reads the promoted designerName column back
+- `test_the_create_route_settles_eligibility_BEFORE_it_writes_the_workshop_row`: source-text read (inspect.getsource); the behaviour is held by test_designer_roster.py::test_naming_a_designer_the_roster_no_longer_admits_refuses_the_WHOLE_create
+- `test_the_grant_loop_adds_and_can_never_REPLACE`: source-text read (inspect.getsource); test_a_grant_that_fails_PART_WAY_does_not_pretend_the_create_succeeded patches add_one_viewer and sees the first id written, which a replace-based loop would not do
+
+`test_workshop_inference.py`
+
+- `test_no_evidence_anywhere_is_reported_as_such_and_never_guessed`: same no-evidence return of decide() as test_a_record_captured_after_the_workshop_ended_stays_unmapped (every rung empty)
+
+`test_workshop_transcripts.py`
+
+- `test_a_verhoeff_invalid_candidate_is_rejected`: internal helper aadhaar_candidates is exercised through result_from_reply in test_result_from_reply_keeps_only_checksum_valid_numbers_and_masks_them, which rejects the same broken number
+- `test_a_verhoeff_valid_candidate_is_returned`: internal helper aadhaar_candidates: the valid number is accepted and masked through result_from_reply in test_result_from_reply_keeps_only_checksum_valid_numbers_and_masks_them
+
+`test_workshop_types.py`
+
+- `test_a_designer_may_not_create_a_type_and_is_refused_by_the_SERVER`: exhaustive variants: test_a_professor_outranks_a_designer_and_is_still_refused refuses the create at the higher tier
+
+Cases cut:
+
+- `test_designer_profile_location.py::test_a_month_outside_the_band_is_a_422_naming_the_field`, 3 to 2: exhaustive variants: 99 dropped; 12 (one above the band) and -1 (one below) are the edges
+- `test_dw_outcomes_db.py::test_the_designer_records_outcomes_on_an_approved_workshop_and_an_overseeing_officer_only_reads`, 1 to 1: exhaustive variants: tile-filter loop 6 to 3, one per branch of dw_outcome_tiles.register_filter (outcomesIncome for the _LATEST_TESTS lambdas, outcomesEvents, outcomesOverdue)
+- `test_workshop_analytics.py::test_everyone_below_admin_is_refused_by_the_ROUTE_and_not_only_by_the_menu`, 7 to 1: exhaustive variants: 7 roles cut to ASSISTANT_DIRECTOR, the highest rank outside ANALYTICS_READ_ROLES; REGIONAL_DIRECTOR (lowest allowed) is read in test_a_regional_director_reads_only_their_posted_workshops
+- `test_workshop_code_check_port.py::test_the_check_matches_the_browsers_own_vectors`, 1 to 1: exhaustive variants: literal vector loop 6 to 3 (the card vector the web and Android fixtures use, the same id under the A kind, and the empty prefix that pins the FNV seed); code_check has no branch
+- `test_workshop_scope.py::test_an_unsatisfiable_scope_narrows_to_nothing_rather_than_quietly_widening_to_everything`, 1 to 1: exhaustive variants: first bucket loop 7 to 5 (artisans, crafts and tools each have their own empty-scope return; media shares the plain clause with products, self the workshop-table clause with workshops); second loop 2 to 1 (self is the same workshop-table clause)
+- `test_workshop_trash_listing.py::test_only_an_admin_may_ask_for_deleted_workshops`, 12 to 2: exhaustive variants: 6 tiers x 2 flags cut to PROFESSOR (highest refused tier the list held) x both flags (each side of the OR in the gate); REGIONAL_DIRECTOR, the true edge below CONTENT_ADMIN_ROLES, is not in the list (see notes)
+- `test_workshop_types.py::test_a_malformed_key_is_refused_with_a_sentence_a_person_can_act_on`, 1 to 1: exhaustive variants: bad-key loop 4 to 2 (camelCase and a leading digit; the space and hyphen spellings fail the same pattern)
+
+Helpers removed with their last user:
+
+- `test_batch_timezone.py`: `_host_has_tz_database HAS_TZDATA _resolvable`: helpers and the ZoneInfo and app_settings imports lost their last user
+- `test_designer_roster_names.py`: `ROSTER_OWN_NAME`: constant lost its last user
+- `test_workshop_designer_naming.py`: `_every_seeded_value`: helper lost its last user
+
+Kept although slow:
+
+- `test_dw_review_aids_db.py::test_the_snapshot_purge_reaches_past_any_batch_of_deleted_workshops`: seeds 520 deleted workshops so the purge must cross a 500-row batch; the size is the regression, it cannot shrink without rewriting the test
+
+### Stages, custom sections, ratings, reviews and tasks
+
+Deleted files:
+
+- `test_review_note_triggers.py`: mock-only: every collaborator of the send-back route is stubbed and the one assertion is that the notify stub was not called; a stray e-mail is not security, data or contract (1 cases)
+- `test_task_option_pickers.py`: listing UX, not a permission: self-assignment is refused at the write and tested there (test_task_batch_round_trips.py, the admin in the batch); the 12-account fixture was the file's 2.4 s (1 cases)
+
+Deleted tests:
+
+`test_custom_sections.py`
+
+- `test_the_collection_sweep_can_never_reach_the_custom_row`: strict subset of test_the_reserved_key_cannot_be_a_registry_entity_or_a_designers_own, which asserts no entity of any cardinality carries the key
+- `test_a_required_field_must_be_basic_tier`: same refusal at the route: test_custom_sections_endpoints.py::test_a_definition_this_server_refuses_is_a_422_naming_every_problem_and_writes_nothing (mustFill); the allowed side is the BASIC required field the every-type test stores
+- `test_two_custom_fields_on_one_stage_may_not_share_a_label`: copy rule with no data at stake (two labels alike); keys stay unique by test_two_fields_may_not_share_a_key_even_in_different_sections
+- `test_a_section_must_name_a_real_stage`: no data at stake: a section on an unknown stage collects nothing
+- `test_a_choice_needs_at_least_two_options_and_a_non_choice_needs_none`: same refusal at the route: test_custom_sections_endpoints.py::test_a_definition_this_server_refuses_is_a_422_naming_every_problem_and_writes_nothing (onlyOne); a stray option list on a text field stores nothing wrong
+- `test_a_bound_that_would_never_be_checked_is_refused_rather_than_stored`: no data at stake: an inert bound on a text field changes no answer
+- `test_rewriting_the_label_of_an_answered_field_supersedes_it`: same rule at the route against the table: test_custom_sections_endpoints.py::test_rewording_an_answered_field_supersedes_it_under_a_new_key
+- `test_an_answered_custom_field_reaches_the_document_under_its_own_label`: internal helper covered through the public path: test_a_designers_question_survives_a_round_trip_and_reaches_a_built_report
+
+`test_custom_sections_endpoints.py`
+
+- `test_the_exact_body_that_answered_500_for_the_life_of_this_endpoint_now_saves`: regression already caught: test_a_definition_of_every_one_of_the_twelve_field_types_is_stored_as_it_was_sent sends option-less fields the same way and reads the rows back
+
+`test_design_ratings.py`
+
+- `test_a_peer_gets_only_their_own_row_out_of_the_ledger`: same rule at the route: test_design_ratings_api.py::test_a_peer_is_sent_the_average_and_their_own_row_and_no_other_row
+- `test_the_same_capture_arriving_twice_writes_nothing`: same rule at the route: test_design_ratings_api.py::test_a_rating_round_trips_and_a_repeated_capture_writes_nothing
+- `test_a_replay_carrying_a_stale_score_does_not_overwrite_the_amendment`: same rule at the route: test_design_ratings_api.py::test_a_stale_delivery_does_not_undo_an_amendment
+- `test_a_rating_with_no_reviewer_is_refused`: internal guard no public path can reach: the route always passes the signed-in user's id
+
+`test_design_ratings_api.py`
+
+- `test_an_unrelated_designer_cannot_read_a_peer_rounds_ledger`: duplicate: the identical request is the first half of test_the_pool_being_open_on_a_piece_does_not_open_the_workshop
+- `test_an_anonymous_caller_reaches_nothing`: same rule for every route: test_anonymous_route_sweep.py
+
+`test_process_product_cascade.py`
+
+- `test_a_process_belonging_to_another_product_is_not_offered`: covered: test_the_process_list_holds_only_the_chosen_products_processes asserts the exact list, which already leaves the other product's process out
+
+`test_process_refusal_leaves_no_revision.py`
+
+- `test_a_refused_step_deletion_names_nobody_as_an_editor`: covered: test_a_refused_step_deletion_writes_no_revision_for_the_field_it_also_carried asserts no revision at all (stronger), test_process_step_authorization.py::test_a_stranger_cannot_empty_the_step_list_of_a_process_they_did_not_create the empty-list refusal
+
+`test_process_step_authorization.py`
+
+- `test_a_stranger_cannot_delete_one_step_through_the_form_either`: same refusal: test_process_refusal_leaves_no_revision.py::test_a_refused_step_deletion_writes_no_revision_for_the_field_it_also_carried deletes one step as a stranger and checks the steps survive
+- `test_a_refused_step_deletion_does_not_leave_the_field_half_saved`: duplicate: identical request and assertions in test_process_refusal_leaves_no_revision.py::test_a_refused_step_deletion_writes_no_revision_for_the_field_it_also_carried, which also checks no revision
+
+`test_review_rating_ledger.py`
+
+- `test_one_person_cannot_file_five_ratings_of_the_same_thing_in_one_round`: source-text read: greps schema.prisma and migration.sql for the unique index
+- `test_the_reviewer_is_a_real_account_that_cannot_be_deleted_out_from_under_the_row`: source-text read: greps schema.prisma and migration.sql for ON DELETE RESTRICT
+- `test_the_two_parents_cascade_and_the_soft_delete_is_why_that_is_safe`: source-text read: greps schema.prisma and every app/*.py for a hard delete
+
+`test_stage_assist.py`
+
+- `test_an_absence_lowers_days_attended_and_the_completion_count`: same counts through the stage save on a database: test_a_roster_save_stores_its_counts_over_whatever_was_typed (Asha's absence gives 4 days and 2 of 3 completed)
+- `test_the_assist_route_answers_every_stage_and_refuses_an_unknown_one`: a constant suggestion and a 404 for an unknown stage; the assist route's happy path is in test_a_roster_save_stores_its_counts_over_whatever_was_typed
+
+`test_stage_schema.py`
+
+- `test_entity_keys_are_globally_unique`: same rule: validate_registry reports a duplicate entity key, asserted by test_registry_is_sound
+- `test_only_basic_fields_are_required`: same rule: validate_registry reports a required non-BASIC field, asserted by test_registry_is_sound
+- `test_participant_email_is_bounded`: declared-constant check (max_length 254); the max_length refusal itself is test_max_length_is_enforced
+
+`test_stage_version_guard.py`
+
+- `test_a_winner_that_stored_something_else_is_refused_rather_than_overwritten`: internal helper (_settle_version_conflicts) covered through the route: test_a_second_writer_in_the_window_is_refused_rather_than_overwritten keeps the other writer's answer
+- `test_one_contested_row_does_not_take_its_siblings_with_it`: internal helper covered through the route: test_a_second_writer_in_the_window_is_refused_rather_than_overwritten saves the sibling row
+- `test_a_save_that_planned_nothing_does_not_resubmit`: trivial: _content_changed of three empty lists
+- `test_a_replayed_identical_payload_does_not_resubmit`: internal helper covered through save_stage on a database: test_save_stage_resubmission.py::test_a_save_that_changed_nothing_does_not_spend_a_round
+
+`test_task_authority.py`
+
+- `test_a_stranger_admin_cannot_cancel_another_admins_task`: same refusal branch as test_a_stranger_admin_cannot_reassign_another_admins_task (a non-creator, non-assignee caller is refused before any field is read); cancelling by a non-manager is also refused in test_task_authority_after_demotion.py
+
+`test_tier2_gates.py`
+
+- `test_a_fully_spent_allowance_really_is_refused_for_a_dictation`: same rule at its boundary: test_dictation_consent_and_cap.py asserts cap_refusal for 39 of 40 (allowed) and 40 of 40 (refused)
+
+Cases cut:
+
+- `test_custom_sections.py::test_media_rich_text_references_and_coordinates_are_refused_in_v1`, 3 to 1: exhaustive variants: one check of membership in V1_FIELD_TYPES; kept the media type
+- `test_design_ratings.py::test_a_name_is_never_shown_to_somebody_who_may_not_read_the_ledger`, 160 to 2: exhaustive variants: matrix cut to the two in-round non-ledger readers (peer member, stranger in an opened pool)
+- `test_design_ratings.py::test_a_piece_still_in_peer_review_admits_nobody_new_to_the_pool`, 160 to 3: exhaustive variants: matrix cut to unopened pool: stranger designer refused, member and admin admitted
+- `test_design_ratings.py::test_a_score_outside_the_scale_is_refused`, 3 to 1: exhaustive variants: MIN_SCORE-1 and 0 were the same value; kept the edge below the scale
+- `test_design_ratings.py::test_may_rate_never_exceeds_being_in_the_round`, 160 to 2: exhaustive variants: matrix cut to non-member refused and member allowed; the author refusal is test_a_designer_may_not_rate_their_own_prototype
+- `test_design_ratings.py::test_no_role_outside_the_design_workshop_set_is_given_anything`, 160 to 1: exhaustive variants: 160-case role x member x own x runs x round x opened matrix cut to PROFESSOR (highest rank outside the design set) holding every other grant
+- `test_design_ratings.py::test_the_ledger_is_exactly_admins_and_the_records_own_author`, 160 to 3: exhaustive variants: matrix cut to member peer refused, workshop runner allowed, admin with no tie allowed
+- `test_design_ratings_api.py::test_a_researchers_viewer_grant_does_not_admit_them_to_this_surface`, 1 to 1: loop variants: 2 pieces x 2 rounds cut to the opened piece in both rounds
+- `test_design_ratings_api.py::test_an_unfinished_prototype_has_no_pool_round_for_a_stranger`, 1 to 1: loop variants: two unopened prototypes were the same case; one kept
+- `test_review_edit_authority.py::test_a_reviewer_below_professor_is_refused_before_anything_is_written`, 2 to 1: exhaustive variants: kept RESEARCHER, the higher of the two sub-floor roles
+- `test_review_edit_authority.py::test_the_edit_route_admits_exactly_who_may_edit_others_work`, 121 to 3: exhaustive variants: 11 x 11 role matrix cut to INSPECTOR (highest rank below the PROFESSOR floor) refused, PROFESSOR over INSPECTOR (lowest allowed) and the MASTER_ADMIN bypass; the peer refusal is test_a_professor_may_not_rewrite_a_peers_record
+- `test_stage_schema.py::test_a_number_that_is_not_a_number_is_refused`, 9 to 2: exhaustive variants: MONEY, DECIMAL and PERCENT share one isfinite branch and float nan is stringified like "NaN"; kept MONEY with NaN and -Infinity
+- `test_stage_schema.py::test_the_capped_motif_galleries_refuse_the_twenty_sixth_photograph`, 1 to 1: loop variants: three galleries share one max_items check; the other two entries were declared-constant checks
+- `test_task_batch_round_trips.py::test_the_bulk_check_answers_exactly_as_the_per_assignee_one`, 9 to 3: exhaustive variants: kept an allowed batch, self inside a batch (422) and an equal-tier peer (403); the ghost and error-order permutations went
+
+Helpers removed with their last user:
+
+- `test_review_rating_ledger.py`: `_prisma_model_block`: lost its last user (with SCHEMA_PRISMA, APP and the re / RATING_TABLE imports)
+
+Kept although slow:
+
+- `test_custom_sections_endpoints.py`: the six left each send a real request and read the rows back from Postgres (stored as sent, superseded, retired, refused writes nothing, stale digest, bad digest); the cost is the per-test workshop and grant
+- `test_save_stage_resubmission.py`: each test is a different write of the review header on a real database (officer, designer resubmission, no-op replay, the race); the cost is the per-test three-account seed
+
+### Annual plan, sanction orders, ministry exports, badges, digests, notifications and usage
+
+Deleted tests:
+
+`test_annual_plan_gate.py`
+
+- `test_a_user_with_no_role_at_all_is_refused`: same has_rank fallback as test_sanction_order_gate.py::test_an_account_with_no_role_at_all_is_refused (None, empty and unknown role)
+
+`test_annual_plan_promotion.py`
+
+- `test_the_promote_body_is_bounded_exactly_as_the_create_body_is`: compares Pydantic max_length constants of two schemas (constants and framework metadata)
+- `test_a_promoted_row_cannot_be_promoted_twice`: same outcome as test_a_second_promotion_that_slips_past_the_check_creates_no_orphan_workshop: the compare-and-set refuses a second promotion with 409 and no orphan even when the first check is bypassed; its plan row and the unused platform-admin seed went with it
+
+`test_annual_plan_regional_scope.py`
+
+- `test_the_national_acts_stay_the_managers`: same rule at two layers: these routes carry require_annual_plan_manager (pinned by test_annual_plan_routes.py) and REGIONAL_DIRECTOR refused is the unit boundary in test_annual_plan_gate.py; the five refused calls went from the fixture
+- `test_only_a_manager_reads_or_assigns_the_scope`: same rule at two layers as above (the /regional-directors routes carry the manager gate); the directors and assign calls, and the unasserted manager assign calls and state read-back, went from the fixture
+
+`test_annual_plan_routes.py`
+
+- `test_every_reader_arm_narrows_to_the_callers_scope`: inspect.getsource substrings (source-text); the scope is driven at the routes by test_annual_plan_regional_scope.py (own states only, other states 404, no state sees nothing)
+- `test_the_upload_refuses_to_withdraw_from_a_sheet_that_declares_itself_filtered`: inspect.getsource substrings and index order of upload_annual_plan (source-text)
+- `test_the_upload_never_writes_to_the_design_workshop_table`: inspect.getsource substring sweep of apply_parsed_plan (source-text); the plan-is-not-a-workshop boundary is asserted through the routes by test_annual_plan_is_not_a_workshop.py
+
+`test_feedback_reports.py`
+
+- `test_a_kind_is_required`: variant of the unknown-kind refusal above: an empty kind is one more value outside the same enum check
+- `test_deciding_a_report_that_no_longer_exists_is_a_404_and_writes_nothing`: trivial branch: a missing row is a 404 and there is nothing to write
+
+`test_mailer.py`
+
+- `test_sending_without_mail_configured_refuses_before_ses`: trivial branch on mail_from_address plus a fake-SES call count (mock-only); an unset sender is refused by SES anyway and the outbox keeps the row
+- `test_a_password_message_without_its_link_cannot_be_rendered`: trivial guard raising on a missing secret; no data, security or contract effect (a link-less mail leaks nothing)
+
+`test_ministry_dashboard_gate.py`
+
+- `test_the_register_export_reads_no_stage_content`: inspect.getsource substring sweep of the export route (source-text)
+- `test_the_beneficiary_export_is_the_shared_one_and_masks_by_construction`: route-table shape plus read_text of record_fields.py (source-text); the masked Aadhaar on /api/export/artisans.csv is driven by test_aadhaar_fingerprint.py
+- `test_the_people_registers_are_reads_behind_the_gate_with_no_id_segment`: same gate and GET-only check as test_every_route_on_the_prefix_carries_the_gate, plus route-path shape
+- `test_the_people_registers_widen_no_gate_and_grow_no_rank_floor`: ast.unparse of route source searched for names (source-text)
+- `test_the_people_registers_compose_the_scope_under_and_and_never_beside_the_search`: ast.unparse of route source searched for names (source-text)
+- `test_the_envelope_keys_are_pinned_so_a_people_list_cannot_lose_its_disclosures`: keys read from the source AST of _people_envelope (source-text, structure)
+- `test_the_withheld_accounts_are_counted_and_the_count_is_on_the_wire`: ast.unparse of route source searched for names (source-text); is_withheld_person itself stays in test_no_people_register_names_a_privileged_account
+
+`test_ministry_exports_routes.py`
+
+- `test_a_link_is_refused_before_ready`: state-check variant of the download link; the link journey is test_a_link_is_short_lived_and_logged and its failure path test_a_link_to_a_removed_file_is_gone
+
+`test_ministry_pack_sheets.py`
+
+- `test_the_workbook_opens_cleanly_with_summary_first`: XML parts parse and text-not-formula are build_report_workbook's, held by test_xlsx_report.py (test_every_xml_part_parses, test_no_text_cell_was_written_as_a_formula); Summary-first and no Overview is sheet layout
+
+`test_notifications_api.py`
+
+- `test_unread_paging_survives_opening_the_last_notice_shown`: same scenario at two layers: test_notifications_db.py::test_unread_only_paging_after_a_mark_keeps_the_next_older_notice drives it on Postgres, and the fake table here sorts rows itself so it cannot see a query-order bug
+
+`test_notify_mailer.py`
+
+- `test_each_preference_governs_its_own_kinds`: constant pinning: reads four entries of the PREFERENCE_FOR_KIND map back; the email_outbox import went with it
+
+`test_public_census.py`
+
+- `test_the_census_asks_for_no_token`: route-table shape (the route has no dependencies); a census that needed a token protects nothing, and every other test here reaches it without one; its _mounted_routes helper went with it
+- `test_every_published_count_is_a_plain_integer`: type of a count() result (trivial); the frozen-shape and no-identifying-key tests hold the public payload
+
+`test_sanction_officer_cannot_author_own_workshop.py`
+
+- `test_an_admin_who_records_an_order_is_refused_by_the_same_clause`: another role above the same has_rank floor through the same clause (variant of the test above)
+
+`test_sanction_order_designer_eligibility.py`
+
+- `test_an_officer_may_not_name_their_own_address`: same refusal at the route: test_sanction_orders.py::test_an_officer_may_not_record_an_order_naming_their_own_mailbox also proves nothing was written; the alias case stays here
+- `test_a_second_sanction_order_for_the_same_designer_appends_rather_than_replaces`: same append at the route: test_sanction_orders.py::test_a_sanction_order_does_not_overwrite_an_administrators_allow_list_decision reads back the admin note followed by the machine note; OTHER_NOTE went with it
+
+`test_sanction_order_gate.py`
+
+- `test_only_a_content_admin_deletes_a_sanction_order_and_never_a_linked_one`: route-table shape and inspect.getsource substrings of delete_sanction_order (banned kinds); the recorder gate on the DELETE route stays pinned by test_every_route_on_the_prefix_carries_the_sanction_gate_read_included
+- `test_every_house_style_of_one_number_normalises_to_one_key`: same behaviour at two layers: test_sanction_orders.py::test_three_spellings_of_one_number_are_one_order sends a restyled number and gets the 409, which also fails if the route stops keying on the normalised number
+- `test_the_designer_directory_offers_no_admin_account_to_an_officer`: asserts the where clause a fake db.user.find_many was called with plus an inspect.getsource substring of the route (mock-only and source-text)
+- `test_the_five_standing_refusals_are_never_offered_for_confirmation`: inspect.getsource substrings of sanction_import (source-text)
+
+`test_sanction_orders.py`
+
+- `test_the_amount_never_reaches_the_wire_as_a_float`: same contract as test_the_amount_round_trips_exactly_at_the_top_of_the_column, whose string equality on the response fails if the amount is sent as a JSON number
+- `test_the_reissue_arm_refuses_an_account_this_register_did_not_create`: same refusal as test_sanction_reissue_codesigner.py::test_an_account_the_order_did_not_create_gets_nothing (one accountCreated check after the target is picked); its throttled account and ISSUE_BUDGET token seed went with it
+- `test_a_designer_may_not_record_a_sanction_order`: same rule at two layers: test_sanction_order_gate.py unit floor (PROFESSOR refused, ASSISTANT_DIRECTOR allowed) plus the every-route recorder-gate check; its DESIGNER seed went with it
+
+`test_sanction_orders_xlsx.py`
+
+- `test_a_sheet_with_the_headings_and_no_rows_is_refused_whole`: an empty sheet writes nothing either way; only the refusal sentence is asserted (copy)
+
+`test_sanction_reissue_codesigner.py`
+
+- `test_a_tier_below_the_register_is_refused`: same rule at two layers: the reissue route carries require_sanction_recorder (pinned by test_sanction_order_gate.py every-route check) and the floor is unit-tested at its boundary; the unasserted co1 reissues by every tier, the lead-default and stranger calls, the co1 issuer read and the rd/admin/designer/inspector users went with it
+- `test_the_master_mailbox_refusal_is_asked_of_the_named_designer`: inspect.getsource substring and index order of reissue_credential_link (source-text)
+
+`test_weekly_digest_db.py`
+
+- `test_the_kill_switch_sends_nothing`: trivial branch: the switch is a one-line early return in run_weekly_digests; an ops toggle, not security, consent or data integrity
+
+`test_weekly_digest_unit.py`
+
+- `test_the_kill_switch_beats_force`: trivial branch: the same one-line early return (it runs before force is read), checked without the database; deleted with the DB twin so DR and FR match (FR had only the DB one)
+
+Cases cut:
+
+- `test_annual_plan_gate.py::test_every_tier_below_the_ministry_administrator_is_refused`, 8 to 1: exhaustive variants: computed sweep of every rank below 48 cut to REGIONAL_DIRECTOR, the highest tier refused (it is also the one tier the reader rule lets in)
+- `test_annual_plan_gate.py::test_the_ministry_administrator_and_above_manage_the_plan`, 3 to 1: exhaustive variants: rank floor has_rank(MINISTRY_ADMIN); MINISTRY_ADMIN, ADMIN, MASTER_ADMIN cut to MINISTRY_ADMIN, the lowest tier allowed
+- `test_annual_plan_promotion.py::test_the_promote_body_bounds_the_template_id_to_the_same_closed_set_the_create_body_does`, 1 to 1: loop variants: four bad template ids cut to the near-miss DCH_STANDRD
+- `test_annual_plan_regional_scope.py::test_tiers_outside_the_plan_are_refused_every_arm`, 2 to 1: exhaustive variants: ASSISTANT_DIRECTOR (highest tier below the regional director the reader rule admits) and DESIGNER cut to ASSISTANT_DIRECTOR; the DESIGNER user and its six calls went from the fixture
+- `test_annual_plan_xlsx.py::test_a_plan_year_outside_the_bound_is_refused_with_the_number_in_the_sentence`, 3 to 2: exhaustive variants: 17, 1899, 2500 cut to 1899 and 2500, one each side of MIN_PLAN_YEAR 2000 / MAX_PLAN_YEAR 2100
+- `test_annual_plan_xlsx.py::test_two_years_that_are_not_one_financial_year_are_refused`, 2 to 1: exhaustive variants: two malformed financial years cut to 2026-29
+- `test_badges.py::test_each_member_is_its_old_body_exactly_when_its_guard_admits_the_caller`, 11 to 3: exhaustive variants: every role cut to the guard edges: ASSISTANT_DIRECTOR (lowest sanction recorder, no access or approval), MINISTRY_ADMIN (approval yes, access no), ADMIN (access yes, approval no, the hole in APPROVAL_AUTHORITY_ROLES); RESEARCHER with nothing is test_an_unentitled_caller_gets_null_members_and_no_refusal; the contract keys still come from shared/badges-contract.json
+- `test_mailer.py::test_reserved_addresses_are_recognised`, 3 to 2: exhaustive variants: admin@example.com is covered by the padded trailing-dot spelling of the same domain; kept that and the .example TLD
+- `test_ministry_dashboard_gate.py::test_no_people_register_names_a_privileged_account`, 1 to 1: exhaustive variants: loop over every role cut to MINISTRY_ADMIN (highest not withheld) and ADMIN (lowest withheld); the two set equalities stay
+- `test_ministry_dashboard_gate.py::test_the_audience_is_the_four_posts_and_nobody_else`, 1 to 1: exhaustive variants: the every-tier table (and its every-tier completeness check) cut to the fail-open edges of the set: PROFESSOR refused, ASSISTANT_DIRECTOR allowed, ADMIN refused (the hole); None stays
+- `test_ministry_exports_routes.py::test_an_ineligible_account_or_unknown_scheme_is_refused`, 1 to 1: exhaustive variants: recipient loop of ASSISTANT_DIRECTOR, DESIGNER, barred cut to ASSISTANT_DIRECTOR (role outside the set) and barred (suspended roster); PROFESSOR and DESIGNER users no longer seeded
+- `test_ministry_exports_routes.py::test_every_route_is_a_404_while_the_switch_is_off`, 1 to 1: exhaustive variants: one switch check in require_ministry_export_manager guards every route; 4 GET routes in the loop cut to /packs (the POST and /api/features assertions stay)
+- `test_ministry_exports_routes.py::test_everyone_else_is_refused_with_the_shared_sentence`, 4 to 1: exhaustive variants: 4 refused roles cut to REGIONAL_DIRECTOR, the highest tier outside the MINISTRY_ADMIN/ADMIN/MASTER_ADMIN set; MINISTRY_ADMIN allowed is driven by the generate test; each case cost ~1.6 s of function-scoped setup
+- `test_sanction_import.py::test_a_standing_refusal_refuses_the_row_and_asks_nothing`, 4 to 1: exhaustive variants: the four sentences come from the fake verdict and take one code path (refusal present, row refused, no question); cut to the barred-address sentence
+- `test_sanction_import.py::test_the_master_admins_mailbox_is_refused_by_the_real_verdict_and_never_confirmed`, 3 to 1: exhaustive variants: spelling folding is the shared designer_standing_verdict, swept at the create route by test_sanction_orders.py::test_no_order_names_any_spelling_of_the_master_admins_mailbox; kept the +tag googlemail spelling here
+- `test_sanction_officer_cannot_author_own_workshop.py::test_every_tier_that_can_record_an_order_is_refused_the_write`, 3 to 1: exhaustive variants: the guard is has_rank(ASSISTANT_DIRECTOR) plus creator and order-recorder equality; AD, RD, MA cut to ASSISTANT_DIRECTOR, the floor
+- `test_sanction_order_designer_eligibility.py::test_a_tier_above_designer_is_never_lowered`, 3 to 1: exhaustive variants: one rank >= DESIGNER test; ADMIN, MASTER_ADMIN, MINISTRY_ADMIN cut to MINISTRY_ADMIN, the lowest listed
+- `test_sanction_order_designer_eligibility.py::test_no_link_is_reissued_for_an_account_on_the_master_admins_mailbox`, 2 to 1: exhaustive variants: exact and dotless+tag spellings of one folding rule; kept the dotless+tag one
+- `test_sanction_order_designer_eligibility.py::test_the_refusal_agrees_with_the_predicate_that_actually_decides_access`, 1 to 1: exhaustive variants: loop over all 11 roles cut to the edges of the refused band (ranks above DESIGNER outside DESIGN_WORKSHOP_ROLES): RESEARCHER (below the floor, lifted), INSPECTOR (lowest refused), PROFESSOR (highest refused), ASSISTANT_DIRECTOR (runs again)
+- `test_sanction_order_gate.py::test_the_floor_is_assistant_director_and_every_tier_below_it_is_refused`, 1 to 1: exhaustive variants: the rule is has_rank(ASSISTANT_DIRECTOR); every-tier sets (and the every-tier completeness check) cut to ASSISTANT_DIRECTOR allowed and PROFESSOR, the highest tier refused
+- `test_sanction_orders.py::test_a_barred_address_is_refused_and_the_decision_still_stands`, 2 to 1: exhaustive variants: REJECTED and SUSPENDED are the one access_roster.BARRED membership test; cut to SUSPENDED (its body no longer posted for REJECTED)
+- `test_sanction_orders.py::test_a_zero_or_negative_amount_is_refused_at_the_door`, 3 to 1: exhaustive variants: one gt-zero rule; 0, 0.00, -1.00 cut to the boundary 0.00 (the CHECK constraint test still covers the table)
+- `test_sanction_orders.py::test_an_account_that_cannot_run_a_workshop_is_refused_before_anything_is_written`, 2 to 1: exhaustive variants: INSPECTOR and PROFESSOR are both ranked above DESIGNER yet outside the workshop set; cut to PROFESSOR, the highest such rank (the rule itself is unit-tested in test_sanction_order_designer_eligibility.py)
+- `test_sanction_orders.py::test_no_order_names_any_spelling_of_the_master_admins_mailbox`, 1 to 1: exhaustive variants: four spellings cut to three; the plain lead address is strictly weaker than the dotless and +tag/googlemail spellings, which still run with the co-designer arm
+- `test_sanction_orders.py::test_three_spellings_of_one_number_are_one_order`, 3 to 1: exhaustive variants: one regex strips every non-alphanumeric; separators -, space, . cut to -
+- `test_sanction_orders_xlsx.py::test_an_amount_with_no_single_figure_in_it_is_refused_and_not_guessed`, 3 to 2: exhaustive variants: "forty five thousand" is the same no-figure branch as "abc"; kept that and the two-figure range
+- `test_sanction_orders_xlsx.py::test_zero_and_negative_amounts_are_refused`, 1 to 1: loop variants: one non-positive rule; 0, "0.00", -5 cut to "0.00" (the confirm schema and the table CHECK refuse it again)
+- `test_usage_metrics.py::test_the_account_trail_refuses_every_rank_below_master_admin`, 4 to 1: exhaustive variants: the trail is master-admin only; DESIGNER, PROFESSOR, INSPECTOR, ADMIN cut to ADMIN, the highest tier refused
+- `test_xlsx_table_value_rows.py::test_a_ref_error_over_a_formula_still_reports_the_formula`, 3 to 1: exhaustive variants: #REF!, #NULL!, #DIV/0! all hit the one starts-with-# ends-with-! rule in cell_text; cut to #REF!
+
+Helpers removed with their last user:
+
+- `test_ministry_dashboard_attention_export.py`: `world`: dead fixture work: the summary and four filtered listing GETs fed tests the first pass deleted; nothing asserts them (the seeded workshops stay, they make the overdue filter count meaningful)
+- `test_sanction_orders.py`: `world`: dead fixture work: six bodies (stage_copy, missing_list, sanctioned, pending_queue, alias_dotted, alias_canonical) were still posted as full sanction-order creates and read back, and pending_count read twice, for tests the first pass deleted; nothing asserts them; prisma Json and json imports went with them
+- `test_sanction_planned_workshop.py`: `world`: dead fixture work: three plan-row lookups (and the promoted plan row plus its workshop seeded only for one of them), a plain sanction-order create, the annual-plan listing, the workshop and stage-1 read-back, and an idle TestClient held open around the yield fed tests the first pass deleted; nothing asserts them
+
+Kept although slow:
+
+- `test_importers_off_the_loop.py`: the three functions are the failing_first wp3-importers-off-the-loop proofs (revert routes/annual_plan.py and routes/sanction_orders.py); no DB, the 6.6 s is the first import of the app route modules in that shard, not the tests
+- `test_notify_delivery_db.py::test_approve_and_hand_on_emails_the_office_an_expiring_link`: the one happy path of approve-and-hand-on: office address validation, sealed tokenless mail, link lookup and download, resend revokes the old link (KEEP 1, 2, 5); the seconds are two app start-ups and the outbox pass
+- `test_notify_delivery_review_db.py::test_approve_and_hand_on_is_one_transaction_and_survives_a_failed_delivery`: the failure path of the same journey: a lost race rolls back approval, export row and stored file, and a failed delivery still submits and can be resent (KEEP 2)
+- `test_weekly_digest_db.py::test_summaries_older_than_26_weeks_are_purged`: the only test of the 26-week retention delete (removes rows, and must keep the 25-week one); it runs a forced pass over every eligible user in the shard database, which is where the file's seconds go
+- `test_xlsx_dimension_bounds.py::test_an_archive_that_inflates_past_the_ceiling_is_refused_before_parsing`: zip-bomb refusal on upload (KEEP 1); the seconds are the 210 MB padding entry it must write to cross the ceiling
+
+### Record writes, provenance, references and rich text
+
+Deleted tests:
+
+`test_controlled_vocabularies.py`
+
+- `test_a_tool_row_written_before_the_enum_existed_still_saves_and_still_prints`: same rule before the database in test_an_existing_free_text_answer_survives_the_new_enum_beside_it[tool] (validate_entry accepts the stored sentence, format_value prints it); the enum refusal at the route stays in test_the_same_sentence_offered_to_the_enum_is_refused_without_taking_the_row_with_it
+
+`test_entry_provenance.py`
+
+- `test_a_handset_that_has_never_read_the_stage_cannot_erase_its_provenance`: same scenario as test_editing_a_hydrated_field_moves_its_provenance_to_the_editor: stored row re-sent with one hydrated field changed by a second designer; only that field moves, untouched fields keep their author
+
+`test_entry_provenance_readers.py`
+
+- `test_the_inspector_read_says_on_the_wire_that_it_is_read_only`: same flag on the real route in test_dw_inspector_scope.py::test_an_assigned_inspector_opens_the_workshop_and_is_told_it_is_read_only
+- `test_the_dataset_archive_attributes_no_stage_field_to_anybody`: source-text read of app/api/routes/export.py
+- `test_the_search_bucket_reads_no_stage_ROW_and_so_can_name_nobody`: source-text read (tokenized source) of app/api/routes/search.py
+
+`test_ledger_atomicity.py`
+
+- `test_a_failed_row_update_takes_its_audit_row_down_with_it`: same transaction as test_a_failure_in_the_step_write_rolls_back_the_row_and_the_ledger_together, which fails later in it (after the row update and the audit row) and asserts row, steps and ledger all rolled back
+- `test_a_failed_answer_write_rolls_back_the_row_and_the_ledger_together`: same step of the same interview transaction as test_a_refused_answer_takes_the_interviews_own_edit_back_with_it (upsert_responses fails after the row update; refusal and write error both unwind the tx)
+
+`test_measurement_provenance.py`
+
+- `test_a_confidence_off_the_scale_is_dropped_and_never_clamped`: same helper (self_reported_confidence) reached through the public schema path in test_a_confidence_the_scale_does_not_have_is_refused_but_an_absent_one_is_not (7, -0.5) and provenance_of_marker in test_a_client_cannot_store_a_confidence_the_scale_does_not_have
+- `test_a_boolean_confidence_is_not_a_confidence_of_one`: True covered through the schema in test_a_confidence_the_scale_does_not_have_is_refused_but_an_absent_one_is_not and through provenance_of_marker in test_a_client_cannot_store_a_confidence_the_scale_does_not_have
+- `test_nan_and_infinity_are_not_confidences`: nan and inf covered through the schema in test_a_confidence_the_scale_does_not_have_is_refused_but_an_absent_one_is_not
+- `test_a_provenance_cannot_be_edited_after_the_fact`: library behaviour: frozen dataclass raises FrozenInstanceError
+- `test_an_empty_upload_is_refused_before_a_provider_is_called`: input-validation variant of the same refuse-before-provider rule kept in test_an_oversized_image_is_refused_and_the_limit_is_named; FR never had it
+- `test_something_that_is_not_an_image_is_refused`: input-validation variant of the same refuse-before-provider rule kept in test_an_oversized_image_is_refused_and_the_limit_is_named; FR never had it
+- `test_a_dimension_nobody_can_measure_is_refused_before_the_provider`: input-validation variant of the same refuse-before-provider rule kept in test_an_oversized_image_is_refused_and_the_limit_is_named; FR never had it
+
+`test_record_client_key_replay.py`
+
+- `test_a_seen_key_answers_with_the_row_the_first_create_made`: same rule through the route in test_the_product_route_answers_a_replay_without_reaching_a_single_gate (and the workshop and process replay route tests)
+- `test_another_accounts_key_is_a_403_and_never_their_record`: same 403 through the route in test_a_replay_of_someone_elses_key_is_refused_by_the_route_too
+- `test_a_lost_race_answers_with_the_winners_row`: same rule through the route in test_a_key_that_loses_the_index_race_is_answered_not_five_hundred
+
+`test_record_completeness.py`
+
+- `test_the_rules_endpoint_needs_a_sign_in`: same rule for every route: test_anonymous_route_sweep.py
+
+`test_record_filters.py`
+
+- `test_no_route_still_puts_a_raw_filter_string_into_an_enum_column`: source-text regex scan of app/api/routes/*.py
+- `test_no_route_still_hand_rolls_a_contains_filter`: source-text AST scan of app/api/routes and app/services
+
+`test_record_patch_clearing.py`
+
+- `test_clearing_a_populated_field_is_still_refused_for_a_non_author`: same rule as test_record_edit_access.py::test_a_contributor_clearing_a_filled_field_is_still_refused (assert_can_contribute_fields refuses a contributor's null over a filled field)
+
+`test_record_update_precondition.py`
+
+- `test_every_update_route_asks_before_it_writes_the_audit_row`: source-text read of app/api/routes/*.py (string index order)
+- `test_every_update_route_takes_the_key_out_of_the_body`: source-text read of app/api/routes/*.py (string index order)
+- `test_the_interview_route_pops_the_key_and_asks_before_the_ledger_write`: source-text read of app/api/routes/questionnaire.py; behaviour on the interview route stays in test_roster_and_version_live.py
+
+`test_record_update_precondition_lock.py`
+
+- `test_a_row_written_since_it_was_read_matches_nothing_and_is_refused`: same path on real Postgres in test_two_corrections_against_one_version_cannot_both_land (the second correction's update_many matches nothing after the first commits and is a 409)
+
+`test_record_write_path.py`
+
+- `test_the_global_clearable_set_stays_small_and_holds_no_email`: trivial constants: membership of CLEARABLE_KEYS; a global phone entry would also fail test_a_null_the_caller_did_not_declare_clearable_is_still_stripped
+- `test_the_search_route_pages_five_buckets_over_a_total_order`: trivial constants: literal value of search._ORDER
+
+`test_reference_carry.py`
+
+- `test_the_carried_aadhaar_is_a_mask_a_key_value_and_never_a_column`: layout and copy: report_role, column widths and label words of registry fields; mask idempotence stays in test_a_full_aadhaar_typed_into_the_carried_box_is_stored_as_the_mask (a typed mask is stored as the mask)
+- `test_the_photograph_lookup_carries_nothing_a_media_entitlement_would_gate`: dataclass shape: field-name set of ReferencePhoto
+
+`test_reference_resolver.py`
+
+- `test_the_designer_s_own_correction_is_not_reverted`: same rule before the database in test_reference_carry.py::test_the_designers_own_answers_survive_the_widening (typed answers kept over the record, blanks still filled); the route save to hydrate path stays in the re-pointing and copy-survives DB tests
+
+`test_rich_text_stored_columns.py`
+
+- `TestPlainStaysPlain::test_a_truncated_document_is_read_as_prose_rather_than_blanked`: same rule as the shared vector row 'broken JSON is left alone' read by test_rich_text.py::test_a_stored_value_reads_as_the_plain_text_both_clients_show
+- `TestFormattedFlattens::test_stored_document_reads_back_as_prose`: same rule as the shared vector rows read by test_rich_text.py::test_a_stored_value_reads_as_the_plain_text_both_clients_show (stored JSON with marks and lists flattens to prose); the writer half stays in TestStoredShape
+
+Cases cut:
+
+- `test_controlled_vocabularies.py::test_an_existing_free_text_answer_survives_the_new_enum_beside_it`, 3 to 2: exhaustive variants: two tool sentences take one path; kept the tool sentence the DB refusal test also uses, and surveyPlace
+- `test_measurement_provenance.py::test_a_method_this_server_does_not_know_is_refused_and_a_lower_case_typed_is_not_typed`, 1 to 1: loop variants: PHOTO and GUESS take one unknown-value branch; GUESS dropped
+- `test_measurement_provenance.py::test_only_an_account_that_could_own_the_number_may_spend_a_grid_read`, 2 to 1: exhaustive variants: one rank check; kept FIELD_CONTRIBUTOR, the highest refused role (RESEARCHER allowed is test_the_reader_writes_nothing)
+- `test_record_completeness.py::test_the_filter_selects_exactly_the_rows_the_meter_flags`, 15 to 3: exhaustive variants: computed KINDS x MODES matrix cut to a literal list hitting every mode, the one kind with required rules (artisan) and every check type (product: present, anyPresent, notIn, count); every kind x mode still runs on real Postgres through its own list route in test_postgres_agrees_with_the_meter_for_every_mode
+- `test_record_edit_routes_db.py::test_view_access_on_a_client_key_interview_removes_nothing`, 2 to 1: exhaustive variants: the VIEW refusal is raised by the record edit guard before any v2-specific path, so v2 on and off take one branch; kept v2 on (the default)
+- `test_record_filters.py::test_an_unknown_status_is_a_422_that_names_the_values_rather_than_a_500`, 1 to 1: loop variants: enum_filter_or_422 has one not-in-allowed branch; kept a lower-case real status and the empty string
+- `test_record_number_bounds.py::test_product_refuses_a_negative_on_create_and_names_the_column`, 5 to 2: exhaustive variants: five Decimal columns share one ge=0 refusal; kept a dimension (lengthInches) and a money column (sellingPrice)
+- `test_record_number_bounds.py::test_product_refuses_a_negative_on_update_too`, 5 to 2: exhaustive variants: five Decimal columns share one ge=0 refusal; kept a dimension (lengthInches) and a money column (sellingPrice)
+- `test_record_patch_clearing.py::test_an_entry_patch_clears_the_respondent_it_was_asked_to_retract`, 2 to 1: exhaustive variants: respondentName and notes take one exclude_unset write path; kept respondentName
+- `test_record_patch_clearing.py::test_an_explicit_null_on_a_record_patch_actually_clears_the_column`, 47 to 5: exhaustive variants: computed route x every _CLEARABLE_COLUMNS entry (iterating the list cannot catch a column dropped from it) cut to one literal column per route, which still proves each route passes clearable through; ids kept in the name.column form
+- `test_reference_carry.py::test_stage_one_refuses_a_craft_that_is_not_on_the_list`, 3 to 2: exhaustive variants: LEGACY and MERGED are both off-list statuses on one refusal branch; kept legacy and unknown id
+
+Helpers removed with their last user:
+
+- `test_entry_provenance_readers.py`: `inspection fixture, INSPECTOR, _PROSE_TOKENS, _module_code, _module_source, _blanked_code`: lost their last user
+- `test_measurement_provenance.py`: `gemini fixture, _Response, ai import`: dead fixture (baseline static_check finding); no test used it
+- `test_record_client_key_replay.py`: `records_service import`: lost its last user
+- `test_record_completeness.py`: `itertools, httpx, FastAPI imports`: lost their last user
+- `test_record_patch_clearing.py`: `_record_cases`: lost its last user
+- `test_record_write_path.py`: `CLEARABLE_KEYS import`: lost its last user
+- `test_reference_carry.py`: `_SHAPE_WORDS, re and mask_identity_number imports`: lost their last user
+- `test_rich_text_stored_columns.py`: `FORMATTED_PLAIN, plain_from_stored import`: lost their last user
+
+Kept although slow:
+
+- `test_record_update_precondition_lock.py::test_two_corrections_against_one_version_cannot_both_land`: 1.5 s sleep holds the row lock; the only real-Postgres proof that two corrections against one version cannot both land
+
+### Platform: idempotency, rate limits, proxies, request contract, releases and tool links
+
+Deleted files:
+
+- `test_env_file.py`: trivial config helper outside every KEEP group: .env precedence for AI keys; a wrong key fails loudly, no data or security at stake (2 cases)
+
+Deleted tests:
+
+`test_app_release_version_code.py`
+
+- `test_a_release_without_a_size_is_refused`: framework behaviour: Pydantic refusing a missing required field
+- `test_a_digest_that_is_sent_must_be_64_lowercase_hex_characters`: framework behaviour: Pydantic applying the declared Field pattern
+
+`test_artisan_form_contract.py`
+
+- `test_both_schemas_take_the_key_bounded_and_optional`: framework behaviour: Pydantic bounds on formContract; both schemas taking the key is exercised by the create and edit route tests in this file
+- `test_a_review_edit_cannot_carry_the_key`: trivial constant: asserts membership of a literal set
+
+`test_blank_names_derived_api.py`
+
+- `test_no_name_and_no_link_is_a_readable_422`: same refusal as test_request_validation_errors.py::test_a_tool_with_neither_names_nor_links_names_every_missing_choice without a database; the real app's 422 handler is still driven by test_a_blank_toolkit_name_is_a_labelled_422_that_logs_the_path_and_not_the_value
+
+`test_idempotency_key.py`
+
+- `test_a_narrow_scope_token_is_never_answered_from_the_store`: same rule as test_idempotency_revoked_replay.py::test_a_scoped_token_is_never_an_idempotency_caller, which both portals hold
+
+`test_location_stated_address.py`
+
+- `test_a_state_without_a_district_is_not_half_an_answer`: same refusal as test_android_location_compat.py::test_a_location_with_no_district_in_either_place_is_still_refused (state, no district), which also checks the message through the real create models
+
+`test_rate_limit.py`
+
+- `test_rotating_the_bearer_token_does_not_buy_a_fresh_sign_in_allowance`: junk bearers never key a bucket: same rule as test_rate_limit_identity_trust.py::test_rotating_an_unverified_bearer_string_does_not_buy_fresh_buckets
+
+`test_rate_limit_identity_trust.py`
+
+- `test_a_viewer_supplied_forwarded_prefix_does_not_change_the_identity`: counting from the right behind our proxies is held by test_forwarded_client_trust.py::test_behind_our_proxies_the_client_is_counted_from_the_right and ::test_the_cloudfront_hop_is_believed_only_with_the_origin_secret
+- `test_a_viewer_cannot_spend_another_address_bucket`: same leftmost-entry-ignored rule as test_forwarded_client_trust.py::test_behind_our_proxies_the_client_is_counted_from_the_right
+
+`test_request_validation_errors.py`
+
+- `test_a_blank_optional_string_becomes_none`: same blank-to-null rule as test_a_blank_remark_on_patch_is_an_explicit_clear on the real ToolUpdate
+- `test_extra_keys_are_still_forbidden`: extra keys refused is asserted by test_the_handler_answers_with_the_human_shape_and_logs_paths_not_values (body.bogus extra_forbidden) and on the real ToolCreate by test_blank_names_derived_api.py
+- `test_the_0_0_2_android_tool_body_validates_with_blank_names`: same 0.0.2 Android body as test_blank_names_derived_api.py::test_the_android_0_0_2_tool_body_with_blank_names_saves_and_derives_them, which posts it to the route and gets a 201
+- `test_a_malformed_json_body_is_one_readable_sentence`: copy/wording: asserts the sentence; the handler's shape and privacy are held by test_the_handler_answers_with_the_human_shape_and_logs_paths_not_values
+
+`test_tool_link_lists.py`
+
+- `test_a_craft_id_the_caller_cannot_see_is_a_404_before_any_write`: same unknown-craft refusal as test_the_404_leaves_no_row_and_no_link_behind, which proves nothing is written; that test accepts any HTTPException, so the craft 404 status is no longer asserted (the artisan 404 still is)
+- `test_an_artisan_id_the_caller_cannot_see_is_a_404_before_any_write`: same _resolve_artisan_links 404 as test_an_id_that_names_no_visible_artisan_is_a_404_even_when_it_is_already_linked, at its edge
+- `test_a_non_owner_may_only_link_artisans_they_created`: same foreign-artisan 403 branch as test_adding_somebody_elses_artisan_is_still_refused, which tests it at the edge (one link already held)
+- `test_a_selection_whose_joined_name_crosses_the_bound_is_refused_before_any_write`: same over-long join branch as test_the_patch_is_refused_above_the_transaction_so_nothing_is_replaced (422 at bound+1) and test_the_over_long_selection_leaves_no_row_and_no_link_behind (no writes)
+- `test_an_empty_list_from_a_non_owner_is_refused_and_deletes_nothing`: refused wipe is held by test_the_refused_wipe_leaves_the_link_rows_where_they_were (nothing deleted) and test_the_second_door_on_the_craft_half_is_shut_too (403 on the craft half)
+- `test_the_migration_is_additive_and_touches_no_existing_table`: source-text read of an applied 2026-09-15 migration
+- `test_the_migration_is_re_runnable_and_never_concurrent`: source-text read of an applied 2026-09-15 migration
+
+Cases cut:
+
+- `test_android_location_compat.py::test_a_location_with_no_district_in_either_place_is_still_refused`, 1 to 1: exhaustive variants: same CREATE_MODELS loop cut from 5 models to 2
+- `test_android_location_compat.py::test_a_phone_that_sends_district_only_in_metadata_can_still_create_records`, 1 to 1: exhaustive variants: loop over 5 create models (all wire the one require_location) cut to ArtisanCreate and QuestionnaireInterviewCreate
+- `test_app_release_version_code.py::test_a_release_without_a_digest_is_stored_with_the_one_computed_from_the_object`, 2 to 1: exhaustive variants: absent and blank digest both reach the same `payload.sha256 or` branch; blank kept
+- `test_app_release_version_code.py::test_the_version_code_is_stored_as_sent`, 3 to 1: exhaustive variants: each case gets a fresh fake store and the route copies the field with no branch; one case kept
+- `test_rate_limit.py::test_wrong_passwords_close_the_door_after_the_budget_is_spent`, 2 to 1: exhaustive variants: /api/datasets/token as a credential door is held by test_the_two_doors_share_one_budget; login kept
+- `test_request_validation_errors.py::test_a_blank_required_string_still_fails_as_empty`, 3 to 1: exhaustive variants: three whitespace spellings of one strip branch; whitespace-only kept
+- `test_s3_object_exists.py::test_object_exists_separates_missing_from_unknown`, 3 to 2: exhaustive variants: the found case has no branch; 404 missing and 403 unknown kept
+- `test_tool_link_lists.py::test_an_explicit_null_is_refused_rather_than_read_as_absent`, 4 to 2: exhaustive variants: create x update x two keys cut to the update (where a null would wipe links) for both keys
+- `test_web_proxy_viewer_address.py::test_a_forged_or_malformed_address_is_never_believed`, 7 to 3: exhaustive variants: 7 cases over 3 branches of trusted_viewer_address; kept secret header missing, secret short by one character, right secret with a list for an address
+
+Helpers removed with their last user:
+
+- `test_response_compression.py`: `client`: five fixture routes (/docx /tiny /preencoded /nocontent /varied) and the gzip import lost their last test in the first pass
+- `test_tool_link_lists.py`: `_drive_create, BACKEND, MIGRATION, _sql`: lost their last users with the tests above; pathlib import removed
+
+Kept although slow:
+
+- `test_forwarded_client_trust.py`: 5.8 s DR / 2.8 s FR in the int tsv is the failing-first job relaunching pytest twice for the 6 proofs; the file runs in 0.01 s; the 6 failing_first functions and the counted-from-the-right happy path stay
+
+### AI features, dictation, transcript insights and media access
+
+Deleted files:
+
+- `test_media_cdn_permissions.py`: same rule as test_media_presigned_reads.py::test_a_withheld_node_is_never_signed: the media_withheld branch strips the node before any signer (CDN or S3) runs, and that test asserts every takeable key is gone and no signer was called (1 cases)
+
+Deleted tests:
+
+`test_ai_layer_history.py`
+
+- `test_an_id_that_is_not_this_workshops_is_a_404`: trivial: a made-up id is a 404; the outsider test covers the real cross-workshop refusal
+
+`test_ai_layers.py`
+
+- `test_the_migration_enforces_the_source_pair_in_the_database`: source-text read of an applied migration .sql
+- `test_deletion_is_soft_so_a_declined_suggestion_stays_on_record`: same rule as test_no_update_this_module_can_produce_touches_content_or_provenance (deletion is an UPDATE of deletedAt)
+
+`test_ai_provider_replies.py`
+
+- `test_a_text_verb_moves_to_the_fallback_gemini_model_on_404`: pins model-name constants; provider fallback is not a KEEP group (no data, security or critical journey)
+
+`test_ai_verbs.py`
+
+- `test_no_verb_can_write_into_stage_data`: covered by test_every_verb_produces_an_insert_and_never_an_edit (table is DwAiLayer)
+- `test_an_impossible_rung_is_refused_before_the_words_are_sent_anywhere`: source-text read (inspect.getsource ordering in route handlers); placement half is a chain-shape rule with no data loss
+- `test_the_migration_adds_every_new_value_and_column`: source-text read of an applied migration .sql
+- `test_a_malformed_verb_body_is_refused_before_the_gate_is_even_reached`: framework behaviour: FastAPI/Pydantic refuses a body missing a required field before the handler
+- `test_every_language_a_client_can_send_goes_through_the_guard`: source-text read (inspect.getsource for clean_language calls)
+- `test_every_verb_counts_a_refused_run_and_not_only_a_successful_one`: source-text read (inspect.getsource for _count_refused_run)
+
+`test_dictation_consent_and_cap.py`
+
+- `test_only_a_refusal_stops_the_gate`: internal helper exercised through the route: no-answer, consented and revoked dictation tests cover all three states
+- `test_a_consent_that_names_no_workshop_is_refused`: trivial: the route always passes the path's workshop id
+- `test_a_consent_can_never_be_written_into_a_stage_entry`: internal invariant no public path reaches; test_the_workshop_write_touches_only_the_three_consent_columns covers what is written
+- `test_the_decision_log_actor_outlives_the_account`: source-text read: restates onDelete clauses of schema.prisma and an applied migration
+- `test_the_migration_is_additive_and_says_how_to_roll_back`: source-text read of an applied migration .sql
+- `test_the_id_less_route_transcribes_nothing_and_charges_nothing`: dead feature: the retired id-less route only answers 410
+
+`test_market_analysis.py`
+
+- `test_analyse_joins_every_part_and_reports_the_sample_it_used`: pure computation outside every KEEP group; asserts only counts and that a verdict is one of four
+
+`test_market_research_providers.py`
+
+- `test_an_enormous_catalogue_is_refused_before_a_byte_is_read`: server-configured local file, no user input: not a KEEP group
+
+`test_media_derivation.py`
+
+- `test_completion_resolves_the_original_before_it_writes_anything`: source-text read (inspect.getsource ordering in complete_media_upload)
+
+`test_media_entitlement.py`
+
+- `test_a_caller_supplied_media_url_is_ignored`: same assertions inside test_a_whole_shipped_client_body_still_succeeds_and_the_server_values_win (hostile url never stored)
+- `test_a_caller_supplied_transcript_is_ignored`: same assertions inside test_a_whole_shipped_client_body_still_succeeds_and_the_server_values_win (planted transcript never stored)
+- `test_the_dataset_download_boolean_does_not_hand_over_every_transcript`: same rule as test_the_dataset_download_boolean_does_not_hand_over_every_url: one media_withheld branch strips url and transcript together
+- `test_a_file_tagged_to_a_workshop_this_account_is_not_on_is_still_withheld`: same rule at the route: test_a_photograph_of_a_workshop_this_account_is_not_on_is_refused
+
+`test_media_presigned_reads.py`
+
+- `test_an_html_typed_row_is_signed_as_an_inert_attachment`: same media_mime.signed_read_headers branch (not uploadable -> octet-stream attachment) as test_a_row_with_no_stored_type_signs_as_an_attachment
+- `test_an_svg_is_signed_as_an_inert_attachment`: same rule as test_media_storage_private.py::test_xml_document_types_are_never_served_inline[image/svg+xml]
+
+`test_media_record_access_reads.py`
+
+- `test_media_url_owners_names_only_the_scoped_files`: internal helper exercised through the route: test_media_record_access_gates.py::test_a_subset_grant_does_not_release_the_owners_other_media (media_url_scope calls media_url_owners)
+
+`test_media_retry_guard.py`
+
+- `test_a_job_in_any_other_state_is_refused_with_409`: each refused state already gets its 409 asserted by test_a_processing_job_keeps_its_lock, test_a_completed_job_is_not_re_sent_to_the_provider and test_a_refused_retry_writes_nothing_at_all
+
+`test_model_artifact_download.py`
+
+- `test_a_resume_answers_206_from_exactly_that_offset`: same Starlette FileResponse range path as test_asr_model_download.py::test_a_resume_from_the_middle_answers_206_at_exactly_that_offset
+
+`test_presign_validation.py`
+
+- `test_svg_is_refused_because_it_is_a_script_capable_xml_document`: same is_uploadable_mime rule as test_media_storage_private.py::test_xml_document_types_cannot_be_uploaded[image/svg+xml]
+- `test_complete_runs_the_same_deny_list_as_the_presign_door`: same rule as test_complete_refuses_a_type_that_was_swapped_after_the_presign (complete runs _assert_uploadable)
+
+`test_stt_providers.py`
+
+- `test_elevenlabs_falls_back_to_scribe_v2_when_scribe_v3_refuses_the_request`: model-name fallback inside one provider: pins model ids, not a KEEP group (same call as the Gemini fallback in test_ai_provider_replies.py)
+- `test_a_second_refusal_is_a_real_failure`: the other half of the same in-provider model fallback
+
+`test_subtitles.py`
+
+- `test_a_cue_that_ends_before_it_starts_is_refused`: same Cue rule through the public verb: test_ai_verbs.py::test_a_malformed_fragment_refuses_the_run_rather_than_producing_an_unopenable_file (subtitle() wraps SubtitleError)
+
+`test_transcription_service_portal.py`
+
+- `test_a_missing_settings_row_reads_as_paused_and_a_row_can_unpause`: trivial getter; the missing-row-means-paused rule is exercised by test_transcribe_now_refuses_while_paused_and_sends_nothing (settings row None)
+
+Cases cut:
+
+- `test_ai_layers.py::test_a_layer_with_no_named_model_is_refused`, 3 to 2: exhaustive variants: blank values cut to whitespace-only and None
+- `test_ai_layers.py::test_only_the_designer_set_may_write_a_layer`, 8 to 3: exhaustive variants: 4 routes x 2 refused roles cut to PROFESSOR (highest refused: outranks DESIGNER, outside DESIGN_WORKSHOP_ROLES) on create, accept and delete
+- `test_ai_layers.py::test_the_layer_list_is_gated_by_the_workshop_and_not_by_the_role`, 2 to 1: exhaustive variants: DESIGNER reaching is the trivial side; RESEARCHER reaching is the rule
+- `test_ai_layers_on_device.py::test_only_the_designer_set_may_record_a_device_layer`, 2 to 1: exhaustive variants: refused roles cut to PROFESSOR, the highest tier outside DESIGN_WORKSHOP_ROLES
+- `test_ai_provider_replies.py::test_version_cost_and_badges_follow_one_admin_rule`, 4 to 2: exhaustive variants: cut to MINISTRY_ADMIN (lowest content admin) sees, DESIGNER does not
+- `test_ai_verbs.py::test_a_designer_meets_the_workshop_check_before_anything_is_sent_anywhere`, 5 to 3: exhaustive variants: shares the cut VERB_CALLS list (proofread, translate, caption)
+- `test_ai_verbs.py::test_a_language_field_cannot_carry_an_instruction`, 4 to 2: exhaustive variants: attacks cut to a short punctuated instruction (character rule) and a 60-char value (40-char cap)
+- `test_ai_verbs.py::test_every_verb_produces_an_insert_and_never_an_edit`, 5 to 2: exhaustive variants: every verb cut to proofread (text) and subtitle (timed)
+- `test_ai_verbs.py::test_only_the_designer_set_may_run_a_verb`, 10 to 3: exhaustive variants: 5 verb routes x 2 refused roles cut to PROFESSOR (highest refused tier) on proofread, translate, caption
+- `test_asr_model_download.py::test_a_file_name_the_artifact_does_not_have_is_a_404_and_never_a_path`, 4 to 2: exhaustive variants: names cut to the encoded traversal and the .bak prefix match
+- `test_asr_model_download.py::test_an_account_that_cannot_run_a_workshop_is_refused_the_model`, 5 to 1: exhaustive variants: computed every-role-outside-workshops matrix cut to PROFESSOR (highest refused)
+- `test_dictation_consent_and_cap.py::test_a_workshop_with_no_answer_dictates_because_consent_is_assumed_by_default`, 3 to 2: exhaustive variants: lowercase 'granted' dropped (GRANTED is test_a_consented_workshop_reaches_the_provider_and_gets_its_words_back); keeps NOT_RECORDED and null
+- `test_dictation_consent_and_cap.py::test_every_upload_that_reached_a_provider_is_counted`, 4 to 2: exhaustive variants: COMPLETED is the consented happy-path test; keeps FAILED and RATE_LIMITED, next to the UNAVAILABLE refund edge in test_dictation_cap_race.py
+- `test_dictation_consent_and_cap.py::test_only_the_designer_set_may_record_a_consent_or_spend_a_dictation`, 6 to 3: exhaustive variants: 3 routes x 2 refused roles cut to PROFESSOR (highest refused tier)
+- `test_failed_job_supersede_db.py::test_a_new_job_reuses_the_newest_failure_and_completing_it_leaves_no_failure`, 5 to 1: exhaustive variants: open_job has no per-type branch; 5 job types cut to MEASUREMENT (TRANSCRIPTION is the reuse test); each case seeds a user and media row
+- `test_media_derivation.py::test_a_provenance_that_does_not_say_how_the_copy_was_made_is_refused`, 3 to 2: exhaustive variants: missing-field-with-stray-key case dropped; keeps unknown method and NaN measurement
+- `test_media_entitlement.py::test_a_media_node_without_a_matching_tag_pair_fails_closed`, 5 to 2: exhaustive variants: neither-column is test_the_same_uploaders_untagged_file_is_still_withheld; keeps id-without-type and a different record type
+- `test_media_file_missing.py::test_a_head_that_storage_refuses_or_cannot_find_reads_as_a_missing_file`, 3 to 2: exhaustive variants: 404 dropped; keeps the present object and S3's 403-for-missing edge
+- `test_media_orphan_recovery.py::test_a_process_or_step_can_be_relinked`, 2 to 1: exhaustive variants: one relink target type (processstep) is enough for the admin repair path
+- `test_media_processing_jobs.py::env`, 5 to 1: the seed loop made a job per panel status but the test reads only the FAILED one; four DB inserts cut
+- `test_media_storage_private.py::test_presign_parts_refuses_unbounded_or_invalid_part_lists`, 4 to 2: exhaustive variants: keeps the 20,000-part list and part 10,001 (the S3 bound)
+- `test_media_storage_private.py::test_v2_presign_refuses_a_browser_executable_content_type`, 4 to 1: exhaustive variants: the type rule is the shared media_mime check tested above; one SVG case proves the v2 door uses it
+- `test_media_storage_private.py::test_xml_document_types_are_never_served_inline`, 11 to 3: exhaustive variants: shares the cut XML_TYPES list
+- `test_media_storage_private.py::test_xml_document_types_cannot_be_uploaded`, 11 to 3: exhaustive variants: XML_TYPES cut to image/svg+xml, a vendor +xml and upper-case text/xml with parameters (the matcher's edges)
+- `test_model_artifact_download.py::test_a_path_outside_the_pinned_files_is_never_served`, 3 to 2: exhaustive variants: second traversal form dropped; keeps file-name traversal and an unpinned file in the directory
+- `test_model_artifact_download.py::test_an_account_outside_workshops_sees_image_models_and_not_speech`, 5 to 1: exhaustive variants: computed every-role-outside-workshops matrix cut to PROFESSOR
+- `test_model_artifact_download.py::test_bytes_that_do_not_match_the_pin_are_refused_before_the_body`, 3 to 1: exhaustive variants: tamper kinds cut to same-size WRONG_DIGEST (a short or missing file also fails the digest); asr file keeps WRONG_SIZE
+- `test_one_consent_store_sends.py::test_the_insights_and_drafting_sends_ask_the_same_rule`, 1 to 1: loop variants: transcription_verdict uses the send kind only for the refusal wording; three kinds cut to INSIGHTS
+- `test_presign_validation.py::test_a_type_a_browser_executes_is_refused`, 7 to 3: exhaustive variants: keeps upper-case HTML, HTML with parameters and JavaScript (xhtml is an +xml type tested in test_media_storage_private.py)
+- `test_presign_validation.py::test_a_type_the_fleet_sends_is_accepted`, 3 to 2: exhaustive variants: one image/* family rule; keeps image/jpeg and image/heic
+- `test_presign_validation.py::test_anything_outside_the_families_is_refused`, 4 to 2: exhaustive variants: keeps empty and a real unknown type
+- `test_provision_model_artifacts.py::test_fetched_bytes_that_do_not_match_the_pin_are_refused_and_never_go_live`, 2 to 1: exhaustive variants: same-size WRONG_DIGEST kept (a short file also fails the digest); test_a_refused_file_stops_the_run_before_the_next_one already uses a short file
+- `test_transcript_insights.py::test_a_refused_key_or_request_spends_once_and_closes_the_job`, 3 to 2: exhaustive variants: one case per refusal sentence (key, request); the too-large fault maps to the same REQUEST_REFUSED
+- `test_transcript_insights.py::test_a_retried_failure_spends_nothing`, 3 to 2: exhaustive variants: retryable faults cut to busy and a provider problem
+
+Helpers removed with their last user:
+
+- `test_ai_provider_replies.py`: `_Response`: lost its last user
+- `test_asr_model_download.py`: `_MAY_NOT_DOWNLOAD`: lost its last user
+- `test_dictation_consent_and_cap.py`: `MIGRATION`: lost its last user
+- `test_market_analysis.py`: `_survey`: lost its last user
+- `test_market_research_providers.py`: `_catalogue_settings`: lost its last user
+- `test_media_entitlement.py`: `_complete_audio_with_transcript`: lost its last user
+- `test_media_entitlement.py`: `_tagged_media`: lost its last user
+- `test_media_entitlement.py`: `env`: team_photo and plain_photo seeds (and their URL constants) had no reader left
+- `test_media_record_access_gates.py`: `env`: open_workshop, its DENIED assignment and the removed photo were seeded but read by no test
+- `test_media_retry_guard.py`: `REFUSED`: lost its last user; JOB_KEYS also loses the three refuse/* seeds and three requeue/runafter seeds no test read
+
+Kept although slow:
+
+- `test_failed_job_supersede_db.py::test_the_cleanup_script_removes_only_superseded_failures_and_is_idempotent`: KEEP 2: the cleanup script deletes only superseded failures and keeps spend rows
+- `test_media_processing_jobs.py::test_the_filter_narrows_within_the_caller_scope_and_never_widens_it`: KEEP 1: the job filter never widens the caller's scope (module seed, 0.87 s)
+- `test_paid_ai_allowance_db.py::test_the_counters_live_in_the_database_and_survive_a_restart`: failing_first proof and money: paid AI counters live in the database and survive a restart
+
+### Data explorer, data report routes, datasets, search and exports
+
+Deleted tests:
+
+`test_data_explorer_db.py`
+
+- `test_a_folder_listing_and_its_zip_walk_cost_the_same_statements_at_any_size`: query-count check (performance), banned kind
+- `test_a_folder_transcript_zip_costs_the_same_statements_at_any_size`: query-count check (performance), banned kind; zip contents covered by test_data_explorer_units.py::test_folder_transcript_zip_writes_each_format_and_skips_unreadable_ones
+- `test_a_large_folder_manifest_stays_within_a_memory_bound`: memory bound (performance), banned kind; a whole streamed manifest is covered by test_manifest_stream.py::test_a_manifest_larger_than_one_chunk_is_whole
+- `test_browse_by_type_pages_and_searches_every_row`: same rule at the DB layer as test_data_explorer_units.py::test_browse_pages_flag_a_cut_list_and_search_every_row (envelope, removedAt, every word)
+- `test_table_search_finds_a_row_past_the_preview_and_a_sheet_downloads_as_csv`: same rules as test_data_explorer_units.py::test_table_search_matches_every_word_across_all_rows_not_the_preview and ::test_a_sheet_downloads_as_csv_with_a_bom_in_bounded_chunks; paging in test_data_report_paging.py
+
+`test_data_explorer_memory.py`
+
+- `test_the_reducer_keeps_the_loudest_sample_of_every_block_across_chunk_edges`: waveform display internals, not a kept kind; waveform source safety is in test_data_explorer_units.py
+- `test_bucket_always_gives_the_asked_number_of_values_between_zero_and_one`: trivial waveform math, display only
+- `test_decode_reads_a_real_recording`: ffmpeg (library) behaviour for a display waveform
+- `test_decode_refuses_what_is_not_sound`: ffmpeg (library) behaviour for a display waveform
+- `test_a_busy_decoder_says_so`: waveform decoder slot, display only
+- `test_no_ffmpeg_is_a_decode_failure`: trivial branch of the display waveform
+- `test_only_workshop_folders_have_an_overview`: internal path helper; trivial 404 branch
+- `test_artisan_of_reads_both_artisan_folder_shapes`: internal path helper
+- `test_coverage_marks_each_section_complete_partial_or_missing`: covered by test_data_overview.py::test_the_overview_counts_every_artisan_and_section (complete, partial, missing)
+- `test_transcript_and_review_counts`: covered by test_data_overview.py::test_the_overview_counts_every_artisan_and_section (transcript and review totals)
+- `test_view_state_is_checked_and_normalised`: exhaustive validation variants; the route refusal is test_data_explorer_memory_db.py::test_saved_views_are_private_until_shared_and_only_the_owner_changes_them (bad state 422)
+
+`test_data_explorer_memory_db.py`
+
+- `test_a_second_visit_counts_what_arrived_since_the_first`: new-since-last-visit badge, display only; not a kept kind
+- `test_the_waveform_is_made_once_and_only_for_sound`: waveform caching (performance) of a display feature
+- `test_the_workshop_overview_counts_coverage_and_costs_the_same_at_any_size`: query-count check (performance); overview numbers covered by test_data_overview.py::test_the_overview_counts_every_artisan_and_section
+- `test_tree_counts_and_capture_times_cost_the_same_at_any_size`: query-count check (performance); grouped counts covered by test_data_explorer_round5.py::test_type_folders_count_with_one_grouped_query
+
+`test_data_explorer_reach.py`
+
+- `test_every_by_workshop_level_counts_what_its_walk_would_hold`: same rule as test_data_explorer_reach_db.py::test_every_by_workshop_folder_counts_what_its_zip_walk_holds, which runs the real SQL against the real walk
+- `test_the_statement_count_does_not_depend_on_the_number_of_children`: query-count check (performance)
+- `test_deleted_sittings_are_hidden_where_the_portal_hides_them`: folder count display of a soft-deleted sitting; the sitting itself is hidden by the listing
+- `test_by_workshop_counts_are_wired_into_the_tree`: wiring covered by test_data_explorer_reach_db.py::test_every_by_workshop_folder_counts_what_its_zip_walk_holds through GET /data/tree
+
+`test_data_explorer_reach_db.py`
+
+- `test_a_craft_listing_costs_the_same_with_two_or_eight_artisans`: query-count check (performance)
+
+`test_data_explorer_round4.py`
+
+- `test_search_numbers_each_match_by_its_place_in_the_whole_sheet`: row numbers covered by test_data_report_paging.py::test_a_search_pages_to_its_last_match
+- `test_each_section_links_to_the_sitting_that_answered_it`: link hrefs covered by test_data_overview.py::test_the_overview_counts_every_artisan_and_section
+- `test_asking_for_clear_voices_queues_one_job_or_says_no`: the gate is test_clear_voices_is_offered_only_when_switched_on_keyed_and_consented; the rest asserts a fake enqueue was called
+- `test_the_isolated_copy_is_signed_inline_or_is_a_404`: mock-only: asserts the signer was called with the key
+- `test_peaks_say_whether_an_isolated_copy_exists`: trivial response shape of a display endpoint
+
+`test_data_explorer_round5.py`
+
+- `test_uploader_levels_group_by_their_child_key`: folder count display; the grouped-count rule and its scope are kept in test_type_folders_count_with_one_grouped_query
+- `test_levels_a_grouped_query_cannot_express_say_null_without_querying`: trivial null branch, 4 exhaustive levels
+- `test_a_file_carries_its_capture_time_and_text_carries_none`: trivial field getter (capturedAt)
+- `test_manifest_lines_carry_the_capture_time`: trivial field getter (capturedAt)
+
+`test_data_explorer_round6.py`
+
+- `test_a_refused_thumbnail_is_not_rendered_again_while_storage_refuses`: render-count check (performance); the 0.0.16 fallback is kept in test_a_thumbnail_that_cannot_be_stored_falls_back_to_the_original
+- `test_ensure_thumbnail_still_hands_back_the_rendered_bytes_when_storage_refuses`: same fallback as test_a_thumbnail_that_cannot_be_stored_falls_back_to_the_original
+- `test_a_stored_thumbnail_redirects_to_itself`: happy path of a display thumbnail; mock signer
+- `test_the_refused_thumbnail_memory_is_capped_and_expires`: memory bound (performance)
+- `test_one_storage_client_serves_every_call_and_thread`: client reuse (performance)
+- `test_storage_calls_do_not_grow_memory`: memory bound (performance)
+
+`test_data_explorer_sort_db.py`
+
+- `test_browse_and_record_media_sort_in_the_database_across_pages`: display ordering; the database order clauses are test_data_explorer_sort_units.py::test_browse_orders_in_the_database_with_a_stable_tail and paging without repeats is ::test_paging_a_sorted_list_never_repeats_or_skips
+
+`test_data_locate_design_workshops.py`
+
+- `test_design_workshops_are_the_default_and_empty_legacy_trees_are_hidden`: display: which tree is the default; the access edge (no design workshop tree without access) is test_without_design_workshops_the_workshop_tree_stays_the_default
+- `test_legacy_trees_stay_when_they_hold_workshops_but_design_workshops_lead`: display: tree order and default
+- `test_the_static_taxonomy_list_is_never_mutated`: internal helper detail
+- `test_visible_taxonomies_ask_whether_any_legacy_workshop_exists`: display: hiding an empty legacy tree
+- `test_a_craft_in_a_legacy_workshop_keeps_its_legacy_folder`: variant of the locate path kept in test_a_craft_with_no_legacy_workshop_is_located_through_its_design_workshop
+- `test_an_artisan_filed_under_a_design_workshop_is_located_there`: variant of the locate path kept in test_a_craft_with_no_legacy_workshop_is_located_through_its_design_workshop
+- `test_locate_flags_a_located_record`: happy path of the same locate rule as test_a_craft_with_no_legacy_workshop_is_located_through_its_design_workshop; the route failure path stays
+- `test_locatable_ids_batch_crafts_and_artisans`: batch variant of the same locate rule; the design-workshop access edge stays in test_a_craft_with_no_legacy_workshop_is_located_through_its_design_workshop
+- `test_search_marks_which_crafts_and_artisans_open_in_data`: mock-only: locatable_ids is faked and the test reads back the fake
+- `test_a_design_workshop_folder_names_its_record`: trivial getter
+- `test_design_workshop_badges_count_what_the_header_counts`: same rule at the DB layer in test_data_explorer_dw_counts_db.py (folder counts sum to the header records)
+
+`test_data_overview.py`
+
+- `test_a_folder_below_the_workshop_has_no_overview`: trivial 404 branch of a dashboard
+
+`test_data_report_options.py`
+
+- `test_parse_reads_every_option_and_refuses_nonsense`: same refusal at the route in test_unknown_options_are_a_422_and_an_empty_pick_is_a_404; parsing is exercised by test_the_xlsx_follows_the_options_and_reuses_one_build
+
+`test_data_report_share.py`
+
+- `test_expiry_days_refuse_out_of_range`: same refusal at the route in test_data_report_share_db.py::test_revoked_and_expired_links_are_gone (0 and 31 days answer 422)
+- `test_snapshot_carries_numbers_only`: same rule at the route in test_data_report_share_db.py::test_a_link_opens_logs_and_never_carries_transcript_text (no transcript text, kpis, charts)
+
+`test_data_transcripts_docx.py`
+
+- `test_a_folder_without_transcripts_is_a_404`: trivial empty branch
+- `test_a_full_queue_says_when_to_come_back`: same ReportQueue refusal as test_data_report_bounds.py::test_a_full_queue_says_when_to_come_back
+
+`test_dataset_api.py`
+
+- `test_a_rejected_admin_cannot_mint_a_token`: same refusal at the DB layer in test_platform_access_gate.py::test_a_rejected_admin_cannot_mint_a_dataset_token (detail, 403 and X-Access-Status REJECTED); the mint gate is assert_access_admits, shared with sign-in
+- `test_the_stream_walks_by_keyset_and_never_by_offset`: query shape (keyset vs offset) is performance; every row reaching the stream is test_ndjson_emits_one_complete_record_per_line_and_declares_the_total
+
+`test_search_unified.py`
+
+- `test_build_sql_applies_the_permission_predicate_in_every_list`: asserts the text of generated SQL; the permission predicate is driven against the real index in test_a_designer_sees_only_the_workshops_they_may_open and test_a_researcher_is_refused_design_workshop_types
+
+Cases cut:
+
+- `test_data_explorer_dw_counts_db.py::test_every_filter_gives_the_same_count_to_the_tree_header_tabs_and_facets`, 1 to 1: exhaustive variants: 16 filter loop cases cut to 5 at the edges of the 0.0.15 regression (media-only IMAGE, has transcript, record type media, record status APPROVED, the tables-only design workshop)
+- `test_data_explorer_sort_db.py::test_every_tree_sort_key_orders_the_whole_folder_across_pages`, 1 to 1: exhaustive variants: 11 tree sort cases cut to 3 (name asc, the default with case folding and folders first; recorded desc, the created-date fallback; duration asc, missing values last); the paging across cursor pages without repeats is the kept rule. No test orders size, type, added, modified or name descending any more: display ordering, not a kept kind
+- `test_data_explorer_sort_db.py::test_transcripts_list_sorts_before_it_pages`, 1 to 1: exhaustive variants: 3 sorts cut to 2 (name desc, duration desc with missing values)
+- `test_export_manifest_tree.py::test_an_artisan_no_workshop_reaches_still_gets_a_folder`, 2 to 1: exhaustive variants: with and without a workshop take the same orphan-folder branch; the with-workshop case is the one that regressed
+- `test_reader_media_and_pool_directory.py::test_roles_that_cannot_hold_a_post_are_refused_the_oversight_files`, 3 to 2: exhaustive variants: inspector and designer refused stay; professor takes the same not-a-post-holder branch
+- `test_reader_media_and_pool_directory.py::test_roles_that_cannot_inspect_are_refused_the_inspection_files`, 3 to 2: exhaustive variants: designer (lowest) and director (highest non-inspector) refused stay; professor is between them on the same branch
+- `test_search_embedding_consent.py::test_a_withdrawn_consent_stops_the_next_embedding`, 3 to 1: exhaustive variants: the three kinds share one consent check; every kind stays covered by test_words_without_consent_are_never_sent_and_do_not_block_the_rest
+- `test_search_unified.py::test_an_unknown_sort_is_422`, 1 to 1: exhaustive variants: 4 bad sorts in the loop cut to a bad direction and an unknown key
+
+Helpers removed with their last user:
+
+- `test_data_explorer_memory.py`: `_pcm, _q`: lost their last user
+- `test_data_explorer_memory_db.py`: `_media`: lost its last user
+- `test_data_explorer_round4.py`: `USER, _Jobs`: lost their last user
+- `test_data_explorer_round5.py`: `RECORDED, CREATED`: lost their last user
+- `test_dataset_token_budget.py`: `ACCOUNTS`: the researcher account was seeded but no test reads it
+
+Kept although slow:
+
+- `test_data_explorer_db.py::test_a_folder_of_more_than_five_hundred_pages_to_its_last_item`: 1.9 s (1234 rows): the only proof a folder past the old 500 cap pages to its last file (no dead-end lists); fixture size cannot be cut without rewriting it
+- `test_data_explorer_dw_counts_db.py::test_every_filter_gives_the_same_count_to_the_tree_header_tabs_and_facets`: was 5.5 s; the one regression for the 0.0.15 count mismatch across tree, header, tabs and facets; now about a third of the requests
+- `test_data_report_db.py`: about 1.9 s; data integrity of the report numbers against the database
+- `test_dataset_token_budget.py`: about 4 s; security: the token mint budget and lockout of the dataset API, nothing else covers it
+
+### Artisans, crafts, maps, geography and cross-portal
+
+Deleted files:
+
+- `test_cross_portal_shared_modules.py`: all six modules are pinned by shared/backend-common.sha256: sync_common --check holds each file to the manifest and peer_checkout.sh fails the backend job when the manifest differs from the other portal's (6 cases)
+- `test_map_point_keys.py`: parse_stated_key detail of the map drill-down key: no write, permission or contract; map_points and geography differ between portals so the same decision is made in both (1 cases)
+
+Deleted tests:
+
+`test_address_districts.py`
+
+- `test_dissolved_district_is_not_guessed_at`: same refusal as test_unreconcilable_geocoder_value_raises_rather_than_writing_free_text (value not on the list raises)
+- `test_district_without_a_state_asks_for_the_state_first`: variant of the district refusal kept in test_district_of_the_wrong_state_is_rejected_and_names_the_right_one; asserts wording
+- `test_unknown_state_reports_the_state_not_the_district`: variant of the district refusal kept in test_district_of_the_wrong_state_is_rejected_and_names_the_right_one; asserts wording
+
+`test_artisan_card.py`
+
+- `test_the_shared_module_is_the_same_bytes_in_both_portals`: duplicate of shared/backend-common.sha256 (artisan_card.py pinned, checked by sync_common --check); on CI the sibling path resolves to its own checkout so it compares the file with itself
+
+`test_artisan_card_routes.py`
+
+- `test_an_unknown_code_is_the_same_404`: an unknown code answering 404 is asserted by test_misses_are_limited_and_hits_never_count; the forged-tag 404 body stays in test_resolve_refuses_a_mistyped_code_and_a_forged_tag
+
+`test_artisan_import.py`
+
+- `test_the_ledger_row_is_written_before_any_artisan`: the ledger row's creation is asserted by test_the_workbook_itself_is_never_stored_only_its_filename (its keys) and its filled-in counts by test_the_import_is_recorded_in_the_ledger_with_masked_problems
+
+`test_artisan_xlsx.py`
+
+- `test_a_state_that_is_not_on_the_list_is_refused_rather_than_stored`: same refusal as the state case of test_a_row_that_produced_an_error_never_becomes_an_artisan
+- `test_an_aadhaar_that_fails_its_checksum_is_reported_with_its_row_number`: same input and refusal as test_a_reported_aadhaar_is_masked; row numbers are asserted by test_an_unreadable_required_column_reports_the_row_and_imports_nothing_for_it; rest is wording
+- `test_the_refused_rows_error_count_matches_the_rows_the_importer_will_call_refused`: same balance at a lower layer: test_artisan_import.py::test_every_report_balances_rows_read_against_what_became_of_each_row checks it on the report
+
+`test_craft_master.py`
+
+- `test_the_list_holds_455_crafts_in_9_categories_and_36_sub_categories`: data-file counts: craft_master_list.json is pinned by shared/backend-common.sha256 and test_craft_catalogue_api.py::test_the_catalogue_is_the_whole_list_in_order_with_an_etag checks the 455 served in serial order
+- `test_error_bodies_carry_a_code_and_the_agreed_sentence`: copy/wording; the CRAFT_IN_USE/CRAFT_EXISTS/CRAFT_NOT_IN_LIST codes are asserted at the routes by test_craft_catalogue_api.py
+- `test_the_shared_file_is_the_pinned_one`: in-test digest pin duplicates test_the_sibling_portal_carries_the_same_file (CI sets SIBLING_REPO to the peer checkout) and, for 5 files, shared/backend-common.sha256
+
+`test_craft_master_migration.py`
+
+- `test_the_committed_migration_is_what_the_generator_writes`: generated-file currency, not an outcome: test_the_migrated_database_holds_the_list checks every crafted row the migration lands, test_the_migration_keeps_every_existing_craft its additivity
+
+`test_cross_portal_explore_peer.py`
+
+- `test_text_narrows_the_listing_and_an_unknown_type_is_empty`: filter variant of the peer listing; signing, scope, shareable-only and secrets stay in test_a_listing_without_text_is_signed_scoped_and_shareable_only
+- `test_a_craft_code_from_elsewhere_finds_nothing`: filter variant of the peer listing (craft-code filter); results stay shareable-only either way
+
+`test_cross_portal_identity.py`
+
+- `test_the_feature_is_off_without_the_fingerprint_key`: cross-portal duplicate: cross_portal.active is in the backend-common-pinned cross_portal.py and FR's test_active_needs_the_flag_and_both_long_secrets is the stronger copy (flag, token, key and length edges)
+- `test_lookup_and_link_are_off_without_the_fingerprint_key`: same off-switch at the route: test_everything_is_404_until_the_url_and_secrets_are_set shows the route answers 404 when cross_portal.active is false; the key edge is FR's test_active_needs_the_flag_and_both_long_secrets
+- `test_the_shared_module_is_the_same_bytes_in_both_portals`: duplicate of shared/backend-common.sha256 (cross_portal.py pinned); on CI the sibling path resolves to its own checkout
+
+`test_cross_portal_search_caller.py`
+
+- `test_the_shared_vocabulary_matches_the_contract`: constants snapshot of the backend-common-pinned cross_portal.py; the role refusal is driven by test_a_field_contributor_is_not_permitted_and_no_call_is_made and the item projection by test_cross_portal_search_peer.py::test_items_carry_only_the_projection*
+
+`test_map_coverage.py`
+
+- `test_planned_and_held_are_never_added_together`: count composition of the coverage fold: no write, permission or contract
+
+`test_map_narrowing.py`
+
+- `test_a_state_that_is_not_a_state_matches_nothing`: drill-down filter matching of a private helper (_pair_belongs): no write, permission or contract; the drill-down's permission wheres are separate
+
+`test_map_points_folding.py`
+
+- `test_neither_source_means_unplaced`: same no-guess rule at a lower layer: test_geography.py::test_no_state_means_unplaced_rather_than_a_guess and test_place_atlas.py::test_what_cannot_be_resolved_says_so
+
+`test_shared_map_files.py`
+
+- `test_the_shared_kotlin_matches_the_other_portal`: all five Kotlin files are pinned by shared/android-common.sha256 (sync_common --check plus the peer manifest compare); the unpinned blobs and texts stay
+
+`test_standard_values.py`
+
+- `test_every_write_route_applies_the_standard_values`: source-text test (counts _standardise calls in route source): banned kind
+- `test_the_shared_files_match_their_pinned_digest`: in-repo digest pin: standard_values.json is pinned by shared/backend-common.sha256 and the vectors sit in shared/, which peer_checkout.sh compares with the peer; the sibling test the _about cites stays
+
+`test_user_ai_keys.py`
+
+- `test_a_database_hiccup_degrades_to_the_deployments_key`: second failure variant of the same fall-back: the undecryptable-key test keeps the key failure path and the row flag write
+
+Cases cut:
+
+- `test_artisan_card_routes.py::test_resolve_finds_by_qr_and_by_typed_code`, 1 to 1: loop variant cut: lower-case spaced short code dropped, input normalisation is held by the shared parse vectors in test_artisan_card.py; QR token and typed code stay
+- `test_artisan_card_routes.py::test_the_id1_and_a6_pdfs`, 1 to 1: loop variant cut: A6 size dropped, the ID-1 card PDF (masking, no phone, file name) stays; FR keeps the same single ID-1 case
+- `test_artisan_import.py::test_a_masked_pehchan_row_is_refused_rather_than_created_without_its_card_number`, 3 to 1: exhaustive variants: the masked-number refusal returns before the Yes/No flag is read; blank and No dropped, Yes (holder whose number would be lost) stays
+- `test_artisan_xlsx.py::test_a_pehchan_mask_in_the_upload_is_refused`, 3 to 1: exhaustive variants: the masked-number branch ignores the flag; Yes stays
+- `test_artisan_xlsx.py::test_a_row_that_produced_an_error_never_becomes_an_artisan`, 3 to 2: masked Pehchan case dropped: test_a_pehchan_mask_in_the_upload_is_refused asserts the same row never becomes an artisan
+- `test_craft_master.py::test_the_sibling_portal_carries_the_same_file`, 14 to 9: 5 files already held by shared/backend-common.sha256 (checked against the peer by peer_checkout.sh) dropped: craft_master_list.json, craft_master_aliases.json, map_crafts.py, sync_craft_master.py, gen_craft_master_sql.py
+- `test_cross_portal_craft_feed.py::test_off_is_404_and_a_bad_bearer_or_nonce_is_401`, 1 to 1: loop variants 6 to 1: every peer route admits through the one cross_portal_peer._admit, whose bad-nonce edges test_cross_portal_search_peer.py::test_off_is_404_and_a_bad_token_or_nonce_is_401 holds; off-is-404 and the wrong bearer stay for the feed
+- `test_cross_portal_search_caller.py::test_an_unknown_sort_is_422_and_nothing_is_asked`, 3 to 1: exhaustive variants: one refused sort shows the 422 and that nothing is asked; relevance:asc (valid key and direction, refused by the relevance rule) stays
+- `test_field_voices_portal_units.py::test_every_legal_floor_field_is_an_unlisted_placement`, 4 to 2: exhaustive variants: one never-field per entity (certificate.signatureImage, workshopPlan.designerSignature); the full never-field set is pinned to the contract by test_the_typed_transcripts_and_never_fields_are_the_contracts_and_name_real_fields; file stays (targeted.txt)
+- `test_lgd_resolve.py::test_unknown_text_is_unmatched`, 1 to 1: loop variant cut: the empty-string pair dropped (None and unknown text stay)
+- `test_map_coverage.py::test_only_the_content_admins_map_places`, 1 to 1: exhaustive roles 6 to 2 at the edge: ADMIN (lowest content admin) allowed, REGIONAL_DIRECTOR (ministry but not content admin) refused; the designer alias and delete refusals stay
+- `test_map_coverage.py::test_only_the_ministry_reads_the_coverage_map`, 1 to 1: exhaustive roles: allowed cut from 4 to ASSISTANT_DIRECTOR (lowest ministry reader); refused designer and ADMIN (high rank, not ministry) stay
+- `test_map_coverage.py::test_peer_timeout_and_bad_signature_are_unavailable`, 1 to 1: loop variant cut: both failures are the same PeerUnavailable path; bad signature stays
+- `test_naming.py::test_a_new_s3_key_is_ascii_whatever_the_client_named_the_file`, 1 to 1: loop variants 6 to 2: non-ASCII, path characters and over-long names are already asserted on make_object_key by test_a_non_ascii_leaf_is_impossible; the blank and reserved-name edges stay
+
+Kept although slow:
+
+- `test_artisan_duplicates_remote_view.py::test_the_remote_view_looks_the_peer_up_by_the_stored_fingerprint`: failing_first proof (duplicate-pair-remote-view-stored-code); one case, the 8.3 s in dr_int_times is the failing-first job running it three times (fixed, reverted, fixed) with an app import each
+- `test_map_crafts.py`: KEEP 2: the craft data migration leaves nothing to move and the seed loader never undoes an admin decision; the ~1.8 s setup is the real migrate-and-reseed against the database, not cuttable without rewriting the fixture
+
+### Questionnaire
+
+Deleted tests:
+
+`test_questionnaire_artisan_set_scope.py`
+
+- `test_the_recompute_is_idempotent_over_the_stored_rows`: same rule as test_the_migrations_rule_is_a_fixed_point_of_the_key_the_code_writes (pure, cheaper); on a freshly migrated CI database the stored rows are the code's own writes, so it re-checks the same fixed point
+- `test_the_migration_recomputes_every_keyed_row_and_is_safe_to_re_run`: source-text read of the applied migration 20260920120000's SQL; an applied migration never re-runs and its effect is held by the fixed-point test
+
+`test_questionnaire_audit_units.py`
+
+- `test_deleting_an_interview_is_a_soft_delete_that_frees_its_set`: source-text read; the behaviour is driven at the route by test_interview_live_fixes.py::test_an_interview_is_soft_deleted_by_an_admin_and_restored_whole (403 for a non-admin, 204, 404 on read, the set freed for a fresh create, restore admin-only and INTERVIEW_SET_TAKEN)
+- `test_require_live_record_refuses_a_soft_deleted_row`: internal helper exercised through GET /questionnaire/interviews/{id}, which test_interview_live_fixes.py::test_an_interview_is_soft_deleted_by_an_admin_and_restored_whole reads as 404 after the delete
+- `test_taking_a_section_out_is_the_authors_or_an_admins`: source-text read; test_permission_matrix.py::test_nobody_else_edits_a_form sends PATCH /questionnaires/x1/sections/s1 {"isActive": false} as a non-author and asserts the refusal
+- `test_a_forms_delete_restore_and_question_removal_are_the_authors_or_an_admins`: source-text read; test_permission_matrix.py::test_nobody_else_deletes_a_form (DELETE form, restore, DELETE question as a non-author) and test_questionnaire_soft_delete.py::test_the_author_deletes_lists_and_restores_their_own_form_and_nobody_else_does (stranger 403, owner refused on entry delete/restore) drive the same rules
+
+`test_questionnaire_consolidation.py`
+
+- `test_answers_from_every_interview_the_artisan_belongs_to_are_present`: summary counts only; test_same_question_answered_differently_keeps_both_and_flags_the_conflict reads both interviews' answers back
+
+`test_questionnaire_dr_wiring.py`
+
+- `test_the_readers_read_nothing_while_v2_is_off`: read-only helpers under the rollback switch (v2 defaults on); nothing is written or exposed while off, and test_v2_is_dark_when_switched_off_and_the_config_says_so holds the routes dark
+
+`test_questionnaire_forms.py`
+
+- `test_a_file_that_is_not_a_workbook_is_refused_with_a_sentence_a_designer_can_act_on`: copy/wording ("Save As"); a file openpyxl cannot read imports nothing; the parse refusal stays held by test_a_workbook_with_no_question_column_is_refused_rather_than_imported_empty
+- `test_a_retired_question_cannot_collect_new_answers`: same rule as test_questionnaire_audit_units.py::test_a_retired_question_and_somebody_elses_answer_are_rejected_alone (QUESTION_RETIRED from save_answers, no database); the supersede retiring the original is read back by test_rewording_an_answered_question_supersedes_it_and_the_answer_keeps_its_words
+- `test_the_workbook_of_somebody_elses_answers_is_not_a_public_download`: same 403 as test_questionnaire_interchange.py::test_the_question_set_is_open_to_any_designer_while_the_full_workbook_is_not; the owner's own download is driven by test_re_uploading_an_edited_workbook_supersedes_answered_and_retires_removed
+- `test_a_question_with_a_real_answer_is_still_retired_rather_than_deleted`: same rule as test_deleting_an_answered_question_retires_it_and_keeps_the_answer and test_questionnaire_live_fixes.py::test_a_notes_only_answer_retires_its_question_on_every_removal_path (an answer typed in the app, DELETE retires)
+
+`test_questionnaire_interchange.py`
+
+- `test_a_question_set_carries_no_answers_and_no_respondent_names_anywhere_in_the_file`: cannot fail: _question_set_of blanked answers and notes and passed no respondent before the builder ran; test_the_question_set_served_by_the_api_carries_no_recorded_answer drives the real export of an answered form
+
+`test_questionnaire_kinds.py`
+
+- `test_coerce_accepts_silence_normalises_case_and_refuses_anything_else`: internal helper exercised through a public path: test_a_bad_kind_is_a_422_at_every_door drives coerce_kind's refusal at create, edit and upload; case folding is a formatter
+- `test_a_create_with_sections_still_writes_the_whole_tree`: the create-with-sections happy path is the setup other files read back: test_questionnaire_reuse.py::test_editing_the_copy_leaves_the_original_alone reads the second question of section one and the question of section two of a two-section create
+
+`test_questionnaire_reuse.py`
+
+- `test_editing_the_original_leaves_the_copy_alone`: same independence rule as test_editing_the_copy_leaves_the_original_alone, which edits, supersedes and retires on the copy and reads the source back; shared rows or lineage would fail it in either direction
+- `test_a_target_that_does_not_exist_is_a_404_and_writes_nothing`: same 404 branch as test_reuse_into_a_workshop_the_account_cannot_write_to_is_refused (a target the caller cannot open), which also reads back that nothing was written
+- `test_a_source_the_caller_cannot_even_see_carries_no_fieldwork_across`: same rule as test_the_copy_arrives_with_no_sitting_and_no_answer: a copy never carries sittings or answers for anyone, read back from the response report and the stored copy
+
+`test_questionnaire_unify.py`
+
+- `test_lineage_is_the_root_of_the_supersede_chain_and_the_code_is_frozen`: internal helper of the unify script exercised through its public path: test_the_migration_dry_runs_applies_repeats_and_undoes_exactly (check_applied) asserts lineage and frozen display codes on the applied rows for the f1q2->f1q2b and g2->g2b chains
+
+`test_questionnaire_unify_migration_db.py`
+
+- `test_the_shared_tables_and_the_view_exist`: schema shape: every v2 database test reads and writes these tables (test_questionnaire_dr_v2_db.py, test_attaching_a_form_binds_it_and_the_form_resolves), and the schema is held by test_questionnaire_schema_parity.py
+- `test_a_new_global_question_gets_a_lineage_and_the_override_keeps_three_states`: the lineage trigger is read back by test_questionnaire_dr_v2_db.py (seeded questions' lineageId carries the answers), lineage and display code by test_questionnaire_unified_authoring.py::test_authoring_writes_the_instrument_tables_and_never_the_old_ones, the section-status enum by test_questionnaire_unify.py check_deferred
+
+`test_questionnaire_write_path_access.py`
+
+- `test_a_stranger_cannot_start_a_sitting_on_a_form_attached_to_another_workshop`: same refusal as test_the_gate_is_the_grant_and_revoking_it_stops_the_writes_too, which refuses a sitting from a designer without the grant before and after it and reads back that neither was written
+- `test_nothing_a_stranger_sends_reaches_the_workshops_report`: the refused sitting is never written (test_the_gate_is_the_grant_and_revoking_it_stops_the_writes_too reads the sittings back), so the report has nothing to print
+
+Cases cut:
+
+- `test_questionnaire_audit_units.py::test_every_interview_reader_filters_deleted_rows`, 12 to 11: source-text read; list_interviews' deleted filter cut because test_interview_live_fixes.py::test_an_interview_is_soft_deleted_by_an_admin_and_restored_whole lists and trashes a deleted interview; the other 11 readers have no behavioural test, kept as sole guard (see notes)
+- `test_questionnaire_dr_wiring.py::test_the_gate_reads_the_subjects_and_the_design_workshop`, 5 to 4: exhaustive variants: an artisan's grant alone allowing is the default-allow case again; kept nothing recorded (allow), artisan refusal, workshop refusal over an artisan grant, recording refusal over a workshop grant
+
+Helpers removed with their last user:
+
+- `test_questionnaire_artisan_set_scope.py`: `_source, _REPO, re, Path`: lost their last user with the migration-text test
+- `test_questionnaire_interchange.py`: `ANSWERED_FORM, _question_set_of, build_question_set_workbook import`: lost their last user
+- `test_questionnaire_kinds.py`: `coerce_kind import`: lost its last user
+- `test_questionnaire_unify_migration_db.py`: `pytest import`: lost its last user
+
+Kept although slow:
+
+- `test_questionnaire_unify.py::test_the_migration_dry_runs_applies_repeats_and_undoes_exactly`: 13.8 s call; the only proof that the unify migration dry-runs, applies, repeats as a no-op and undoes byte for byte, with two unify migrations still in prisma/deferred; one test, no deletion-only speed-up
+
+### Shared trees: transcription, data explorer units, field voices, questionnaire, archive
+
+Deleted tests:
+
+`test_consent_ledger.py`
+
+- `test_the_migration_is_additive_and_safe_to_run_twice`: source-text read of a migration on main since 2026-10-19 and applied in production; it fails only if that shipped file is edited
+
+`test_cross_portal_field_voices.py`
+
+- `test_the_respondent_sections_questions_are_listed_with_their_numbers_scrubbed`: same rule at two layers: test_field_voices_units.py::test_a_take_that_answers_an_identity_question_is_listed_with_its_numbers_scrubbed, and the identity take of test_every_recording_with_a_transcript_and_a_craft_is_listed_with_only_the_legal_floor_scrubbed; saves one seeded world and refresh
+
+`test_data_explorer_filters_units.py`
+
+- `test_drop_empty_counts_hidden_and_keeps_a_selected_record_without_media_filters`: display: hidden-folder counts; test_data_explorer_filters_db.py::test_filters_narrow_the_tree_counts_contents_browse_tables_and_transcripts asserts hidden at the route
+- `test_browse_where_maps_each_dimension_onto_each_record_type`: internal where-clause repr; the browse route with craftIds/statuses/recordTypes is driven in test_data_explorer_filters_db.py
+- `test_search_wheres_narrow_every_record_kind`: same scope-kept narrowing as test_search_wheres_follow_record_types_and_has_transcript, which stays
+- `test_new_filters_round_trip_and_are_named`: facet labels are copy; the round trip is test_as_query_round_trips
+- `test_peer_rows_carry_the_portal_chip_and_the_remote_link`: portal chip label is copy; the remote href is asserted through peer.explore in test_peer_explore_states
+- `test_record_types_limit_which_kinds_are_listed`: internal where-clause helper; browse with recordTypes and hasTranscript is driven at the route in test_data_explorer_filters_db.py::test_record_type_and_has_transcript_reach_the_tree_browse_transcripts_tables_and_search
+
+`test_data_explorer_sort_units.py`
+
+- `test_relevance_sorts_descending_only`: display ordering, not a kept kind; test_data_explorer_sort_db.py::test_every_tree_sort_key_orders_the_whole_folder_across_pages orders name ascending, recorded descending and duration ascending at the route and stable ties are test_paging_a_sorted_list_never_repeats_or_skips
+- `test_folders_stay_first_and_ties_break_by_name_then_id`: display ordering, not a kept kind; test_data_explorer_sort_db.py::test_every_tree_sort_key_orders_the_whole_folder_across_pages orders name ascending, recorded descending and duration ascending at the route and stable ties are test_paging_a_sorted_list_never_repeats_or_skips
+- `test_missing_values_sort_last_in_either_direction`: display ordering, not a kept kind; test_data_explorer_sort_db.py::test_every_tree_sort_key_orders_the_whole_folder_across_pages orders name ascending, recorded descending and duration ascending at the route and stable ties are test_paging_a_sorted_list_never_repeats_or_skips
+- `test_recorded_falls_back_to_created_and_folders_use_their_record_date`: display ordering, not a kept kind; test_data_explorer_sort_db.py::test_every_tree_sort_key_orders_the_whole_folder_across_pages orders name ascending, recorded descending and duration ascending at the route and stable ties are test_paging_a_sorted_list_never_repeats_or_skips
+- `test_name_descending_reverses_the_case_folded_order`: display ordering, not a kept kind; test_data_explorer_sort_db.py::test_every_tree_sort_key_orders_the_whole_folder_across_pages orders name ascending, recorded descending and duration ascending at the route and stable ties are test_paging_a_sorted_list_never_repeats_or_skips
+- `test_type_size_status_and_facets_compare_their_own_values`: display ordering, not a kept kind; test_data_explorer_sort_db.py::test_every_tree_sort_key_orders_the_whole_folder_across_pages orders name ascending, recorded descending and duration ascending at the route and stable ties are test_paging_a_sorted_list_never_repeats_or_skips
+- `test_available_offers_only_what_means_something_here`: display: which sort options the menu offers
+- `test_every_route_key_is_a_known_key_with_a_default_direction`: constants consistency of the sort key tables; test_parse_reads_key_and_direction reads a default direction
+
+`test_data_explorer_units.py`
+
+- `test_totals_count_files_and_bytes_per_type_and_flag_unknown_sizes`: display arithmetic of the download estimate; stats by type are asserted at the route in test_data_explorer_filters_db.py
+- `test_include_tokens_parse_from_a_query_string_or_a_list`: trivial parser with no rule behind it
+- `test_the_signing_cache_never_grows_past_its_bound`: performance: memory bound of a cache
+- `test_a_capped_sheet_note_row_is_not_searched`: display detail of table search; test_table_search_matches_every_word_across_all_rows_not_the_preview stays
+- `test_preview_transcript_cells_are_cut_and_other_cells_are_not`: display: preview cell truncation
+- `test_sheets_are_picked_by_name_ignoring_case`: trivial helper with no branch worth a test
+- `test_the_zip_writer_holds_one_file_at_a_time`: performance: peak memory under tracemalloc; readability and collisions stay in test_the_streaming_zip_is_readable_and_names_collisions
+- `test_a_deep_tree_is_walked_level_by_level_and_cut_at_the_depth_cap`: variant of the walk cap; test_the_walk_stops_at_the_file_cap_and_says_so keeps the cut-and-say-so rule
+- `test_one_walk_loads_a_shared_lookup_once`: performance: lookup count of the per-walk memo
+- `test_a_failed_lookup_is_not_remembered`: internal helper (per-walk memo) detail
+- `test_a_thumbnail_is_a_small_webp_and_never_the_original`: rendering detail of a derived thumbnail (regenerated on a miss)
+- `test_aac_audio_is_copied_and_anything_else_is_encoded`: internal ffmpeg argument detail; the conversion fallback and ceiling tests drive downloads
+- `test_an_empty_folder_bundle_says_so`: copy: the note file of an empty bundle
+- `test_browse_by_workshop_reaches_tools_and_artisans_through_membership`: asserts equality between where-clause helpers (internal); the tool reached through a linked artisan is test_data_explorer_db.py::test_browse_by_workshop_lists_a_tool_reached_only_through_a_linked_artisan, which data1 keeps for this reason
+- `test_a_plain_media_download_falls_back_to_the_original_unless_told_not_to`: mock-only: asserts the arguments a fake was called with
+- `test_a_records_media_is_found_by_its_key_or_its_tag`: internal where-clause helper
+- `test_browse_labels_match_the_web_rows`: copy: row labels
+- `test_the_visibility_check_reads_ids_only`: performance: query shape (group_by on ids, take); visibility itself is test_a_transcript_page_keeps_filling_until_it_is_full_for_a_narrow_viewer
+- `test_has_transcript_reads_the_cheap_flag_before_any_text`: performance and internal helper
+- `test_a_thumbnail_is_shrunk_before_it_is_turned_upright_or_converted`: performance and rendering detail of a derived thumbnail
+- `test_a_thumbnail_waits_a_bounded_time_for_the_render_slot`: performance: render-slot concurrency wait
+- `test_file_facts_read_from_extra_metadata_and_only_when_whole`: display: pixel and page facts
+- `test_only_unmeasured_images_and_pdfs_are_measured`: internal helper of the display facts; the parser bounds stay as failing-first proofs
+- `test_image_size_and_pdf_pages_are_read_from_the_file`: happy path repeated inside test_a_bomb_or_broken_image_is_unknown_and_never_raises and test_a_pdf_claiming_absurd_pages_or_broken_is_unknown_and_never_raises
+
+`test_data_explorer_web_contract.py`
+
+- `test_the_schema_check_catches_a_review_sent_as_a_word`: tests the file's own schema-drift helper, not the server; test_the_overview_the_server_sends_matches_the_shared_schema fails for a review sent as a word
+
+`test_field_voices_units.py`
+
+- `test_the_directory_reads_no_place_finer_than_district_and_no_date_of_birth`: source text: substring checks on an SQL constant plus a removed-function check; a page naming a never-sent key is refused (test_a_page_with_a_never_sent_key_is_refused_before_it_is_signed) and the DB scenarios assert no number, pincode or address reaches an answer
+- `test_a_tombstone_written_after_the_batch_was_read_is_never_turned_back_live`: internal helper ledger.planned, exercised through ledger.write_outcomes by test_cross_portal_field_voices.py::test_a_tombstone_written_while_a_batch_was_evaluated_stays_gone
+
+`test_transcript_contract.py`
+
+- `test_the_example_bodies_validate`: framework behaviour: Pydantic validating bodies written in the test, not bodies a client sends (the Checks job 'Every client request body validates against its backend model' checks the Android ones)
+- `test_the_english_route_body_and_the_view_fields_are_in_the_contract`: asserts the shared contract file against literals (no server value compared) plus Pydantic on a hand-written body
+
+`test_transcript_export.py`
+
+- `test_a_withheld_recording_has_no_words_in_any_row`: same rule at two layers: test_transcript_export_db.py::test_a_refused_recording_exports_no_words_anywhere loads a refused recording from the consent ledger and checks turns, summary, quotes, glossary and the manifest are empty
+
+`test_transcription_workdir.py`
+
+- `test_only_our_prefixes_are_handed_out`: internal guard of the prefix rule; which files the sweep removes is test_a_sweep_removes_only_our_stale_entries
+
+Cases cut:
+
+- `test_cross_portal_field_voices.py::test_off_is_404_and_a_wrong_bearer_or_nonce_is_401`, 1 to 1: loop variant cut: a short nonce takes the same length check as a missing one; missing bearer, wrong bearer and missing nonce stay on all three routes
+- `test_data_explorer_filters_units.py::test_bad_values_answer_422`, 5 to 3: exhaustive variants: one unknown enum value, a malformed date and a reversed range stay; statuses=DONE and portals=elsewhere take the same unknown-value branch as mediaTypes=MOVIE
+- `test_data_explorer_sort_units.py::test_parse_reads_key_and_direction`, 5 to 3: exhaustive variants: the default, an explicit direction and a key's default direction stay; blank and upper-case direction went
+- `test_data_explorer_sort_units.py::test_parse_refuses_anything_off_the_allow_list`, 6 to 3: exhaustive variants: an unknown key, an unknown direction and an injection-shaped value stay; three more unknown keys went
+- `test_field_voices_units.py::test_a_cursor_the_portal_did_not_issue_is_refused`, 5 to 3: exhaustive variants: a forged signature, a missing signature and an over-long cursor stay; a prefixed body and an empty cursor take the signature and length branches again
+- `test_field_voices_units.py::test_identity_documents_signatures_and_bank_details_are_the_images_withheld`, 16 to 5: eleven captions here are also cases of the shared identityImage vectors (test_the_legal_floor_image_pattern_holds_the_vectors) with the same verdict; the file-name argument, withheld and kept, and the three over-match guards not in the vectors (riverbank, Rupinder, Opening) stay
+- `test_media_transcribe_choice.py::test_the_queue_gate_lets_video_through_and_never_adds_a_job_nobody_asked_for`, 6 to 3: exhaustive variants: a requested video is queued, an unrequested recording is not and a requested image is not; AUDIO requested, VIDEO unrequested and PDF requested repeat those branches
+- `test_odia_script.py::test_the_exceptions`, 24 to 3: exhaustive variants over the mapping table: one case per conversion branch stays (a consonant with a combining nukta, a table exception for ya, a zero-width joiner passed through); the plain offset mapping is test_the_production_turn_becomes_odia_script and the no-Devanagari return is test_it_is_idempotent
+- `test_odia_store.py::test_other_languages_are_never_touched`, 5 to 2: exhaustive variants: Hindi detected and Marathi with an auto hint stay; the other non-Odia hints repeat the branch, and test_odia_script.py::test_results_convert_only_for_odia loops over them
+
+Helpers removed with their last user:
+
+- `test_consent_ledger.py`: `MIGRATION,BACKEND`: constants and the re/Path imports lost their last user
+- `test_data_explorer_sort_units.py`: `_folder,_names`: helpers lost their last user
+- `test_data_explorer_units.py`: `tracemalloc`: import lost its last user
+- `test_transcript_contract.py`: `VIEW`: constant and the pytest and schema-body imports lost their last user
+
+Kept although slow:
+
+- `test_cross_portal_field_voices.py`: privacy of the peer feed (scrubbing, withdrawal, deletion, neutral copies) on a real database; most of the time is the seeded world and refresh each scenario repeats, owned by the shared _scenario helper
+- `test_cross_portal_field_voices.py::test_a_held_ledger_lock_answers_busy`: kept: the 503 Busy reply with Retry-After is contract.DETAIL_BUSY, what the consumer retries on; it costs a second query engine and a 1 s lock wait
+- `test_data_explorer_units.py`: 11.86 s DR / 6.31 s FR in the DB shard against 0.28 s in the no-DB job for the same file: the cost is per-test overhead in the DB shard, not the bodies; 24 tests went, the failing-first proofs and the permission, consent, zip-slip, SVG, bomb and export tests stay
+- `test_paid_ai_allowance.py`: money: hourly and portal-wide allowances, drafting and measurement spend, three failing-first proofs; 5.34 s in the DB shard against 0.01 s without a database, so the time is shard overhead, not the bodies
+- `test_questionnaire_filters_db.py`: one seeded world per test: session and recording lists filter and page to the last row, sort toggle and legacy cursors, sha lookup, whole-session takes with 409/403
+- `test_transcript_db.py`: targeted.txt; the pipeline end to end, budget alert and pause once, removed recordings and refused consent ship nothing, English edits need rights

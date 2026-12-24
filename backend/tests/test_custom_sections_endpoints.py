@@ -143,26 +143,6 @@ async def stored_fields(workshop: str) -> dict[str, Any]:
 
 @needs_db
 @pytest.mark.anyio
-async def test_the_exact_body_that_answered_500_for_the_life_of_this_endpoint_now_saves(
-    client, workshop
-):
-    saved = put_definition(client, workshop, [one_section([
-        {"key": "dyesrc", "label": "Dye source", "type": "TEXT"}
-    ])])
-    assert saved.status_code == 200, saved.text
-    body = saved.json()
-    assert body["created"] == 1
-    assert body["customSchemaVersion"] != ""
-
-    rows = await stored_fields(workshop)
-    assert set(rows) == {"dyesrc"}
-    assert rows["dyesrc"].label == "Dye source"
-    assert rows["dyesrc"].type == "TEXT"
-    assert rows["dyesrc"].options is None
-
-
-@needs_db
-@pytest.mark.anyio
 async def test_a_definition_of_every_one_of_the_twelve_field_types_is_stored_as_it_was_sent(
     client, workshop
 ):

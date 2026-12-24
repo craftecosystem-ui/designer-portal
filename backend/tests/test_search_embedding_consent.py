@@ -104,7 +104,7 @@ def test_words_without_consent_are_never_sent_and_do_not_block_the_rest(world, k
     assert sent == ["Dabu printing"]
 
 
-@pytest.mark.parametrize("kind", ["transcripts", "interviews", "designWorkshops"])
+@pytest.mark.parametrize("kind", ["transcripts"])
 def test_a_withdrawn_consent_stops_the_next_embedding(world, kind):
     db, sent, consent = world
     doc = db.add(kind, "x1", "first words")

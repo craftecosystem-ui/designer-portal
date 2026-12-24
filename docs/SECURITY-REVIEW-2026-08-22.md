@@ -403,7 +403,7 @@ average), `createdAt`/`updatedAt` are never client-settable, and the write is id
 replay via the unique triple plus a device-clock comparison.
 
 **These are not my reading alone — they are pinned.** `backend/tests/test_design_ratings_api.py`
-carries 26 tests including `test_an_unrelated_designer_cannot_read_a_peer_rounds_ledger`,
+carries 26 tests including `test_an_unrelated_designer_cannot_read_a_peer_rounds_ledger` (deleted 2026-12-24: its request is the first half of `test_the_pool_being_open_on_a_piece_does_not_open_the_workshop`),
 `test_an_unknown_subject_is_the_same_refusal_as_a_forbidden_one`,
 `test_a_designer_cannot_rate_their_own_prototype`,
 `test_a_researchers_viewer_grant_does_not_admit_them_to_this_surface`,

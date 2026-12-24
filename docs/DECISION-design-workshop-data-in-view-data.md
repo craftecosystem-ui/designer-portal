@@ -423,7 +423,7 @@ under it exactly as it was, including whichever case it lost.
 | Professor, Admin and Master Admin may VIEW; Admin and Master Admin may EXPORT | the two frozensets in `deps.py`. Pinned per tier by `test_the_view_set_is_exactly_the_three_roles_the_owner_named` and `test_the_export_set_is_admin_and_master_admin` in `backend/tests/test_design_workshop_data_access.py`, and mirrored on the web by `frontend/e2e/design-workshop-search-filters-unit.spec.ts` |
 | Exporting is STRICTLY narrower than viewing | `test_exporting_is_strictly_narrower_than_viewing` — a change that made the two sets equal would pass every other assertion in that file |
 | A granted researcher reaches `/data` and never a design workshop | `test_a_granted_researcher_reaches_data_and_not_design_workshops`. The grant is `canDownloadDataset`; the capability is rank |
-| The designer set is untouched | `test_the_new_capability_does_not_widen_the_designer_set`, plus the whole of `backend/tests/test_design_workshop_gate.py` |
+| The designer set is untouched | `backend/tests/test_design_workshop_gate.py` |
 | The web mirrors both sets | `test_the_web_declares_the_same_view_set` / `..._export_set`, which read `frontend/lib/permissions.ts` off disk |
 | Nobody sees fewer media files than before | `test_misc_keeps_its_old_reading_for_an_account_without_the_capability` |
 | The map still has five buckets and search six | `test_the_map_vocabulary_is_still_five_and_search_is_six`, and the web twin `the map keeps five buckets and search gets six` |

@@ -161,15 +161,6 @@ def _decide(world: dict[str, Any], request_id: str, decision: str, note: str | N
     )
 
 
-def test_a_valid_code_is_not_what_lets_the_request_through(client, world):
-    workshop_id = _make_workshop(world, "Manual join request")
-    assert _ask(world, "requester", workshop_id).status_code == 202
-
-    row = _one_row(world, workshop_id)
-    assert row["source"] == "MANUAL"
-    assert row["scannedCode"] is None
-
-
 def test_asking_twice_files_one_request_and_does_not_move_it_up_the_queue(client, world):
     workshop_id = _make_workshop(world, "Replayed join request")
     code = _code_for(workshop_id)
@@ -215,27 +206,6 @@ def test_asking_about_an_id_that_names_nothing_is_the_same_answer_as_asking_abou
     assert len(_rows_for(world, real_id)) == 1
     assert _rows_for(world, invented_id) == []
     assert _rows_for(world, deleted_id) == []
-
-
-def test_a_designer_cannot_read_or_decide_the_queue(client, world):
-    workshop_id = _make_workshop(world, "Roles on the queue")
-    assert _ask(world, "requester", workshop_id).status_code == 202
-    request_id = _one_row(world, workshop_id)["id"]
-
-    listed = client.get(
-        "/api/design-workshop-access/requests", headers=_headers(world, "requester")
-    )
-    assert listed.status_code == 403, listed.text
-
-    decided = client.post(
-        f"/api/design-workshop-access/requests/{request_id}/decide",
-        json={"status": "GRANTED"},
-        headers=_headers(world, "requester"),
-    )
-    assert decided.status_code == 403, decided.text
-
-    assert _one_row(world, workshop_id)["status"] == "PENDING"
-    assert _viewer_ids(world, workshop_id) == set()
 
 
 def test_granting_a_request_puts_the_designer_on_the_workshop_for_real(client, world):

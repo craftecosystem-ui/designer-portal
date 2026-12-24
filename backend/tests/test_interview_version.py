@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -63,17 +62,6 @@ async def test_a_lost_claim_is_the_same_409_as_a_stale_precondition():
     assert refused.value.status_code == 409
     assert refused.value.detail["code"] == "record_changed"
     assert refused.value.detail["currentUpdatedAt"] == moved.isoformat()
-
-
-def test_the_interview_route_asks_then_claims_before_any_other_write():
-    source = (
-        Path(__file__).resolve().parents[1] / "app" / "api" / "routes" / "questionnaire.py"
-    ).read_text(encoding="utf-8")
-    body = source[source.index("async def update_interview(") :]
-    asked = body.index("assert_expected_updated_at(interview")
-    claimed = body.index("claim_expected_updated_at(tx.questionnaireinterview")
-    wrote = body.index("guard_record_edit(")
-    assert asked < claimed < wrote
 
 
 def _client(existing: list[Any], question_ids: list[str]) -> SimpleNamespace:

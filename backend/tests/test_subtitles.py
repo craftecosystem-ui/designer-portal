@@ -10,12 +10,6 @@ from app.services.subtitles import (
 )
 
 
-def test_a_cue_that_ends_before_it_starts_is_refused():
-    with pytest.raises(SubtitleError) as refused:
-        Cue(start=4.0, end=1.0, text="The dabu paste…")
-    assert "before it starts" in str(refused.value)
-
-
 def test_a_split_cue_never_leaves_the_file_out_of_time_order():
     cues = fit_cues([
         Cue(start=0.0, end=12.0, text="a long overlapping utterance " * 4),

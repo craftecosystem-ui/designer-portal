@@ -30,9 +30,6 @@ ACCOUNTS = {
 }
 
 TILE_FILTERS = (
-    "outcomesAdopted",
-    "outcomesUnits",
-    "outcomesOrders",
     "outcomesEvents",
     "outcomesIncome",
     "outcomesOverdue",

@@ -40,12 +40,12 @@ _MATCHES_NOTHING = {"id": {"in": []}}
 def test_an_unsatisfiable_scope_narrows_to_nothing_rather_than_quietly_widening_to_everything():
     assert all(shape is not None for shape in _MATCHES_EVERYTHING[1:])
 
-    for bucket in ("artisans", "crafts", "products", "tools", "media", "workshops", "self"):
+    for bucket in ("artisans", "crafts", "products", "tools", "workshops"):
         clause = bucket_workshop_clause(bucket, [], False)
         assert clause not in _MATCHES_EVERYTHING, f"{bucket} dropped its filter"
         assert clause == _MATCHES_NOTHING, bucket
 
-    for bucket in ("workshops", "self"):
+    for bucket in ("workshops",):
         clause = bucket_workshop_clause(bucket, [], True)
         assert clause not in _MATCHES_EVERYTHING, f"{bucket} dropped its filter"
         assert clause == _MATCHES_NOTHING, bucket

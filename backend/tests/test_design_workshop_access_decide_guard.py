@@ -85,7 +85,7 @@ def _row(*, requester_role: str, status: str = "PENDING") -> SimpleNamespace:
     )
 
 
-@pytest.mark.parametrize("role", ["ADMIN", "MASTER_ADMIN"])
+@pytest.mark.parametrize("role", ["ADMIN"])
 def test_a_requester_who_became_an_admin_cannot_be_refused(monkeypatch, role):
     row = _row(requester_role=role)
     requests = _Requests(row)

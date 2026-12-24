@@ -117,5 +117,5 @@ merged (owner's decision, 2026-12-22).
 ## How this document is kept true
 
 `backend/tests/test_dw_outcome_reminders.py` holds the reminder rule and
-`backend/tests/test_dw_outcomes_db.py` the permission and save on an approved workshop, and runs every
-tile filter against the register.
+`backend/tests/test_dw_outcomes_db.py` the permission and save on an approved workshop, and runs one
+tile filter per branch of the register's filter against the register.

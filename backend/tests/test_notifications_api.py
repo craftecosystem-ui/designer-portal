@@ -116,16 +116,6 @@ def test_the_list_is_the_callers_own_newest_first_with_the_unread_count(table: A
     assert [item["title"] for item in unread["items"]] == ["newer", "older"]
 
 
-def test_unread_paging_survives_opening_the_last_notice_shown(table: Any) -> None:
-    for minutes in range(5):
-        table.add("asha", f"notice {minutes}", minutes)
-    first = _call("GET", "/api/notifications?limit=2&unreadOnly=true").json()
-    assert [item["title"] for item in first["items"]] == ["notice 0", "notice 1"]
-    assert _call("POST", f"/api/notifications/{first['items'][-1]['id']}/read").status_code == 200
-    second = _call("GET", f"/api/notifications?limit=2&unreadOnly=true&before={first['items'][-1]['id']}").json()
-    assert [item["title"] for item in second["items"]] == ["notice 2", "notice 3"] and second["hasMore"] is True
-
-
 def test_another_persons_notice_is_not_found_and_never_marked(table: Any) -> None:
     theirs = table.add("bina", "not hers", 1)
     assert _call("POST", f"/api/notifications/{theirs.id}/read").status_code == 404

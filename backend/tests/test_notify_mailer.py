@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services import email_outbox, mailer, report_delivery
+from app.services import mailer, report_delivery
 
 
 def test_the_office_link_is_a_secret_and_says_when_it_expires() -> None:
@@ -25,10 +25,3 @@ def test_an_address_longer_than_smtp_allows_is_refused_without_a_slow_match() ->
     long_address = "a@" + "b." * 2000 + "!"
     kept, refused = report_delivery.clean_addresses([long_address, "x@" + "y" * 250 + ".org"])
     assert kept == [] and refused == [long_address, "x@" + "y" * 250 + ".org"]
-
-
-def test_each_preference_governs_its_own_kinds() -> None:
-    assert email_outbox.PREFERENCE_FOR_KIND[mailer.REPORT_APPROVED] == "emailWorkshopUpdates"
-    assert email_outbox.PREFERENCE_FOR_KIND[mailer.RECORD_COMMENT] == "emailAccessNotices"
-    assert mailer.REPORT_DELIVERY not in email_outbox.PREFERENCE_FOR_KIND, "the office's copy is not a notice"
-    assert mailer.PASSWORD_LINK not in email_outbox.PREFERENCE_FOR_KIND

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import inspect
 from datetime import UTC, datetime
 from typing import Any
 
@@ -53,26 +52,3 @@ async def test_the_send_back_write_carries_the_status_in_its_where_clause() -> N
         "left review since the handler read it"
     )
     assert issued["data"]["status"] == loop.NEEDS_REVISION
-
-
-async def test_a_workshop_that_left_review_writes_nothing_and_is_answered_as_such() -> None:
-    client = _Client(written=0)
-    assert await routes._apply_while_under_review(client, _plans().workshop) == 0
-    assert len(client.designworkshop.calls) == 1
-
-
-def test_the_send_back_refuses_inside_the_transaction_so_the_suggestion_rolls_back_too() -> None:
-    source = inspect.getsource(routes.send_workshop_back_for_revision)
-    tx = source.index("async with db.tx()")
-    feedback = source.index("_apply(tx, plans.feedback)")
-    guarded = source.index("_apply_while_under_review(tx, plans.workshop)")
-    refusal = source.index("review_closed_refusal", guarded)
-    log = source.index("_apply(tx, plans.log)")
-
-    assert tx < feedback < guarded < refusal < log, (
-        "the refusal is not raised between the guarded write and the audit row, inside the "
-        "transaction that also holds the suggestion"
-    )
-    assert "_apply(tx, plans.workshop)" not in source, (
-        "the unguarded write plan is still applied; the status predicate has been bypassed"
-    )

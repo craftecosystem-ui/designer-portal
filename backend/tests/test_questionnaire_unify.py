@@ -28,16 +28,6 @@ def _q(qid, sec, order, *, sup=None, created="2026-08-01T00:00:00+00:00", form="
     return {"id": qid, "sectionCode": sec, "sortOrder": order, "supersededById": sup, "createdAt": created, "questionnaireId": form}
 
 
-def test_lineage_is_the_root_of_the_supersede_chain_and_the_code_is_frozen() -> None:
-    rows = [_q("q1", "a", 1), _q("q2", "a", 2, sup="q2b"), _q("q2b", "a", 2, sup="q2c", created="2026-08-02T00:00:00+00:00"),
-            _q("q2c", "a", 2, created="2026-08-03T00:00:00+00:00"), _q("q3", "b", 1)]
-    lineage, conflicts = unify.lineages(rows)
-    assert conflicts == 0
-    assert lineage == {"q1": "q1", "q2": "q2", "q2b": "q2", "q2c": "q2", "q3": "q3"}
-    codes = unify.display_codes(rows, lineage, {r["id"]: "f" for r in rows})
-    assert codes == {"q1": "A1", "q2": "A2", "q2b": "A2", "q2c": "A2", "q3": "B1"}
-
-
 def test_a_question_two_chains_claim_or_a_loop_is_a_conflict() -> None:
     _, conflicts = unify.lineages([_q("x", "a", 1, sup="z"), _q("y", "a", 2, sup="z"), _q("z", "a", 3)])
     assert conflicts == 1

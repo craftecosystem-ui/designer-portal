@@ -24,14 +24,6 @@ def test_a_typed_answer_is_findable_by_the_words_the_designer_typed():
     assert "Weavers' Service Centre" in text
 
 
-def test_media_references_never_reach_the_column():
-    text = dwd.entry_search_text(
-        _entity("workshopSetup"),
-        {"workshopTitle": "Ikat", "coverPhoto": "cmedia123abc", "sanctionDocument": "dwlocal:xyz"},
-    )
-    assert text == "Ikat"
-
-
 def test_a_participants_contact_details_are_never_searchable():
     participant = _entity("participant")
     text = dwd.entry_search_text(
@@ -51,11 +43,6 @@ def test_a_participants_contact_details_are_never_searchable():
 
 def test_every_identity_key_records_knows_about_is_excluded_here():
     assert set(_IDENTITY_KEYS) <= dwd.UNSEARCHABLE_FIELD_KEYS
-
-
-def test_the_pehchan_carry_is_excluded_under_the_key_the_registry_actually_uses():
-    assert "artisanCardNo" in dwd.UNSEARCHABLE_FIELD_KEYS
-    assert "artisanCardNo" not in set(_IDENTITY_KEYS)
 
 
 def test_no_contact_typed_field_anywhere_in_the_registry_is_searchable():

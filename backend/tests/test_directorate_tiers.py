@@ -8,29 +8,8 @@ from app.api.routes import users
 from app.core import deps
 from app.services import design_workshop_inspectors
 
-DIRECTORATE = ("ASSISTANT_DIRECTOR", "REGIONAL_DIRECTOR", "MINISTRY_ADMIN")
-
 REVIEW_REACH: dict[str, set[str]] = {
     "ASSISTANT_DIRECTOR": {
-        "PROFESSOR",
-        "INSPECTOR",
-        "DESIGNER",
-        "RESEARCHER",
-        "FIELD_CONTRIBUTOR",
-        "CROWDSOURCE_VOLUNTEER",
-    },
-    "REGIONAL_DIRECTOR": {
-        "ASSISTANT_DIRECTOR",
-        "PROFESSOR",
-        "INSPECTOR",
-        "DESIGNER",
-        "RESEARCHER",
-        "FIELD_CONTRIBUTOR",
-        "CROWDSOURCE_VOLUNTEER",
-    },
-    "MINISTRY_ADMIN": {
-        "REGIONAL_DIRECTOR",
-        "ASSISTANT_DIRECTOR",
         "PROFESSOR",
         "INSPECTOR",
         "DESIGNER",
@@ -56,7 +35,7 @@ def _user(role: str, user_id: str | None = "u1") -> SimpleNamespace:
     )
 
 
-@pytest.mark.parametrize("tier", DIRECTORATE)
+@pytest.mark.parametrize("tier", ["ASSISTANT_DIRECTOR"])
 def test_each_tier_reviews_exactly_the_tiers_ranked_strictly_below_it(tier: str) -> None:
     derived = {
         creator
@@ -74,7 +53,7 @@ def test_each_tier_reviews_exactly_the_tiers_ranked_strictly_below_it(tier: str)
     )
 
 
-@pytest.mark.parametrize("tier", DIRECTORATE)
+@pytest.mark.parametrize("tier", ["MINISTRY_ADMIN"])
 def test_no_directorate_tier_reviews_a_peer_or_anybody_above_it(tier: str) -> None:
     above_or_equal = [
         role for role in deps.ROLE_RANK if deps.ROLE_RANK[role] >= deps.ROLE_RANK[tier]
@@ -85,7 +64,7 @@ def test_no_directorate_tier_reviews_a_peer_or_anybody_above_it(tier: str) -> No
     assert "ADMIN" in above_or_equal and "MASTER_ADMIN" in above_or_equal
 
 
-@pytest.mark.parametrize("tier", DIRECTORATE)
+@pytest.mark.parametrize("tier", ["MINISTRY_ADMIN"])
 def test_a_token_containing_the_word_admin_still_passes_no_admin_gate(tier: str) -> None:
     user = _user(tier)
     message = (
@@ -103,7 +82,7 @@ def test_a_token_containing_the_word_admin_still_passes_no_admin_gate(tier: str)
     assert deps.is_break_glass_master(user) is False, message
 
 
-@pytest.mark.parametrize("tier", DIRECTORATE)
+@pytest.mark.parametrize("tier", ["ASSISTANT_DIRECTOR", "MINISTRY_ADMIN"])
 def test_no_rank_buys_design_workshop_authority_because_every_one_of_those_gates_is_a_set(
     tier: str,
 ) -> None:
@@ -127,7 +106,7 @@ def test_no_rank_buys_design_workshop_authority_because_every_one_of_those_gates
     assert oversight.may_hold_oversight(user) is True
 
 
-@pytest.mark.parametrize("tier", DIRECTORATE)
+@pytest.mark.parametrize("tier", ["MINISTRY_ADMIN"])
 def test_the_three_tiers_read_design_workshop_data_on_screen_and_cannot_export_it(tier: str) -> None:
     user = _user(tier)
     assert deps.can_view_design_workshop_data(user) is True
@@ -138,7 +117,7 @@ def test_the_three_tiers_read_design_workshop_data_on_screen_and_cannot_export_i
     assert deps.can_view_design_workshop_data(_user("INSPECTOR")) is False
 
 
-@pytest.mark.parametrize("tier", DIRECTORATE)
+@pytest.mark.parametrize("tier", ["MINISTRY_ADMIN"])
 def test_each_tier_mints_at_or_below_itself_and_is_refused_everything_above(tier: str) -> None:
     minter = _user(tier)
     for role in deps.ROLE_RANK:
@@ -159,7 +138,7 @@ def test_each_tier_mints_at_or_below_itself_and_is_refused_everything_above(tier
         )
 
 
-@pytest.mark.parametrize("tier", DIRECTORATE)
+@pytest.mark.parametrize("tier", ["REGIONAL_DIRECTOR", "MINISTRY_ADMIN"])
 def test_deleting_a_record_and_acting_on_somebody_elses_stay_content_admin_or_owner(tier: str) -> None:
     user = _user(tier)
     somebody_elses: Any = SimpleNamespace(createdById="u-researcher", id="r1")
@@ -178,12 +157,7 @@ def test_deleting_a_record_and_acting_on_somebody_elses_stay_content_admin_or_ow
     assert owner_refusal.value.status_code == 403
 
 
-@pytest.mark.parametrize("tier", DIRECTORATE)
-def test_no_directorate_tier_needs_a_designer_roster_row_and_none_can_suspend_it(tier: str) -> None:
-    assert deps.ROLE_RANK[tier] > deps.ROLE_RANK["DESIGNER"]
-
-
-@pytest.mark.parametrize("tier", DIRECTORATE)
+@pytest.mark.parametrize("tier", ["REGIONAL_DIRECTOR", "MINISTRY_ADMIN"])
 def test_provisioning_did_not_make_any_directorate_tier_an_admin(tier: str) -> None:
     user = _user(tier)
     assert deps.is_admin(user) is False

@@ -253,19 +253,6 @@ async def test_an_allow_listed_designer_with_no_empanelment_is_empanelled_at_sig
     assert row["firstSeenAt"] is not None
 
 
-async def test_signing_in_again_creates_nothing_and_moves_nothing(world, client):
-    email = world["address"]("newcomer")
-    before = _empanelments(client, world)[email]
-    assert before["firstSeenAt"] is not None, "the test above must have signed this designer in"
-
-    assert _login(client, email).status_code == 200
-    after = _empanelments(client, world)[email]
-
-    assert after["id"] == before["id"], "a second row was created for one address"
-    assert after["firstSeenAt"] == before["firstSeenAt"]
-    assert after["notes"] == before["notes"]
-
-
 async def test_a_revoked_empanelment_is_never_revived_by_signing_in(world, client):
     email = world["address"]("revoked")
     before = _empanelments(client, world)[email]
@@ -343,23 +330,6 @@ async def test_editing_a_waiting_rows_role_to_designer_approves_nobody(
     still_waiting = _google(client, monkeypatch, email)
     assert still_waiting.status_code == 403, still_waiting.text
     assert still_waiting.json()["detail"] == PENDING_DETAIL
-
-
-async def test_editing_a_barred_rows_role_to_designer_empanels_nobody(world, client):
-    email = _fresh(world, "barred")
-    assert _admit(client, world, email, "RESEARCHER").status_code == 201
-    row_id = _access_rows(client, world, term=email)[email]["id"]
-    suspended = client.delete(f"/api/access/roster/{row_id}", headers=_headers(world))
-    assert suspended.status_code == 200, suspended.text
-    assert suspended.json()["status"] == "SUSPENDED"
-
-    edited = client.patch(
-        f"/api/access/roster/{row_id}", json={"role": "DESIGNER"}, headers=_headers(world)
-    )
-    assert edited.status_code == 200, edited.text
-    assert email not in _empanelments(client, world, term=email), (
-        "an address an administrator barred was put on the designer roster as ACTIVE by an edit"
-    )
 
 
 def _gmail_as_typed(world: dict[str, Any], slug: str) -> str:

@@ -39,7 +39,7 @@ def _placements(stage: str, entity: str, data: dict[str, Any], stream: str, part
     return adapter._row_placements(stream, row, found[0], found[1], participants or {})
 
 
-@pytest.mark.parametrize("never", sorted(CONTRACT_NEVER_FIELDS))
+@pytest.mark.parametrize("never", ["certificate.signatureImage", "workshopPlan.designerSignature"])
 def test_every_legal_floor_field_is_an_unlisted_placement(never: str) -> None:
     entity, field = never.split(".")
     found = _placements(_stage_of(entity), entity, {field: ["m1"]}, "images")

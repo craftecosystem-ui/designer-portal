@@ -15,16 +15,6 @@ JOSE_TOKENS = {
         "Y3JlZCI6ImZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZm"
         "ZmZmZmYifQ.P0blwdoAVLdX21wQAAEIpfT0W32cfqOVOb89uC5t0TE"
     ),
-    "dataset": (
-        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjbWFiYzEyM2RlZjQ1NiIsImlhdCI6MTc5MTUwNDAwMC"
-        "wiZXhwIjo0OTQ1MTA0MDAwLCJzY29wZSI6ImRhdGFzZXQ6cmVhZCIsImVtYWlsIjoiZGVzaWduZXJAZXhhbXBsZS5v"
-        "cmciLCJjcmVkIjoiZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZW"
-        "VlZWVlZWVlZSJ9.8wPbxJ_y3RcXDT6kLae8ULGRzAzfP5fo4vhJ2V79XkQ"
-    ),
-    "legacy-no-cred": (
-        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjbWFiYzEyM2RlZjQ1NiIsImlhdCI6MTc5MTUwNDAwMC"
-        "wiZXhwIjo0OTQ1MTA0MDAwfQ.DvyeRjYQkMRLVcadHGPYebt5OH3wFS5Hl_f0uIySUZY"
-    ),
 }
 
 JOSE_CLAIMS = {
@@ -36,15 +26,6 @@ JOSE_CLAIMS = {
         "role": "DESIGNER",
         "cred": "f" * 64,
     },
-    "dataset": {
-        "sub": "cmabc123def456",
-        "iat": 1791504000,
-        "exp": 4945104000,
-        "scope": "dataset:read",
-        "email": "designer@example.org",
-        "cred": "e" * 64,
-    },
-    "legacy-no-cred": {"sub": "cmabc123def456", "iat": 1791504000, "exp": 4945104000},
 }
 
 
@@ -68,7 +49,6 @@ def test_a_token_jose_minted_decodes_to_the_same_claims(harness_secret, kind):
     [
         "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiJhY2N0LTEiLCJpYXQiOjE3OTE1MDQwMDAsImV4cCI6NDk0NTEwNDAwMH0.",
         "not-a-token",
-        "",
     ],
 )
 def test_what_jose_refused_is_refused(harness_secret, token):

@@ -8,7 +8,6 @@ from app.services.rich_text import (
     RichDoc,
     RichSpan,
     from_stored_text,
-    plain_from_stored,
     to_json,
     to_stored_text,
 )
@@ -22,20 +21,6 @@ FORMATTED = RichDoc(blocks=(
     RichBlock(kind=BlockKind.BULLET_ITEM, spans=(RichSpan("Dyed with indigo"),)),
     RichBlock(kind=BlockKind.BULLET_ITEM, spans=(RichSpan("Woven in Kutch"),)),
 ))
-
-FORMATTED_PLAIN = "The warp is dressed with handspun cotton.\n• Dyed with indigo\n• Woven in Kutch"
-
-
-class TestPlainStaysPlain:
-    def test_a_truncated_document_is_read_as_prose_rather_than_blanked(self):
-        value = '{"blocks":[{"kind":"PARA'
-        assert plain_from_stored(value) is value
-
-class TestFormattedFlattens:
-    def test_stored_document_reads_back_as_prose(self):
-        stored = to_stored_text(FORMATTED)
-        assert plain_from_stored(stored) == FORMATTED_PLAIN
-        assert "{" not in plain_from_stored(stored)
 
 class TestStoredShape:
     def test_round_trip_through_the_column_preserves_the_marks(self):

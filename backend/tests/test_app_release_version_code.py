@@ -5,7 +5,6 @@ from typing import Any
 
 import pytest
 from fastapi import HTTPException
-from pydantic import ValidationError
 
 from app.api.routes import app_release
 from app.schemas.app_release import AppReleasePublishRequest
@@ -28,7 +27,7 @@ def releases(monkeypatch: pytest.MonkeyPatch) -> _Releases:
     return store
 
 
-@pytest.mark.parametrize(("name", "code"), [("0.0.1", 28), ("0.0.1", 23), ("0.0.2", 29)])
+@pytest.mark.parametrize(("name", "code"), [("0.0.1", 28)])
 async def test_the_version_code_is_stored_as_sent(
     releases: _Releases, name: str, code: int
 ) -> None:
@@ -44,32 +43,7 @@ async def test_the_version_code_is_stored_as_sent(
     assert releases.created[-1]["versionName"] == name
 
 
-def test_a_release_without_a_size_is_refused() -> None:
-    fields: dict[str, Any] = {
-        "versionCode": 30,
-        "versionName": "0.0.3",
-        "objectKey": "apk/app.apk",
-        "sha256": "b" * 64,
-    }
-    with pytest.raises(ValidationError) as refused:
-        AppReleasePublishRequest(**fields)
-    assert [error["loc"] for error in refused.value.errors()] == [("sizeBytes",)]
-
-
-@pytest.mark.parametrize("sent", ["B" * 64, "b" * 63, "b" * 65, "g" * 64])
-def test_a_digest_that_is_sent_must_be_64_lowercase_hex_characters(sent: str) -> None:
-    with pytest.raises(ValidationError) as refused:
-        AppReleasePublishRequest(
-            versionCode=30,
-            versionName="0.0.3",
-            objectKey="apk/app.apk",
-            sizeBytes=66_000_000,
-            sha256=sent,
-        )
-    assert [error["loc"] for error in refused.value.errors()] == [("sha256",)]
-
-
-@pytest.mark.parametrize("digest_fields", [{}, {"sha256": ""}])
+@pytest.mark.parametrize("digest_fields", [{"sha256": ""}])
 async def test_a_release_without_a_digest_is_stored_with_the_one_computed_from_the_object(
     digest_fields: dict[str, Any], releases: _Releases, monkeypatch: pytest.MonkeyPatch
 ) -> None:

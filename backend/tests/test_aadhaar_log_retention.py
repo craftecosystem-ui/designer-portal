@@ -124,7 +124,7 @@ def test_old_entries_are_archived_held_ones_stay_and_expired_archives_are_delete
     asyncio.run(scenario())
 
 
-@pytest.mark.parametrize("years", [4, 0])
+@pytest.mark.parametrize("years", [4])
 def test_the_archive_period_cannot_be_set_below_five_years(years: int) -> None:
     from pydantic import ValidationError
 

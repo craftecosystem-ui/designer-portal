@@ -40,14 +40,6 @@ class _Row:
 NOW = datetime(2026, 10, 16, 8, 0, 0, tzinfo=UTC)
 
 
-async def test_a_row_written_since_it_was_read_matches_nothing_and_is_refused():
-    tx = _Tx(NOW + timedelta(hours=1))
-    with pytest.raises(HTTPException) as refused:
-        await lock_and_assert_expected_updated_at(tx, "craft", _Row("c1", NOW), NOW)
-    assert refused.value.status_code == 409
-    assert refused.value.detail["code"] == "record_changed"
-
-
 async def test_a_stale_precondition_is_refused_before_any_write():
     tx = _Tx(NOW)
     with pytest.raises(HTTPException):

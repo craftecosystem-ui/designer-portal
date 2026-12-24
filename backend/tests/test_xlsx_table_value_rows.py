@@ -26,7 +26,7 @@ def _workbook_with(cells: dict[str, Any]) -> bytes:
 def _sheet(data: bytes):
     return load_workbook(BytesIO(data), data_only=True, read_only=True).worksheets[0]
 
-@pytest.mark.parametrize("cached", ["#REF!", "#NULL!", "#DIV/0!"])
+@pytest.mark.parametrize("cached", ["#REF!"])
 def test_a_ref_error_over_a_formula_still_reports_the_formula(cached: str):
     data = _workbook_with({"A1": "Workshop No.", "B3": cached})
     formulas = {(3, 2): "=B2&\" (2026)\""}

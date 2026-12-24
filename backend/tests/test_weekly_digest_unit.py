@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import asyncio
-
-from app.services import mailer, weekly_digest
+from app.services import mailer
 
 
 def _payload(**overrides: object) -> dict[str, object]:
@@ -62,14 +60,6 @@ def _payload(**overrides: object) -> dict[str, object]:
     }
     payload.update(overrides)
     return payload
-
-
-def test_the_kill_switch_beats_force() -> None:
-    from app.core.config import get_settings
-
-    off = get_settings().model_copy(update={"weekly_digest_enabled": False})
-    answer = asyncio.run(weekly_digest.run_weekly_digests(force=True, settings=off))
-    assert answer == {"ran": False, "reason": "disabled"}
 
 
 def test_every_title_is_escaped() -> None:

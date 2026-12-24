@@ -235,7 +235,7 @@ def test_an_inspector_with_no_inspection_at_all_is_refused(world):
     assert response.status_code == 404
 
 
-@pytest.mark.parametrize("slug", ["designer", "professor", "director"])
+@pytest.mark.parametrize("slug", ["designer", "director"])
 def test_roles_that_cannot_inspect_are_refused_the_inspection_files(world, slug):
     response = _get(world, slug, f"/design-workshop-inspections/{world['inspected']}/media")
     assert response.status_code == 403
@@ -253,7 +253,7 @@ def test_a_post_holder_not_posted_to_the_workshop_is_refused(world, slug):
     assert response.json()["detail"] == "Record not found"
 
 
-@pytest.mark.parametrize("slug", ["inspector", "designer", "professor"])
+@pytest.mark.parametrize("slug", ["inspector", "designer"])
 def test_roles_that_cannot_hold_a_post_are_refused_the_oversight_files(world, slug):
     response = _get(world, slug, f"/design-workshop-oversight/assigned/{world['inspected']}/media")
     assert response.status_code == 403

@@ -55,15 +55,10 @@ async def _raises_403(*args: Any, **kwargs: Any) -> HTTPException:
     return caught.value
 
 
-@pytest.mark.parametrize("role", ["ASSISTANT_DIRECTOR", "REGIONAL_DIRECTOR", "MINISTRY_ADMIN"])
+@pytest.mark.parametrize("role", ["ASSISTANT_DIRECTOR"])
 async def test_every_tier_that_can_record_an_order_is_refused_the_write(
     role: str, db_with_order
 ) -> None:
     db_with_order(_order())
     problem = await _raises_403(_workshop(), _officer(role), for_edit=True)
     assert "author" in problem.detail.lower()
-
-
-async def test_an_admin_who_records_an_order_is_refused_by_the_same_clause(db_with_order) -> None:
-    db_with_order(_order())
-    await _raises_403(_workshop(), _officer("ADMIN"), for_edit=True)

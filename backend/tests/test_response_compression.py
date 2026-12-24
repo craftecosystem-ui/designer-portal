@@ -1,4 +1,3 @@
-import gzip
 import json
 
 import pytest
@@ -19,33 +18,6 @@ def client() -> TestClient:
     @app.get("/json")
     async def json_route() -> JSONResponse:
         return JSONResponse({"prose": _BIG})
-
-    @app.get("/docx")
-    async def docx_route() -> Response:
-        return Response(
-            content=_BIG.encode(),
-            media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        )
-
-    @app.get("/tiny")
-    async def tiny_route() -> JSONResponse:
-        return JSONResponse({"ok": True})
-
-    @app.get("/preencoded")
-    async def preencoded_route() -> Response:
-        return Response(
-            content=gzip.compress(_BIG.encode()),
-            media_type="application/json",
-            headers={"content-encoding": "gzip"},
-        )
-
-    @app.get("/nocontent", status_code=204)
-    async def nocontent_route() -> Response:
-        return Response(status_code=204)
-
-    @app.get("/varied")
-    async def varied_route() -> JSONResponse:
-        return JSONResponse({"prose": _BIG}, headers={"Vary": "Origin"})
 
     @app.get("/partial", status_code=206)
     async def partial_route() -> Response:

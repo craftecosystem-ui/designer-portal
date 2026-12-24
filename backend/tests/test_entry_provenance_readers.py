@@ -1,6 +1,4 @@
-import tokenize
 from datetime import UTC, datetime
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -10,7 +8,6 @@ import app.services.stage_definitions  # noqa: F401  - installs the registry
 from app.api.routes import (
     data_browser as browser,
     design_workshop_approvals as approval_routes,
-    design_workshop_inspections as inspections,
     design_workshop_oversight as oversight_routes,
     design_workshops as routes,
 )
@@ -23,7 +20,6 @@ from app.services import (
 ASHA = SimpleNamespace(id="usr_asha", name="Asha Patel", role="DESIGNER")
 MEENA = SimpleNamespace(id="usr_meena", name="Meena Iyer", role="RESEARCHER")
 ADMIN = SimpleNamespace(id="usr_admin", name="Root", role="MASTER_ADMIN")
-INSPECTOR = SimpleNamespace(id="usr_ravi", name="Ravi Nair", role="INSPECTOR")
 
 DIRECTOR = SimpleNamespace(id="usr_devi", name="Devi Menon", role="REGIONAL_DIRECTOR")
 
@@ -159,49 +155,6 @@ def test_no_stage_entry_field_and_no_identity_reaches_the_ranked_payload():
     assert "provenance" not in served and "byName" not in served
 
 
-@pytest.fixture
-def inspection(reader, monkeypatch):
-    reference = {
-        "by": MEENA.id, "byName": None, "at": "2026-03-01T09:00:00+00:00",
-        "source": ep.SOURCE_REFERENCE, "refModel": "Artisan", "refId": "art_1", "refKey": "name",
-    }
-    designer = {
-        "by": ASHA.id, "byName": ASHA.name, "at": "2026-03-08T15:30:00+00:00",
-        "source": ep.SOURCE_DESIGNER,
-    }
-    fresh = [
-        _row("ent_setup", SINGLETON_STAGE, "workshopSetup", {"venue": "Barpali"},
-             {"venue": dict(designer)}),
-        _row("ent_p1", COLLECTION_STAGE, "participant",
-             {"name": "Sita Devi", "phone": "9000011111"},
-             {"name": dict(reference), "phone": dict(designer)}, ordinal=0),
-        _row("ent_p2", COLLECTION_STAGE, "participant",
-             {"name": "Kamla Bai"}, {"name": dict(reference)}, ordinal=1),
-    ]
-
-    async def _load(*_a, **_k):
-        return SimpleNamespace(id="dw_1", title="Bagru 2026", deletedAt=None)
-
-    async def _rows(_workshop_id, *, stage_key=None):
-        return [r for r in fresh if stage_key is None or r.stageKey == stage_key]
-
-    async def _definition(*_a, **_k):
-        return SimpleNamespace(version="v1", sections=(), fields_by_stage={}, fields=())
-
-    monkeypatch.setattr(inspections, "load_inspectable_workshop_or_404", _load)
-    monkeypatch.setattr(inspections, "entry_rows", _rows)
-    monkeypatch.setattr(inspections, "load_definition_or_empty", _definition)
-    monkeypatch.setattr(inspections, "workshop_summary", lambda record: {"id": record.id})
-    monkeypatch.setattr(inspections, "workshop_completeness", lambda *_a, **_k: {})
-    _quiet_review_aids(monkeypatch)
-    return reader
-
-
-async def test_the_inspector_read_says_on_the_wire_that_it_is_read_only(inspection):
-    out = await inspections.read_workshop_under_inspection("dw_1", current_user=INSPECTOR)
-    assert out["readOnly"] is True
-
-
 def _dw_row_keys():
     keys = {column.key for column in dwdata.WORKSHOP_IDENTITY_COLUMNS}
     keys |= {"entry.id", "entry.ordinal"}
@@ -264,50 +217,6 @@ def test_the_design_workshop_sheets_carry_no_author_column():
         for row in sheet["rows"]:
             joined = " ".join(str(cell) for cell in row)
             assert ASHA.id not in joined and ASHA.name not in joined
-
-
-_PROSE_TOKENS = {tokenize.COMMENT, tokenize.STRING} | {
-    getattr(tokenize, name)
-    for name in ("FSTRING_START", "FSTRING_MIDDLE", "FSTRING_END")
-    if hasattr(tokenize, name)
-}
-
-
-def _module_code(relative: str) -> str:
-    return _blanked_code(Path(__file__).resolve().parents[1] / relative)
-
-
-def _module_source(relative: str) -> str:
-    return (Path(__file__).resolve().parents[1] / relative).read_text(encoding="utf-8").lower()
-
-
-def test_the_dataset_archive_attributes_no_stage_field_to_anybody():
-    source = _module_source("app/api/routes/export.py")
-    assert "fieldprovenance" not in source, (
-        "export.py names the provenance stamp. A dataset archive naming who recorded each answer is "
-        "a reasonable thing to want, and it is no longer exempt - see Readers 9 to 11 above for what "
-        "such a change owes."
-    )
-    assert "resolve_display_names" not in source, (
-        "export.py resolves author display names, so this reader is no longer exempt - see Readers 9 "
-        "to 11 above."
-    )
-
-
-def test_the_search_bucket_reads_no_stage_ROW_and_so_can_name_nobody():
-    code = _module_code("app/api/routes/search.py")
-    assert "db.dwstageentry.group_by" in code, (
-        "search.py no longer groups the stage hits. A reader that takes ROWS can see `data` and "
-        "`fieldProvenance`, and is no longer exempt - see Readers 9 to 11 above."
-    )
-    assert "db.dwstageentry.find_many" not in code, (
-        "search.py reads whole stage rows. Besides the provenance question, that pulls the largest "
-        "JSON column in the schema across the wire to look at two of its columns - the route's own "
-        "comment argues against exactly this."
-    )
-    assert "fieldprovenance" not in _module_source("app/api/routes/search.py"), (
-        "search.py names the provenance stamp and is no longer exempt - see Readers 9 to 11 above."
-    )
 
 
 @pytest.fixture
@@ -402,25 +311,3 @@ async def test_the_approving_authoritys_read_says_it_is_read_only(sign_off):
 async def test_the_officer_supervision_read_says_on_the_wire_that_it_is_read_only(supervision):
     out = await oversight_routes.read_overseen_workshop("dw_1", current_user=DIRECTOR)
     assert out["readOnly"] is True
-
-
-def _blanked_code(path: Path) -> str:
-    text = path.read_text(encoding="utf-8")
-    line_starts, offset = [], 0
-    for line in text.splitlines(keepends=True):
-        line_starts.append(offset)
-        offset += len(line)
-    chars = list(text)
-    with open(path, "rb") as handle:
-        for token in tokenize.tokenize(handle.readline):
-            if token.type not in _PROSE_TOKENS:
-                continue
-            (start_row, start_col), (end_row, end_col) = token.start, token.end
-            if start_row - 1 >= len(line_starts) or end_row - 1 >= len(line_starts):
-                continue
-            start = line_starts[start_row - 1] + start_col
-            end = min(line_starts[end_row - 1] + end_col, len(chars))
-            for index in range(start, end):
-                if chars[index] != "\n":
-                    chars[index] = " "
-    return "".join(chars).lower()

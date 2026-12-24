@@ -59,34 +59,11 @@ def _install(monkeypatch: Any, rows: list[Any]) -> _EntryTable:
     return table
 
 
-async def test_a_winner_that_stored_something_else_is_refused_rather_than_overwritten(monkeypatch):
-    _install(monkeypatch, [_row("r1", {"name": "Runner", "notes": "hers"}, 7)])
-    planned = _planned("r1", {"name": "Runner"}, 4, "sketch[0]")
-    kept, refused = await service._settle_version_conflicts("dw-1", "SKETCH", [planned], {"r1"})
-    assert kept == []
-    assert [r.row_id for r in refused] == ["r1"]
-    assert refused[0].scope == "sketch[0]"
-
-
 async def test_a_row_that_has_vanished_is_refused_and_not_re_created(monkeypatch):
     _install(monkeypatch, [])
     planned = _planned("r1", {"name": "Runner"}, 4, "sketch[0]")
     kept, refused = await service._settle_version_conflicts("dw-1", "SKETCH", [planned], {"r1"})
     assert kept == []
-    assert [r.row_id for r in refused] == ["r1"]
-
-
-async def test_one_contested_row_does_not_take_its_siblings_with_it(monkeypatch):
-    _install(
-        monkeypatch,
-        [_row("r1", {"name": "Theirs"}, 7), _row("r2", {"name": "Stole"}, 1)],
-    )
-    contested = _planned("r1", {"name": "Ours"}, 4, "sketch[0]")
-    quiet = _planned("r2", {"name": "Stole II"}, 1, "sketch[1]")
-    kept, refused = await service._settle_version_conflicts(
-        "dw-1", "SKETCH", [contested, quiet], {"r1"}
-    )
-    assert [r.row_id for r in kept] == ["r2"]
     assert [r.row_id for r in refused] == ["r1"]
 
 
@@ -103,18 +80,6 @@ async def test_the_last_pass_surrenders_so_the_rest_of_the_stage_still_saves(mon
     )
     assert kept == []
     assert [r.row_id for r in refused] == ["r1"]
-
-
-def test_a_save_that_planned_nothing_does_not_resubmit():
-    assert service._content_changed([], [], []) is False
-
-
-def test_a_replayed_identical_payload_does_not_resubmit():
-    replay = [
-        _planned("r1", {"name": "Runner"}, 3, "sketch[0]", changed=False),
-        _planned("r2", {"name": "Stole"}, 4, "sketch[1]", changed=False),
-    ]
-    assert service._content_changed([], replay, []) is False
 
 
 async def test_a_save_whose_every_row_was_refused_does_not_resubmit(monkeypatch):

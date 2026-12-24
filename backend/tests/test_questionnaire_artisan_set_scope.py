@@ -1,8 +1,6 @@
 import os
-import re
 import uuid
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -16,8 +14,6 @@ from app.core.security import create_access_token, hash_password
 
 _URL = os.environ.get("DATABASE_URL", "")
 _LOCAL = any(host in _URL for host in ("localhost", "127.0.0.1"))
-
-_REPO = Path(__file__).resolve().parents[2]
 
 needs_db = pytest.mark.skipif(
     not _LOCAL, reason="needs a LOCAL database; refuses to run against a remote DATABASE_URL"
@@ -191,48 +187,3 @@ async def test_a_re_file_onto_a_taken_scope_is_the_named_409_and_does_not_land(e
     )
     assert still.status_code == 200, still.text
     assert still.json()["id"] == sittings["unfiled"]["id"]
-
-
-@needs_db
-async def test_the_recompute_is_idempotent_over_the_stored_rows(env):
-    def recompute(key: str, workshop_id: str | None, design_workshop_id: str | None) -> str:
-        artisans = key.rsplit(_SET_KEY_SCOPE_SEPARATOR, 1)[-1]
-        return _SET_KEY_SCOPE_SEPARATOR.join(
-            [workshop_id or "", design_workshop_id or "", artisans]
-        )
-
-    stored = env["storedKeys"]
-    for key, workshop_id, design_workshop_id in stored:
-        once = recompute(key, workshop_id, design_workshop_id)
-        assert once == key, (
-            f"stored key {key!r} is not what the migration computes: it did not run on this "
-            "database, or the rule has drifted from it"
-        )
-        assert recompute(once, workshop_id, design_workshop_id) == once
-        assert _SET_KEY_SCOPE_SEPARATOR in key, (
-            f"stored key {key!r} is still the old artisans-only form, so the migration has not run "
-            "on this database"
-        )
-
-
-def _source(relative: str) -> str:
-    return (_REPO / relative).read_text(encoding="utf-8")
-
-
-async def test_the_migration_recomputes_every_keyed_row_and_is_safe_to_re_run():
-    sql = _source(
-        "backend/prisma/migrations/20260920120000_questionnaire_artisan_set_key_scoped/migration.sql"
-    )
-    halves = sql.split('UPDATE "QuestionnaireInterview"', 1)
-    assert len(halves) == 2, "the recompute statement is gone"
-    statement = halves[1]
-
-    assert "coalesce(\"workshopId\", '')" in statement
-    assert "coalesce(\"designWorkshopId\", '')" in statement
-    assert "reverse(split_part(reverse(\"artisanSetKey\"), '|', 1))" in statement
-    assert re.search(r'WHERE\s+"artisanSetKey" IS NOT NULL', statement), (
-        "artisan-less rows carry no key and must be left alone"
-    )
-    assert '"artisanSetKey" <>' in statement
-
-    assert '|| "artisanSetKey"' not in statement

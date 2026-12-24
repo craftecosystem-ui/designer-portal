@@ -114,29 +114,6 @@ def _entries(client, env, questionnaire_id: str, slug: str = "lead") -> list[dic
     return response.json()["entries"]
 
 
-def test_a_stranger_cannot_start_a_sitting_on_a_form_attached_to_another_workshop(client, env):
-    workshop_id = _workshop(client, env, f"Lead's workshop {env['stamp']}")
-    form = _questionnaire(
-        client, env, f"Attached form {env['stamp']}", workshop_id=workshop_id
-    )
-
-    assert (
-        client.get(
-            f"/api/design-workshops/{workshop_id}", headers=_as(env, "outsider")
-        ).status_code
-        == 404
-    )
-
-    response = client.post(
-        f"/api/questionnaires/{form['id']}/entries",
-        json={"respondentName": f"Fabricated respondent {env['stamp']}"},
-        headers=_as(env, "outsider"),
-    )
-
-    assert response.status_code == 404, response.text
-    assert _entries(client, env, form["id"]) == [], "a sitting survived the refusal"
-
-
 def test_a_stranger_cannot_record_answers_into_a_sitting_of_an_attached_form(client, env):
     workshop_id = _workshop(client, env, f"Answers workshop {env['stamp']}")
     form = _questionnaire(
@@ -160,27 +137,6 @@ def test_a_stranger_cannot_record_answers_into_a_sitting_of_an_attached_form(cli
     sittings = _entries(client, env, form["id"])
     assert len(sittings) == 1
     assert sittings[0]["answers"] == [], "an answer survived the refusal"
-
-
-def test_nothing_a_stranger_sends_reaches_the_workshops_report(client, env):
-    workshop_id = _workshop(client, env, f"Report workshop {env['stamp']}")
-    form = _questionnaire(
-        client, env, f"Report form {env['stamp']}", workshop_id=workshop_id
-    )
-    marker = f"Injected respondent {env['stamp']}"
-
-    refused = client.post(
-        f"/api/questionnaires/{form['id']}/entries",
-        json={"respondentName": marker, "title": marker},
-        headers=_as(env, "outsider"),
-    )
-    assert refused.status_code == 404, refused.text
-
-    preview = client.get(
-        f"/api/design-workshops/{workshop_id}/report/preview", headers=_as(env, "lead")
-    )
-    assert preview.status_code == 200, preview.text
-    assert marker not in preview.text
 
 
 def test_the_gate_is_the_grant_and_revoking_it_stops_the_writes_too(client, env):

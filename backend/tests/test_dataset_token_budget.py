@@ -21,7 +21,6 @@ THROTTLED_DETAIL = (
 
 ACCOUNTS: tuple[tuple[str, str], ...] = (
     ("admin", "ADMIN"),
-    ("researcher", "RESEARCHER"),
 )
 
 

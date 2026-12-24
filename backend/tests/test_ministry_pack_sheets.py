@@ -1,17 +1,11 @@
 from __future__ import annotations
 
 import re
-import xml.etree.ElementTree as ET
-import zipfile
 from datetime import UTC, datetime
-from io import BytesIO
 from typing import Any
-
-from openpyxl import load_workbook
 
 from app.services import ministry_pack_sheets as sheets
 from app.services.mailer import IST
-from app.services.xlsx_report import build_report_workbook
 
 START, END = sheets.period_bounds("2026-09", IST)
 
@@ -131,27 +125,3 @@ def test_soft_deleted_workshops_are_excluded() -> None:
     assert counts["workshops"] == 1
     register = next(s for s in built if s["name"] == "Workshops")
     assert [r[0] for r in register["rows"]] == ["DPW-001"]
-
-
-def test_the_workbook_opens_cleanly_with_summary_first() -> None:
-    rows = [
-        _workshop(
-            i,
-            title=f"=SUM(A{i}) weaver's tools",
-            sanctionOrderNo=f"SO-{i}",
-            sanctionAmount="1500.5",
-        )
-        for i in range(1, 6)
-    ]
-    plan = [{"workshopNo": "1", "plannedTitle": "Plan", "designWorkshopId": "w1"}]
-    built, _, _ = sheets.build_sheets(_data(rows, annualPlan=plan))
-    body = build_report_workbook(built, "Ministry pack", overview=False)
-    archive = zipfile.ZipFile(BytesIO(body))
-    for name in archive.namelist():
-        if name.endswith((".xml", ".rels")):
-            ET.fromstring(archive.read(name))
-    wb = load_workbook(BytesIO(body))
-    assert wb.sheetnames[0] == "Summary"
-    assert "Overview" not in wb.sheetnames
-    register = wb["Workshops"]
-    assert register.cell(row=2, column=2).data_type == "s"

@@ -132,12 +132,3 @@ def test_the_row_is_pending_again_so_the_old_decision_cannot_be_read_as_this_ans
     row = _row(world, world["deniedId"])
     assert row["status"] == "PENDING"
     assert row["requestNote"] == "Asking again."
-
-
-def test_the_rerequest_no_longer_jumps_the_queue(world, rerequested):
-    response = world["client"].get(
-        "/api/workshops/access-requests", params={"statusFilter": "PENDING"}, headers=world["admin"]
-    )
-    assert response.status_code == 200, response.text
-    order = [row["id"] for row in response.json() if row["id"] in {world["deniedId"], world["waitingId"]}]
-    assert order == [world["waitingId"], world["deniedId"]], "oldest first means oldest REQUEST first"

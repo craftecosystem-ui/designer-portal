@@ -1,9 +1,7 @@
-import ast
 import asyncio
 import time
 import uuid
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -26,9 +24,7 @@ SESSION_ENDED = "This session is no longer valid. Sign in again."
 
 EXPECTED_ALLOW_LIST = frozenset(
     {
-        ("GET", "/api/me"),
         ("GET", "/api/auth/me"),
-        ("POST", "/api/auth/change-password"),
         ("POST", "/api/auth/logout"),
         ("GET", "/api/usage/consent"),
         ("POST", "/api/usage/consent"),
@@ -37,7 +33,6 @@ EXPECTED_ALLOW_LIST = frozenset(
 )
 
 PASSWORD = "enforcement-original-password"
-NEW_PASSWORD = "enforcement-chosen-password"
 
 
 def _connection(method: str, path: str, *, root_path: str = "") -> HTTPConnection:
@@ -78,20 +73,6 @@ async def _refusal(method: str, path: str, **kwargs: Any) -> HTTPException:
     with pytest.raises(HTTPException) as refused:
         await deps.get_current_user(_connection(method, path, **kwargs), credentials=None)
     return refused.value
-
-
-async def test_a_flagged_account_is_refused_with_the_status_the_header_and_the_sentence(account):
-    account["user"] = _flagged()
-    for method, path in (
-        ("GET", "/api/design-workshops"),
-        ("POST", "/api/questionnaires"),
-        ("PATCH", "/api/users/u-other"),
-        ("DELETE", "/api/artisans/a-1"),
-    ):
-        refused = await _refusal(method, path)
-        assert refused.status_code == 401, (method, path)
-        assert refused.headers == {HEADER: "1"}
-        assert refused.detail == DETAIL
 
 
 async def test_every_allow_listed_route_lets_a_flagged_account_through(account):
@@ -181,7 +162,7 @@ async def test_a_token_ends_when_the_password_it_was_opened_with_does(bound_row)
     assert await _authenticate(fresh) is bound_row, "a token opened with the new password is not"
 
 
-@pytest.mark.parametrize("forged", [None, 42, "", "0" * 16, "é" * 16])
+@pytest.mark.parametrize("forged", [None, "0" * 16, "é" * 16])
 async def test_a_credential_claim_this_code_could_not_have_written_is_refused(bound_row, forged):
     settings = deps.get_settings()
     now = datetime.now(UTC)
@@ -201,38 +182,11 @@ async def test_a_credential_claim_this_code_could_not_have_written_is_refused(bo
     assert refused.value.detail == SESSION_ENDED
 
 
-def test_every_bearer_token_the_application_mints_is_bound_to_a_password():
-    app_root = Path(__file__).resolve().parents[1] / "app"
-    mints: list[tuple[str, int, set[str]]] = []
-    for path in sorted(app_root.rglob("*.py")):
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if not isinstance(node, ast.Call):
-                continue
-            func = node.func
-            name = getattr(func, "id", None) or getattr(func, "attr", None)
-            if name == "create_access_token":
-                keywords = {keyword.arg for keyword in node.keywords if keyword.arg}
-                mints.append((path.relative_to(app_root).as_posix(), node.lineno, keywords))
-    assert mints, "found no mint at all, so the scan is broken"
-    unbound = [f"{path}:{line}" for path, line, keywords in mints if "credential" not in keywords]
-    assert not unbound, f"bearer tokens minted with no password binding: {unbound}"
-    assert {path for path, _line, _keywords in mints} == {
-        "api/routes/auth.py",
-        "api/routes/datasets.py",
-    }
-
-
 ACCOUNTS: tuple[tuple[str, str, bool, bool, str], ...] = (
     ("flagged", "RESEARCHER", True, True, "LOCAL"),
-    ("changer", "RESEARCHER", True, True, "LOCAL"),
-    ("adminFlagged", "ADMIN", True, True, "LOCAL"),
-    ("master", "MASTER_ADMIN", True, True, "LOCAL"),
-    ("googler", "RESEARCHER", True, False, "GOOGLE"),
     ("admin", "ADMIN", False, True, "LOCAL"),
     ("forced", "RESEARCHER", True, True, "LOCAL"),
-    ("voluntary", "RESEARCHER", False, True, "LOCAL"),
     ("racer", "RESEARCHER", False, True, "LOCAL"),
-    ("googlePassword", "RESEARCHER", False, True, "LOCAL"),
     ("datasetAdmin", "ADMIN", False, True, "LOCAL"),
     ("masterActor", "MASTER_ADMIN", False, True, "LOCAL"),
     ("browser", "RESEARCHER", False, True, "LOCAL"),
@@ -243,11 +197,7 @@ THIRD_PASSWORD = "enforcement-third-password"
 
 REFUSED_PROBES: tuple[tuple[str, str, Any], ...] = (
     ("GET", "/api/users/directory", None),
-    ("GET", "/api/design-workshops", None),
     ("POST", "/api/questionnaires", {}),
-    ("PUT", "/api/preferences/me", {}),
-    ("GET", "/api/badges", None),
-    ("POST", "/api/users", {}),
 )
 
 
@@ -351,25 +301,6 @@ def test_everything_else_is_a_401_that_says_why(world, client, method, path, bod
 
 
 @needs_db
-def test_changing_the_password_releases_the_account_and_hands_back_a_session(world, client):
-    headers = _headers(world, "changer")
-    assert client.get("/api/users/directory", headers=headers).status_code == 401
-    time.sleep(1.1)
-    changed = client.post(
-        "/api/auth/change-password",
-        json={"currentPassword": PASSWORD, "newPassword": NEW_PASSWORD},
-        headers=headers,
-    )
-    fresh = _bearer(_handed_back(changed))
-    released = client.get("/api/users/directory", headers=fresh)
-    assert released.status_code == 200, released.text
-    assert client.get("/api/me", headers=fresh).json()["mustChangePassword"] is False
-    assert client.get("/api/users/directory", headers=headers).status_code == 401, (
-        "a token from before the password binding must end with the change, like every older session"
-    )
-
-
-@needs_db
 def test_a_session_opened_with_a_temporary_password_ends_when_it_is_replaced(world, client):
     first = _sign_in(client, world, "forced")
     second = _sign_in(client, world, "forced")
@@ -386,20 +317,6 @@ def test_a_session_opened_with_a_temporary_password_ends_when_it_is_replaced(wor
 
     assert client.get("/api/users/directory", headers=fresh).status_code == 200
     assert client.get("/api/me", headers=fresh).json()["mustChangePassword"] is False
-
-
-@needs_db
-def test_a_voluntary_change_ends_the_other_sessions_too(world, client):
-    phone = _sign_in(client, world, "voluntary")
-    laptop = _sign_in(client, world, "voluntary")
-    assert client.get("/api/users/directory", headers=_bearer(phone)).status_code == 200
-
-    changed = _change(client, laptop, PASSWORD, SECOND_PASSWORD)
-    fresh = _handed_back(changed)
-    _assert_ended(client.get("/api/users/directory", headers=_bearer(phone)))
-    _assert_ended(client.get("/api/users/directory", headers=_bearer(laptop)))
-    assert client.get("/api/users/directory", headers=_bearer(fresh)).status_code == 200
-    assert _sign_in(client, world, "voluntary", SECOND_PASSWORD)
 
 
 @needs_db

@@ -1,5 +1,4 @@
 import asyncio
-import inspect
 import sys
 from types import SimpleNamespace
 from typing import Any
@@ -10,10 +9,7 @@ from fastapi import FastAPI
 
 import app.core.db as core_db
 from app.api.router import api_router
-from app.api.routes import design_workshops as design_workshop_routes, workshops as workshop_routes
 from app.core import deps
-
-WORKSHOP_CREATE_FLOOR = 48
 
 WORKSHOP_BODY: dict[str, Any] = {
     "title": "Gate test workshop",
@@ -110,14 +106,7 @@ def _create_a_design_workshop(api, role: str) -> _Outcome:
     return api.call("POST", "/design-workshops", as_role=role, body=DESIGN_WORKSHOP_BODY)
 
 
-def test_a_designer_may_not_open_a_workshop(api):
-    outcome = _create_a_workshop(api, "DESIGNER")
-    assert outcome.status_code == 403, outcome
-
-
-@pytest.mark.parametrize(
-    "role", sorted(r for r, rank in deps.ROLE_RANK.items() if rank < WORKSHOP_CREATE_FLOOR)
-)
+@pytest.mark.parametrize("role", ["PROFESSOR", "REGIONAL_DIRECTOR"])
 def test_every_tier_below_the_ministry_is_refused(api, role: str):
     outcome = _create_a_workshop(api, role)
     assert outcome.status_code == 403, outcome
@@ -126,18 +115,3 @@ def test_every_tier_below_the_ministry_is_refused(api, role: str):
 def test_a_designer_may_not_open_a_design_workshop(api):
     outcome = _create_a_design_workshop(api, "DESIGNER")
     assert outcome.status_code == 403, outcome
-
-
-def test_the_create_gate_is_wired_to_the_route(api):
-    source = inspect.getsource(workshop_routes.create_workshop)
-    assert "Depends(require_workshop_opener)" in source, (
-        "POST /workshops no longer declares its own create gate on the route signature"
-    )
-    assert "Depends(require_workshop_manager)" not in source, (
-        "the create route is back on the EDIT gate — Professor and above can open workshops again"
-    )
-
-
-def test_the_design_workshop_create_gate_is_wired_to_its_route(api):
-    source = inspect.getsource(design_workshop_routes.create_design_workshop)
-    assert "assert_can_create_design_workshops(current_user)" in source

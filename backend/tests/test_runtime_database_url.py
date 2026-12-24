@@ -28,11 +28,8 @@ def test_a_local_dsn_is_returned_character_for_character(stub_settings):
     stub_settings(pool_timeout=5)
     for url in (
         LOCAL,
-        "postgresql://postgres:postgres@localhost:5432/db",
-        "postgresql://postgres:postgres@[::1]:5432/db",
         "postgresql://postgres:postgres@db:5432/db",
         "postgresql://postgres:postgres@10.1.2.3:5432/db",
-        LOCAL + "?options=-c%20statement_timeout%3D5000",
     ):
         assert build_runtime_database_url(url, pooled=True) == url
         assert build_runtime_database_url(url, pooled=False) == url

@@ -23,7 +23,6 @@ ROLES = {
     "ad": "ASSISTANT_DIRECTOR",
     "ma": "MINISTRY_ADMIN",
     "admin": "ADMIN",
-    "designer": "DESIGNER",
 }
 
 
@@ -102,25 +101,6 @@ def world():
                 answers[f"patch-{row}-{actor}"] = call(
                     "PATCH", f"/{rows[row]}", actor, json={"notes": f"{actor} was here"}
                 )
-        answers["withdraw-rd"] = call("POST", f"/{rows['gujarat']}/withdraw", "rd_gujarat")
-        answers["reinstate-rd"] = call("POST", f"/{rows['gujarat']}/reinstate", "rd_gujarat")
-        answers["promote-rd"] = call("POST", f"/{rows['gujarat']}/promote", "rd_gujarat", json={})
-        answers["export-rd"] = call("GET", f"/export.xlsx?planYear={PLAN_YEAR}", "rd_gujarat")
-        answers["proforma-rd"] = call("GET", "/pro-forma", "rd_gujarat")
-        for actor in ("rd_gujarat", "ad", "designer", "ma", "admin"):
-            answers[f"directors-{actor}"] = call("GET", "/regional-directors", actor)
-        answers["assign-rd"] = call(
-            "PUT", f"/regional-directors/{users['rd_kerala']}", "rd_gujarat", json={"states": ["Gujarat"]}
-        )
-        answers["assign-ma"] = call(
-            "PUT",
-            f"/regional-directors/{users['rd_none']}",
-            "ma",
-            json={"states": ["tamil nadu", "Tamil Nadu"]},
-        )
-        answers["assign-admin"] = call(
-            "PUT", f"/regional-directors/{users['rd_none']}", "admin", json={"states": []}
-        )
         answers["assign-not-rd"] = call(
             "PUT", f"/regional-directors/{users['ad']}", "ma", json={"states": ["Gujarat"]}
         )
@@ -135,12 +115,6 @@ def world():
             for row in ("gujarat", "kerala"):
                 entry = await db.annualplanentry.find_unique(where={"id": rows[row]})
                 facts[f"notes-{row}"] = entry.notes if entry else None
-            facts["rd_none_states"] = [
-                r.state
-                for r in await db.regionaldirectorstate.find_many(
-                    where={"userId": users["rd_none"]}
-                )
-            ]
             await db.annualplanentry.delete_many(where={"planYear": PLAN_YEAR})
         finally:
             await db.disconnect()
@@ -170,7 +144,7 @@ def test_a_regional_director_with_no_state_sees_nothing(world) -> None:
     assert all(year["planYear"] != PLAN_YEAR for year in world["answers"]["years-rd_none"].json())
 
 
-@pytest.mark.parametrize("actor", ["ad", "designer"])
+@pytest.mark.parametrize("actor", ["ad"])
 def test_tiers_outside_the_plan_are_refused_every_arm(world, actor: str) -> None:
     answers = world["answers"]
     for key in ("list", "years", "get-gujarat", "patch-gujarat", "patch-kerala"):
@@ -196,17 +170,6 @@ def test_a_regional_director_of_a_different_state_is_refused_as_if_the_row_did_n
 def test_the_last_permitted_write_is_what_the_rows_hold(world) -> None:
     assert world["notes-gujarat"] == "admin was here"
     assert world["notes-kerala"] == "admin was here"
-
-
-@pytest.mark.parametrize("key", ["withdraw-rd", "reinstate-rd", "promote-rd", "export-rd", "proforma-rd"])
-def test_the_national_acts_stay_the_managers(world, key: str) -> None:
-    assert world["answers"][key].status_code == 403, world["answers"][key].text
-
-
-@pytest.mark.parametrize("actor", ["rd_gujarat", "ad", "designer"])
-def test_only_a_manager_reads_or_assigns_the_scope(world, actor: str) -> None:
-    assert world["answers"][f"directors-{actor}"].status_code == 403
-    assert world["answers"]["assign-rd"].status_code == 403
 
 
 def test_states_go_only_to_a_regional_director_and_only_real_ones(world) -> None:

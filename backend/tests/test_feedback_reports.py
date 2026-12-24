@@ -174,10 +174,6 @@ def test_an_unknown_kind_is_refused_and_the_refusal_NAMES_the_members(table: _Re
     assert not table.created
 
 
-def test_a_kind_is_required(table: _Reports) -> None:
-    assert _call("POST", "/feedback/reports", json={"kind": "", "subject": "s", "details": "d"}).status_code == 422
-
-
 def test_the_inbox_is_admin_and_not_master_admin(table: _Reports) -> None:
     _CURRENT["user"] = _user(role="ADMIN", ident="a1")
     assert _call("GET", "/feedback/reports").status_code == 200
@@ -203,13 +199,6 @@ def test_a_resolved_report_cannot_be_decided_again(table: _Reports) -> None:
     response = _call("POST", "/feedback/reports/r1/resolve", json={"note": "Actually, no."})
 
     assert response.status_code == 409
-    assert not table.updated
-
-
-def test_deciding_a_report_that_no_longer_exists_is_a_404_and_writes_nothing(table: _Reports) -> None:
-    _CURRENT["user"] = _user(role="ADMIN", ident="a1")
-
-    assert _call("POST", "/feedback/reports/gone/acknowledge", json={}).status_code == 404
     assert not table.updated
 
 

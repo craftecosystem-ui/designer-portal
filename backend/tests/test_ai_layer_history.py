@@ -137,7 +137,6 @@ def world():
                 answers[f"{key}-{actor}"] = client.get(
                     f"{base}/{facts[key]}", headers=_auth(users[actor])
                 )
-        answers["unknown"] = client.get(f"{base}/not-a-layer", headers=_auth(users["designer"]))
     facts["answers"] = answers
     yield facts
 
@@ -161,8 +160,3 @@ def test_one_layers_text_is_withheld_where_the_recording_is_not_the_callers(worl
     admin = world["answers"]["withheld-admin"].json()["layer"]
     assert admin["textWithheld"] is False
     assert admin["text"].startswith("Somebody else's recording")
-
-
-@needs_db
-def test_an_id_that_is_not_this_workshops_is_a_404(world) -> None:
-    assert world["answers"]["unknown"].status_code == 404

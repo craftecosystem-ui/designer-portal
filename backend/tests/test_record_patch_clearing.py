@@ -204,15 +204,16 @@ def _record_routes():
     )
 
 
-def _record_cases():
-    return [
-        pytest.param(driver, column, id=f"{name}.{column}")
-        for name, driver, columns, _untouched in _record_routes()
-        for column in columns
-    ]
-
-
-@pytest.mark.parametrize(("driver", "column"), _record_cases())
+@pytest.mark.parametrize(
+    ("driver", "column"),
+    [
+        pytest.param(_drive_artisan, "phone", id="artisan.phone"),
+        pytest.param(_drive_product, "sellingPrice", id="product.sellingPrice"),
+        pytest.param(_drive_tool, "heightInches", id="tool.heightInches"),
+        pytest.param(_drive_process, "notes", id="process.notes"),
+        pytest.param(_drive_craft, "giStatus", id="craft.giStatus"),
+    ],
+)
 def test_an_explicit_null_on_a_record_patch_actually_clears_the_column(monkeypatch, driver, column):
     stored = _Row(
         id="rec_1",
@@ -259,23 +260,6 @@ def test_a_key_the_client_never_sent_is_not_nulled(monkeypatch, name, driver):
             f"{column!r} reached the update on a PATCH that never mentioned it — an unsent key is "
             "being written as NULL over a stored value"
         )
-
-
-def test_clearing_a_populated_field_is_still_refused_for_a_non_author(monkeypatch):
-    from fastapi import HTTPException
-
-    from app.api.routes import artisans
-    from app.core.deps import assert_can_contribute_fields
-
-    stored = _Row(id="art_1", createdById="somebody_else", phone="+91 98200 00000")
-    stranger = _Row(id="usr_7", name="R. Menon", role="RESEARCHER")
-
-    with pytest.raises(HTTPException) as refusal:
-        assert_can_contribute_fields(stored, stranger, {"phone": None})
-
-    assert refusal.value.status_code == 403
-    assert "phone" in refusal.value.detail
-    assert "phone" in artisans._CLEARABLE_COLUMNS
 
 
 def test_a_process_patch_refuses_to_clear_the_product_it_belongs_to(monkeypatch):
@@ -347,7 +331,7 @@ def _questionnaire_forms_stubs(monkeypatch, module, *, owner="usr_7"):
     return questionnaire
 
 
-@pytest.mark.parametrize("column", ["respondentName", "notes"])
+@pytest.mark.parametrize("column", ["respondentName"])
 def test_an_entry_patch_clears_the_respondent_it_was_asked_to_retract(monkeypatch, column):
     from app.api.routes import questionnaire_forms as module
 

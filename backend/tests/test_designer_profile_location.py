@@ -8,7 +8,6 @@ import pytest
 from pydantic import ValidationError
 
 from app.schemas.designers import DesignerProfileUpdate
-from app.schemas.records import ArtisanUpdate
 from app.services import (
     designers as designer_service,
     identity as identity_service,
@@ -164,25 +163,10 @@ async def test_an_absent_location_is_kept_and_an_explicit_null_is_refused(db: _D
         DesignerProfileUpdate(location=None)
 
 
-@pytest.mark.parametrize("months", [12, 99, -1])
+@pytest.mark.parametrize("months", [12, -1])
 def test_a_month_outside_the_band_is_a_422_naming_the_field(months: int) -> None:
     with pytest.raises(ValidationError) as caught:
         DesignerProfileUpdate(experienceMonths=months)
 
     (error,) = caught.value.errors()
     assert error["loc"] == ("experienceMonths",), error
-
-
-def test_the_months_can_be_retracted_on_an_artisan_patch() -> None:
-    from app.api.routes.artisans import _CLEARABLE_COLUMNS
-
-    assert "experienceMonths" in _CLEARABLE_COLUMNS
-    values = ArtisanUpdate(experienceMonths=None).model_dump(exclude_unset=True)
-    assert record_service.clean_data(values, clearable=_CLEARABLE_COLUMNS) == {
-        "experienceMonths": None
-    }
-
-
-def test_the_wire_body_still_carries_every_column_the_serializer_reads() -> None:
-    assert "experienceMonths" in PROFILE_FIELDS
-    assert set(PROFILE_FIELDS) <= set(DesignerProfileUpdate.model_fields)

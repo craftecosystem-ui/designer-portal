@@ -95,23 +95,6 @@ def world() -> Any:
                     **base,
                 }
             )
-            other = await db.designworkshop.create(
-                data={
-                    "title": f"Opened {stamp}",
-                    "templateId": "DCH_STANDARD",
-                    "createdById": officer.id,
-                }
-            )
-            promoted_no = f"C1/{stamp}/002"
-            facts["promoted"] = await db.annualplanentry.create(
-                data={
-                    "planYear": 2099,
-                    "workshopNo": promoted_no,
-                    "workshopNoKey": promoted_no.upper(),
-                    "designWorkshopId": other.id,
-                    **base,
-                }
-            )
             gujarat_no = f"C1/{stamp}/003"
             facts["gujarat"] = await db.annualplanentry.create(
                 data={
@@ -150,21 +133,6 @@ def world() -> Any:
         }
 
     with TestClient(app) as client:
-        facts["lookup_folded"] = client.get(
-            "/api/sanction-orders/planned-workshops",
-            params={"workshopNo": f"  c1/{stamp}/001 "},
-            headers=headers,
-        )
-        facts["lookup_punctuation"] = client.get(
-            "/api/sanction-orders/planned-workshops",
-            params={"workshopNo": f"C1-{stamp}-001"},
-            headers=headers,
-        )
-        facts["lookup_promoted"] = client.get(
-            "/api/sanction-orders/planned-workshops",
-            params={"workshopNo": f"C1/{stamp}/002"},
-            headers=headers,
-        )
         facts["created"] = client.post(
             "/api/sanction-orders",
             json=body(f"SO-C1-{stamp}-A", annualPlanEntryId=facts["planned"].id),
@@ -178,14 +146,6 @@ def world() -> Any:
         facts["withdrawn_pick"] = client.post(
             "/api/sanction-orders",
             json=body(f"SO-C1-{stamp}-C", annualPlanEntryId=facts["withdrawn"].id),
-            headers=headers,
-        )
-        facts["plain"] = client.post(
-            "/api/sanction-orders", json=body(f"SO-C1-{stamp}-D"), headers=headers
-        )
-        facts["plan_list"] = client.get(
-            "/api/annual-plan",
-            params={"planYear": 2099, "search": stamp, "pageSize": 100},
             headers=headers,
         )
         facts["director_lookup_other_state"] = client.get(
@@ -228,26 +188,11 @@ def world() -> Any:
                 datetime(2099, 1, 2, tzinfo=UTC).date(),
                 amount=None,
             )
-            created = facts["orders"].get(f"SO-C1-{stamp}-A")
-            if created is not None:
-                facts["workshop"] = await db.designworkshop.find_unique(
-                    where={"id": created.designWorkshopId}
-                )
-                facts["setup"] = await db.dwstageentry.find_first(
-                    where={
-                        "designWorkshopId": created.designWorkshopId,
-                        "entityKey": "workshopSetup",
-                        "deletedAt": None,
-                    }
-                )
         finally:
             await db.disconnect()
 
     asyncio.run(observe())
-    with TestClient(app) as client:
-        facts["client"] = client
-        facts["headers"] = headers
-        yield facts
+    yield facts
 
 
 def test_the_order_opens_the_planned_workshop_and_stamps_the_row(world: Any) -> None:

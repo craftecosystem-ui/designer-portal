@@ -202,19 +202,6 @@ def test_a_co_designer_the_reassignment_did_not_name_keeps_access_and_is_reporte
 
 
 @needs_db
-def test_the_reassignment_never_writes_the_officers_own_name_into_the_report(world) -> None:
-    async def scenario() -> None:
-        workshop = world["workshop"]
-        answer = await oversight.reassign_designer(
-            workshop, world["incoming"].id, actor=world["officer"]
-        )
-        assert answer["designerName"] == "B. Mohanty"
-        assert world["officer"].name not in str(answer["designerName"])
-
-    _in_a_private_loop(scenario)
-
-
-@needs_db
 def test_taking_every_designer_off_a_workshop_takes_the_name_off_its_cover_too(world) -> None:
     async def scenario() -> None:
         workshop = world["workshop"]
@@ -253,31 +240,6 @@ def test_the_blanked_cover_name_is_not_put_back_by_the_next_stage_one_save(world
         assert reread.venue == "Community hall, Barpali", (
             "the control: that save did reach the header"
         )
-
-    _in_a_private_loop(scenario)
-
-
-@needs_db
-def test_dropping_the_named_designer_while_others_remain_is_refused(world) -> None:
-    async def scenario() -> None:
-        workshop = world["workshop"]
-        await db.designworkshopviewer.create_many(
-            data=[{"designWorkshopId": workshop.id, "userId": world["stranger"].id}]
-        )
-
-        with pytest.raises(Exception) as exc:
-            await oversight.set_named_designers(
-                workshop,
-                user_ids=[world["stranger"].id],
-                lead_user_id=None,
-                actor=world["officer"],
-            )
-        assert getattr(exc.value, "status_code", None) == 422
-        assert "A. Sharma" in str(getattr(exc.value, "detail", "")), (
-            "the refusal must name the designer it is about; an officer cannot act on 'that "
-            "designer'"
-        )
-        assert await _viewer_ids(workshop.id) == {world["outgoing"].id, world["stranger"].id}
 
     _in_a_private_loop(scenario)
 

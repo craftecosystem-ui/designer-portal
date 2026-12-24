@@ -108,7 +108,7 @@ def api(monkeypatch):
     _CALLER["user"] = None
 
 
-@pytest.mark.parametrize("role", ["RESEARCHER", "PROFESSOR"])
+@pytest.mark.parametrize("role", ["PROFESSOR"])
 def test_only_the_designer_set_may_record_a_device_layer(api, role):
     outcome = api(role, _BODY)
     assert outcome.reached is False

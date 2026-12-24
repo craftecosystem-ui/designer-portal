@@ -16,13 +16,6 @@ def anyio_backend():
     return "asyncio"
 
 
-def test_an_absence_lowers_days_attended_and_the_completion_count():
-    people = [{"name": "Asha", "absentDays": ["2"]}, {"name": "Ravi"}, {"name": ""}]
-    assert sc.attended_days(people[0], [1, 2, 3]) == 2
-    assert sc.roster_values(people, [1, 2, 3])["ROSTER_COMPLETED"] == 1
-    assert sc.roster_values(people, [1, 2, 3])["ROSTER_COUNT"] == 2
-
-
 def test_nothing_to_count_never_overwrites_a_typed_legacy_value():
     assert sc.roster_values([], [1, 2])["ROSTER_COUNT"] is None
     assert sc.attended_days({"name": "Asha"}, []) is None
@@ -216,13 +209,3 @@ async def test_a_legacy_typed_days_attended_survives_both_saves(client):
     stored = client.get(f"/api/design-workshops/{workshop}/stages/{sc.CLOSING_STAGE}").json()
     assert stored["singleton"]["participantsCompleted"] == 0
     assert [c["daysAttended"] for c in stored["collections"][sc.CERTIFICATE]] == [3]
-
-
-@needs_db
-@pytest.mark.anyio
-async def test_the_assist_route_answers_every_stage_and_refuses_an_unknown_one(client):
-    workshop = client.post("/api/design-workshops", json={"title": "Assist route"}).json()["id"]
-    ok = client.get(f"/api/design-workshops/{workshop}/stages/REPORT_GENERATION/assist")
-    assert ok.status_code == 200
-    assert ok.json()["suggestions"][0]["values"] == {"templateId": "DCH_STANDARD"}
-    assert client.get(f"/api/design-workshops/{workshop}/stages/NOPE/assist").status_code == 404

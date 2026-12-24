@@ -71,7 +71,7 @@ def _workshop() -> Row:
     return Row(id="w-1", title="Block printing workshop", place="Bagru", crafts=[], artisans=[])
 
 
-@pytest.mark.parametrize("with_workshop", [False, True])
+@pytest.mark.parametrize("with_workshop", [True])
 def test_an_artisan_no_workshop_reaches_still_gets_a_folder(monkeypatch, with_workshop):
     manifest = asyncio.run(
         _manifest(

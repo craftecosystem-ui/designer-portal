@@ -331,16 +331,6 @@ async def test_an_imported_artisan_is_created_pending_even_though_the_officer_ou
     assert apply_status_policy_create(OFFICER, {})["status"] == "APPROVED"
 
 
-async def test_the_ledger_row_is_written_before_any_artisan(world):
-    await run_import(world, [artisan_row()])
-    assert world.db.dwartisanimport.creates, "the ledger row exists"
-    assert world.db.dwartisanimport.updates, "and its counts were filled in afterwards"
-    created = world.db.dwartisanimport.creates[0]
-    assert created["sourceFilename"] == "bagru-list.xlsx"
-    assert created["designWorkshopId"] == WORKSHOP.id
-    assert created["uploadedById"] == OFFICER.id
-
-
 async def test_the_workbook_itself_is_never_stored_only_its_filename(world):
     await run_import(world, [artisan_row()])
     created = world.db.dwartisanimport.creates[0]
@@ -374,7 +364,7 @@ async def test_the_import_is_recorded_in_the_ledger_with_masked_problems(world):
     assert blob == str(report["problems"]), "the ledger and the response carry the same list"
 
 
-@pytest.mark.parametrize("flag", ["", "No", "Yes"])
+@pytest.mark.parametrize("flag", ["Yes"])
 async def test_a_masked_pehchan_row_is_refused_rather_than_created_without_its_card_number(
     world, flag
 ):

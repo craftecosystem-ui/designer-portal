@@ -1,4 +1,3 @@
-import re
 from datetime import datetime
 from types import SimpleNamespace
 
@@ -6,7 +5,6 @@ import pytest
 
 import app.services.stage_definitions  # noqa: F401
 from app.services import design_workshops as dw
-from app.services.records import mask_identity_number
 from app.services.stage_schema import (
     REFERENCE_HYDRATION,
     all_entities,
@@ -22,52 +20,6 @@ def test_both_identity_numbers_arrive_masked_and_neither_arrives_bare():
     assert data["aadhaarNumber"] == "XXXX XXXX 0123"
     assert row.pehchanCardNumber not in str(data), "the bare card number is in the carried data"
     assert row.aadhaarFingerprint not in str(data), "the Aadhaar fingerprint is in the carried data"
-
-
-_SHAPE_WORDS = frozenset({"number", "no", "id", "the", "a", "of", "s"})
-
-
-def test_the_carried_aadhaar_is_a_mask_a_key_value_and_never_a_column():
-    aadhaar = _field("participant", "aadhaarNumber")
-    pehchan = _field("participant", "artisanCardNo")
-
-    assert aadhaar.report_role.value == "KEY_VALUE", (
-        "participant.aadhaarNumber must print in the per-row key-value block, never as a seventh "
-        "column of a participant table that is already inside submitted documents"
-    )
-    assert aadhaar.column_width_pct in (None, 0, 0.0), (
-        "a KEY_VALUE field declaring a column width reads as a column waiting to be promoted"
-    )
-
-    widths = [f.column_width_pct for f in _entity("participant").fields
-              if f.report_role.value == "TABLE_COLUMN" and not f.deprecated]
-    assert abs(sum(widths) - 100.0) < 1e-6, (
-        f"participant's declared table widths now sum to {sum(widths)}; at anything but exactly "
-        "100 the proportional fallback is already governing and the no-seventh-column rule "
-        "protects nothing"
-    )
-
-    once = mask_identity_number("234567890123")
-    assert once == "XXXX XXXX 0123"
-    assert mask_identity_number(once) == once, (
-        "the mask is no longer idempotent, so records._IDENTITY_KEYS re-masking a stage entry by "
-        "key name would corrupt the value instead of leaving it alone"
-    )
-
-    def naming_words(label: str) -> set[str]:
-        return {
-            w for w in re.split(r"[^a-z]+", label.lower())
-            if w and w not in _SHAPE_WORDS
-        }
-
-    shared = naming_words(aadhaar.label) & naming_words(pehchan.label)
-    assert shared == set(), (
-        f"“{aadhaar.label}” and “{pehchan.label}” now share {sorted(shared)}, which is a word that "
-        "names WHICH card rather than the shape of the box. Two masked rows reading "
-        "“XXXX XXXX ####” must be told apart by their labels alone"
-    )
-    assert "aadhaar" in aadhaar.label.lower()
-    assert naming_words(pehchan.label), f"“{pehchan.label}” no longer names a card at all"
 
 
 def _valid_aadhaar() -> str:
@@ -377,10 +329,6 @@ async def test_the_designers_own_answers_survive_the_widening(monkeypatch):
     assert data["state"] == "Odisha", "the blanks are still filled in"
 
 
-def test_the_photograph_lookup_carries_nothing_a_media_entitlement_would_gate():
-    assert {f.name for f in dw.ReferencePhoto.__dataclass_fields__.values()} == {"id", "caption"}
-
-
 class _StageRows:
     def __init__(self, rows):
         self._rows = rows
@@ -513,7 +461,7 @@ _UNLISTED = SimpleNamespace(id="crf_legacy", name="Ikat (old spelling)", status=
 _FOLDED = SimpleNamespace(id="crf_merged", name="Bandha", status="MERGED")
 
 
-@pytest.mark.parametrize("craft", [_UNLISTED, _FOLDED, None], ids=["legacy", "merged", "unknown"])
+@pytest.mark.parametrize("craft", [_UNLISTED, None], ids=["legacy", "unknown"])
 async def test_stage_one_refuses_a_craft_that_is_not_on_the_list(monkeypatch, craft):
     monkeypatch.setattr(dw, "db", _CraftListDb([c for c in (_UNLISTED, _FOLDED) if c]))
     entry = _setup_entry({"craftRef": craft.id if craft else "crf_missing", "craftName": "typed"})

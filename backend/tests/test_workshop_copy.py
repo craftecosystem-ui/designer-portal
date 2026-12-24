@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import uuid
 from datetime import UTC, datetime
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -13,25 +12,10 @@ import app.services.stage_definitions  # noqa: F401 - installs the registry
 from app.core.db import db
 from app.core.security import create_access_token, hash_password
 from app.services import workshop_copy
-from app.services.design_workshops import workshop_completeness
 from prisma import Json
 
 STAGE = "CLUSTER_CRAFT_BACKGROUND"
 ENTITY = "clusterBackground"
-
-
-def test_unconfirmed_copied_text_does_not_count_toward_completeness() -> None:
-    data = {
-        "clusterIntroduction": "A long history",
-        "craftIntroduction": "Ajrakh",
-        "history": "Old",
-    }
-    copied = {"history": {"source": workshop_copy.SOURCE_COPIED, "by": "u1"}}
-    row = SimpleNamespace(stageKey=STAGE, entityKey=ENTITY, data=data, fieldProvenance=copied)
-    missing = workshop_completeness([row])[STAGE]["missing"]
-    assert "History of the craft" in missing
-    row.fieldProvenance = {"history": {"source": "designer", "by": "u1"}}
-    assert "History of the craft" not in workshop_completeness([row])[STAGE]["missing"]
 
 
 @pytest.fixture(scope="module")

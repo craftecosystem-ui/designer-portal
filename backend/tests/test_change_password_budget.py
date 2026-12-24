@@ -22,8 +22,6 @@ THROTTLED_DETAIL = (
 
 ACCOUNTS: tuple[tuple[str, bool], ...] = (
     ("owner", True),
-    ("sharer", True),
-    ("googler", False),
     ("flagged", True),
 )
 

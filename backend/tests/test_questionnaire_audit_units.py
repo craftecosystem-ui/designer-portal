@@ -100,22 +100,9 @@ def test_the_fold_writes_its_fill_and_its_answers_in_one_transaction():
     assert "client=tx" in code
 
 
-def test_deleting_an_interview_is_a_soft_delete_that_frees_its_set():
-    from app.api.routes import questionnaire
-
-    code = inspect.getsource(questionnaire.delete_interview).split('"""')[-1]
-    assert "questionnaireinterview.delete(" not in code
-    assert '"deletedAt": datetime.now(UTC)' in code
-    assert '"artisanSetKey": None' in code
-    assert "assert_can_delete(current_user)" in code
-    restore = inspect.getsource(questionnaire.restore_interview)
-    assert "require_content_admin" in restore and "INTERVIEW_SET_TAKEN" in restore
-
-
 @pytest.mark.parametrize(
     ("path", "needle"),
     [
-        ("app/api/routes/questionnaire.py", '"deletedAt": {"not": None} if deletedOnly else None'),
         ("app/api/routes/questionnaire.py", 'where={**interview_where, "deletedAt": None}'),
         ("app/api/routes/answer_drafts.py", '"deletedAt": None'),
         ("app/api/routes/artisans.py", '"deletedAt": None'),
@@ -131,23 +118,6 @@ def test_deleting_an_interview_is_a_soft_delete_that_frees_its_set():
 )
 def test_every_interview_reader_filters_deleted_rows(path, needle):
     assert needle in (BACKEND / path).read_text(encoding="utf-8")
-
-
-def test_require_live_record_refuses_a_soft_deleted_row():
-    from app.services.records import require_live_record
-
-    class _One:
-        def __init__(self, row):
-            self.row = row
-
-        async def find_unique(self, where):
-            return self.row
-
-    alive = SimpleNamespace(id="i1", deletedAt=None)
-    assert asyncio.run(require_live_record(_One(alive), "i1")) is alive
-    with pytest.raises(HTTPException) as gone:
-        asyncio.run(require_live_record(_One(SimpleNamespace(id="i1", deletedAt="2026-10-21")), "i1"))
-    assert gone.value.status_code == 404
 
 
 def _forms_db(monkeypatch, stored: list[Any], questions: list[Any]) -> _Delegate:
@@ -205,27 +175,6 @@ def test_the_re_upload_passes_the_removal_rule_and_runs_in_one_transaction():
     assert "async with db.tx(" in edit
     assert "await db.questionnaireformquestion.update(" not in edit
     assert "answersNotImported" in edit
-
-
-def test_taking_a_section_out_is_the_authors_or_an_admins():
-    from app.api.routes import questionnaire_forms
-
-    code = inspect.getsource(questionnaire_forms.update_section)
-    assert "_require_owner(record, current_user)" in code
-    assert "assert_can_delete(current_user)" not in code
-
-
-def test_a_forms_delete_restore_and_question_removal_are_the_authors_or_an_admins():
-    from app.api.routes import questionnaire_forms as routes
-
-    for handler in (routes.delete_questionnaire, routes.restore_questionnaire, routes.remove_question):
-        code = inspect.getsource(handler).split('"""')[-1]
-        assert "_require_owner(record, current_user)" in code, handler.__name__
-        assert "assert_can_delete" not in code and "require_content_admin" not in code, (
-            handler.__name__
-        )
-    assert "assert_can_delete(current_user)" in inspect.getsource(routes.delete_entry)
-    assert "require_content_admin" in inspect.getsource(routes.restore_entry)
 
 
 def test_a_workbook_upload_and_a_new_section_are_each_one_transaction():

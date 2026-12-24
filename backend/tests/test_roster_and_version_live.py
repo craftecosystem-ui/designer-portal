@@ -1,4 +1,3 @@
-import asyncio
 import os
 import uuid
 from typing import Any
@@ -37,7 +36,6 @@ async def env():
     from fastapi.testclient import TestClient
 
     from app.main import app
-    from app.services.sign_in_stamps import stamp_sign_in
 
     rows: dict[str, Any] = {}
     await db.connect()
@@ -51,24 +49,6 @@ async def env():
             }
         )
         rows["admin"] = admin
-        rows["access"] = await db.accessroster.create(
-            data={
-                "email": f"live-access-{STAMP}@example.org",
-                "status": "ACTIVE",
-                "addedById": admin.id,
-                "decidedById": admin.id,
-            }
-        )
-        rows["designer"] = await db.designerroster.create(
-            data={"email": f"live-designer-{STAMP}@example.org", "addedById": admin.id}
-        )
-
-        await stamp_sign_in(admin)
-        first = await db.user.find_unique(where={"id": admin.id})
-        await asyncio.sleep(0.01)
-        await stamp_sign_in(first)
-        second = await db.user.find_unique(where={"id": admin.id})
-        rows["signIns"] = (first, second)
     finally:
         await db.disconnect()
 

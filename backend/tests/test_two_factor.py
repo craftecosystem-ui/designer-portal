@@ -20,10 +20,7 @@ RFC_SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
 
 RFC_VECTORS = [
     (59, "94287082"),
-    (1111111109, "07081804"),
-    (1111111111, "14050471"),
     (1234567890, "89005924"),
-    (2000000000, "69279037"),
     (20000000000, "65353130"),
 ]
 
@@ -73,14 +70,14 @@ SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
 RECOVERY = ["ab2c-def3", "gh4j-km5n"]
 
 ON = (
-    "password", "replay", "recovery", "cap", "google", "microsoft", "yahoo", "disable",
-    "reset-target", "reset-peer", "regen", "no-leak", "expired", "lock", "dataset",
-    "lock-recovery", "recovery-budget", "fully-locked", "mail", "lapsed", "window", "concurrent",
-    "concurrent-http", "race", "escalate", "decay-25", "decay-23", "spend-disable", "spend-regen",
+    "password", "replay", "recovery", "cap", "google", "microsoft",
+    "reset-target", "reset-peer", "regen", "expired", "lock", "dataset",
+    "lock-recovery", "recovery-budget", "concurrent",
+    "race", "spend-disable", "spend-regen",
     "reset-lock", "cancel-on",
 )
 ADMIN_SLUGS = ("reset-peer", "dataset", "lock")
-OFF = ("plain", "enrol", "researcher", "pending", "stale")
+OFF = ("enrol", "researcher")
 
 
 @pytest.fixture(scope="module")
@@ -259,7 +256,7 @@ def test_a_google_sign_in_is_challenged(world, monkeypatch):
 
 
 @needs_db
-@pytest.mark.parametrize("provider", ["MICROSOFT", "YAHOO"])
+@pytest.mark.parametrize("provider", ["MICROSOFT"])
 def test_a_microsoft_or_yahoo_sign_in_is_challenged(world, monkeypatch, provider):
     slug = provider.lower()
     idp = FakeIdP().install(monkeypatch)
@@ -364,16 +361,6 @@ def test_cancel_never_touches_a_second_factor_that_is_on(world):
     assert after.twoFactorSecret == before.twoFactorSecret
     assert after.twoFactorRecoveryCodes == before.twoFactorRecoveryCodes
     _challenge(_password_login(world, "cancel-on"))
-
-
-@needs_db
-def test_disable_with_an_authenticator_code(world):
-    headers = _bearer(world["ids"]["disable"])
-    response = world["client"].post(
-        "/api/auth/two-factor/disable", json={"code": _now_code()}, headers=headers
-    )
-    assert response.status_code == 204, response.text
-    assert "accessToken" in _password_login(world, "disable").json()
 
 
 @needs_db

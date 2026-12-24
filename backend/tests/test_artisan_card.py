@@ -88,18 +88,3 @@ def test_a_new_code_is_never_all_digits_so_the_short_code_cannot_read_as_an_aadh
     assert code == "A123456789"
     for issuer in ac.ISSUERS:
         assert not re.search(r"\d{12}", ac.short_code(issuer, code).replace("-", ""))
-
-
-def test_the_shared_module_is_the_same_bytes_in_both_portals():
-    for candidate in (ROOT.parent / ROOT.name.replace("dp-", "doc-", 1), Path("C:/dev/IIT/documentation-portal")):
-        other = candidate / "backend/app/services/artisan_card.py"
-        if other.is_file():
-            mine = (ROOT / "backend/app/services/artisan_card.py").read_text(encoding="utf-8")
-            assert mine.replace("\r\n", "\n") == other.read_text(encoding="utf-8").replace("\r\n", "\n")
-            vectors = candidate / "shared/artisan-card-vectors.json"
-            if vectors.is_file():
-                assert vectors.read_text(encoding="utf-8").replace("\r\n", "\n") == (
-                    ROOT / "shared/artisan-card-vectors.json"
-                ).read_text(encoding="utf-8").replace("\r\n", "\n")
-            return
-    pytest.skip("no sibling checkout")

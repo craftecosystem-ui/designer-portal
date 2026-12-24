@@ -1,6 +1,6 @@
 import os
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -23,15 +23,6 @@ pytestmark = [
 
 PASSWORD = "access-roster-filter-test-password"
 
-ANCHOR = datetime(2024, 3, 1, tzinfo=UTC)
-
-DATE_ROW_SPECS: tuple[tuple[str, str, int], ...] = (
-    ("date-added", "createdAt", 1),
-    ("date-requested", "requestedAt", 2),
-    ("date-decided", "decidedAt", 3),
-    ("date-joined", "joinedAt", 4),
-    ("date-firstseen", "firstSeenAt", 5),
-)
 TIEBREAK_INSTANT = datetime(2023, 6, 15, 9, 0, tzinfo=UTC)
 
 
@@ -56,26 +47,6 @@ async def world():
                 "passwordHash": hash_password(PASSWORD),
             }
         )
-
-        status_specs = (
-            ("status-pending", "PENDING", None),
-            ("status-active", "ACTIVE", "DESIGNER"),
-            ("status-rejected", "REJECTED", "ADMIN"),
-            ("status-suspended", "SUSPENDED", "RESEARCHER"),
-        )
-        for slug, row_status, admit_role in status_specs:
-            rows[slug] = await db.accessroster.create(
-                data={
-                    "email": email(slug),
-                    "status": row_status,
-                    "admitRole": admit_role,
-                }
-            )
-
-        for slug, column, offset in DATE_ROW_SPECS:
-            rows[slug] = await db.accessroster.create(
-                data={"email": email(slug), column: ANCHOR + timedelta(days=offset)}
-            )
 
         for slug in ("tie-a", "tie-b"):
             rows[slug] = await db.accessroster.create(

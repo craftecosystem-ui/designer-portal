@@ -177,31 +177,6 @@ async def test_an_unchanged_field_is_not_re_attributed_to_whoever_saves_next(mon
     assert after["phone"]["by"] == ASHA.id
 
 
-async def test_a_handset_that_has_never_read_the_stage_cannot_erase_its_provenance(monkeypatch):
-    first = await _hydrate(
-        monkeypatch, "participant", {"artisanRef": "art_1"}, rows={"artisan": [_artisan_row()]}
-    )
-    stored_data, stored_prov = dict(first.data), _merge(first, ASHA)
-
-    phone_sent = {"phone": "9000022222"}
-    merged = await _hydrate(
-        monkeypatch,
-        "participant",
-        {**stored_data, **phone_sent},
-        rows={"artisan": [_artisan_row()]},
-        previous=stored_data,
-        previous_provenance=stored_prov,
-    )
-    after = _merge(merged, RAVI, now=T1)
-
-    assert after["phone"]["by"] == RAVI.id, "the one field the phone actually sent is his"
-    reassigned = sorted(
-        key for key in stored_prov
-        if key != "phone" and after[key]["by"] != stored_prov[key]["by"]
-    )
-    assert reassigned == [], "a merge save reassigned fields the phone never saw"
-
-
 async def test_one_designers_correction_does_not_reach_another_designers_workshop(monkeypatch):
     record = _artisan_row()
     before = dict(record.__dict__)

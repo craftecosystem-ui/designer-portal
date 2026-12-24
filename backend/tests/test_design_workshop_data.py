@@ -40,12 +40,6 @@ def test_a_media_field_is_a_count_and_its_ids_never_a_url():
     assert "http" not in dwd.cell(spec, ["m1"])
 
 
-def test_an_unanswered_entity_yields_NO_ROW_rather_than_a_row_of_blanks():
-    entity = stage_by_number(11).entity("sketch")
-    assert entity is not None
-    assert dwd.entity_rows(entity, [], dwd.workshop_identity(_workshop())) == []
-
-
 def test_a_row_written_against_a_newer_registry_is_COUNTED_not_dropped():
     grouped, unknown = dwd.flatten(
         _workshop(),

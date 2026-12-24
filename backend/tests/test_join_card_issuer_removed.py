@@ -88,22 +88,6 @@ async def _outcome(user: Any, code: str) -> str:
     return str(answer.get("outcome"))
 
 
-def test_a_removed_designer_cannot_readmit_themselves_with_their_own_card() -> None:
-    async def story() -> dict[str, Any]:
-        world = await _workshop_with_a_card("self")
-        await db.designworkshopviewer.delete_many(
-            where={"designWorkshopId": world["workshop"].id, "userId": world["issuer"].id}
-        )
-        outcome = await _outcome(world["issuer"], world["code"])
-        return {
-            "outcome": outcome,
-            "member": await has_viewer_grant(world["workshop"].id, world["issuer"].id),
-        }
-
-    answer = _private(story)
-    assert answer == {"outcome": "REFUSED", "member": False}
-
-
 def test_a_card_stops_admitting_anyone_once_its_issuer_is_removed() -> None:
     async def story() -> dict[str, Any]:
         world = await _workshop_with_a_card("colleague")

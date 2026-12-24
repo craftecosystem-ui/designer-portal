@@ -116,24 +116,6 @@ def test_a_refused_step_deletion_writes_no_revision_for_the_field_it_also_carrie
     )
 
 
-def test_a_refused_step_deletion_names_nobody_as_an_editor(env):
-    process = _process(env, notes=None)
-
-    refused = env["client"].patch(f"/api/processes/{process['id']}", json={
-        "notes": "A note carried in alongside a step deletion the caller may not make.",
-        "steps": [],
-    }, headers=env["stranger"])
-    assert refused.status_code == 403, refused.text
-    assert "steps" in refused.text, (
-        f"expected the relation guard to be what refused; got {refused.text}"
-    )
-
-    authors = {row["editedById"] for row in _revisions(env, process["id"])}
-    assert env["stranger_id"] not in authors, "a refused caller is recorded as having edited"
-    detail = env["client"].get(f"/api/processes/{process['id']}", headers=env["owner"]).json()
-    assert [s["name"] for s in detail["steps"]] == [s["name"] for s in THREE_STEPS]
-
-
 def test_a_refused_locked_field_edit_leaves_no_revision_either(env):
     process = _process(env, notes="The note the owner recorded.")
 

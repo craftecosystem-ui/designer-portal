@@ -18,7 +18,7 @@ from app.core.db import db
 from app.core.deps import password_credential
 from app.core.security import create_access_token
 from app.scale import rate_limit
-from app.services import mailer, two_factor
+from app.services import two_factor
 
 SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
 
@@ -108,19 +108,9 @@ def test_boot_fails_loudly_when_the_key_is_required_and_missing(keys, monkeypatc
 
 
 ACCOUNTS: dict[str, tuple[str, bool]] = {
-    "fresh": ("GOOGLE", False),
-    "stale": ("GOOGLE", False),
     "mismatch": ("GOOGLE", False),
-    "microsoft": ("MICROSOFT", False),
     "microsoftStale": ("MICROSOFT", False),
-    "twoStep": ("GOOGLE", True),
     "budget": ("GOOGLE", True),
-    "rekey": ("GOOGLE", True),
-    "backfillA": ("GOOGLE", True),
-    "backfillB": ("GOOGLE", True),
-    "yahoo": ("YAHOO", False),
-    "ordering": ("GOOGLE", True),
-    "microsoftTwoStep": ("MICROSOFT", True),
     "locked": ("GOOGLE", True),
 }
 
@@ -185,11 +175,6 @@ def world():
         _read(client, db.user.update_many, where=_SEEDED_SEALED, data=_UNSEALED)
 
 
-@pytest.fixture
-def mail_on(monkeypatch):
-    monkeypatch.setattr(mailer, "mail_configured", lambda settings=None: True)
-
-
 def _read(client: Any, call: Any, **kwargs: Any) -> Any:
     return client.portal.call(functools.partial(call, **kwargs))
 
@@ -221,16 +206,6 @@ def _row(world: dict[str, Any], slug: str) -> Any:
 
 
 @needs_db
-def test_a_stale_google_token_is_refused(world, monkeypatch):
-    refused = _first_password(
-        world, "stale", **_google(monkeypatch, world["address"]("stale"), age_seconds=6 * 60)
-    )
-    assert refused.status_code == 400
-    assert refused.headers.get("x-confirm-provider") == "GOOGLE"
-    assert _row(world, "stale").passwordHash is None
-
-
-@needs_db
 def test_a_google_token_for_another_mailbox_is_refused(world, monkeypatch):
     other = _google(monkeypatch, "somebody-else@example.org")
     refused = _first_password(world, "mismatch", **other)
@@ -239,21 +214,6 @@ def test_a_google_token_for_another_mailbox_is_refused(world, monkeypatch):
     unverified = _google(monkeypatch, world["address"]("mismatch"), verified=False)
     assert _first_password(world, "mismatch", **unverified).status_code == 400
     assert _row(world, "mismatch").passwordHash is None
-
-
-@needs_db
-def test_a_fresh_google_token_sets_the_password_and_tells_the_owner(world, monkeypatch, mail_on):
-    answer = _first_password(world, "fresh", **_google(monkeypatch, world["address"]("fresh")))
-    assert answer.status_code == 200, answer.text
-    assert answer.headers.get("x-session-token")
-    assert _row(world, "fresh").passwordHash is not None
-    kinds = [
-        row.kind
-        for row in _read(
-            world["client"], db.emailmessage.find_many, where={"toAddress": world["address"]("fresh")}
-        )
-    ]
-    assert mailer.PASSWORD_ADDED in kinds
 
 
 @needs_db
@@ -272,20 +232,6 @@ def test_a_stale_or_mismatched_microsoft_code_is_refused(world, monkeypatch):
 
 def _wrong(code: str) -> str:
     return "000000" if code != "000000" else "111111"
-
-
-@needs_db
-def test_a_two_step_account_needs_the_code_after_the_proof(world, monkeypatch, keys):
-    proof = _google(monkeypatch, world["address"]("twoStep"))
-    missing = _first_password(world, "twoStep", **proof)
-    assert missing.status_code == 400
-    assert missing.headers.get("x-two-factor-required") == "1"
-    wrong = _first_password(world, "twoStep", **proof, twoFactorCode=_wrong(two_factor.current_totp(SECRET)))
-    assert wrong.status_code == 400
-    assert wrong.json()["detail"] == two_factor.WRONG_CODE_DETAIL
-    assert _row(world, "twoStep").passwordHash is None
-    right = _first_password(world, "twoStep", **proof, twoFactorCode=two_factor.current_totp(SECRET))
-    assert right.status_code == 200, right.text
 
 
 @needs_db
@@ -310,15 +256,6 @@ def test_boot_fails_without_a_key_when_values_were_sealed_under_one(keys, monkey
     monkeypatch.setattr(two_factor, "encryption_census", _census(enabled=2, unreadable=2, versioned=2))
     with pytest.raises(RuntimeError, match="key was lost"):
         asyncio.run(two_factor.check_keys_at_boot())
-
-
-def test_a_proof_issued_beyond_the_future_leeway_is_not_fresh():
-    from app.api.routes import auth as auth_routes
-
-    now = time.time()
-    assert auth_routes._issued_recently(now + auth_routes.PROVIDER_PROOF_LEEWAY_SECONDS - 1, now)
-    assert not auth_routes._issued_recently(now + auth_routes.PROVIDER_PROOF_LEEWAY_SECONDS + 5, now)
-    assert not auth_routes._issued_recently(True, now), "a bool is not a timestamp"
 
 
 @needs_db

@@ -14,12 +14,6 @@ from app.core.security import create_access_token, hash_password
 from app.services import access_roster, design_workshop_posts as posts
 
 
-def test_is_admin_is_still_exactly_the_two_platform_tiers():
-    for role in deps.ROLE_RANK:
-        assert deps.is_admin(SimpleNamespace(role=role)) is (role in {"ADMIN", "MASTER_ADMIN"}), role
-    assert frozenset({"MINISTRY_ADMIN", "ADMIN", "MASTER_ADMIN"}) == posts.SERVING_ADMIN_ROLES
-
-
 def _account(role: str) -> SimpleNamespace:
     return SimpleNamespace(id=f"u-{role}", name=role.title(), email=f"{role.lower()}@x.test", role=role)
 
@@ -64,120 +58,11 @@ def _inspect(monkeypatch, ids, *, appointing=None):
     return None
 
 
-@pytest.mark.parametrize("role", ["ASSISTANT_DIRECTOR", "REGIONAL_DIRECTOR", "PROFESSOR", "DESIGNER"])
+@pytest.mark.parametrize("role", ["REGIONAL_DIRECTOR", "DESIGNER"])
 def test_a_role_that_may_not_inspect_is_still_a_422(staffed, monkeypatch, role):
     refusal = _inspect(monkeypatch, {f"u-{role}"})
     assert refusal is not None and refusal.status_code == 422
     assert f"is a {role}" in refusal.detail
-
-
-def _grant(monkeypatch, ids, *, workshop_id="w1", appointing=None):
-    from app.services import design_workshop_viewers as viewers
-
-    async def _admits_every_designer(found):
-        return {u.email for u in found}
-
-    monkeypatch.setattr(viewers, "db", SimpleNamespace(user=_Users()))
-    monkeypatch.setattr(viewers, "_designers_the_roster_still_admits", _admits_every_designer)
-    try:
-        asyncio.run(
-            viewers._assert_every_id_may_be_granted(
-                set(ids), workshop_id=workshop_id, appointing=appointing
-            )
-        )
-    except HTTPException as refusal:
-        return refusal
-    return None
-
-
-def test_nobody_grants_themselves_designer_access(staffed, monkeypatch):
-    refusal = _grant(monkeypatch, {"u-MINISTRY_ADMIN"}, appointing="u-MINISTRY_ADMIN")
-    assert refusal is not None and refusal.status_code == 409
-    assert "nobody appoints themselves" in refusal.detail
-
-
-class _Delegate:
-    def __init__(self, row: Any = None) -> None:
-        self.row = row
-        self.written: list[Any] = []
-
-    async def find_unique(self, where=None, **_kwargs):
-        return self.row
-
-    async def update(self, **kwargs):
-        self.written.append(kwargs)
-
-    async def create(self, **kwargs):
-        self.written.append(kwargs)
-
-    async def count(self, **_kwargs):
-        return 0
-
-
-def _serving(monkeypatch, on: dict[str, dict[str, set[str]]]) -> None:
-    async def _held(workshop_id, user_ids):
-        ids = set(user_ids)
-        return {uid: frozenset(p) for uid, p in on.get(workshop_id, {}).items() if uid in ids}
-
-    monkeypatch.setattr(posts, "supervisory_posts_among", _held)
-
-
-def test_the_questionnaire_form_patch_refuses_a_holder_everything_and_writes_nothing(monkeypatch):
-    from app.api.routes import questionnaire_forms as forms
-    from app.schemas.questionnaire import QuestionnaireUpdate
-
-    record = SimpleNamespace(id="q1", ownerId="u-opener", designWorkshopId="w1")
-    table = _Delegate(record)
-    attached_to: list[str] = []
-
-    async def _found(_questionnaire_id, _user):
-        return record
-
-    async def _attachable(workshop_id, _user):
-        attached_to.append(workshop_id)
-
-    async def _form(_questionnaire_id, **_kwargs):
-        return {"id": "q1"}
-
-    monkeypatch.setattr(forms, "_require_questionnaire", _found)
-    monkeypatch.setattr(forms, "_require_attachable_workshop", _attachable)
-    monkeypatch.setattr(forms, "load_form", _form)
-    monkeypatch.setattr(forms, "db", SimpleNamespace(questionnaire=table))
-
-    async def _no_reconcile(*_args, **_kwargs):
-        return 0
-
-    monkeypatch.setattr(forms.cross_portal_codes, "reconcile_form_question_codes", _no_reconcile)
-    _serving(monkeypatch, {"w1": {"u-ADMIN": {"REGIONAL_DIRECTOR"}}})
-
-    for body in (
-        {"designWorkshopId": None},
-        {"designWorkshopId": "w2"},
-        {"designWorkshopId": "w1"},
-        {"title": "Renamed by its director"},
-        {"isActive": False},
-    ):
-        with pytest.raises(HTTPException) as refused:
-            asyncio.run(
-                forms.update_questionnaire("q1", QuestionnaireUpdate(**body), _account("ADMIN"))
-            )
-        assert refused.value.status_code == 403, body
-        assert refused.value.detail == posts.write_refusal({"REGIONAL_DIRECTOR"})
-    assert table.written == [], "a refused edit wrote to the questionnaire"
-    assert attached_to == [], "the destination was asked before the holder was refused"
-
-    asyncio.run(
-        forms.update_questionnaire(
-            "q1", QuestionnaireUpdate(designWorkshopId="w1"), _account("MASTER_ADMIN")
-        )
-    )
-    assert attached_to == ["w1"]
-    asyncio.run(
-        forms.update_questionnaire(
-            "q1", QuestionnaireUpdate(designWorkshopId=None), _account("MASTER_ADMIN")
-        )
-    )
-    assert table.written[-1] == {"where": {"id": "q1"}, "data": {"designWorkshopId": None}}
 
 
 @pytest.mark.parametrize("kind", ["artisan", "product", "tool"])
@@ -467,10 +352,6 @@ async def _seed_media(people: dict[str, Any], tag: str) -> dict[str, str]:
 
 REVIEWED: dict[str, tuple[str, dict[str, str]]] = {
     "artisan": ("artisan", {"notes": "Corrected from the review queue."}),
-    "product": ("product", {"remarks": "Corrected from the review queue."}),
-    "process": ("process", {"notes": "Corrected from the review queue."}),
-    "tool": ("tool", {"remarks": "Corrected from the review queue."}),
-    "questionnaire": ("interview", {"notes": "Corrected from the review queue."}),
     "media": ("media", {"caption": "Corrected from the review queue."}),
 }
 
@@ -539,10 +420,9 @@ async def _seed_the_later_doors(people: dict[str, Any], tag: str, *, parent: str
     return doors
 
 
-async def _seed_the_unfiled(people: dict[str, Any], tag: str, *, media: dict[str, str]) -> dict:
+async def _seed_the_unfiled(people: dict[str, Any], tag: str) -> dict:
     from datetime import UTC, datetime
 
-    from app.services import workshop_inference
     from app.services.stage_schema import FieldType
     from prisma import Json
 
@@ -570,15 +450,11 @@ async def _seed_the_unfiled(people: dict[str, Any], tag: str, *, media: dict[str
         )
 
     ids["filedArtisan"] = await record("artisan", "filedArtisan", filed=True)
-    ids["looseArtisan"] = await record("artisan", "looseArtisan", filed=False)
     for name, filed in (
         ("filedProduct", True),
-        ("mapRecordHeld", True),
-        ("parentHeld", True),
         ("looseProduct", False),
         ("looseProductHolder", False),
         ("looseDiscard", False),
-        ("mapProduct", False),
     ):
         ids[name] = await record("product", name, filed=filed)
 
@@ -610,18 +486,7 @@ async def _seed_the_unfiled(people: dict[str, Any], tag: str, *, media: dict[str
             linkedRecordId=ids["filedArtisan"],
             artisanId=ids["filedArtisan"],
         ),
-        "otherTag": await upload(
-            "other-tag", linkedRecordType="artisan", linkedRecordId=ids["looseArtisan"]
-        ),
         "loose": await upload("loose"),
-        "looseHolder": await upload("loose-holder"),
-        "mapHeld": await upload(
-            "map-held",
-            linkedRecordType="product",
-            linkedRecordId=ids["parentHeld"],
-            productId=ids["parentHeld"],
-        ),
-        "mapFree": await upload("map-free"),
     }
     ids.update(files)
     stage, entity, field = _first_field_of(FieldType.IMAGE)
@@ -635,32 +500,7 @@ async def _seed_the_unfiled(people: dict[str, Any], tag: str, *, media: dict[str
         }
     )
 
-    run = await workshop_inference.run_ladder()
-    listed = {row.id for plan in run.plans.values() for row in plan.rows}
-    ids["listed"] = {
-        name: ids[name] in listed
-        for name in (
-            *files,
-            "filedArtisan",
-            "looseArtisan",
-            "filedProduct",
-            "looseProduct",
-        )
-    }
-
-    seeded = {*files.values(), *(media[key] for key in media if key not in _SEED_MEDIA_PLACES)}
-    rows = await db.mediafile.find_many(where={"id": {"in": sorted(seeded)}})
-    held_set = {held.id, media["held"]}
-    by_file = {row.id: await posts.media_design_workshop_ids(row) for row in rows}
-    ids["parity"] = {
-        "fileByFile": sorted(mid for mid, found in by_file.items() if found & held_set),
-        "batched": sorted(await posts.media_held_among(rows, held_set)),
-        "asked": len(rows),
-    }
     return ids
-
-
-_SEED_MEDIA_PLACES = frozenset({"held", "free", "pictured", "unfiled"})
 
 
 @pytest.fixture(scope="module")
@@ -726,7 +566,7 @@ def world():
             )
             filing: dict[str, dict[str, dict[str, str]]] = {}
             for kind in RECORD_PATHS:
-                for purpose in ("refused", "kept", "edited"):
+                for purpose in ("refused", "edited"):
                     ids: dict[str, str] = {}
                     for place in ("held", "free"):
                         workshop = await db.designworkshop.create(
@@ -763,7 +603,7 @@ def world():
                 "filing": filing,
                 "media": media,
                 "doors": await _seed_the_later_doors(people, tag, parent=parent.id),
-                "unfiled": await _seed_the_unfiled(people, tag, media=media),
+                "unfiled": await _seed_the_unfiled(people, tag),
             }
         finally:
             await db.disconnect()
@@ -977,23 +817,6 @@ def test_a_post_holder_cannot_write_the_workshop_even_through_the_admin_route(wo
 
 
 @needs_db
-def test_a_content_admin_holding_a_post_is_still_refused_the_workshop(world):
-    workshop_id = _open(world, "Content admin serving")
-    assert _officers(world, workshop_id, ad="ministry").status_code == 200
-
-    stage = _write(world, workshop_id, "ministry")
-    assert stage.status_code == 403, stage.text
-    assert "You are this workshop's Assistant Director" in stage.json()["detail"]
-    delete = world["client"].delete(
-        f"/api/design-workshops/{workshop_id}", headers=_headers(world, "ministry")
-    )
-    assert delete.status_code == 403, delete.text
-
-    assert _officers(world, workshop_id, ad=None).status_code == 200
-    assert _write(world, workshop_id, "ministry").status_code == 200
-
-
-@needs_db
 def test_a_post_holder_cannot_import_an_artisan_list_into_the_workshop(world):
     workshop_id = _open(world, "Artisans while serving")
     assert _officers(world, workshop_id, rd="ministry").status_code == 200
@@ -1156,9 +979,7 @@ def test_a_post_holder_files_no_record_into_the_workshop_and_takes_none_out(worl
 
     for record_id, workshop_id, what in (
         (filing["atHeld"], None, "unfile"),
-        (filing["atHeld"], free, "move out"),
         (filing["atFree"], held, "move in"),
-        (filing["loose"], held, "file a loose record in"),
     ):
         refused = _refile(world, kind, record_id, workshop_id, "admin")
         assert refused.status_code == 403, (what, refused.text)

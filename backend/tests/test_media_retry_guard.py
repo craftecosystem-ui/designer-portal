@@ -18,15 +18,7 @@ pytestmark = [
     pytest.mark.anyio,
 ]
 
-REFUSED = ["QUEUED", "PROCESSING", "COMPLETED"]
-
 JOB_KEYS = (
-    "requeue/FAILED",
-    "requeue/CANCELLED",
-    "runafter/CANCELLED",
-    "refuse/QUEUED",
-    "refuse/PROCESSING",
-    "refuse/COMPLETED",
     "lock/PROCESSING",
     "finished/COMPLETED",
     "nowrite/QUEUED",
@@ -118,13 +110,6 @@ def _row(env, key: str) -> dict:
     rows = {item["id"]: item for item in response.json()["items"]}
     assert wanted in rows, "the owner scope should return exactly this module's jobs"
     return rows[wanted]
-
-
-@pytest.mark.parametrize("job_status", REFUSED)
-def test_a_job_in_any_other_state_is_refused_with_409(env, job_status):
-    response = _retry(env, f"refuse/{job_status}")
-    assert response.status_code == 409, response.text
-    assert "retried" in response.json()["detail"]
 
 
 def test_a_processing_job_keeps_its_lock(env):

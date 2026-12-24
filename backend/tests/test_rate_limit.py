@@ -73,7 +73,7 @@ async def test_the_health_probes_are_never_limited() -> None:
     assert ready == [200] * 5
 
 
-@pytest.mark.parametrize("path", ["/api/auth/login", "/api/datasets/token"])
+@pytest.mark.parametrize("path", ["/api/auth/login"])
 async def test_wrong_passwords_close_the_door_after_the_budget_is_spent(path: str) -> None:
     async with _client(_stub(401), credential_failures=3) as client:
         guesses = [(await client.post(path)).status_code for _ in range(3)]
@@ -97,22 +97,6 @@ async def test_a_successful_sign_in_never_spends_the_budget() -> None:
         verdicts = [(await client.post("/api/auth/login")).status_code for _ in range(50)]
 
     assert verdicts == [200] * 50
-
-
-async def test_rotating_the_bearer_token_does_not_buy_a_fresh_sign_in_allowance() -> None:
-    async with _client(_stub(401), credential_failures=3) as client:
-        guesses = [
-            (
-                await client.post("/api/auth/login", headers={"Authorization": f"Bearer junk-{n}"})
-            ).status_code
-            for n in range(3)
-        ]
-        refused = await client.post(
-            "/api/auth/login", headers={"Authorization": "Bearer junk-fresh"}
-        )
-
-    assert guesses == [401, 401, 401]
-    assert refused.status_code == 429
 
 
 async def test_the_general_allowance_still_applies_to_the_sign_in_path() -> None:

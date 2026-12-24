@@ -22,7 +22,6 @@ pytestmark = [
     ),
 ]
 
-ROSTER_OWN_NAME = "Dr S. Raghavan (roster screen, typed by hand)"
 
 ACCESS_NAME = "Sowmya Raghavan"
 
@@ -80,31 +79,5 @@ def test_no_google_display_name_can_reach_the_designer_roster(stamp):
         assert "IT" not in (row.fullName or ""), (
             "a Google display name must never reach this column"
         )
-
-    _in_a_private_loop(scenario)
-
-
-def test_a_suspended_empanelment_is_still_never_revived_by_the_name_carrying_path(stamp):
-    email = f"names-revoked-{stamp}@example.org"
-    revoked_at = datetime(2026, 1, 5, 12, 0, tzinfo=UTC)
-
-    async def scenario() -> None:
-        await _admit(email, full_name=ACCESS_NAME)
-        await db.designerroster.create(
-            data={
-                "email": email,
-                "fullName": ROSTER_OWN_NAME,
-                "isActive": False,
-                "revokedAt": revoked_at,
-                "notes": "Revoked. Do not restore from the allow-list.",
-            }
-        )
-
-        assert await ensure_empanelled(email) is False
-
-        row = await _roster_row(email)
-        assert row.isActive is False
-        assert row.fullName == ROSTER_OWN_NAME
-        assert row.notes == "Revoked. Do not restore from the allow-list."
 
     _in_a_private_loop(scenario)

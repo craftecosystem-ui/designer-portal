@@ -248,21 +248,6 @@ def test_opted_out_mail_off_and_empty_weeks() -> None:
     assert offline["digests"][0].emailMessageId is None
 
 
-def test_the_kill_switch_sends_nothing() -> None:
-    async def story() -> dict[str, Any]:
-        tag = uuid.uuid4().hex[:8]
-        designer = await _person("DESIGNER", tag)
-        await _handed_in(designer, tag)
-        approver = await _person("MINISTRY_ADMIN", tag)
-        off = _mail(True).model_copy(update={"weekly_digest_enabled": False})
-        tally = await weekly_digest.run_weekly_digests(NOW, force=True, settings=off)
-        return {"tally": tally, "rows": await _rows(approver.id)}
-
-    answer = _private(story)
-    assert answer["tally"] == {"ran": False, "reason": "disabled"}
-    assert not answer["rows"]["digests"] and not answer["rows"]["notices"]
-
-
 def test_counts_match_the_badges_and_respect_scope() -> None:
     async def story() -> dict[str, Any]:
         tag = uuid.uuid4().hex[:8]

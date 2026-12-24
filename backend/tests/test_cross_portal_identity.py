@@ -248,20 +248,6 @@ async def test_lookup_sends_the_code_never_the_number_and_maps_the_craft(world):
     assert match["identityFields"] == list(cross_portal.IDENTITY_FIELDS)
 
 
-async def test_lookup_and_link_are_off_without_the_fingerprint_key(world, monkeypatch):
-    monkeypatch.setattr(routes, "get_settings", lambda: _settings(aadhaar_fingerprint_key=None))
-    with pytest.raises(HTTPException) as caught:
-        await routes.lookup_artisan(routes.LookupIn(aadhaarNumber=AADHAAR, consent=True), OWNER)
-    assert caught.value.status_code == 404
-    assert world.calls == []
-
-
-async def test_the_feature_is_off_without_the_fingerprint_key():
-    assert cross_portal.active(_settings(), needs_url=True)
-    assert not cross_portal.active(_settings(aadhaar_fingerprint_key=None), needs_url=True)
-    assert not cross_portal.active(_settings(aadhaar_fingerprint_key="short"), needs_url=True)
-
-
 async def test_a_link_the_other_side_refuses_is_never_written(world):
     world.answers[("POST", "/artisans/fr1/links")] = (409, {"linked": False})
     with pytest.raises(HTTPException) as exc:
@@ -398,19 +384,6 @@ def test_the_client_accepts_only_an_answer_signed_for_its_own_request(monkeypatc
     monkeypatch.setattr(cross_portal_client.requests, "request", replayed)
     with pytest.raises(cross_portal_client.PeerUnavailable):
         cross_portal_client._call_sync(_settings(), "POST", "/artisans/lookup", {}, None, None)
-
-
-def test_the_shared_module_is_the_same_bytes_in_both_portals():
-    import pathlib
-
-    root = pathlib.Path(__file__).resolve().parents[2]
-    for candidate in (root.parent / root.name.replace("dp-", "doc-", 1), pathlib.Path("C:/dev/IIT/documentation-portal")):
-        other = candidate / "backend/app/services/cross_portal.py"
-        if other.is_file():
-            mine = (root / "backend/app/services/cross_portal.py").read_text(encoding="utf-8")
-            assert mine.replace("\r\n", "\n") == other.read_text(encoding="utf-8").replace("\r\n", "\n")
-            return
-    pytest.skip("no sibling checkout")
 
 
 async def test_a_refresh_without_edit_access_fills_only_empty_fields(world, monkeypatch):

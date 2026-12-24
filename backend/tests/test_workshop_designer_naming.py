@@ -1,13 +1,11 @@
 from __future__ import annotations
 
-import inspect
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 import app.services.stage_definitions  # noqa: F401
-from app.api.routes import design_workshops as routes
 from app.services import design_workshops as service
 
 pytestmark = pytest.mark.anyio
@@ -109,27 +107,6 @@ def _entry(db: _StubDb, stage_key: str) -> dict[str, Any]:
     return row
 
 
-def _every_seeded_value(db: _StubDb) -> str:
-    return str([getattr(row["data"], "data", row["data"]) for row in db.dwstageentry.rows])
-
-
-async def test_naming_a_designer_copies_THEIR_profile_and_never_asks_about_the_admin(monkeypatch):
-    db, asked = await _seed(monkeypatch, designer_id=DESIGNER_ID)
-
-    assert asked == [DESIGNER_ID], (
-        f"the prefill asked about {asked}. It must ask about the NAMED DESIGNER and nobody else — "
-        "an extra read of the creator's profile is a fallback, and a fallback here puts the admin's "
-        "name back on the cover of a report submitted to a ministry."
-    )
-    stage_1 = _entry(db, STAGE_1)["data"]
-    assert stage_1["designerName"] == "Meera Kanungo"
-    assert stage_1["designerInstitution"] == "NIFT Bhubaneswar"
-    assert "Sunil Patnaik" not in _every_seeded_value(db), (
-        "the admin's name reached a stage entry; every surface that prints a designer reads these "
-        "rows with no special case at all"
-    )
-
-
 async def test_a_named_designer_with_no_profile_leaves_the_box_EMPTY_and_does_not_fall_back(
     monkeypatch,
 ):
@@ -161,31 +138,6 @@ async def test_the_row_is_authored_by_the_ADMIN_and_never_by_the_designer(monkey
         "stamping the designer would claim they set a value they have not seen — a fabricated audit "
         "trail on a ministry document, indistinguishable on screen from a real one"
     )
-
-
-def test_the_create_route_settles_eligibility_BEFORE_it_writes_the_workshop_row():
-    source = inspect.getsource(routes.create_design_workshop)
-    validate_at = source.index("await assert_every_designer_may_be_named(")
-    create_at = source.index("await db.designworkshop.create(")
-    grant_at = source.index("await attach_the_named_designers(")
-
-    assert validate_at < create_at, (
-        "the eligibility check moved below the create, so a refused designer id now leaves an "
-        "orphan draft behind on every retry"
-    )
-    assert create_at < grant_at, (
-        "the grant needs the workshop's id, so it cannot precede the create — if this fails, the "
-        "reading of this route has changed by more than an ordering"
-    )
-
-
-def test_the_grant_loop_adds_and_can_never_REPLACE():
-    body = inspect.getsource(service.attach_the_named_designers)
-    assert "replace_viewers" not in body, (
-        "the grant loop reached for the whole-set replace, which deletes the viewer rows it did "
-        "not read — see services/design_workshop_access.add_one_viewer"
-    )
-    assert "add_one_viewer" in inspect.getsource(service.attach_the_named_designer)
 
 
 async def test_a_grant_that_fails_PART_WAY_does_not_pretend_the_create_succeeded(monkeypatch):

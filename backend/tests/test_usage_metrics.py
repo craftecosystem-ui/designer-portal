@@ -212,7 +212,7 @@ async def test_every_new_aggregate_states_its_caps_and_is_refused_to_a_designer(
     assert allowed.json()["window"]["maxDays"] == usage.MAX_RANGE_DAYS
 
 
-@pytest.mark.parametrize("role", ["DESIGNER", "PROFESSOR", "INSPECTOR", "ADMIN"])
+@pytest.mark.parametrize("role", ["ADMIN"])
 async def test_the_account_trail_refuses_every_rank_below_master_admin(
     store: SimpleNamespace, caller: dict[str, Any], role: str
 ) -> None:

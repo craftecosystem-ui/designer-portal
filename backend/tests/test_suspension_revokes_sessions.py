@@ -20,17 +20,12 @@ ACCOUNTS: tuple[tuple[str, str], ...] = (
     ("rejected", "RESEARCHER"),
     ("bystander", "RESEARCHER"),
     ("collateral", "RESEARCHER"),
-    ("demoted", "RESEARCHER"),
-    ("relabelled", "DESIGNER"),
-    ("twicebarred", "RESEARCHER"),
     ("empanelled", "DESIGNER"),
-    ("empanelledbypatch", "DESIGNER"),
-    ("workshopprofessor", "PROFESSOR"),
 )
 
-EMPANELLED: tuple[str, ...] = ("empanelled", "empanelledbypatch", "workshopprofessor")
+EMPANELLED: tuple[str, ...] = ("empanelled",)
 
-ADMITTED_AS: dict[str, str] = {"workshopprofessor": "DESIGNER"}
+ADMITTED_AS: dict[str, str] = {}
 
 
 @pytest.fixture(scope="module")

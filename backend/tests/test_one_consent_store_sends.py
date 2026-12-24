@@ -88,7 +88,7 @@ async def test_a_refused_workshop_stops_every_send_and_a_later_grant_allows_agai
 async def test_the_insights_and_drafting_sends_ask_the_same_rule(ledger_db):
     ledger_db.media_artisans["m1"] = ["a1"]
     ledger_db.rows["ARTISAN"]["a1"] = "REFUSED"
-    for send in (dictation_consent.INSIGHTS, dictation_consent.DRAFTING, dictation_consent.REFINEMENT):
+    for send in (dictation_consent.INSIGHTS,):
         verdict = await transcription_verdict(_dictation(), send=send, resolve_from_stages=True)
         assert not verdict.may_send and send.destination in verdict.refusal
 

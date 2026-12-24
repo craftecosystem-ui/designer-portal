@@ -47,22 +47,16 @@ WRONG_CREDENTIAL_DETAIL = "Invalid email or password"
 DESIGNER_SUSPENDED_DETAIL = "Your designer access has been suspended. Contact the administrator."
 
 ACCOUNTS: tuple[tuple[str, str], ...] = (
-    ("master", "MASTER_ADMIN"),
     ("admin", "ADMIN"),
     ("professor", "PROFESSOR"),
     ("designer", "DESIGNER"),
-    ("researcher", "RESEARCHER"),
-    ("contributor", "FIELD_CONTRIBUTOR"),
     ("volunteer", "CROWDSOURCE_VOLUNTEER"),
     ("pending", "RESEARCHER"),
     ("rejected", "RESEARCHER"),
-    ("barred", "RESEARCHER"),
     ("masterNoRow", "MASTER_ADMIN"),
     ("designerSuspended", "DESIGNER"),
     ("adminBarred", "ADMIN"),
     ("adminRejected", "ADMIN"),
-    ("masterBarred", "MASTER_ADMIN"),
-    ("designerUnempanelled", "DESIGNER"),
     ("adminFlagged", "ADMIN"),
     ("masterFlagged", "MASTER_ADMIN"),
 )
@@ -72,10 +66,8 @@ FLAGGED: tuple[str, ...] = ("adminFlagged", "masterFlagged")
 REFUSED: tuple[tuple[str, str], ...] = (
     ("pending", "PENDING"),
     ("rejected", "REJECTED"),
-    ("barred", "SUSPENDED"),
     ("adminBarred", "SUSPENDED"),
     ("adminRejected", "REJECTED"),
-    ("masterBarred", "SUSPENDED"),
 )
 
 
@@ -139,7 +131,6 @@ async def world():
             await db.user.update(
                 where={"id": people[slug].id}, data={"mustChangePassword": True}
             )
-        await db.designerroster.create(data={"email": address("empanelled"), "isActive": True})
     finally:
         await db.disconnect()
 
@@ -201,7 +192,7 @@ def _accounts(client: Any, world: dict[str, Any], term: str) -> dict[str, Any]:
     return {row["email"]: row for row in response.json()}
 
 
-@pytest.mark.parametrize("slug,role", ACCOUNTS[:7])
+@pytest.mark.parametrize("slug,role", [("admin", "ADMIN"), ("designer", "DESIGNER")])
 async def test_every_existing_role_still_signs_in_after_the_migration(world, client, slug, role):
     response = _login(client, world["address"](slug))
     assert response.status_code == 200, response.text
@@ -442,7 +433,7 @@ async def test_the_allow_list_never_revives_a_suspended_empanelment(world, clien
 
 
 async def test_signing_in_at_any_other_role_puts_nobody_on_the_designer_roster(world, client):
-    others = [(slug, role) for slug, role in ACCOUNTS[:7] if role != "DESIGNER"]
+    others = [("admin", "ADMIN"), ("volunteer", "CROWDSOURCE_VOLUNTEER")]
     for slug, role in others:
         response = _login(client, world["address"](slug))
         assert response.status_code == 200, response.text

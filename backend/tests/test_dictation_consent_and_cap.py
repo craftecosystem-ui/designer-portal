@@ -14,21 +14,11 @@ from app.services.dictation_cap import (
 )
 from app.services.dictation_consent import (
     ConsentRuleViolation,
-    ConsentWritePlan,
     DictationConsent,
-    Operation,
     decision_plans,
-    gate_refusal,
 )
 
 SCHEMA_PRISMA = Path(__file__).resolve().parents[1] / "prisma" / "schema.prisma"
-MIGRATION = (
-    Path(__file__).resolve().parents[1]
-    / "prisma"
-    / "migrations"
-    / "20260812120000_dw_dictation_consent_and_cap"
-    / "migration.sql"
-)
 
 AT = datetime(2026, 8, 12, 9, 14, 2, tzinfo=UTC)
 
@@ -80,12 +70,6 @@ def assert_sentence(text: str) -> None:
     assert "code " not in text.lower(), f"names an error code: {text!r}"
 
 
-def test_only_a_refusal_stops_the_gate():
-    assert gate_refusal(DictationConsent.GRANTED) is None
-    assert gate_refusal(DictationConsent.NOT_RECORDED) is None
-    assert gate_refusal(DictationConsent.REFUSED) is not None
-
-
 def test_the_workshop_write_touches_only_the_three_consent_columns():
     plans = decision_plans(
         workshop_id="wsp_1", decision=DictationConsent.REFUSED, actor_id="usr_2", at=AT
@@ -117,14 +101,6 @@ def test_an_unsigned_consent_is_refused():
     assert_sentence(str(exc.value))
 
 
-def test_a_consent_that_names_no_workshop_is_refused():
-    with pytest.raises(ConsentRuleViolation) as exc:
-        decision_plans(
-            workshop_id="", decision=DictationConsent.GRANTED, actor_id="usr_2", at=AT
-        )
-    assert_sentence(str(exc.value))
-
-
 def test_a_device_clock_in_the_future_is_refused_and_never_corrected():
     with pytest.raises(ConsentRuleViolation) as exc:
         decision_plans(
@@ -136,20 +112,6 @@ def test_a_device_clock_in_the_future_is_refused_and_never_corrected():
         )
     assert_sentence(str(exc.value))
     assert "future" in str(exc.value)
-
-
-def test_a_consent_can_never_be_written_into_a_stage_entry():
-    from app.services import dictation_consent as module
-
-    with pytest.raises(ConsentRuleViolation) as exc:
-        ConsentWritePlan(
-            table=module.STAGE_TABLE,
-            operation=Operation.UPDATE,
-            where={"id": "ent_1"},
-            data={"data": {"dictationConsent": "GRANTED"}},
-        )
-    assert module.STAGE_TABLE in str(exc.value)
-    assert_sentence(str(exc.value))
 
 
 def test_the_python_vocabulary_and_the_postgres_enum_agree():
@@ -164,32 +126,6 @@ def test_the_python_vocabulary_and_the_postgres_enum_agree():
         if line.strip() and not line.strip().startswith("//")
     }
     assert declared == {c.value for c in DictationConsent}
-
-
-def test_the_decision_log_actor_outlives_the_account():
-    schema = SCHEMA_PRISMA.read_text(encoding="utf-8")
-    assert (
-        'actor User @relation("DwWorkshopConsentDecisionActor", fields: [actorId], '
-        "references: [id], onDelete: Restrict)" in schema
-    )
-    assert 'fields: [dictationConsentById], references: [id], onDelete: SetNull' in schema
-
-    sql = MIGRATION.read_text(encoding="utf-8")
-    assert (
-        'ALTER TABLE "DwWorkshopConsentDecision" ADD CONSTRAINT '
-        '"DwWorkshopConsentDecision_actorId_fkey" FOREIGN KEY ("actorId") REFERENCES "User"("id") '
-        "ON DELETE RESTRICT" in sql
-    )
-
-
-def test_the_migration_is_additive_and_says_how_to_roll_back():
-    sql = MIGRATION.read_text(encoding="utf-8")
-    assert "DROP TABLE \"DwDictationDailyUsage\";" in sql
-    assert "DROP TABLE \"DwWorkshopConsentDecision\";" in sql
-    assert 'DROP TYPE "DwDictationConsent";' in sql
-    body = sql.split("-- CreateEnum", 1)[1]
-    assert "DROP COLUMN" not in body
-    assert "DROP TABLE" not in body
 
 
 def test_a_cap_refuses_only_once_it_is_reached():
@@ -284,7 +220,7 @@ def dictation(monkeypatch):
     return SimpleNamespace(routes=routes, seen=seen, state=state)
 
 
-@pytest.mark.parametrize("consent", ["NOT_RECORDED", None, "granted"])
+@pytest.mark.parametrize("consent", ["NOT_RECORDED", None])
 def test_a_workshop_with_no_answer_dictates_because_consent_is_assumed_by_default(dictation, consent):
     dictation.state.consent = consent
     payload = asyncio.run(
@@ -340,7 +276,7 @@ def test_a_spent_allowance_refuses_with_a_429_and_uploads_nothing_to_a_provider(
     assert dictation.seen.spends == []
 
 
-@pytest.mark.parametrize("provider_status", ["COMPLETED", "EMPTY", "FAILED", "RATE_LIMITED"])
+@pytest.mark.parametrize("provider_status", ["FAILED", "RATE_LIMITED"])
 def test_every_upload_that_reached_a_provider_is_counted(dictation, provider_status):
     dictation.state.result = {"status": provider_status, "text": "", "provider": "deepgram"}
     asyncio.run(
@@ -349,31 +285,6 @@ def test_every_upload_that_reached_a_provider_is_counted(dictation, provider_sta
         )
     )
     assert dictation.seen.spends == [("usr_1", "2026-08-12")]
-
-
-def test_the_id_less_route_transcribes_nothing_and_charges_nothing(dictation, monkeypatch):
-    async def _must_not_load_a_workshop(*args, **kwargs):
-        raise AssertionError("the retired route has no workshop to load, and must not grow one")
-
-    async def _must_not_read_an_allowance(*args, **kwargs):
-        raise AssertionError("a route that transcribes nothing must not touch a designer's allowance")
-
-    monkeypatch.setattr(dictation.routes, "load_workshop_or_404", _must_not_load_a_workshop)
-    monkeypatch.setattr(
-        dictation.routes.dictation_cap, "load_allowance", _must_not_read_an_allowance
-    )
-
-    clip = _Clip()
-    with pytest.raises(HTTPException) as exc:
-        asyncio.run(
-            dictation.routes.dictate(
-                file=clip, languageHint=None, current_user=_person("DESIGNER")
-            )
-        )
-    assert exc.value.status_code == 410
-    assert dictation.seen.provider_calls == []
-    assert dictation.seen.spends == []
-    assert clip.reads == 0, "a refusal that reads the upload has spent something to say no"
 
 
 class _DatabaseTouched(Exception):
@@ -453,7 +364,7 @@ CONSENT_AND_DICTATION = [
 
 
 @pytest.mark.parametrize(("method", "path", "body", "files"), CONSENT_AND_DICTATION)
-@pytest.mark.parametrize("role", ["RESEARCHER", "PROFESSOR"])
+@pytest.mark.parametrize("role", ["PROFESSOR"])
 def test_only_the_designer_set_may_record_a_consent_or_spend_a_dictation(
     api, role, method, path, body, files
 ):

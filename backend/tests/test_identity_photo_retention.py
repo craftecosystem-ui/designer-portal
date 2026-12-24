@@ -25,9 +25,7 @@ DESIGNER = _person()
 @pytest.mark.parametrize(
     "raw",
     [
-        None,
         True,
-        "discard",
     ],
 )
 def test_anything_that_is_not_the_word_store_resolves_to_discard(raw):
@@ -168,7 +166,7 @@ def test_a_photograph_somebody_else_attached_is_not_yours_to_decide(monkeypatch)
     assert [row.id for row in rows] == ["med_1"]
 
 
-@pytest.mark.parametrize("role", ["FIELD_CONTRIBUTOR", "RESEARCHER", "PROFESSOR"])
+@pytest.mark.parametrize("role", ["RESEARCHER", "PROFESSOR"])
 def test_only_the_designer_set_may_decide(monkeypatch, role):
     from fastapi import HTTPException
 

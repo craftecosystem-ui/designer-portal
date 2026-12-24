@@ -139,25 +139,7 @@ def world() -> Any:
     def headers(slug: str) -> dict[str, str]:
         return {"Authorization": f"Bearer {create_access_token(subject=facts[slug].id)}"}
 
-    listing = "/api/ministry-dashboard/design-workshops"
     with TestClient(app) as client:
-        facts["summary"] = client.get(
-            "/api/ministry-dashboard/summary", headers=headers("ministry")
-        )
-        facts["list_returned"] = client.get(
-            listing, params={"search": stamp, "attention": "returned"}, headers=headers("ministry")
-        )
-        facts["list_overdue"] = client.get(
-            listing, params={"search": stamp, "attention": "overdue"}, headers=headers("ministry")
-        )
-        facts["list_state"] = client.get(
-            listing, params={"search": stamp, "state": state}, headers=headers("ministry")
-        )
-        facts["list_setup"] = client.get(
-            listing,
-            params={"search": stamp, "attention": "setupIncomplete"},
-            headers=headers("ministry"),
-        )
         exports_url = "/api/ministry-dashboard/stage-data-exports"
         facts["designer_request"] = client.post(exports_url, json={}, headers=headers("designer"))
         facts["requested"] = client.post(

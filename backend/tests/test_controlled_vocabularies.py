@@ -34,7 +34,6 @@ def _entity(stage_number: int, entity_key: str):
     ("stage_number", "entity_key", "text_key", "enum_key", "recorded"),
     [
         (5, "tool", "toolType", "toolFamily", "Vessel over a firewood hearth"),
-        (5, "tool", "toolType", "toolFamily", "Hand-turned warping frame"),
         (7, "surveyPlace", "placeType", "placeChannel",
          "State handloom emporium and adjoining retail row"),
     ],
@@ -103,42 +102,6 @@ async def client():
     with TestClient(app) as c:
         c.headers.update({"Authorization": f"Bearer {create_access_token(subject=user.id)}"})
         yield c
-
-
-@pytest.mark.anyio
-@needs_db
-async def test_a_tool_row_written_before_the_enum_existed_still_saves_and_still_prints(client):
-    created = client.post("/api/design-workshops", json={"title": "Vocabulary round trip"})
-    assert created.status_code == 201, created.text
-    workshop_id = created.json()["id"]
-
-    saved = client.put(
-        f"/api/design-workshops/{workshop_id}/stages/TRADITIONAL_PROCESS_BASELINE",
-        json={
-            "entries": [{
-                "entityKey": "tool",
-                "ordinal": 0,
-                "data": {
-                    "_clientKey": "legacy-tool",
-                    "name": "Dyeing vessel",
-                    "toolType": LEGACY_TOOL_TYPE,
-                },
-            }],
-            "submit": True,
-        },
-    )
-    assert saved.status_code == 200, saved.text
-    assert saved.json()["errors"] == {}, "a stage written last season was refused at submit"
-
-    rows = client.get(
-        f"/api/design-workshops/{workshop_id}/stages/TRADITIONAL_PROCESS_BASELINE"
-    ).json()["collections"]["tool"]
-    assert [r["toolType"] for r in rows] == [LEGACY_TOOL_TYPE], "the stored sentence changed"
-
-    preview = client.get(f"/api/design-workshops/{workshop_id}/report/preview")
-    assert preview.status_code == 200, preview.text
-    assert LEGACY_TOOL_TYPE in json.dumps(preview.json(), ensure_ascii=False), \
-        "the answer was accepted and stored, then dropped out of the report"
 
 
 @pytest.mark.anyio

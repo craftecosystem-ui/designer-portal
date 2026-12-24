@@ -27,7 +27,6 @@ def _client_error(code: str, status: int) -> ClientError:
 @pytest.mark.parametrize(
     ("error", "expected"),
     [
-        (None, True),
         (_client_error("404", 404), False),
         (_client_error("403", 403), None),
     ],

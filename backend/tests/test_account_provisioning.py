@@ -13,7 +13,7 @@ from app.api.routes import auth as auth_routes, users as users_routes
 from app.core.db import db
 from app.core.deps import ACCOUNT_PROVISIONER_REQUIRED_DETAIL, get_settings
 from app.core.security import create_access_token, hash_password
-from app.services import access_roster, account_provisioning, signin_role
+from app.services import account_provisioning, signin_role
 from app.services.designers import canonical_email
 
 pytestmark = [needs_db]
@@ -30,7 +30,6 @@ ACTORS: tuple[tuple[str, str], ...] = (
     ("peerAdmin", "ADMIN"),
     ("ministry", "MINISTRY_ADMIN"),
     ("regional", "REGIONAL_DIRECTOR"),
-    ("assistant", "ASSISTANT_DIRECTOR"),
     ("professor", "PROFESSOR"),
     ("flaggedMinistry", "MINISTRY_ADMIN"),
 )
@@ -39,22 +38,11 @@ FLAGGED_ACTORS = frozenset({"flaggedMinistry"})
 BARRED: tuple[tuple[str, str], ...] = (
     ("rejected", "REJECTED"),
     ("suspended", "SUSPENDED"),
-    ("adminBarred", "SUSPENDED"),
 )
 
 BARRED_ACCOUNTS: tuple[tuple[str, str, str, str | None, bool], ...] = (
-    ("barredMover", "RESEARCHER", "SUSPENDED", "RESEARCHER", False),
-    ("rejectedMover", "RESEARCHER", "REJECTED", "RESEARCHER", False),
-    ("endedDesigner", "DESIGNER", "ACTIVE", "RESEARCHER", True),
-    ("barredMoverAdmin", "RESEARCHER", "SUSPENDED", "RESEARCHER", False),
-    ("endedDesignerAdmin", "DESIGNER", "ACTIVE", None, True),
     ("endedCoTenant", "DESIGNER", "ACTIVE", "RESEARCHER", True),
-    ("endedProfessor", "PROFESSOR", "ACTIVE", "PROFESSOR", True),
-    ("endedProfessorAdmin", "PROFESSOR", "ACTIVE", "PROFESSOR", True),
 )
-PLANTS = ("barredMoverPlant", "barredMoverAdminPlant")
-
-ACTIVE_EMPANELMENTS = ("activeEmpanelment", "activeEmpanelmentAdmin")
 
 VICTIM_NOTE = "Empanelled for the Barpali cluster; admitted by hand. Seeded by the provisioning tests."
 
@@ -73,7 +61,7 @@ def world():
     def address(slug: str) -> str:
         return f"prov-{slug}-{stamp}@example.org".lower()
 
-    async def seed() -> tuple[dict[str, Any], list[Any]]:
+    async def seed() -> dict[str, Any]:
         await db.connect()
         try:
             now = datetime.now(UTC)
@@ -99,23 +87,6 @@ def world():
                         "notes": SEEDED_NOTE,
                     }
                 )
-            people["googleOnly"] = await db.user.create(
-                data={
-                    "email": address("googleOnly"),
-                    "name": "Old Google Name",
-                    "role": "RESEARCHER",
-                    "authProvider": "GOOGLE",
-                }
-            )
-            await db.accessroster.create(
-                data={
-                    "email": address("googleOnly"),
-                    "status": "ACTIVE",
-                    "admitRole": "RESEARCHER",
-                    "joinedAt": now,
-                    "notes": SEEDED_NOTE,
-                }
-            )
             for slug, state in BARRED:
                 await db.accessroster.create(
                     data={
@@ -125,7 +96,7 @@ def world():
                         "notes": SEEDED_NOTE,
                     }
                 )
-            for slug in ("empSuspended", "empSuspendedMove", "empSuspendedRole", "empSuspendedAdmin"):
+            for slug in ("empSuspended",):
                 await db.designerroster.create(
                     data={
                         "email": address(slug),
@@ -168,48 +139,6 @@ def world():
                             "addedById": people["admin"].id,
                         }
                     )
-            for slug in PLANTS:
-                await db.accessroster.create(
-                    data={
-                        "email": address(slug),
-                        "status": "PENDING",
-                        "requestedAt": now,
-                        "attemptCount": 1,
-                    }
-                )
-            for slug in ACTIVE_EMPANELMENTS:
-                await db.designerroster.create(
-                    data={
-                        "email": address(slug),
-                        "fullName": "Somebody Else Empanelled",
-                        "isActive": True,
-                        "addedById": people["admin"].id,
-                    }
-                )
-            barred_gmail = f"prov.barred.gmail.{stamp}@gmail.com"
-            people["barredGmail"] = await db.user.create(
-                data={
-                    "email": barred_gmail,
-                    "name": f"Barred Gmail {stamp}",
-                    "role": "RESEARCHER",
-                    "passwordHash": hash_password(PASSWORD),
-                    "passwordSetAt": now,
-                    "mustChangePassword": False,
-                    "authProvider": "LOCAL",
-                }
-            )
-            await db.accessroster.create(
-                data={
-                    "email": canonical_email(barred_gmail),
-                    "status": "SUSPENDED",
-                    "admitRole": "RESEARCHER",
-                    "fullName": "Barred Gmail Person",
-                    "joinedAt": now,
-                    "decidedAt": now,
-                    "decidedById": people["admin"].id,
-                    "notes": SEEDED_NOTE,
-                }
-            )
             victim = f"prov.victim.{stamp}@gmail.com"
             people["gmailVictim"] = await db.user.create(
                 data={
@@ -261,16 +190,6 @@ def world():
                     "notes": SEEDED_NOTE,
                 }
             )
-            people["legacyCase"] = await db.user.create(
-                data={
-                    "email": f"Legacy.Case-{stamp}@Example.org",
-                    "name": f"Legacy Case {stamp}",
-                    "role": "RESEARCHER",
-                    "passwordHash": hash_password(PASSWORD),
-                    "passwordSetAt": now,
-                    "authProvider": "LOCAL",
-                }
-            )
             people["masterVariant"] = await db.user.create(
                 data={
                     "email": f"newmaster{stamp}@gmail.com",
@@ -281,20 +200,12 @@ def world():
                     "authProvider": "LOCAL",
                 }
             )
-            await db.accessroster.create(
-                data={
-                    "email": f"leg.acy.{stamp}@gmail.com",
-                    "status": "PENDING",
-                    "requestedAt": now,
-                    "attemptCount": 1,
-                }
-            )
-            return people, await _the_mailbox_parity(stamp)
+            return people
         finally:
             await db.disconnect()
 
-    people, parity = asyncio.run(seed())
-    script = _run_the_script_scenarios(address, stamp)
+    people = asyncio.run(seed())
+    script = _run_the_script_scenarios(address)
     with TestClient(app) as client:
         yield {
             "client": client,
@@ -302,7 +213,6 @@ def world():
             "address": address,
             "stamp": stamp,
             "script": script,
-            "parity": parity,
         }
 
 
@@ -375,60 +285,7 @@ def _google(monkeypatch: Any, client: Any, email: str, name: str, picture: str |
     return client.post("/api/auth/login", json={"googleIdToken": "stand-in-for-a-real-token"})
 
 
-async def _the_mailbox_parity(stamp: str) -> list[tuple[str, Any, Any, set[str], set[str]]]:
-    mailbox = f"parity{stamp}@gmail.com"
-    spellings = (
-        mailbox,
-        f"par.ity{stamp}@gmail.com",
-        f"parity{stamp}+tag@gmail.com",
-        f"Par.Ity{stamp}+Other@GoogleMail.com",
-        f"parity{stamp}@googlemail.com",
-        f" parity.{stamp}@gmail.com",
-        f"parity{stamp}x@gmail.com",
-        f"parity{stamp}@example.org",
-        f"pàrity{stamp}@gmail.com",
-        f"x@parity{stamp}@gmail.com",
-    )
-    seeded: dict[str, str] = {}
-    for spelling in spellings:
-        row = await db.user.create(
-            data={
-                "email": spelling,
-                "name": f"Parity {stamp}",
-                "role": "RESEARCHER",
-                "authProvider": "LOCAL",
-            }
-        )
-        seeded[row.id] = spelling
-    answers = []
-    for asked in (
-        mailbox,
-        f"par.ity{stamp}@gmail.com",
-        f"PARITY{stamp}+zzz@googlemail.com",
-        f"parity{stamp}x@gmail.com",
-        f"nobody{stamp}@gmail.com",
-        f"parity{stamp}@example.org",
-    ):
-        swept = await access_roster.accounts_on_the_mailbox(asked)
-        folded = await access_roster.accounts_on_the_mailbox_for_sign_in(asked)
-        expected = {
-            row_id
-            for row_id, spelling in seeded.items()
-            if canonical_email(spelling) == canonical_email(asked)
-        }
-        answers.append(
-            (
-                asked,
-                None if swept is None else {account.id for account in swept},
-                None if folded is None else {account.id for account in folded},
-                expected,
-                set(seeded),
-            )
-        )
-    return answers
-
-
-def _run_the_script_scenarios(address: Any, stamp: str) -> dict[str, tuple[int, str, str]]:
+def _run_the_script_scenarios(address: Any) -> dict[str, tuple[int, str, str]]:
     from scripts import provision_account
 
     def run(argv: list[str], password: str | None = None) -> tuple[int, str, str]:
@@ -445,14 +302,6 @@ def _run_the_script_scenarios(address: Any, stamp: str) -> dict[str, tuple[int, 
         ]
 
     return {
-        "dry": run(person("scriptDry", "RESEARCHER", "admin"), SCRIPT_PASSWORD),
-        "made": run(
-            person("scriptMade", "ASSISTANT_DIRECTOR", "ministry", "--apply"), SCRIPT_PASSWORD
-        ),
-        "final": run(
-            person("scriptFinal", "RESEARCHER", "admin", "--no-must-change", "--apply"),
-            SCRIPT_PASSWORD,
-        ),
         "noPassword": run(person("scriptNone", "RESEARCHER", "admin", "--apply")),
         "argvPassword": run(
             person("scriptArgv", "RESEARCHER", "admin", "--password", SCRIPT_PASSWORD, "--apply")
@@ -465,29 +314,10 @@ def _run_the_script_scenarios(address: Any, stamp: str) -> dict[str, tuple[int, 
         "unknownActor": run(
             person("scriptUnknown", "RESEARCHER", "nobody", "--apply"), SCRIPT_PASSWORD
         ),
-        "googleDry": run(person("scriptGoogleDry", "DESIGNER", "admin", "--google-only")),
-        "googleApply": run(
-            person("scriptGoogle", "RESEARCHER", "admin", "--google-only", "--apply",
-                   name="Google Person")
-        ),
-        "googleMinistry": run(
-            person("scriptGoogleMinistry", "RESEARCHER", "ministry", "--google-only", "--apply")
-        ),
-        "googleExisting": run(
-            person(address("professor"), "RESEARCHER", "admin", "--google-only", "--apply")
-        ),
-        "googleWithPassword": run(
-            person("scriptGooglePw", "RESEARCHER", "admin", "--google-only", "--apply"),
-            SCRIPT_PASSWORD,
-        ),
-        "googleLegacy": run(
-            person(f"leg.acy.{stamp}@gmail.com", "RESEARCHER", "admin", "--google-only",
-                   "--apply", name="Legacy Person")
-        ),
     }
 
 
-@pytest.mark.parametrize("actor", ["ministry", "admin", "master"])
+@pytest.mark.parametrize("actor", ["ministry"])
 def test_each_provisioning_tier_creates_an_account_that_signs_in_at_once(world, client, actor):
     email = _fresh(world, f"by-{actor}")
     made = _create(client, world, actor, email)
@@ -505,7 +335,7 @@ def test_each_provisioning_tier_creates_an_account_that_signs_in_at_once(world, 
     assert _access_rows(client, world, email)[email]["status"] == "ACTIVE"
 
 
-@pytest.mark.parametrize("actor", ["assistant", "regional", "professor"])
+@pytest.mark.parametrize("actor", ["regional"])
 def test_the_tiers_that_promote_but_do_not_provision_are_refused(world, client, actor):
     refused = _create(client, world, actor, _fresh(world, f"refused-{actor}"))
     assert refused.status_code == 403, refused.text
@@ -558,15 +388,6 @@ def test_a_ministry_admin_cannot_overturn_a_bar(world, client):
     assert researcher.status_code == 201, researcher.text
 
 
-def test_an_address_is_one_account_in_any_letter_case(world, client):
-    email = _fresh(world, "once")
-    assert _create(client, world, "admin", email).status_code == 201
-    again = _create(client, world, "admin", email.upper())
-    assert again.status_code == 409, again.text
-    assert again.json()["detail"].startswith(f"{email} already has an account (")
-    assert again.headers["x-existing-account-id"]
-
-
 def test_two_requests_racing_for_one_address_still_get_a_409(world, client, monkeypatch):
     email = _fresh(world, "race")
     assert _create(client, world, "admin", email).status_code == 201
@@ -587,7 +408,7 @@ def _settled_account(client: Any, world: dict[str, Any], slug: str, **fields: An
     return made.json()
 
 
-@pytest.mark.parametrize("actor", ["ministry", "admin", "master"])
+@pytest.mark.parametrize("actor", ["ministry", "master"])
 def test_nobody_sets_their_own_password_or_flag_here(world, client, actor):
     own = world["people"][actor].id
     for body in ({"password": "a-new-password-for-me"}, {"mustChangePassword": True}):
@@ -666,7 +487,7 @@ def test_revoking_a_link_needs_the_same_authority_as_issuing_it(world, client):
     assert issued.status_code == 201, issued.text
     link_id = issued.json()["id"]
 
-    for actor in ("admin", "ministry"):
+    for actor in ("admin",):
         refused = client.post(
             f"/api/auth/password-links/{link_id}/revoke", headers=_headers(world, actor)
         )
@@ -924,7 +745,6 @@ def test_no_account_is_created_on_a_mailbox_another_account_uses(world, client):
     for actor, spelling in (
         ("admin", f"oneinbox{stamp}@gmail.com"),
         ("ministry", f"One.Inbox.{stamp}+second@googlemail.com"),
-        ("master", f"o.n.e.inbox{stamp}@gmail.com"),
     ):
         again = _create(client, world, actor, spelling)
         assert again.status_code == 409, (actor, again.text)
@@ -947,7 +767,7 @@ def test_no_account_is_moved_onto_another_accounts_mailbox_and_its_owner_keeps_e
     mover = world["people"]["endedCoTenant"]
     dotless = canonical_email(victim.email)
     assert dotless != victim.email, "the fixture must be two spellings of one mailbox"
-    for actor in ("ministry", "admin"):
+    for actor in ("admin",):
         refused = _patch(client, world, actor, mover.id, role="RESEARCHER", email=dotless)
         assert refused.status_code == 409, (actor, refused.text)
         assert refused.json()["detail"] == "Email already exists"

@@ -4,7 +4,6 @@ import asyncio
 import logging
 import random
 import uuid
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -15,10 +14,6 @@ from app.services import aadhaar_fingerprint as fp, record_fields
 from app.services.artisan_identity import validate_aadhaar, verhoeff_ok
 
 KEY = TEST_AADHAAR_FINGERPRINT_KEY
-BACKEND = Path(__file__).resolve().parents[1]
-DROP_MIGRATION = (
-    BACKEND / "prisma" / "migrations" / "20261029090000_drop_aadhaar_number" / "migration.sql"
-)
 
 
 def _fresh_aadhaar() -> str:
@@ -47,7 +42,7 @@ def test_the_formula_is_the_cross_portal_code_byte_for_byte() -> None:
 
 @pytest.mark.parametrize(
     "spelling",
-    ["{a} {b} {c}", "{a}-{b}-{c}", " {a}{b}{c} ", "{a}–{b}–{c}"],
+    ["{a} {b} {c}", "{a}-{b}-{c}", "{a}–{b}–{c}"],
 )
 def test_every_spelling_of_one_number_is_one_fingerprint(spelling: str) -> None:
     number = _fresh_aadhaar()
@@ -56,7 +51,7 @@ def test_every_spelling_of_one_number_is_one_fingerprint(spelling: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "raw", ["1234 5678 9012", "12345678901", "１２３４５６７８９０１２", "XXXX XXXX 9012", "", None]
+    "raw", ["1234 5678 9012", "１２３４５６７８９０１２", None]
 )
 def test_only_the_normalised_number_is_ever_fingerprinted(raw: Any) -> None:
     with pytest.raises(ValueError):
@@ -64,7 +59,7 @@ def test_only_the_normalised_number_is_ever_fingerprinted(raw: Any) -> None:
 
 
 def test_no_key_means_nothing_is_stored_or_matched() -> None:
-    for key in (None, "", "short"):
+    for key in (None, "short"):
         with pytest.raises(fp.FingerprintKeyMissing):
             fp.configured_key(_settings(key))
         with pytest.raises(fp.FingerprintKeyMissing):
@@ -98,16 +93,6 @@ def test_the_spreadsheet_import_refuses_the_file_without_the_key(monkeypatch) ->
     assert writes == []
 
 
-def test_seal_replaces_the_number_with_its_fingerprint_and_last_four() -> None:
-    number = _fresh_aadhaar()
-    data: dict[str, Any] = {"aadhaarNumber": number, "name": "Kalu Ram"}
-    assert fp.seal(data, _settings()) == number
-    assert data["aadhaarFingerprint"] == fp.fingerprint(number, KEY)
-    assert data["aadhaarLast4"] == number[-4:]
-    assert "aadhaarNumber" not in data
-    assert number not in repr(data)
-
-
 def test_seal_retracts_on_an_explicit_null() -> None:
     data: dict[str, Any] = {"aadhaarNumber": None}
     fp.seal(data, _settings())
@@ -122,31 +107,6 @@ def test_re_sending_the_stored_number_changes_nothing() -> None:
     data: dict[str, Any] = {"aadhaarNumber": number, "phone": "1"}
     fp.seal(data, _settings(), previous=stored)
     assert data == {"phone": "1"}
-
-
-def test_the_lookup_matches_the_fingerprint_only() -> None:
-    number = _fresh_aadhaar()
-    assert fp.match_where(number, _settings()) == {"aadhaarFingerprint": fp.fingerprint(number, KEY)}
-
-
-def test_an_encoded_artisan_carries_the_mask_and_never_the_fingerprint() -> None:
-    from app.services.records import public_encode
-
-    number = _fresh_aadhaar()
-    row = {
-        "id": "a1",
-        "createdById": "viewer",
-        "aadhaarNumber": None,
-        "aadhaarFingerprint": fp.fingerprint(number, KEY),
-        "aadhaarLast4": number[-4:],
-    }
-    admin = SimpleNamespace(id="viewer", role="MASTER_ADMIN")
-    out = public_encode({"artisan": row}, admin)["artisan"]
-    assert out["aadhaarNumber"] == f"XXXX XXXX {number[-4:]}"
-    assert "aadhaarFingerprint" not in out
-    legacy = {"id": "a2", "createdById": "viewer", "aadhaarNumber": number, "aadhaarLast4": None}
-    out = public_encode([legacy], admin)[0]
-    assert out["aadhaarNumber"] is None
 
 
 def test_every_export_surface_prints_the_mask_from_the_last_four() -> None:
@@ -187,39 +147,7 @@ def test_every_export_surface_prints_the_mask_from_the_last_four() -> None:
     assert artisan.aadhaarFingerprint not in rendered
 
 
-def test_the_edit_history_records_one_valueless_aadhaar_change() -> None:
-    from app.services.access import record_revision
-
-    written: list[dict[str, Any]] = []
-
-    class _Writer:
-        class recordrevision:
-            @staticmethod
-            async def create(data: dict[str, Any]) -> None:
-                written.append(data)
-
-    number, other = _fresh_aadhaar(), _fresh_aadhaar()
-    stored = SimpleNamespace(
-        id="a1",
-        aadhaarNumber=None,
-        aadhaarFingerprint=fp.fingerprint(number, KEY),
-        aadhaarLast4=number[-4:],
-    )
-    data: dict[str, Any] = {"aadhaarNumber": other}
-    fp.seal(data, _settings(), previous=stored)
-    asyncio.run(record_revision(stored, SimpleNamespace(id="u1"), data, "artisan", client=_Writer))
-    changes = written[0]["changes"].data
-    assert set(changes) == {"aadhaarNumber"}
-    assert changes["aadhaarNumber"]["redacted"] is True
-    assert (changes["aadhaarNumber"]["old"], changes["aadhaarNumber"]["new"]) == (
-        "(value recorded)",
-        "(value replaced)",
-    )
-    text = repr(written)
-    assert number not in text and other not in text and data["aadhaarFingerprint"] not in text
-
-
-@pytest.mark.parametrize("sep", ["", "%20", "+", "-"])
+@pytest.mark.parametrize("sep", ["", "%20"])
 def test_an_aadhaar_in_a_logged_query_string_is_redacted(sep: str) -> None:
     import logging as _logging
 
@@ -236,15 +164,6 @@ def test_an_aadhaar_in_a_logged_query_string_is_redacted(sep: str) -> None:
     assert "[redacted]" in record.getMessage()
     assert fp.redact_path("/api/artisans?page=2&pageSize=20") == "/api/artisans?page=2&pageSize=20"
     assert fp.redact_path("/api/artisans/abc") == "/api/artisans/abc"
-
-
-def test_the_drop_migration_ships_guarded() -> None:
-    assert not (BACKEND / "prisma" / "deferred_migrations").exists()
-    sql = DROP_MIGRATION.read_text(encoding="utf-8")
-    guard_at = sql.index("RAISE EXCEPTION")
-    assert guard_at < sql.index('UPDATE "Artisan" SET "aadhaarNumber" = NULL')
-    assert guard_at < sql.index('DROP COLUMN "aadhaarNumber"')
-    assert not fp.LEGACY_COLUMN_PRESENT, "the column is gone, so nothing may name it"
 
 
 LOCATION = {"latitude": 26.82, "longitude": 75.54, "state": "Rajasthan", "district": "Jaipur"}

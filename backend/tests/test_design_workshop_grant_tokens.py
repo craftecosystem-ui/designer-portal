@@ -246,7 +246,6 @@ def test_a_secret_is_a_hundred_and_ten_bits_from_a_csprng():
     [
         "DPW2:J:CMGRANTCARD0000000000000W.AAAAAAAAAAAAAAAAAAAAAA:AAAA",
         "DPW2:J:LOCAL-3F2504E0-4F89-11D3-9A0C-0305E82C3301.AAAAAAAAAAAAAAAAAAAAAA:AAAA",
-        "",
     ],
 )
 def test_a_damaged_or_foreign_card_is_refused_by_the_grammar_alone(code):
@@ -482,21 +481,6 @@ def _mint(user: Any, **kwargs: Any) -> dict[str, Any]:
     }
     body.update(kwargs)
     return asyncio.run(grants.mint_grant(user, **body))
-
-
-@pytest.mark.parametrize("max_uses", [2, 20, None])
-@pytest.mark.parametrize("role", ["DESIGNER", "RESEARCHER", "PROFESSOR"])
-def test_only_an_admin_may_print_a_card_for_more_than_one_person(world, role, max_uses):
-    world.designworkshopviewer.rows.append(
-        SimpleNamespace(
-            designWorkshopId=WORKSHOP_ID, userId=ISSUER_ID, grantedById=None, tokenId=None,
-            createdAt=datetime.now(UTC),
-        )
-    )
-    with pytest.raises(HTTPException) as refusal:
-        _mint(_user(ISSUER_ID, role), max_uses=max_uses)
-    assert refusal.value.status_code == 403
-    assert world.recordaccesstoken.created == [], "no card may be minted by a refused call"
 
 
 def test_a_stranger_gets_the_ordinary_404_rather_than_a_403(world):

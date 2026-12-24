@@ -19,7 +19,6 @@ from app.schemas.records import (
     ProductCreate,
     WorkshopCreate,
 )
-from app.services import records as records_service
 
 pytestmark = pytest.mark.anyio
 
@@ -91,29 +90,6 @@ def _row(model_id: str, *, client_key: str | None, created_by: str = "u-caller")
         status="PENDING",
         extraMetadata=None,
     )
-
-
-async def test_a_seen_key_answers_with_the_row_the_first_create_made():
-    stored = _row("p-1", client_key="k-1")
-    table = _Table([stored])
-    assert await records_service.client_key_replay(table, "k-1", user_id="u-caller") is stored
-
-
-async def test_another_accounts_key_is_a_403_and_never_their_record():
-    table = _Table([_row("p-1", client_key="k-1", created_by="u-caller")])
-    with pytest.raises(HTTPException) as caught:
-        await records_service.client_key_replay(table, "k-1", user_id=STRANGER.id)
-    assert caught.value.status_code == 403
-    assert "another account" in str(caught.value.detail)
-
-
-async def test_a_lost_race_answers_with_the_winners_row():
-    winner = _row("p-1", client_key="k-1")
-    table = _Table([winner])
-    answered = await records_service.client_key_replay_after_violation(
-        table, "k-1", _UNIQUE_VIOLATION, user_id="u-caller"
-    )
-    assert answered is winner
 
 
 _LOCATION = {

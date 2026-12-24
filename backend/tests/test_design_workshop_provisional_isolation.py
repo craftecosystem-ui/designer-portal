@@ -188,12 +188,6 @@ def test_may_capture_is_the_only_predicate_that_says_yes_to_a_foothold(world):
     assert asyncio.run(viewers.has_viewer_grant(WORKSHOP_ID, LATECOMER_ID)) is False
 
 
-def test_a_stranger_has_no_foothold_and_no_grant(world):
-    stranger = "cmstranger00000000000000z"
-    assert asyncio.run(grants.provisional_member(WORKSHOP_ID, stranger)) is None
-    assert asyncio.run(viewers.has_viewer_grant(WORKSHOP_ID, stranger)) is False
-
-
 def test_refusing_actually_takes_the_foothold_away(world):
     result = asyncio.run(
         access.decide(

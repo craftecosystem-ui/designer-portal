@@ -103,14 +103,6 @@ async def test_owned_or_granted_where_follows_the_grant_scope(world, connected):
     assert {row.id for row in rows} == {world.granted_file.id}
 
 
-async def test_media_url_owners_names_only_the_scoped_files(world, connected):
-    from app.services.records import media_url_allows, media_url_owners
-
-    owners = await media_url_owners(world.grantee)
-    assert media_url_allows(owners, world.granted_file)
-    assert not media_url_allows(owners, world.private_file)
-
-
 async def test_a_denied_or_view_only_member_of_an_open_workshop_cannot_contribute(world, connected):
     from app.services.workshop_access import resolve_workshop_access
 

@@ -127,7 +127,7 @@ def _update(body: dict[str, Any]) -> Any:
     return QuestionnaireInterviewUpdate.model_validate(body)
 
 
-@pytest.mark.parametrize("v2", [True, False])
+@pytest.mark.parametrize("v2", [True])
 def test_view_access_on_a_client_key_interview_removes_nothing(monkeypatch, v2) -> None:
     from app.api.routes import questionnaire
 

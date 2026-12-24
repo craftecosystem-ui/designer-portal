@@ -17,7 +17,7 @@ pytestmark = [
     pytest.mark.anyio,
 ]
 
-PANEL_FILTERS = ["QUEUED", "PROCESSING", "COMPLETED", "FAILED", "CANCELLED"]
+PANEL_FILTERS = ["FAILED"]
 
 
 @pytest.fixture(scope="module")

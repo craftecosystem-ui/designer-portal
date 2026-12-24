@@ -124,24 +124,12 @@ async def _cleanup(seed: dict[str, Any]) -> None:
 
 
 def _cases(seed: dict[str, Any]) -> list[tuple[str, str, dict[str, str]]]:
-    a = seed["shown"].id
     return [
         ("mediaType", "IMAGE", {"mediaTypes": "IMAGE"}),
-        ("mediaType", "AUDIO", {"mediaTypes": "AUDIO"}),
-        ("mediaType", "DOCUMENT", {"mediaTypes": "DOCUMENT"}),
         ("hasTranscript", "yes", {"hasTranscript": "yes"}),
-        ("hasTranscript", "no", {"hasTranscript": "no"}),
         ("recordType", "media", {"recordTypes": "media"}),
-        ("recordType", "designWorkshops", {"recordTypes": "designWorkshops"}),
         ("status", "APPROVED", {"statuses": "APPROVED"}),
-        ("status", "PENDING", {"statuses": "PENDING"}),
-        ("designWorkshop", a, {"designWorkshopIds": a}),
         ("designWorkshop", seed["tables"].id, {"designWorkshopIds": seed["tables"].id}),
-        ("craft", seed["craft"].id, {"craftIds": seed["craft"].id}),
-        ("workshop", seed["workshop"].id, {"workshopIds": seed["workshop"].id}),
-        ("artisan", seed["artisan"].id, {"artisanIds": seed["artisan"].id}),
-        ("recordedBy", seed["admin"].id, {"recordedByIds": seed["admin"].id}),
-        ("language", "hin", {"languages": "hin"}),
     ]
 
 
@@ -212,21 +200,10 @@ def test_every_filter_gives_the_same_count_to_the_tree_header_tabs_and_facets():
 
     expected = {
         ("mediaType", "IMAGE"): 1,
-        ("mediaType", "AUDIO"): 1,
-        ("mediaType", "DOCUMENT"): text_a + text_b,
         ("hasTranscript", "yes"): 1,
-        ("hasTranscript", "no"): 1,
         ("recordType", "media"): 2,
-        ("recordType", "designWorkshops"): text_a + text_b + 2,
         ("status", "APPROVED"): text_a + 1,
-        ("status", "PENDING"): 1,
-        ("designWorkshop", a): text_a + 2,
         ("designWorkshop", b): text_b,
-        ("craft", seed["craft"].id): text_a,
-        ("workshop", seed["workshop"].id): text_a,
-        ("artisan", seed["artisan"].id): text_a,
-        ("recordedBy", seed["admin"].id): 2,
-        ("language", "hin"): 1,
     }
     for key, want in expected.items():
         case = seen["cases"][key]

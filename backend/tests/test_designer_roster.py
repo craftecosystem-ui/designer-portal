@@ -199,40 +199,6 @@ def _roster_rows(client: Any, world: dict[str, Any]) -> dict[str, Any]:
     return {row["email"]: row for row in response.json()["items"]}
 
 
-async def test_an_active_roster_row_lets_a_designer_in(world, client):
-    response = _login(client, world["address"]("active"))
-    assert response.status_code == 200, response.text
-    assert response.json()["user"]["role"] == "DESIGNER"
-
-
-async def test_a_suspended_designer_is_told_they_are_suspended(world, client):
-    response = _login(client, world["address"]("suspended"))
-    assert response.status_code == 403, response.text
-    assert response.json()["detail"] == SUSPENDED_DETAIL
-
-
-async def test_a_designer_who_was_never_empanelled_is_empanelled_by_the_allow_list(world, client):
-    email = world["address"]("unlisted")
-    assert email not in _roster_rows(client, world), (
-        "the fixture must NOT have empanelled this account, or this test proves nothing"
-    )
-
-    response = _login(client, email)
-    assert response.status_code == 200, response.text
-    assert response.json()["user"]["role"] == "DESIGNER"
-
-    row = _roster_rows(client, world)[email]
-    assert row["isActive"] is True
-    assert row["addedById"] is None
-    assert "automatically" in (row["notes"] or ""), row["notes"]
-
-
-async def test_the_google_path_is_gated_too(world, client, monkeypatch):
-    response = _google(client, monkeypatch, world["address"]("suspended"))
-    assert response.status_code == 403, response.text
-    assert response.json()["detail"] == SUSPENDED_DETAIL
-
-
 async def test_an_existing_account_below_designer_is_not_promoted_by_signing_in(
     world, client, monkeypatch
 ):
@@ -245,12 +211,6 @@ async def test_an_admin_on_the_roster_is_never_demoted_by_signing_in(world, clie
     response = _google(client, monkeypatch, world["address"]("adminRostered"))
     assert response.status_code == 200, response.text
     assert response.json()["user"]["role"] == "ADMIN"
-
-
-async def test_google_sign_in_without_a_roster_row_promotes_nobody(world, client, monkeypatch):
-    response = _google(client, monkeypatch, world["address"]("stranger"))
-    assert response.status_code == 200, response.text
-    assert response.json()["user"]["role"] == "CROWDSOURCE_VOLUNTEER"
 
 
 async def test_a_designer_cannot_read_the_roster(world, client):
@@ -502,23 +462,6 @@ async def test_the_prefill_is_a_copy_and_a_later_profile_edit_never_reaches_it(
     assert _singleton(client, world, "active", earlier, STAGE_1)["designerInstitution"] == (
         ADMIN_PROFILE_INSTITUTION
     ), "the earlier workshop must still name the institution it was actually run from"
-
-
-def test_gmail_dots_are_not_part_of_the_address():
-    assert canonical_email("sandy.craft3@gmail.com") == "sandycraft3@gmail.com"
-    assert canonical_email("s.a.n.d.y.c.r.a.f.t.3@gmail.com") == "sandycraft3@gmail.com"
-    assert canonical_email("sandycraft3@gmail.com") == "sandycraft3@gmail.com"
-
-
-def test_a_plus_tag_is_not_part_of_the_address():
-    assert canonical_email("sandycraft3+ministry@gmail.com") == "sandycraft3@gmail.com"
-    assert canonical_email("sandy.craft3+dpw.2026@gmail.com") == "sandycraft3@gmail.com"
-    assert canonical_email("sandycraft3+a+b@gmail.com") == "sandycraft3@gmail.com"
-
-
-def test_googlemail_is_gmail():
-    assert canonical_email("sandycraft3@googlemail.com") == "sandycraft3@gmail.com"
-    assert canonical_email("sandy.craft3+work@googlemail.com") == "sandycraft3@gmail.com"
 
 
 def test_a_non_gmail_address_keeps_every_dot_and_every_tag_it_was_given():

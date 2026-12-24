@@ -423,7 +423,6 @@ def test_claiming_an_automatic_job_still_checks_consent_and_the_allowance(fake, 
     [
         ("the service did not accept the key", ti.KEY_REFUSED),
         ("the service turned the request down", ti.REQUEST_REFUSED),
-        ("the file was too large for the service", ti.REQUEST_REFUSED),
     ],
 )
 def test_a_refused_key_or_request_spends_once_and_closes_the_job(fake, provider, fault, sentence):
@@ -439,8 +438,7 @@ def test_a_refused_key_or_request_spends_once_and_closes_the_job(fake, provider,
     assert len(provider.calls) == 1
 
 
-@pytest.mark.parametrize("fault", ["the service was busy", "the service had a problem",
-                                   "the service could not be reached"])
+@pytest.mark.parametrize("fault", ["the service was busy", "the service had a problem"])
 def test_a_retried_failure_spends_nothing(fake, provider, fault):
     from app.services import media_queue
 

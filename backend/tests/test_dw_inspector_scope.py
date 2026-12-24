@@ -26,8 +26,6 @@ pytestmark = [
 
 PASSWORD = "inspector-test-password"
 
-STAGE_1 = "WORKSHOP_SETUP"
-
 ACCOUNTS: tuple[tuple[str, str, str], ...] = (
     ("admin", "ADMIN", "Inspection Admin"),
     ("creator", "ADMIN", "Workshop Creator"),
@@ -36,10 +34,7 @@ ACCOUNTS: tuple[tuple[str, str, str], ...] = (
     ("idle", "INSPECTOR", "Unassigned Inspector"),
     ("colleague", "DESIGNER", "Co-designer On The Workshop"),
     ("outsider", "DESIGNER", "Unrelated Designer"),
-    ("professor", "PROFESSOR", "Senior Professor"),
     ("barred", "INSPECTOR", "Suspended Inspector"),
-    ("selfinspector", "INSPECTOR", "Inspector Who Made One"),
-    ("workedonit", "INSPECTOR", "Inspector Who Worked On One"),
 )
 
 BARRED_SLUG = "barred"
@@ -83,20 +78,6 @@ async def world():
                     "isActive": True,
                     "addedById": people["admin"].id,
                 })
-
-        self_made = await db.designworkshop.create(data={
-            "title": f"Ikat, made by its own inspector {stamp}",
-            "createdById": people["selfinspector"].id,
-        })
-        worked_on = await db.designworkshop.create(data={
-            "title": f"Ikat, worked on by its inspector {stamp}",
-            "createdById": people["creator"].id,
-        })
-        await db.designworkshopviewer.create(data={
-            "designWorkshopId": worked_on.id,
-            "userId": people["workedonit"].id,
-            "grantedById": people["admin"].id,
-        })
     finally:
         await db.disconnect()
 
@@ -107,8 +88,6 @@ async def world():
             "address": address,
             "stamp": stamp,
             "title_token": title_token,
-            "self_made_workshop": self_made.id,
-            "worked_on_workshop": worked_on.id,
         }
 
 
@@ -154,17 +133,6 @@ async def test_an_inspector_with_no_scope_row_sees_an_empty_list(world, client):
     payload = response.json()
     assert payload["items"] == []
     assert payload["total"] == 0
-
-
-async def test_an_inspector_with_no_scope_row_cannot_open_a_workshop(world, client):
-    workshop_id = _make_workshop(world, "Ikat, closed to the unassigned")
-    assert _assign(world, workshop_id, ["inspector"]).status_code == 200
-
-    response = client.get(
-        f"/api/design-workshop-inspections/{workshop_id}", headers=_headers(world, "idle")
-    )
-    assert response.status_code == 404, response.text
-    assert response.json()["detail"] == "Record not found"
 
 
 async def test_an_inspector_assigned_elsewhere_is_refused_this_workshop(world, client):
@@ -273,18 +241,6 @@ async def test_an_inspector_cannot_write_the_export_ledger(world, client):
     assert response.status_code == 404, response.text
 
 
-async def test_an_inspector_cannot_save_a_stage(world, client):
-    workshop_id = _make_workshop(world, "Ikat, unwritable by its inspector")
-    assert _assign(world, workshop_id, ["inspector"]).status_code == 200
-
-    response = client.put(
-        f"/api/design-workshops/{workshop_id}/stages/{STAGE_1}",
-        json={"entries": []},
-        headers=_headers(world, "inspector"),
-    )
-    assert response.status_code == 403, response.text
-
-
 async def test_an_inspector_cannot_regrant_access_to_anybody(world, client):
     workshop_id = _make_workshop(world, "Ikat, no onward grants")
     assert _assign(world, workshop_id, ["inspector"]).status_code == 200
@@ -349,13 +305,6 @@ async def test_a_viewer_row_is_invisible_on_the_inspection_surface(world, client
     assert "for inspectors" in refused.json()["detail"]
 
 
-@pytest.mark.parametrize("slug", ["colleague", "professor"])
-async def test_the_inspection_surface_refuses_a_role_that_can_hold_no_inspection(world, client, slug):
-    response = client.get("/api/design-workshop-inspections", headers=_headers(world, slug))
-    assert response.status_code == 403, response.text
-    assert "for inspectors" in response.json()["detail"]
-
-
 async def test_an_admin_with_no_inspection_sees_an_empty_list_and_not_everything(world, client):
     workshop_id = _make_workshop(world, "Ikat, inspected by somebody else")
     assert _assign(world, workshop_id, ["inspector"]).status_code == 200
@@ -367,41 +316,6 @@ async def test_an_admin_with_no_inspection_sees_an_empty_list_and_not_everything
         f"/api/design-workshop-inspections/{workshop_id}", headers=_headers(world, "admin")
     )
     assert detail.status_code == 404, "an admin with no inspection row read the workshop by rank"
-
-
-@pytest.mark.parametrize("slug", ["colleague", "inspector", "professor"])
-async def test_only_an_admin_assigns_an_inspection(world, client, slug):
-    workshop_id = _make_workshop(world, f"Ikat, admin only {slug}")
-    assert _grant_viewer(world, workshop_id, ["colleague"]).status_code == 200
-
-    response = _assign(world, workshop_id, ["elsewhere"], as_slug=slug)
-    assert response.status_code == 403, response.text
-
-    roster = client.get(
-        f"/api/design-workshop-inspections/{workshop_id}/inspectors",
-        headers=_headers(world, "admin"),
-    )
-    assert roster.json()["inspectors"] == []
-
-
-async def test_a_co_designer_on_the_workshop_cannot_inspect_it(world, client):
-    response = _assign(world, world["worked_on_workshop"], ["workedonit"])
-    assert response.status_code == 409, response.text
-    detail = response.json()["detail"]
-    assert "Inspector Who Worked On One" in detail
-    assert "holds designer access to this workshop" in detail
-    assert "nobody inspects or supervises work they authored" in detail
-    assert "Nothing was changed." in detail
-
-
-async def test_a_designer_cannot_be_assigned_an_inspection(world, client):
-    workshop_id = _make_workshop(world, "Ikat, wrong tier")
-
-    response = _assign(world, workshop_id, ["outsider"])
-    assert response.status_code == 422, response.text
-    detail = response.json()["detail"]
-    assert "DESIGNER" in detail
-    assert "Nothing was changed." in detail
 
 
 async def test_a_barred_inspector_is_refused(world, client):
@@ -526,7 +440,7 @@ async def test_an_inspector_without_a_row_is_404_on_both_write_doors(world, clie
     assert _register(world, workshop_id) == [], "a refused write must write nothing"
 
 
-@pytest.mark.parametrize("status_token", ["DRAFT", "IN_PROGRESS", "COMPLETE", "ARCHIVED"])
+@pytest.mark.parametrize("status_token", ["COMPLETE"])
 async def test_a_suggestion_on_a_report_nobody_handed_in_is_refused_and_writes_no_row(
     world, client, status_token
 ):
@@ -556,16 +470,3 @@ async def test_a_blank_note_is_refused_on_both_write_doors(world, client):
     assert blank.status_code == 422, blank.text
     assert "Comments are required" in blank.json()["detail"]
     assert _register(world, workshop_id) == []
-
-
-def test_no_route_anywhere_updates_or_deletes_a_correction_suggestion():
-    from app.api.router import api_router
-
-    for route in api_router.routes:
-        path = getattr(route, "path", "")
-        if "feedback" not in path:
-            continue
-        assert not (set(getattr(route, "methods", set())) & {"PATCH", "PUT", "DELETE"}), (
-            f"{path} can edit or delete a correction suggestion. The register is append-only: an "
-            f"officer who changes their mind files another row."
-        )

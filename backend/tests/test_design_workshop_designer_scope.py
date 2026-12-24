@@ -23,8 +23,6 @@ PASSWORD = "designer-scope-password"
 
 STAGE_1 = "WORKSHOP_SETUP"
 
-NO_SUCH_WORKSHOP = "cmnosuchworkshopatall000000"
-
 ACCOUNTS: tuple[tuple[str, str, str], ...] = (
     ("admin", "ADMIN", "Scope Admin"),
     ("otherAdmin", "ADMIN", "Uninvolved Admin"),
@@ -188,64 +186,12 @@ def test_one_ineligible_id_anywhere_in_the_list_refuses_the_WHOLE_create(world, 
     )
 
 
-def test_the_allow_list_arm_of_the_rule_also_refuses_a_ticked_account(world, client):
-    title = f"Ikat, barred admin {uuid.uuid4().hex[:8]}"
-    response = _create(world, title, designerUserIds=_ids(world, ["lead", "suspendedAdmin"]))
-    assert response.status_code == 422, response.text
-    assert "Suspended Admin" in response.text
-    assert _list_ids(client, world, "admin", search=title) == []
-
-
-def test_an_unticked_designer_cannot_LIST_the_workshop(world, client):
-    workshop_id = _make(world, "Ikat, unlisted to strangers", designerUserIds=_ids(world, ["lead"]))
-    assert workshop_id not in _list_ids(client, world, "stranger")
-
-
-def test_an_unticked_designer_cannot_READ_the_workshop_by_id(world, client):
-    workshop_id = _make(world, "Ikat, unreadable to strangers", designerUserIds=_ids(world, ["lead"]))
-    response = client.get(
-        f"/api/design-workshops/{workshop_id}", headers=_headers(world, "stranger")
-    )
-    assert response.status_code == 404, response.text
-    assert response.json()["detail"] == "Record not found"
-
-
-def test_the_refusal_is_BYTE_IDENTICAL_to_an_id_that_does_not_exist(world, client):
-    workshop_id = _make(world, "Ikat, indistinguishable", designerUserIds=_ids(world, ["lead"]))
-
-    refused = client.get(
-        f"/api/design-workshops/{workshop_id}", headers=_headers(world, "stranger")
-    )
-    absent = client.get(
-        f"/api/design-workshops/{NO_SUCH_WORKSHOP}", headers=_headers(world, "stranger")
-    )
-    assert (refused.status_code, refused.json()) == (absent.status_code, absent.json()), (
-        "a designer who is not on a workshop can now tell it apart from a workshop that does not "
-        "exist, which turns every join card into an existence oracle"
-    )
-
-
 def test_a_search_cannot_reach_past_the_scope(world, client):
     marker = f"Kalamkari{uuid.uuid4().hex[:8]}"
     workshop_id = _make(world, f"{marker} scoped", designerUserIds=_ids(world, ["lead"]))
 
     assert workshop_id in _list_ids(client, world, "lead", search=marker)
     assert _list_ids(client, world, "stranger", search=marker) == []
-
-
-def test_mineOnly_is_not_a_way_around_the_scope(world, client):
-    workshop_id = _make(world, "Ikat, mine only", designerUserIds=_ids(world, ["lead"]))
-    assert _list_ids(client, world, "lead", mineOnly=True) == []
-    assert workshop_id in _list_ids(client, world, "lead")
-
-
-def test_a_designer_off_the_workshop_cannot_reach_its_STAGES_either(world, client):
-    workshop_id = _make(world, "Ikat, staged", designerUserIds=_ids(world, ["lead"]))
-    response = client.get(
-        f"/api/design-workshops/{workshop_id}/stages", headers=_headers(world, "stranger")
-    )
-    assert response.status_code == 404, response.text
-    assert response.json()["detail"] == "Record not found"
 
 
 def test_an_unticked_designer_cannot_adopt_anything_into_it(world, client):

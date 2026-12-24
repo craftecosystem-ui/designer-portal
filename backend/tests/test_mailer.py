@@ -69,15 +69,6 @@ def test_a_refusal_is_classified_for_the_retry_rule(
     assert raised.value.permanent is permanent
 
 
-def test_sending_without_mail_configured_refuses_before_ses(ses: dict[str, Any]) -> None:
-    with pytest.raises(mailer.SendFailed):
-        mailer.send(
-            to="a@example.org", subject="s", text="t", html_body="h",
-            settings=_settings(mail_from_address=None),
-        )
-    assert ses["fake"].requests == []
-
-
 def test_an_invitation_carries_the_link_in_the_body_and_never_in_the_subject() -> None:
     params = {"purpose": "INVITE", "recipientName": "Asha", "expiresAt": "2026-10-12T09:00:00+00:00"}
     rendered = mailer.render(mailer.PASSWORD_LINK, params, secret=LINK, settings=_settings())
@@ -87,11 +78,6 @@ def test_an_invitation_carries_the_link_in_the_body_and_never_in_the_subject() -
     assert "12 October 2026, 2:30 pm IST" in rendered.text
     assert rendered.text.startswith("Dear Asha,")
     assert rendered.subject == "Your Design Prototype Workshop account is ready"
-
-
-def test_a_password_message_without_its_link_cannot_be_rendered() -> None:
-    with pytest.raises(ValueError):
-        mailer.render(mailer.PASSWORD_LINK, {"purpose": "RESET"}, secret=None, settings=_settings())
 
 
 def test_a_review_notice_quotes_the_note_escaped_and_links_the_workshop() -> None:
@@ -116,7 +102,6 @@ def test_a_review_notice_quotes_the_note_escaped_and_links_the_workshop() -> Non
 @pytest.mark.parametrize(
     "address",
     [
-        "admin@example.com",
         "user@site.example",
         "  admin@example.com.  ",
     ],

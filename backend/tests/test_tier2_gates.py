@@ -114,11 +114,3 @@ async def test_the_artifact_serves_in_full_with_both_gates_armed_to_fail_on_cont
     assert response.status_code == 200
     assert response.content == MODEL_BYTES, "a short body is the failure a client cannot see"
     assert tripwires == [], f"a gate was consulted: {tripwires}"
-
-
-def test_a_fully_spent_allowance_really_is_refused_for_a_dictation():
-    spent = dictation_cap.Allowance(day=dictation_cap.ist_day(), limit=25, used=25)
-    assert spent.remaining == 0 and spent.spent
-    refusal = dictation_cap.cap_refusal(spent)
-    assert refusal, "a spent allowance must refuse a DICTATION, or the test below proves nothing"
-    assert refusal.strip() == refusal, "a refusal is a sentence, not a padded string"

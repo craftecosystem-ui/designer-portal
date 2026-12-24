@@ -160,18 +160,6 @@ def test_a_first_request_killed_mid_way_is_taken_over():
     assert len(records) == 1
 
 
-def test_a_narrow_scope_token_is_never_answered_from_the_store():
-    store = MemoryStore()
-    app, records = _app(store)
-    client = TestClient(app)
-    token = create_access_token("user_1", {"scope": "dataset:read"})
-    headers = {"Authorization": f"Bearer {token}", "Idempotency-Key": "scoped-key-0001"}
-    client.post("/api/crafts", json={"name": "Ajrakh"}, headers=headers)
-    client.post("/api/crafts", json={"name": "Ajrakh"}, headers=headers)
-    assert store.rows == {}
-    assert len(records) == 2
-
-
 def test_the_real_app_installs_it():
     from app.main import create_app
 

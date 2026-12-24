@@ -1206,7 +1206,7 @@ were unreachable and the ministry desk said so on screen. Built on 2026-10-10 in
 
 The ministry desk's notice of the missing step and the paragraph that rendered it are deleted; the desk ends with "Reports to
 approve". Pinned by `backend/tests/test_design_workshop_approvals.py`,
-`backend/tests/test_design_workshop_approvals_db.py` (every role, rule 7, the states, the freeze,
+`backend/tests/test_design_workshop_approvals_db.py` (the role edges, rule 7, the states, the freeze,
 finality, one audit row per decision, the race), `backend/tests/test_design_workshop_review_loop.py`
 and `backend/tests/test_role_ladder_parity.py`.
 
@@ -1272,7 +1272,7 @@ add `MAIL_FROM_ADDRESS` to `BACKEND_ENV` — [ENVIRONMENT.md](ENVIRONMENT.md), *
 
 Pinned by `tests/test_mailer.py` (the SES request and the retry classification, SES stubbed),
 `tests/test_email_outbox.py` (the seal, the drain, retries, expiry, the opt-out, no link or address
-in a log line) and `tests/test_review_note_triggers.py` (a refused send-back notifies nobody).
+in a log line).
 
 And one sign-in gap the web admitted on its front door (item F3 of the same sweep), closed by building
 the two providers.
@@ -1512,9 +1512,7 @@ prevent.
 The self case is refused first now, deliberately, for every tier and before the target is loaded: a
 password or the flag for one's own account is a 403 pointing at Change password, which asks for the
 current password and spends the budget. Pinned by `test_nobody_sets_their_own_password_or_flag_here`
-in `backend/tests/test_account_provisioning.py` and
-`test_nobody_may_reset_their_own_credentials_through_a_provisioning_door` in
-`backend/tests/test_auth_identity_and_password_links.py`.
+and `test_nobody_mints_themselves_a_link` in `backend/tests/test_account_provisioning.py`.
 
 ### [MEDIUM] An expired sign-in parked a designer's queued workshop drafts as refused (frontend) — **CLOSED 2026-10-09**
 
@@ -1562,10 +1560,9 @@ renamed `assert_may_write_a_record_filed_under`** — the entry on a workshop's 
 Pinned by
 `test_a_record_form_refuses_a_holder_taking_a_record_out_of_their_workshop`,
 `test_every_record_form_passes_the_workshop_its_row_is_filed_under`,
-`test_the_questionnaire_form_patch_refuses_a_holder_everything_and_writes_nothing` (named for a detach
-or a move until the gate widened, and re-checked on 2026-10-09 when this pin was found pointing at the
-old name) and, over Postgres for all six kinds,
-`test_a_post_holder_files_no_record_into_the_workshop_and_takes_none_out`, all in
+and, over Postgres for all six kinds,
+`test_a_post_holder_files_no_record_into_the_workshop_and_takes_none_out` and
+`test_a_post_holder_edits_and_deletes_no_record_filed_under_their_workshop`, all in
 `backend/tests/test_admin_serve_as.py`.
 
 ### [LOW] The workshop's own pages let an administrator holding a post type into writes the server refuses (frontend) — **CLOSED 2026-10-09**
@@ -1644,10 +1641,9 @@ the session that made the change a fresh token — in the answer's body at first
 `X-Session-Token` header since the entry below moved it there. Every writer of the watermark now
 takes its timestamp after bcrypt, immediately before the write. Pinned by
 `test_a_session_opened_with_a_temporary_password_ends_when_it_is_replaced`,
-`test_a_voluntary_change_ends_the_other_sessions_too`,
 `test_a_sign_in_that_raced_a_reset_is_refused_on_first_use`,
 `test_a_token_ends_when_the_password_it_was_opened_with_does` and
-`test_every_bearer_token_the_application_mints_is_bound_to_a_password` in
+`test_a_dataset_token_is_retired_for_good_by_a_new_password_or_a_raised_flag` in
 `backend/tests/test_password_change_enforcement.py`. **One residue is open above**: tokens minted
 before the release carry no fingerprint and run to their expiry. The other it left — handsets on
 0.0.6 to 0.0.15 misreading an answer that carried the token in its body — is closed below, and so,
@@ -2265,10 +2261,8 @@ all three of uvicorn 0.52.4's HTTP implementations pass — so that the value of
 case, reads `[redacted]`; the rest of the line and every other record pass untouched, and it never
 raises. The GET is unchanged, because the builds in the field call it. Pinned in
 `backend/tests/test_auth_identity_and_password_links.py` by
-`test_the_access_line_for_a_link_check_never_carries_the_token`, which formats uvicorn's own record
-with uvicorn's own formatter, by
-`test_importing_the_application_puts_the_filter_on_uvicorns_access_logger`, and by the tables beside
-them. **The residue is open above**: anything in front of uvicorn that logs the request line still
+`test_importing_the_application_puts_the_filter_on_uvicorns_access_logger`, which formats a link
+check's access line through the installed filter, and by the tables beside it. **The residue is open above**: anything in front of uvicorn that logs the request line still
 records the token whenever a client asks the GET. Narrowed the same day: the web now asks
 `POST /api/auth/set-password/check` with the token in the body, so the handset's check and the link
 itself are what remain.

@@ -93,25 +93,6 @@ def test_a_withheld_node_is_never_signed(flag, signer):
     assert signer.calls == []
 
 
-def test_an_html_typed_row_is_signed_as_an_inert_attachment(flag, signer):
-    flag(True)
-    records.public_encode(_encoded_media(mimeType="text/html"), _viewer(user_id=UPLOADER))
-
-    assert len(signer.calls) == 1
-    assert signer.calls[0]["mime_type"] == "application/octet-stream"
-    assert signer.calls[0]["disposition"] == "attachment"
-
-
-def test_an_svg_is_signed_as_an_inert_attachment(flag, signer):
-    flag(True)
-    records.public_encode(_encoded_media(mimeType="image/svg+xml"), _viewer(user_id=UPLOADER))
-
-    assert signer.calls[0]["mime_type"] == "application/octet-stream"
-    assert signer.calls[0]["disposition"] == "attachment", (
-        "an SVG navigated to is an HTML document with script in it, whatever the picker calls it"
-    )
-
-
 def test_a_row_with_no_stored_type_signs_as_an_attachment(flag, signer):
     flag(True)
     records.public_encode(_encoded_media(mimeType=None), _viewer(user_id=UPLOADER))

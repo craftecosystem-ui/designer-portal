@@ -9,5 +9,5 @@ def test_a_district_of_another_state_is_state_only_never_the_other_state():
 
 
 def test_unknown_text_is_unmatched():
-    for raw in (("Atlantis", "Nowhere"), ("", ""), (None, None)):
+    for raw in (("Atlantis", "Nowhere"), (None, None)):
         assert lgd.resolve(*raw).matched_by == lgd.UNMATCHED

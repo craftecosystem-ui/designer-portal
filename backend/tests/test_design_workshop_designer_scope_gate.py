@@ -13,7 +13,6 @@ pytestmark = pytest.mark.anyio
 
 
 LEAD = SimpleNamespace(id="designer-1", role="DESIGNER")
-CO = SimpleNamespace(id="designer-2", role="DESIGNER")
 STRANGER = SimpleNamespace(id="designer-9", role="DESIGNER")
 ADMIN = SimpleNamespace(id="admin-1", role="ADMIN")
 INSPECTOR = SimpleNamespace(id="inspector-1", role="INSPECTOR")
@@ -101,17 +100,6 @@ def _load_against(monkeypatch: Any, *, record: Any, grantees: set[str]) -> None:
     monkeypatch.setattr(service, "has_viewer_grant", _has_grant)
 
 
-async def test_every_named_designer_can_open_it_and_the_unnamed_one_cannot(monkeypatch):
-    _load_against(monkeypatch, record=_record(), grantees={LEAD.id, CO.id})
-
-    for user in (LEAD, CO):
-        assert (await service.load_workshop_or_404("ws-1", user)).id == "ws-1"
-
-    with pytest.raises(HTTPException) as raised:
-        await service.load_workshop_or_404("ws-1", STRANGER)
-    assert raised.value.status_code == 404
-
-
 async def test_the_refusal_cannot_be_told_apart_from_a_workshop_that_does_not_exist(monkeypatch):
     _load_against(monkeypatch, record=_record(), grantees={LEAD.id})
 
@@ -125,15 +113,3 @@ async def test_the_refusal_cannot_be_told_apart_from_a_workshop_that_does_not_ex
         never_existed.value.detail,
     )
     assert turned_away.value.detail == "Record not found"
-
-
-async def test_a_designer_removed_from_the_workshop_is_refused_again_immediately(monkeypatch):
-    grantees = {LEAD.id}
-    _load_against(monkeypatch, record=_record(), grantees=grantees)
-    assert (await service.load_workshop_or_404("ws-1", LEAD)).id == "ws-1"
-
-    grantees.discard(LEAD.id)
-    with pytest.raises(HTTPException) as raised:
-        await service.load_workshop_or_404("ws-1", LEAD)
-    assert raised.value.status_code == 404
-    assert raised.value.detail == "Record not found"

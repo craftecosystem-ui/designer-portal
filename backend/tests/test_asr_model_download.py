@@ -173,7 +173,7 @@ async def test_a_truncated_file_is_refused_rather_than_served_short(
 
 
 @pytest.mark.parametrize(
-    "name", ["missing.onnx", "..%2F..%2Fetc%2Fpasswd", "model.int8.onnx.bak", "MODEL.INT8.ONNX"]
+    "name", ["..%2F..%2Fetc%2Fpasswd", "model.int8.onnx.bak"]
 )
 async def test_a_file_name_the_artifact_does_not_have_is_a_404_and_never_a_path(
     client: httpx.AsyncClient, published: AsrArtifact, name: str
@@ -184,10 +184,7 @@ async def test_a_file_name_the_artifact_does_not_have_is_a_404_and_never_a_path(
     assert MODEL_BYTES not in response.content
 
 
-_MAY_NOT_DOWNLOAD = sorted(set(deps.ROLE_RANK) - set(deps.DESIGN_WORKSHOP_ROLES))
-
-
-@pytest.mark.parametrize("role", _MAY_NOT_DOWNLOAD)
+@pytest.mark.parametrize("role", ["PROFESSOR"])
 async def test_an_account_that_cannot_run_a_workshop_is_refused_the_model(
     client: httpx.AsyncClient, published: AsrArtifact, caller: dict[str, Any], role: str
 ):

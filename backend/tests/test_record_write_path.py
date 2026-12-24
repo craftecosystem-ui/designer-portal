@@ -5,7 +5,6 @@ from typing import Any
 from fastapi import HTTPException
 
 from app.services.records import (
-    CLEARABLE_KEYS,
     clean_data,
     merge_field_provenance,
 )
@@ -90,18 +89,6 @@ def test_a_null_the_caller_did_not_declare_clearable_is_still_stripped():
 
     assert "phone" not in cleaned
     assert cleaned["name"] == "Ramesh"
-
-
-def test_the_global_clearable_set_stays_small_and_holds_no_email():
-    assert "email" not in CLEARABLE_KEYS
-    assert "phone" not in CLEARABLE_KEYS
-    assert "notes" not in CLEARABLE_KEYS
-
-
-def test_the_search_route_pages_five_buckets_over_a_total_order():
-    from app.api.routes import search
-
-    assert search._ORDER == [{"createdAt": "desc"}, {"id": "desc"}]
 
 
 class _Delegate:

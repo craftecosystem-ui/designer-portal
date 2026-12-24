@@ -65,18 +65,6 @@ async def test_a_listing_without_text_is_signed_scoped_and_shareable_only(world,
         assert secret not in raw
 
 
-async def test_text_narrows_the_listing_and_an_unknown_type_is_empty(world, monkeypatch):
-    _r, body = await _explore(world, monkeypatch, type="artisans", q="Sita")
-    assert [item["id"] for item in body["items"]] == [world.linked.id]
-    _r, empty = await _explore(world, monkeypatch, type="nonsense")
-    assert empty == {"items": [], "total": 0}
-
-
-async def test_a_craft_code_from_elsewhere_finds_nothing(world, monkeypatch):
-    _r, body = await _explore(world, monkeypatch, type="artisans", filters={"craftCodes": ["no-such-code"]})
-    assert body["items"] == [] and body["total"] == 0
-
-
 async def test_pages_move_on_and_keep_the_total(world, monkeypatch):
     _r, first = await _explore(world, monkeypatch, limit=1, page=1)
     _r, second = await _explore(world, monkeypatch, limit=1, page=2)

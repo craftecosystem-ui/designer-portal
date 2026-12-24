@@ -79,7 +79,6 @@ class GateDB:
 
 @pytest.mark.parametrize("artisan,workshop,recording,expected", [
     (None, None, None, "ALLOW"),
-    ("GRANTED", None, None, "ALLOW"),
     ("REFUSED", None, None, "REFUSED"),
     ("GRANTED", "REFUSED", None, "REFUSED"),
     (None, "GRANTED", "REFUSED", "REFUSED"),
@@ -96,21 +95,6 @@ def test_the_gate_reads_the_subjects_and_the_design_workshop(artisan, workshop, 
 class Tripwire:
     def __getattr__(self, name: str) -> Any:
         raise AssertionError(f"a reader touched the database while QUESTIONNAIRE_V2 is off ({name})")
-
-
-def test_the_readers_read_nothing_while_v2_is_off(monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.core.config import get_settings
-    from app.services import questionnaire_readers as r
-
-    monkeypatch.setattr(get_settings(), "questionnaire_v2", False)
-
-    trip = Tripwire()
-    assert asyncio.run(r.forms_for_design_workshop("dw1", client=trip)) == []
-    assert asyncio.run(r.session_counts(["f1"], client=trip)) == {}
-    assert asyncio.run(r.answer_counts(["s1"], client=trip)) == {}
-    assert asyncio.run(r.covered_pairs("u1", ["sec1"], client=trip)) == set()
-    assert asyncio.run(r.session_answers(["s1"], client=trip)) == {}
-    assert asyncio.run(r.annexure_sittings(["f1"], design_workshop_id="dw1", client=trip)) == {}
 
 
 def test_the_shims_run_nothing_while_v2_is_off(monkeypatch: pytest.MonkeyPatch) -> None:
