@@ -4,7 +4,12 @@ import copy
 from typing import Any
 
 from app.core.db import db
-from app.services.artisan_identity import is_identity_mask, is_mask_of, normalize_aadhaar
+from app.services.artisan_identity import (
+    former_pehchan_codes,
+    held_pehchan,
+    is_identity_mask,
+    is_mask_of,
+)
 from app.services.entry_provenance import entry_provenance
 from app.services.records import identity_number_shown
 from app.services.stage_schema import REFERENCE_HYDRATION
@@ -69,16 +74,26 @@ def _linked_masks(entity_key: str, data: Any) -> list[tuple[str, str]]:
     return found
 
 
-async def _linked_numbers(artisan_ids: set[str]) -> dict[str, str]:
+async def _linked_artisans(artisan_ids: set[str]) -> dict[str, tuple[str | None, list[str]]]:
     if not artisan_ids:
         return {}
     rows = await db.artisan.find_many(where={"id": {"in": sorted(artisan_ids)}})
-    numbers: dict[str, str] = {}
+    found: dict[str, tuple[str | None, list[str]]] = {}
     for row in rows:
         number = getattr(row, ARTISAN_NUMBER, None)
-        if isinstance(number, str) and number:
-            numbers[row.id] = number
-    return numbers
+        found[row.id] = (
+            number if isinstance(number, str) and number else None,
+            former_pehchan_codes(getattr(row, "extraMetadata", None)),
+        )
+    return found
+
+
+async def _linked_numbers(artisan_ids: set[str]) -> dict[str, str]:
+    return {
+        artisan_id: number
+        for artisan_id, (number, _) in (await _linked_artisans(artisan_ids)).items()
+        if number
+    }
 
 
 def _unmasked(data: dict[str, Any], pairs: list[tuple[str, str]], numbers: dict[str, str]) -> dict[str, Any]:
@@ -145,10 +160,6 @@ def keep_stored_numbers(entity_key: str, data: dict[str, Any], stored: dict[str,
             data[key] = kept
 
 
-def _same_number(sent: str, number: str | None) -> bool:
-    return bool(number) and (normalize_aadhaar(sent) or "").upper() == (normalize_aadhaar(number) or "").upper()
-
-
 def _row_name(item: Any, position: int) -> str:
     entity = item.entity
     name = str(item.data.get(entity.label_field) or "").strip() if entity.label_field else ""
@@ -179,11 +190,12 @@ async def settle_linked_numbers(user: Any, items: list[Any], errors: dict[str, A
                 sent_back.append((item, key, ref, sent, kept))
     if not sent_back:
         return []
-    numbers = await _linked_numbers({ref for _, _, ref, _, _ in sent_back})
+    artisans = await _linked_artisans({ref for _, _, ref, _, _ in sent_back})
     refused: list[str] = []
     for item, key, ref, sent, kept in sent_back:
         item.data[key] = kept
-        if not _same_number(sent, numbers.get(ref)):
+        number, former = artisans.get(ref, (None, []))
+        if not held_pehchan(sent, number, former):
             errors.setdefault(item.error_scope, {})[key] = LINKED_NUMBER_REFUSAL
             refused.append(_row_name(item, positions[id(item)]))
     return list(dict.fromkeys(refused))

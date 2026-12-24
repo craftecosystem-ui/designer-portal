@@ -2195,6 +2195,7 @@ async function runSync(): Promise<DwSyncResult> {
         }
 
         let saved;
+        let refusalSentence: string | null = null;
         try {
           saved = await saveDesignWorkshopStage(remoteId, stageKey, {
             entries,
@@ -2229,6 +2230,7 @@ async function runSync(): Promise<DwSyncResult> {
             continue;
           }
           saved = refused;
+          refusalSentence = error.message.trim() || null;
         }
 
         const rejected = refusedAnswersToShow(saved.refusedAnswers, saved.errors);
@@ -2249,8 +2251,9 @@ async function runSync(): Promise<DwSyncResult> {
                 completeness: saved.completeness ?? target.completeness,
                 failure: rejected
                   ? failure(
-                      `${rejected} answer${rejected === 1 ? "" : "s"} couldn't be saved; the old ${rejected === 1 ? "value was" : "values were"} ` +
-                        "kept. Open the stage to see which.",
+                      refusalSentence ??
+                        `${rejected} answer${rejected === 1 ? "" : "s"} couldn't be saved; the old ${rejected === 1 ? "value was" : "values were"} ` +
+                          "kept. Open the stage to see which.",
                       true,
                       (target.failure?.attempts ?? 0) + 1
                     )

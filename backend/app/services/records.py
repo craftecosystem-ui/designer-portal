@@ -14,7 +14,13 @@ from app.core.user_fields import (
     USAGE_CONSENT_FIELDS,
 )
 from app.services import aadhaar_fingerprint
-from app.services.artisan_identity import mask_aadhaar
+from app.services.artisan_identity import (
+    FORMER_PEHCHAN_CODES,
+    former_pehchan_codes,
+    mask_aadhaar,
+    same_pehchan,
+    with_former_pehchan,
+)
 from app.services.concurrency import gather_reads
 from app.services.dictation_consent import MEDIA_TAG
 from app.services.measurement_provenance import MARKER_BODY_KEY, method_stamps
@@ -257,6 +263,7 @@ def _redact_sensitive(
     if isinstance(value, dict):
         for key in _SENSITIVE_KEYS:
             value.pop(key, None)
+        value.pop(FORMER_PEHCHAN_CODES, None)
         if EMBEDDED_USER_MARKER in value and "email" in value:
             for key in [key for key in value if key not in EMBEDDED_USER_FIELDS]:
                 del value[key]
@@ -1011,6 +1018,13 @@ def merge_field_provenance(
     base_extra.update(
         {key: value for key, value in incoming_extra.items() if key != "fieldProvenance"}
     )
+    former = former_pehchan_codes(previous_extra)
+    was = get_value(previous, "pehchanCardNumber") if previous is not None else None
+    if was and "pehchanCardNumber" in new_data and not same_pehchan(was, new_data["pehchanCardNumber"]):
+        former = with_former_pehchan(former, was)
+    base_extra.pop(FORMER_PEHCHAN_CODES, None)
+    if former:
+        base_extra[FORMER_PEHCHAN_CODES] = former
     earlier_exif = previous_extra.get("mediaExif")
     added_exif = incoming_extra.get("mediaExif")
     if isinstance(earlier_exif, list) and not isinstance(added_exif, list):

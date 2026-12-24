@@ -1367,7 +1367,8 @@ private suspend fun recordStageSent(
 
     val refused = dwRefusedAnswerCount(result.errors)
     val refusalNote = refused.takeIf { it > 0 }?.let { count ->
-        "$count answer${if (count == 1) "" else "s"} not accepted; earlier ${if (count == 1) "answer" else "answers"} kept. Open the stage to see which."
+        result.message.trim().takeIf { it.isNotEmpty() }
+            ?: "$count answer${if (count == 1) "" else "s"} not accepted; earlier ${if (count == 1) "answer" else "answers"} kept. Open the stage to see which."
     }
     val sweptNote = result.removed
         .takeIf { it > 0 && !built.body.replaceCollections }

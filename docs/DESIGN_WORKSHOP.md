@@ -543,8 +543,10 @@ pinned by a test:
    snapshot and report (`backend/app/services/roster_identity.py`). A save that sends the mask back
    keeps the stored number. A linked row stores the mask hydration wrote; for PROFESSOR and above the
    read shows the linked artisan's full number (one batched artisan query per read, none below
-   PROFESSOR). A Professor's save that sends that number back keeps the stored mask; a different
-   number on a linked row is refused with a 422 naming the row ("Correct it on the artisan's page, or
+   PROFESSOR). A Professor's save that sends that number back, or a number the artisan held before
+   (`Artisan.extraMetadata.formerPehchanCodes`, read in the same query), keeps the stored mask and
+   records no edit, so a row nobody touched is never refused; a number the artisan never held is
+   refused with a 422 naming the row ("Correct it on the artisan's page, or
    unlink the row first"), which both clients show as a field error on that row, and the rest of the
    stage is saved.
 4. **The two labels share no word that names a card.** Two rows reading "XXXX XXXX ####" told apart

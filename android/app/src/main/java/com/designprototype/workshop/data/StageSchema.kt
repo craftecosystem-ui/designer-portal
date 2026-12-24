@@ -896,6 +896,7 @@ data class StageSaveResultDto(
     val completeness: StageCompletenessDto? = null,
     val schemaVersion: String = "",
     val customSchemaVersion: String = "",
+    val message: String = "",
 )
 
 @Serializable

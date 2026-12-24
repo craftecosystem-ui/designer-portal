@@ -1496,13 +1496,20 @@ Two consequences a security reader should have in front of them, neither of them
   mask; for a viewer of PROFESSOR or above the stage read swaps it for the linked artisan's full
   number, fetched for every linked row of the read in one batched query and only when the stored
   mask is that number's mask. A save by PROFESSOR or above that sends a full number on a linked row
-  reads those artisans in one batched query: the linked artisan's own number keeps the stored mask
-  with no edit recorded, so the stage entry does not come to hold it while the link stands, and any
-  other number is refused with a 422 that names the row and marks the field, the rest of the stage
-  being saved. Below PROFESSOR nothing is fetched;
+  reads those artisans in one batched query: the linked artisan's number, current or one it held
+  before, keeps the stored mask with no edit recorded, so the stage entry does not come to hold it
+  while the link stands and a row nobody touched is never refused, and any other number is refused
+  with a 422 that names the row and marks the field, the rest of the stage being saved. A number the
+  artisan held before is known by `extraMetadata.formerPehchanCodes`: when a write replaces or clears
+  `Artisan.pehchanCardNumber`, `merge_field_provenance` appends an HMAC-SHA256 of the old number,
+  normalised and prefixed `pehchan:`, under `AADHAAR_FINGERPRINT_KEY`, keeping the last 20 and
+  ignoring any the client sends; an artisan merge keeps both records' codes, and `public_encode`
+  drops the key from every response. Below PROFESSOR nothing is fetched;
 * clearing the column through `DELETE`-style redaction on `/artisans` no longer removes every
   copy. Four digits survive in every `DwStageEntry.data` that referenced the artisan. See the
-  residue paragraph in `backend/app/api/routes/artisans.py`.
+  residue paragraph in `backend/app/api/routes/artisans.py`. The cleared number's keyed code also
+  stays in `extraMetadata.formerPehchanCodes`, so a stale roster save is still recognised; it is an
+  HMAC that cannot be turned back into the number without the key, and it is never returned.
 
 **One consequence of reusing the Aadhaar masker is worth knowing before anybody "improves" it:**
 `mask_aadhaar` normalises through `normalize_aadhaar`, whose `_SEPARATORS` pattern removes

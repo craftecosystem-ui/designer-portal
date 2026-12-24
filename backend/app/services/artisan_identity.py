@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import hashlib
+import hmac
 import re
+from typing import Any
 
 _D = (
     (0, 1, 2, 3, 4, 5, 6, 7, 8, 9),
@@ -163,3 +166,42 @@ def validate_shown_pehchan(value: str | None) -> str | None:
     if "XXXX" in (normalize_aadhaar(value) or "").upper():
         raise ValueError(PEHCHAN_PART_MASK)
     return validate_pehchan(value)
+
+
+FORMER_PEHCHAN_CODES = "formerPehchanCodes"
+FORMER_PEHCHAN_LIMIT = 20
+
+
+def same_pehchan(first: str | None, second: str | None) -> bool:
+    left, right = normalize_pehchan(first), normalize_pehchan(second)
+    return bool(left) and left == right
+
+
+def pehchan_code(number: str | None) -> str | None:
+    from app.services import aadhaar_fingerprint
+
+    normalized = normalize_pehchan(number)
+    if not normalized or is_identity_mask(number):
+        return None
+    try:
+        key = aadhaar_fingerprint.configured_key()
+    except aadhaar_fingerprint.FingerprintKeyMissing:
+        return None
+    return hmac.new(key.encode("utf-8"), f"pehchan:{normalized}".encode(), hashlib.sha256).hexdigest()
+
+
+def former_pehchan_codes(extra: Any) -> list[str]:
+    codes = extra.get(FORMER_PEHCHAN_CODES) if isinstance(extra, dict) else None
+    return [code for code in codes if isinstance(code, str) and code] if isinstance(codes, list) else []
+
+
+def with_former_pehchan(codes: list[str], *numbers: str | None) -> list[str]:
+    added = [code for number in numbers if (code := pehchan_code(number))]
+    return list(dict.fromkeys([*codes, *added]))[-FORMER_PEHCHAN_LIMIT:]
+
+
+def held_pehchan(number: str | None, current: str | None, former: list[str]) -> bool:
+    if same_pehchan(number, current):
+        return True
+    code = pehchan_code(number)
+    return code is not None and code in former

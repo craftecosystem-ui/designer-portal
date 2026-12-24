@@ -11,6 +11,11 @@ from fastapi import HTTPException
 
 from app.core.db import db
 from app.services import aadhaar_fingerprint, artisan_duplicates
+from app.services.artisan_identity import (
+    FORMER_PEHCHAN_CODES,
+    FORMER_PEHCHAN_LIMIT,
+    former_pehchan_codes,
+)
 from app.services.rich_text import (
     RichDoc,
     from_plain,
@@ -277,6 +282,14 @@ def plan_writes(
                     provenance.pop(col, None)
         if provenance or "fieldProvenance" in meta:
             meta["fieldProvenance"] = provenance
+    former = list(
+        dict.fromkeys(
+            former_pehchan_codes(keep.get("extraMetadata"))
+            + former_pehchan_codes(other.get("extraMetadata"))
+        )
+    )[-FORMER_PEHCHAN_LIMIT:]
+    if former and (meta is None or isinstance(meta, dict)):
+        meta = {**(meta or {}), FORMER_PEHCHAN_CODES: former}
     if meta != keep.get("extraMetadata"):
         writes["extraMetadata"] = meta
     return writes, taken
