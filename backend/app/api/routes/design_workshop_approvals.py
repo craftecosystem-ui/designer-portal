@@ -87,7 +87,7 @@ async def _read_for_decision(record: Any, user: Any) -> dict[str, Any]:
         review_aids.snapshot_list(workshop_id),
     )
     summary = workshop_summary(record)
-    summary["stages"] = _stages_payload(entries_shown_to(user, entries))
+    summary["stages"] = _stages_payload(await entries_shown_to(user, entries))
     await resolve_display_names(_provenance_maps(summary["stages"]))
     summary["completeness"] = workshop_completeness(entries, definition=definition)
     summary["schemaVersion"] = registry_version()

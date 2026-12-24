@@ -1492,8 +1492,11 @@ Two consequences a security reader should have in front of them, neither of them
   on round snapshots (masked for everyone below PROFESSOR, since a snapshot keeps no stamps) and on
   the entries every report is built from. A stage saved back with that mask in place of the stored
   number keeps the stored number (`keep_stored_numbers` in `save_stage`), so an edit by someone who
-  sees the mask never overwrites it. A value hydration copied from the artisan record was a mask when
-  it was written and stays one for every viewer;
+  sees the mask never overwrites it. A value hydration copied from the artisan record is stored as a
+  mask; for a viewer of PROFESSOR or above the stage read swaps it for the linked artisan's full
+  number, fetched for every linked row of the read in one batched query and only when the stored
+  mask is that number's mask, and a save that sends that full number back keeps the stored mask, so
+  the stage entry does not come to hold it while the link stands. Below PROFESSOR nothing is fetched;
 * clearing the column through `DELETE`-style redaction on `/artisans` no longer removes every
   copy. Four digits survive in every `DwStageEntry.data` that referenced the artisan. See the
   residue paragraph in `backend/app/api/routes/artisans.py`.

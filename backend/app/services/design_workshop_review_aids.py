@@ -339,7 +339,7 @@ async def snapshot_payload(workshop_id: str, round: int, *, viewer: Any) -> dict
     return {
         "round": row.round,
         "takenAt": row.takenAt.isoformat() if row.takenAt else None,
-        "stages": snapshot_shown_to(
+        "stages": await snapshot_shown_to(
             viewer, row.stages if isinstance(row.stages, dict) else json.loads(str(row.stages))
         ),
     }

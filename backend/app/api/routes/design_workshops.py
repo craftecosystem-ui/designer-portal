@@ -1049,9 +1049,11 @@ async def get_design_workshop(
 ) -> dict[str, Any]:
     record = await load_workshop_or_404(workshop_id, current_user)
     entries = await entry_rows(workshop_id)
-    definition = await load_custom_definition_or_empty(workshop_id)
+    shown, definition = await gather_reads(
+        entries_shown_to(current_user, entries), load_custom_definition_or_empty(workshop_id)
+    )
     summary = workshop_summary(record)
-    summary["stages"] = _stages_payload(entries_shown_to(current_user, entries))
+    summary["stages"] = _stages_payload(shown)
     await resolve_display_names(_provenance_maps(summary["stages"]))
     summary["completeness"] = workshop_completeness(entries, definition=definition)
     summary["transcripts"] = await _transcripts_payload(entries, current_user)
@@ -1196,8 +1198,10 @@ async def list_stages(
 ) -> dict[str, Any]:
     await load_workshop_or_404(workshop_id, current_user)
     entries = await entry_rows(workshop_id)
-    definition = await load_custom_definition_or_empty(workshop_id)
-    payload = _stages_payload(entries_shown_to(current_user, entries))
+    shown, definition = await gather_reads(
+        entries_shown_to(current_user, entries), load_custom_definition_or_empty(workshop_id)
+    )
+    payload = _stages_payload(shown)
     await resolve_display_names(_provenance_maps(payload))
     return {
         "stages": payload,
@@ -1220,7 +1224,7 @@ async def get_stage(
         entry_rows(workshop_id, stage_key=stage_key),
         load_custom_definition_or_empty(workshop_id),
     )
-    payload = _stages_payload(entries_shown_to(current_user, entries)).get(stage_key) or {
+    payload = _stages_payload(await entries_shown_to(current_user, entries)).get(stage_key) or {
         "singleton": {},
         "collections": {},
         "custom": {},
@@ -2776,10 +2780,10 @@ async def _report_inputs(
     transcripts: bool | None = None,
     ai_layers: bool = False,
 ) -> tuple[Any, Any, list[str], str]:
-    entries = entries_shown_to(viewer, await entry_rows(workshop_id))
-    data = assemble_workshop_data(
-        record, entries, survey_sittings=await report_survey_sittings(record)
+    entries, sittings = await gather_reads(
+        entries_shown_to(viewer, await entry_rows(workshop_id)), report_survey_sittings(record)
     )
+    data = assemble_workshop_data(record, entries, survey_sittings=sittings)
     if getattr(record, "approvedAt", None) is not None:
         names = await design_workshop_approvals.approval_names(record)
         data.sign_off_lines = sign_off_lines(

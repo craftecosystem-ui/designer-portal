@@ -2678,8 +2678,9 @@ the person who recorded it, and as `XXXX XXXX` plus its last four characters to 
 (`records.public_encode`, through `records.identity_number_shown` outside an encoded record). It
 covers the artisan record; the workshop roster's `participant.artisanCardNo` on every stage read,
 round snapshot and report (`services/roster_identity.py`; the recorder is the field stamp's `by`, a
-snapshot has none and is masked below PROFESSOR); and the Field Repository prefill
-(`POST /cross-portal/artisans/lookup` and the card resolve), where a caller below PROFESSOR receives
+snapshot has none and is masked below PROFESSOR; for PROFESSOR and above a row linked to an artisan
+record shows that record's full number, read for the whole stage read in one batched query); and the
+Field Repository prefill (`POST /cross-portal/artisans/lookup` and the card resolve), where a caller below PROFESSOR receives
 the mask and the server fetches the full number again when the record is saved. A number filled in
 from the Field Repository is not counted as recorded by the person who saved it: its field stamp
 carries `source: FIELD_REPOSITORY` and the recorder exemption skips it. Saving a roster stage with

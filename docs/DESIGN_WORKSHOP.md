@@ -541,7 +541,9 @@ pinned by a test:
    SHOWN, by the rule of `Artisan.pehchanCardNumber`: in full to PROFESSOR and above and to the
    person who recorded it, the last four characters to everyone else, on every stage read, round
    snapshot and report (`backend/app/services/roster_identity.py`). A save that sends the mask back
-   keeps the stored number.
+   keeps the stored number. A linked row stores the mask hydration wrote; for PROFESSOR and above the
+   read shows the linked artisan's full number (one batched artisan query per read, none below
+   PROFESSOR), and a save that sends it back keeps the stored mask.
 4. **The two labels share no word that names a card.** Two rows reading "XXXX XXXX ####" told apart
    only by their labels is how the wrong one gets checked against the wrong card, so the label and
    help text name the other box explicitly and a test asserts the naming words stay disjoint.

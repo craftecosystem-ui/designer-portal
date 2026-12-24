@@ -295,9 +295,11 @@ async def read_overseen_workshop(
 ) -> dict[str, Any]:
     record = await oversight.load_overseen_workshop_or_404(workshop_id, current_user)
     entries = await entry_rows(workshop_id)
-    definition = await load_definition_or_empty(workshop_id)
+    shown, definition = await gather_reads(
+        entries_shown_to(current_user, entries), load_definition_or_empty(workshop_id)
+    )
     summary = workshop_summary(record)
-    summary["stages"] = _stages_payload(entries_shown_to(current_user, entries))
+    summary["stages"] = _stages_payload(shown)
     await resolve_display_names(_provenance_maps(summary["stages"]))
     summary["completeness"] = workshop_completeness(entries, definition=definition)
     summary["schemaVersion"] = registry_version()

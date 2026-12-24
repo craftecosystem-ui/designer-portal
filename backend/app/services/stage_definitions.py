@@ -613,8 +613,8 @@ STAGE_3 = StageSpec(
                     max_length=PEHCHAN_MAX_LENGTH,
                     help="The Artisan Pehchan Card number.",
                     details=(
-                        "Shown masked to its last four digits when it comes from the linked "
-                        "record."
+                        "Shown in full to Professors and above and to whoever entered it here; "
+                        "everyone else sees its last four characters only."
                     ),
                 ),
                 fromref(
