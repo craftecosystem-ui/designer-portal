@@ -248,8 +248,12 @@ jobs:
       - name: Install LibreOffice for the report round-trip test
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends libreoffice-calc-nogui
+          if command -v soffice > /dev/null; then
+            echo "LibreOffice is already on this runner, so nothing is installed."
+          else
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends libreoffice-calc-nogui
+          fi
           soffice --version
 
       - name: Run the suite
@@ -343,8 +347,9 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: frontend/package.json
-          cache: npm
+          cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
           cache-dependency-path: frontend/package-lock.json
+          package-manager-cache: false
 
       - name: Install npm 12
         run: npm install --global npm@12 && npm --version
@@ -399,8 +404,9 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: frontend/package.json
-          cache: npm
+          cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
           cache-dependency-path: frontend/package-lock.json
+          package-manager-cache: false
 
       - name: Install npm 12
         run: npm install --global npm@12 && npm --version
@@ -703,8 +709,9 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: frontend/package.json
-          cache: npm
+          cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
           cache-dependency-path: frontend/package-lock.json
+          package-manager-cache: false
 
       - name: Install npm 12
         run: npm install --global npm@12 && npm --version
@@ -768,6 +775,7 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
+          package-manager-cache: false
 
       - name: Verify the documentation set
         run: node docs/tools/check-docs.mjs
@@ -1126,8 +1134,9 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: frontend/package.json
-          cache: npm
+          cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
           cache-dependency-path: frontend/package-lock.json
+          package-manager-cache: false
 
       - name: Install npm 12 and the web dependencies
         if: ${{ !cancelled() && matrix.shard == 3 && steps.web_v2_stack_0.outcome != 'failure' && steps.web_v2_stack_1.outcome != 'failure' && steps.web_v2_stack_2.outcome != 'failure' && steps.web_v2_stack_3.outcome != 'failure' && steps.web_v2_stack_4.outcome != 'failure' && steps.web_v2_stack_5.outcome != 'failure' }}
@@ -1338,8 +1347,12 @@ jobs:
       - name: Install LibreOffice and Devanagari fonts
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends libreoffice-calc-nogui fonts-noto-core poppler-utils
+          if command -v soffice > /dev/null && command -v pdftoppm > /dev/null && dpkg -s fonts-noto-core > /dev/null 2>&1; then
+            echo "LibreOffice, poppler and the Noto fonts are already on this runner, so nothing is installed."
+          else
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends libreoffice-calc-nogui fonts-noto-core poppler-utils
+          fi
           soffice --version
 
       - name: Build the production-sized fixture and assert the budgets
@@ -1442,8 +1455,9 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: frontend/package.json
-          cache: npm
+          cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
           cache-dependency-path: frontend/package-lock.json
+          package-manager-cache: false
 
       - name: Install npm 12
         run: npm install --global npm@12 && npm --version

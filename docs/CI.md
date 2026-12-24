@@ -333,7 +333,11 @@ commit as its head; and `compare/<that pull request's base>...<commit>` shows th
 ancestor, so the run's merge ref had the same tree as the commit. Any API or `jq` failure counts as
 no proof, never as a pass. With a proof the script runs `scripts/ci/peer_checkout.sh` against
 `documentation-portal@main`, so a lone push still stops the deploy (the job that ran it on the push
-is skipped, below). The same script in `proof` mode runs in the `Changed areas` job of the push run:
+is skipped, below). Each wait job checks out its own workflow's commit, never the commit it grades, so the
+script it runs has already been reviewed onto that branch (2026-12-24, after CodeQL's
+`actions/cache-poisoning/poisonable-step`); in the frontend's wait that tree is the deployed
+commit unless `main` moved on while the backend deployed, and the peer check then reads `main`.
+The same script in `proof` mode runs in the `Changed areas` job of the push run:
 when it finds the proof, `Backend tests` and the web job skip there, because nothing waits for them.
 
 **Otherwise it polls the push run.** It polls
@@ -1124,6 +1128,8 @@ minutes for a hosted runner, because the organisation's 40 hosted slots are shar
 | Chromium's system packages | `playwright install-deps` on every browser job: 42 s (DR) and 543 s (FR) on 2026-12-24, 524 s of it the package mirror at 70 kB/s | `.github/actions/playwright-chromium` saves the `.deb` files it fetched, keyed on the runner image and the Playwright version, and installs them without the mirror on the next run. The first run on image `ubuntu24/20261129.29` saved 22 packages, and the next installed them with the whole step taking 13 to 39 s; FR's `Browser specs` took 2.0 minutes instead of 11.3. A run whose apt kept none saves nothing, so it never caches an empty set |
 | Trace bench | ran on request only, so a pull request that changed the engine ran it only if someone remembered | `trace-bench.yml` runs it with `TRACE_BENCH=1`, outside the gate, when the engine changed since the last commit the bench passed on in that pull request: a web job (2.8 to 4.7 minutes) and a Kotlin job (1.8 to 2.1) |
 | Gradle | cold dependency and task caches, one module at a time | `org.gradle.parallel` and `org.gradle.caching` in `android/gradle.properties`. A cold build measured the same with them; with the Gradle home restored, `compileDebugKotlin` took 0.2 to 0.3 minutes instead of 2.8 to 4.4 |
+| Node on the owner's runners | `setup-node`'s npm cache on `iit-fast`: *Set up Node* took 120 s (DR) and 139 s (FR), downloading 189 to 208 MB at about 1.5 MB/s, although each slot keeps a `~/.npm` of about 530 MB | Every `setup-node` step sets `cache:` to `npm` only on GitHub's runners and `package-manager-cache: false`, so `iit-fast` installs from its own `~/.npm` |
+| LibreOffice | `Backend tests` and `Report workbook budget` ran `apt-get update` and installed it on every run, 15 s and 28 to 29 s on GitHub's runners; on `iit-fast-1` a broken package source failed `Backend tests` there (exit 100) | Both skip the install when `soffice` is already on the runner, and the budget job also needs `pdftoppm` and `fonts-noto-core`; GitHub's runners install them as before |
 
 What stays as it was, on purpose:
 
