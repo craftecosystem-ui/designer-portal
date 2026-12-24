@@ -193,11 +193,11 @@ and this one asserted an absence it had never looked for.
 
 | Area | Tracked files | Tracked lines | Tree files | Tree lines |
 |---|---|---|---|---|
-| `backend/app` | 567 | 177,631 | 567 | 177,631 |
+| `backend/app` | 568 | 177,853 | 568 | 177,853 |
 | `frontend/app` | 150 | 37,289 | 150 | 37,289 |
-| `frontend/components` | 583 | 124,440 | 583 | 124,440 |
-| `frontend/lib` | 326 | 75,182 | 326 | 75,182 |
-| `android/app/src/main/java` | 637 | 199,576 | 637 | 199,576 |
+| `frontend/components` | 583 | 124,457 | 583 | 124,457 |
+| `frontend/lib` | 326 | 75,198 | 326 | 75,198 |
+| `android/app/src/main/java` | 637 | 199,595 | 637 | 199,595 |
 
 Two columns because the two numbers get quoted interchangeably and disagree by however much work is
 uncommitted. **Tracked** is `git ls-files`, which is the figure to use in a write-up — it is
