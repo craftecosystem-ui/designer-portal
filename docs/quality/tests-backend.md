@@ -6694,15 +6694,16 @@ The levers:
 - Byte-identical copies of shared code are tested once, in this portal.
 - Banned kinds deleted: source-text reads, copy, mock-only, constants, framework behaviour and internal helpers.
 
-Counted with `count_tests.py`: 459 files and 2751 `def test_` before, 453 and 2293 after. Cases are the collected cases from the integration run before this pass, less the cases removed here.
+Counted with `count_tests.py`: 459 files and 2751 `def test_` before, 453 and 2295 after. Cases are the collected cases from the integration run before this pass, less the cases removed here.
 
 | | Files | Tests | Cases |
 |---|---:|---:|---:|
 | Before | 459 | 2751 | 5346 |
-| After | 453 | 2293 | 3205 |
+| After | 453 | 2295 | 3207 |
 
 Decided after review:
 
+- `test_record_update_precondition.py` keeps `test_every_update_route_asks_before_it_writes_the_audit_row` and `test_every_update_route_takes_the_key_out_of_the_body`, as the field repository does. They read the route source, but no other test holds that order on the six record update routes, and a route that writes before it asks loses an edit. The interview route's source check went: `test_roster_and_version_live.py` proves that behaviour.
 - `test_revision_pii_redaction.py::test_a_client_blob_under_an_identity_key_cannot_smuggle_digits` keeps the list-shaped blob, the only input that is not a dict.
 - `test_aadhaar_api.py::test_with_both_flags_off_every_route_is_a_404_even_unauthenticated` keeps all twelve routes. Each route declares its own flag dependency, so each entry is the only check on that route while Aadhaar ships dark.
 - `test_media_naming.py` stays in both portals. `naming.file_name` puts the portal's own `naming_portal.PORTAL` first in every name, and that module is not pinned, so the length fit in `test_a_long_name_keeps_its_tail_and_its_number` differs between the portals.
@@ -6728,7 +6729,7 @@ By area, with every deleted file and test and its reason:
 | Designers, workshops and outcomes | 28 | 28 | 137 | 112 | 159 | 115 |
 | Stages, custom sections, ratings, reviews and tasks | 20 | 18 | 154 | 119 | 1092 | 132 |
 | Annual plan, sanction orders, ministry exports, badges, digests, notifications and usage | 42 | 42 | 229 | 189 | 302 | 209 |
-| Record writes, provenance, references and rich text | 24 | 24 | 168 | 138 | 264 | 224 |
+| Record writes, provenance, references and rich text | 24 | 24 | 168 | 140 | 264 | 226 |
 | Platform: idempotency, rate limits, proxies, request contract, releases and tool links | 29 | 28 | 132 | 109 | 218 | 179 |
 | AI features, dictation, transcript insights and media access | 45 | 44 | 265 | 230 | 392 | 265 |
 | Data explorer, data report routes, datasets, search and exports | 36 | 36 | 187 | 126 | 206 | 135 |
@@ -6736,7 +6737,7 @@ By area, with every deleted file and test and its reason:
 | Questionnaire | 15 | 15 | 92 | 69 | 113 | 88 |
 | Shared trees: transcription, data explorer units, field voices, questionnaire, archive | 31 | 31 | 255 | 208 | 470 | 376 |
 | Left to other lanes and the lane coordinator, or off limits this pass | 61 | 61 | 260 | 260 | 318 | 318 |
-| **Total, backend/tests** | **459** | **453** | **2751** | **2293** | **5346** | **3205** |
+| **Total, backend/tests** | **459** | **453** | **2751** | **2295** | **5346** | **3207** |
 
 ### Sign-in, passwords, two-step, providers and Aadhaar
 
@@ -7564,8 +7565,6 @@ Deleted tests:
 
 `test_record_update_precondition.py`
 
-- `test_every_update_route_asks_before_it_writes_the_audit_row`: source-text read of app/api/routes/*.py (string index order)
-- `test_every_update_route_takes_the_key_out_of_the_body`: source-text read of app/api/routes/*.py (string index order)
 - `test_the_interview_route_pops_the_key_and_asks_before_the_ledger_write`: source-text read of app/api/routes/questionnaire.py; behaviour on the interview route stays in test_roster_and_version_live.py
 
 `test_record_update_precondition_lock.py`
