@@ -6701,6 +6701,11 @@ Counted with `count_tests.py`: 459 files and 2751 `def test_` before, 453 and 22
 | Before | 459 | 2751 | 5346 |
 | After | 453 | 2295 | 3207 |
 
+Speed changes in the same pass:
+
+- `tests/conftest.py` lowers `security.BCRYPT_ROUNDS` to 4 for the whole session (`_cheap_password_hashes`). `hash_password` reads the constant when it is called, so every password a fixture or a test sets is hashed at cost 4 instead of 12; production keeps 12. Stored hashes made at cost 12, such as the ones `test_password_hash_compat.py` and `test_auth_library_swap.py` verify, still verify at 12, and no test asserts the cost of a new hash.
+- The 100,000-row memory test moved from `test_report_xlsx.py` to `test_report_budget.py` as `test_a_production_sized_sheet_of_a_hundred_thousand_rows_stays_within_memory`, behind `REPORT_PRODUCTION=1`. It ran twice per full run before (about 27 s each, in Backend tests and in a DB shard) and now runs once, in the "Report workbook budget" job, whose budget step went from 53 s to 90 s (Checks run 51562601112 against 51523073106). Its assertions are unchanged.
+
 Decided after review:
 
 - `test_record_update_precondition.py` keeps `test_every_update_route_asks_before_it_writes_the_audit_row` and `test_every_update_route_takes_the_key_out_of_the_body`, as the field repository does. They read the route source, but no other test holds that order on the six record update routes, and a route that writes before it asks loses an edit. The interview route's source check went: `test_roster_and_version_live.py` proves that behaviour.
