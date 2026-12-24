@@ -22,6 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -3849,6 +3850,7 @@ class WorkshopRepository(
             originalName = originalName
         )
         val source = withContext(Dispatchers.IO) { resolveUploadSource(context, uri) }
+        var held = StagedObjects.adopt(uri.toString()) { key -> StagedJournal.checksumFor(key) }
         try {
             val send: suspend () -> MediaFileDto = {
                 val target = uploadBytesToS3(
@@ -3859,7 +3861,8 @@ class WorkshopRepository(
                     source = source,
                     linkedRecordType = linkedRecordType,
                     linkedRecordId = linkedRecordId,
-                    onProgress = onProgress
+                    onProgress = onProgress,
+                    resume = held?.let { start -> PartResume(start) { held = it } }
                 )
                 val media = try {
                     completeUpload(
@@ -3895,8 +3898,12 @@ class WorkshopRepository(
                 send()
             } catch (refused: HttpException) {
                 if (!refused.uploadNeverLanded()) throw refused
+                held = null
                 send()
             }
+        } catch (failed: Throwable) {
+            held?.let { StagedObjects.park(uri.toString(), it) }
+            throw failed
         } finally {
             source.cleanup()
         }
@@ -3932,7 +3939,7 @@ class WorkshopRepository(
                 linkedRecordType = null,
                 linkedRecordId = null,
                 onProgress = onProgress,
-                resume = PartResume(null) { send.progress = it }
+                resume = PartResume(send.progress) { send.progress = it }
             )
             StagedJournal.record(context, target.objectKey, target.checksum)
             return StagedMedia(
@@ -3945,10 +3952,7 @@ class WorkshopRepository(
                 extension = extension
             ).also { staged = it }
         } finally {
-            val mine = StagedObjects.ended(uri.toString(), send, staged)
-            send.progress?.takeIf { mine && staged == null && !it.assembled }?.let { open ->
-                withContext(NonCancellable) { val _ = attempt { abortStagedParts(open) } }
-            }
+            StagedObjects.ended(uri.toString(), send, staged)
             source.cleanup()
         }
     }
@@ -3956,6 +3960,11 @@ class WorkshopRepository(
     private suspend fun abortStagedParts(upload: PartUpload) {
         api.abortMultipart(MultipartAbortRequest(upload.objectKey, upload.uploadId))
         StagedJournal.drop(upload.objectKey)
+    }
+
+    suspend fun dropPreupload(uri: Uri, pending: Deferred<StagedMedia?>?) {
+        pending?.let { runCatching { it.await() }.getOrNull() }?.let { val _ = attempt { deleteStaged(it.objectKey) } }
+        StagedObjects.unpark(uri.toString())?.let { held -> if (held.assembled) deleteStaged(held.objectKey) else abortStagedParts(held) }
     }
 
     private data class UploadTarget(
