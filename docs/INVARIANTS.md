@@ -1,10 +1,11 @@
 # Invariants and traps
 
-Since 0.0.10 the source carries no comments or docstrings (`scripts/tools/strip_comments.py --check`
+Since 4 Nov 2026 the source carries no comments or docstrings (`scripts/tools/strip_comments.py --check`
 fails Checks on a new one). The reasons that used to sit above the code live in `docs/` instead. This
 page holds the ones that are invariants or traps: break one and something fails a long way from the
-edit. Each entry names the code it governs and where its full original text can still be read
-(`git show v0.0.9:<file>`).
+edit. Each entry names the code it governs and where its full original text can still be read:
+commit `30a7baa53`, the 0.0.9 of 2 Nov 2026 before the version reset (`git show 30a7baa53:<file>`). The tag
+`v0.0.9` now names the release of 23 Dec 2026, which carries no comments.
 
 | # | Invariant | Code |
 |---:|---|---|
@@ -186,7 +187,7 @@ provider again.
 | The work directory defaults | `backend/tests/test_transcription_workdir.py` |
 | The shared trees | `backend/tests/test_transcription_parity.py` and the questionnaire parity job in `checks.yml` |
 | The tool rule | `backend/tests/test_tool_multi_scope_db.py`, `backend/tests/test_tool_scope_vectors.py`, `frontend/e2e/tool-scope-parity-unit.spec.ts` and `android/app/src/test/java/com/designprototype/workshop/data/ToolScopeParityTest.kt`, all against `shared/tool-scope-vectors.json` |
-| The history | the original comment text at tag `v0.0.9` |
+| The history | the original comment text at commit `30a7baa53` |
 
 **Review trigger:** any change to the code in the table at the top. When a comment-worthy reason is
 discovered in new code, it is added here, not above the code.

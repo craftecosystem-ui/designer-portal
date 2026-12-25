@@ -27,7 +27,7 @@
     "label": "The AI suite: transcription, translation, Ask, drafts, quote cards, glossary, measurement and reading, on-device models, and the budget",
     "columns": 3,
     "items": [
-      { "icon": "mic", "tag": "Speech", "title": "Scribe v3", "body": "ElevenLabs speech-to-text with speaker turns, word timings and key terms from the craft. USD 0.22 an hour." },
+      { "icon": "mic", "tag": "Speech", "title": "Scribe v3", "body": "ElevenLabs speech-to-text with speaker turns, word timings and key terms from the craft. USD 0.25 an hour." },
       { "icon": "languages", "tag": "Language", "title": "Gemini 3.8 Flash", "body": "One structured pass per transcript: English for every turn, a summary, quotes and craft terms." },
       { "icon": "search", "tag": "Ask", "title": "Ask this interview", "body": "Answers come only from the transcript, with the moments they came from. Otherwise it says so." },
       { "icon": "pen-tool", "tag": "Draft", "title": "Autodraft and refine", "body": "Draft questionnaire answers from a recording, or refine a transcript, and approve before anything is saved." },
@@ -69,14 +69,14 @@
     ]
   },
   "timeline": {
-    "label": "Releases: 0.0.4 the transcript pipeline, 0.0.6 the viewer, 0.0.7 latest runtimes, 0.0.9 old transcripts and the Data page, 0.0.10 video and the upload choice, 0.0.11 tools across workshops",
+    "label": "Releases since the 9 Nov 2026 version reset: 0.0.1 the new line, 0.0.2 Scribe v3 everywhere, 0.0.5 the take interview redesign, 0.0.8 field voices for KalaVigyan, 0.0.9 the feature programme, 0.0.10 Android uploads that resume",
     "items": [
-      { "date": "31 Oct", "title": "0.0.4", "sub": "Scribe v2 and Gemini" },
-      { "date": "1 Nov", "title": "0.0.6", "sub": "Viewer, marks, reading mode" },
-      { "date": "1 Nov", "title": "0.0.7", "sub": "Python 3.15, Node 26" },
-      { "date": "3 Nov", "title": "0.0.9", "sub": "Old transcripts, Data page" },
-      { "date": "4 Nov", "title": "0.0.10", "sub": "Video, upload choice" },
-      { "date": "4 Nov", "title": "0.0.11", "sub": "Tools across workshops", "now": true }
+      { "date": "9 Nov", "title": "0.0.1", "sub": "The line restarts at 0.0.1" },
+      { "date": "11 Nov", "title": "0.0.2", "sub": "Scribe v3 everywhere" },
+      { "date": "15 Nov", "title": "0.0.5", "sub": "Take interview redesign" },
+      { "date": "19 Nov", "title": "0.0.8", "sub": "Field voices for KalaVigyan" },
+      { "date": "23 Dec", "title": "0.0.9", "sub": "Feature programme" },
+      { "date": "24 Dec", "title": "0.0.10", "sub": "Uploads that resume", "now": true }
     ]
   },
   "divider": { "label": "Section divider" },

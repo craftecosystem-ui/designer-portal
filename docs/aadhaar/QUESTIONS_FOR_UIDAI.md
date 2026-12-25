@@ -32,13 +32,14 @@ registration only for Verifiable Credential verification through the Aadhaar App
 an uploaded picture of it)?** We read the handbook as "no" and ask UIDAI to confirm in writing.
 
 **3. Regulation 14A(1)(b) says an OVSE "shall not collect, use or store Aadhaar number". Our artisan
-register keeps the Aadhaar number entered by field staff as a duplicate check. If we are both an AUA
-and an offline verifier, which rule applies, and what is acceptable?**
+register used to keep the Aadhaar number entered by field staff as a duplicate check; it now keeps
+only (b) below. If we are both an AUA and an offline verifier, which rule applies, and is (b)
+acceptable?**
 - (a) An Aadhaar Data Vault with reference keys (as for AUAs), or
 - (b) storing only a one-way keyed hash of the number plus the last four digits, or
 - (c) neither: the number must not be kept at all.
 
-*We intend to change this before going live and want to build the right thing once.*
+*We chose (b) and built it; if UIDAI requires (a) or (c), we change it before going live.*
 
 **4. Under Regulation 16A(3), may we keep the name, year (or date) of birth, gender and last four
 digits from a successful offline verification, with the resident's consent, as described?** Are
@@ -108,9 +109,9 @@ UIDAI or the ASA to confirm:
   but the exact consent text shown is not saved with each entry. Is that enough "record of consent"
   under Regulations 6(2) and 18(1)(d), or must each entry carry the notice version?
 - (c) Regulation 18(3) says logs "shall be deleted" once the 2-year live period and the archive
-  period are over. Our log is the record's own history and today nothing deletes or archives it.
-  How does 18(3) apply to it: must we archive entries after 2 years and delete them after 5 more
-  (or longer if another law requires it), and should the deletion remove the whole entry or only
+  period are over. Our log is the record's own history; a daily job archives entries after 2 years
+  and deletes them after 5 more, skipping any record under a legal hold. Is that how 18(3) applies
+  to it (or longer if another law requires it), and should the deletion remove the whole entry or only
   its Aadhaar details (last four digits, transaction id) while keeping the bare fact that a check
   happened?
 

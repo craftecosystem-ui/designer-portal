@@ -1,7 +1,7 @@
 # Where the Designer app stands
 
 Written at the end of the session of 2026-08-07, for you to read before picking the work back up.
-Everything below is what I verified myself, not what an agent claimed. Where I could not verify
+Everything below is what I verified myself, not what a parallel lane claimed. Where I could not verify
 something, it says so.
 
 ## The short version
@@ -205,8 +205,8 @@ Both were the same shape, and neither was caught by the suite:
 - Local stack: `docker compose --profile api up -d` gives Postgres (**:55442**), MinIO (**:9010**,
   console **:9011**) and the API (**:8000**). The web app runs from `frontend/` with `npm run dev`
   on **:3000**.
-- Local sign-in: `admin@example.com` / `LocalDev123!` (MASTER_ADMIN). The master admin
-  `ankits1802@gmail.com` was left untouched.
+- Local sign-in: `admin@example.com` / `LocalDev123!` (MASTER_ADMIN). The production master admin
+  account was left untouched.
 - A fully populated workshop — 22 stages, 270 rows, Sambalpuri Bandha at Barpali — is seeded at
   `/design-workshops/cmsik2jg8000eh8xc1lcy661a`. It has no media, so the report's completeness
   warnings about missing photographs are expected.
@@ -306,7 +306,7 @@ one session. Check with:
     docker inspect design-workshop-api --format '{{range .Config.Env}}{{println .}}{{end}}' | grep DATABASE_URL
     # want: @postgres:5432   not: @127.0.0.1:55442
 
-**Never name a scratch script after a stdlib module.** An agent left `inspect.py` in the scratch
+**Never name a scratch script after a stdlib module.** A helper run left `inspect.py` in the scratch
 directory; every Python process launched from there imported it instead of `inspect`, so
 `@dataclass(slots=True)` died with `AttributeError: module 'inspect' has no attribute 'unwrap'`
 and unrelated report-block debug output appeared in the middle of other commands' stdout. Renamed.
@@ -549,19 +549,19 @@ knowingly wrong number into a research record to make a demo look good is not a 
 
 Docker Desktop's engine crashed twice during this work from host memory exhaustion — 490 MB free of
 24 GB, with ~7 GB of Java from a concurrent Gradle build plus several pytest runs. The script aborted
-cleanly on connect (P1001) and wrote nothing, but OTHER agents running in that window may have seen
+cleanly on connect (P1001) and wrote nothing, but OTHER lanes running in that window may have seen
 failures that were the machine, not the code. Also: `import prisma` costs ~305 s here, so every
 script run is a five-minute affair.
 
 ## Verified state at the end of this session
 
-Measured, not assumed. Re-verify after any resumed agent lands.
+Measured, not assumed. Re-verify after any resumed lane lands.
 
 | Surface | Result |
 |---|---|
 | Backend | **1712 passed, 2 skipped, 0 failed** |
 | Frontend | `tsc --noEmit` clean |
-| Android | compiles clean (0 `e:` lines); **2 of 174 unit tests failing** — `DwParentGroupTest`, `ReportTemplateDocumentTest`, both half-finished work from agents killed by a session limit and now resumed |
+| Android | compiles clean (0 `e:` lines); **2 of 174 unit tests failing** — `DwParentGroupTest`, `ReportTemplateDocumentTest`, both half-finished work from lanes that were cut off and are now resumed |
 | API image | rebuilt from current source, healthy, `DATABASE_URL=@postgres:5432` |
 
 Live endpoint smoke test on the rebuilt image, flagship workshop:
@@ -577,13 +577,13 @@ in deliberately so the check has something real to show.
 ### A pattern worth naming: concurrency manufactures phantom failures
 
 FOUR times today a failure looked like a defect and was not:
-1. `test_workshop_analytics.py` — 4 failures, caught mid-write by its own agent; 49/49 once it finished.
+1. `test_workshop_analytics.py` — 4 failures, caught mid-write by its own lane; 49/49 once it finished.
 2. The dev server reading as down — it was mid-recompile under concurrent edits.
-3. A 42-minute backend run reporting **136 errors** — an agent regenerated the Prisma client
+3. A 42-minute backend run reporting **136 errors** — a parallel lane regenerated the Prisma client
    underneath it. Re-run clean: 1712 passed.
 4. Docker's engine crashing twice — host memory exhaustion (490 MB free of 24 GB), not code.
 
-The rule this earns: **a failure observed while agents are live is a hypothesis, not a finding.**
+The rule this earns: **a failure observed while other lanes are live is a hypothesis, not a finding.**
 Re-run it alone before believing it. The corollary matters more — "these N failures are pre-existing
 and not mine" is the sentence a real regression hides behind, which is why the e2e suite's
 environmental noise is worth eliminating rather than annotating.
@@ -653,7 +653,7 @@ another, a correctness bug far worse than the bytes saved.
   consumes it off list rows and writes it back on offline PATCH, so dropping it would blank the
   local cached copy. Needs `DwSummary`/`DwDetail` split.
 - One index added: `DwStageEntry.entityKey` (Seq Scan 312 buffers/4.3 ms -> Bitmap 62 buffers/0.3 ms).
-  The agent recorded honestly that it is **not a user-visible win** at the endpoint (37 ms vs 40 ms)
+  The lane recorded honestly that it is **not a user-visible win** at the endpoint (37 ms vs 40 ms)
   and justified it on I/O shape at archive scale instead — and corrected its own migration comment
   after re-measuring warm rather than shipping the flattering cold number.
 
@@ -670,7 +670,7 @@ All three surfaces, measured after both workflows completed:
 
 An earlier `BUILD FAILED` on Android was stale-daemon state, not a defect — a clean re-run passes.
 That was the FIFTH phantom failure of the session, after the analytics tests, the dev server, the
-136-error pytest run and the two Docker crashes. The rule stands: a failure observed while agents are
+136-error pytest run and the two Docker crashes. The rule stands: a failure observed while other lanes are
 live is a hypothesis, not a finding.
 
 ## What the Android survey found, and what is still not done
@@ -698,15 +698,15 @@ The on-device report is the weakest thing in the application, and the survey is 
   needs no network. It is the edge-first case, and it is server-only.
 - `NARRATIVE_ORDER` absent — sections print in capture order, not the reader's order.
 
-Two porting agents (`report-grouping`, `grants-and-access`) and the cross-workshop capability agent
-were killed by session limits and were NOT revived. The e2e-suite-health agent likewise. Their work
+Two porting lanes (`report-grouping`, `grants-and-access`) and the cross-workshop capability lane
+were cut off and were NOT revived. The e2e-suite-health lane likewise. Their work
 is not started, not half-applied — the tree is consistent.
 
 ---
 
 # The session of 2026-08-08, picked up after the machine overheated
 
-The previous session's MAIN transcript ends at 07:49, but its BACKGROUND AGENTS kept editing files
+The previous session's MAIN log ends at 07:49, but its BACKGROUND LANES kept editing files
 until 13:20, which is when the machine died. So the note above describes a tree that no longer
 existed: it says `CoverBlock` has zero construction sites, and by 13:20 it had one, a test, and a
 whole `ReportSettings.kt` honesty layer beside it. **Read file mtimes before trusting a handover
@@ -715,7 +715,7 @@ written mid-flight.**
 ## What the crash actually left behind
 
 The tree COMPILED cleanly after the crash, which is why "does it compile" was the wrong question.
-The suite did not pass: **8 failures across two files, both of them an agent's own scaffolding,
+The suite did not pass: **8 failures across two files, both of them a lane's own scaffolding,
 frozen mid-experiment.** Both were the same manoeuvre — deliberately reverting a fix to watch the
 test go red — caught by the power cut before the revert was undone:
 
@@ -857,12 +857,12 @@ Three traps worth carrying forward, all of which cost time here:
 
 ---
 
-# The parallel-agent session of 2026-08-08 (afternoon)
+# The parallel-lane session of 2026-08-08 (afternoon)
 
 The repository is now under **git** and pushed to
 `github.com/cxacraftecosystem-ui/designer-portal`. That is not bookkeeping — it changed what is
 possible. Android Gradle takes a PROJECT-WIDE lock, so before git there was no way to run more than
-one Android agent: they could write in parallel but only one could ever verify. With worktrees, five
+one Android lane: they could write in parallel but only one could ever verify. With worktrees, five
 lanes each got their own checkout, their own lock and their own build. All five landed and all five
 merged with zero conflicts.
 
@@ -873,7 +873,7 @@ merged with zero conflicts.
 as a public local-only placeholder, `verify_jwt_configuration` refuses to boot on a weak secret, and
 it appears in no live config. Rotate it if you disagree — it is a judgement call, not an oversight.
 
-## Two worktree traps that will bite the next agent too
+## Two worktree traps that will bite the next lane too
 
 Both cost a wasted build, and both have the same cause: **a gitignored file does not exist in a
 worktree**.
@@ -983,11 +983,11 @@ device can run a model, "because the order the brief gives is deliberate: the ru
 upgrade away and the write path is a decision nobody has taken, and of the two the decision is the
 one that gets made badly under time pressure". Its only references are its own tests. Leave it.
 
-## Where agents were RIGHT and my instructions were WRONG
+## Where the lanes were RIGHT and my instructions were WRONG
 
 Recorded because the instinct to defer to the brief is the failure mode here.
 
-1. **The Android writers can already draw charts and maps.** I briefed a design agent that they
+1. **The Android writers can already draw charts and maps.** I briefed a design lane that they
    could not. `PdfWriter.kt:1290-1291` and `DocxWriter.kt:1252-1253` already dispatch both, the
    rasterisers are ~2,300 lines, and the India boundary data is a **91 KB offline APK asset**, not a
    fetch. The real gap was that nothing ever CONSTRUCTED a `ChartBlock` or `MapBlock` — this repo's
@@ -1000,7 +1000,7 @@ Recorded because the instinct to defer to the brief is the failure mode here.
    `SpecialSection.CHART -> renderCharts(...)` arms, with `figures.chartsFor(stage.key)` per stage.
    The on-device report draws infographics today; do not design around a capability that is live.
 2. **`DwPy.round` was the wrong instruction for `photoMeasure`.** I told the lane to use it. The
-   agent checked, found there is no `photo_measure` under `backend/` at all — so the TypeScript is
+   lane checked, found there is no `photo_measure` under `backend/` at all — so the TypeScript is
    the authority, not Python — and confirmed on the running TS that the web proposes 201 mm where
    `DwPy.round` gives 200. Obeying me would have SHIPPED the divergence. If a Python module is ever
    written, the web must change in the same commit or the three clients cannot agree.
@@ -1036,7 +1036,7 @@ Recorded because the instinct to defer to the brief is the failure mode here.
 ## The verifier that caught its own fixer
 
 Worth keeping as an argument for adversarial verification over a second opinion. The backend hygiene
-agent reported "1585 passed, 141 errors", explaining the errors as an unavoidable absence of local
+lane reported "1585 passed, 141 errors", explaining the errors as an unavoidable absence of local
 Postgres — "nothing listening on 5432". The verifier re-ran it and got **1726 passed, 2 skipped, in
 2m55s**. The stack listens on **55442**; the fixer had checked the wrong port and its own quoted
 error message named the right one. Its pass was fine; its verification was not, and it happened to
@@ -1078,7 +1078,7 @@ every row of the size table has **tracked equal to tree**, including
 named at the foot of this section is closed.
 
 **It was NOT produced by `--write` on this working copy, because this working copy is not clean** —
-four agents were mid-edit when it was run, and `--write` here would have written their uncommitted
+four lanes were mid-edit when it was run, and `--write` here would have written their uncommitted
 lines into the Tracked column, which is the one failure the file's own header exists to prevent. It
 was produced instead by exporting `HEAD` with `git archive` into a scratch directory and running
 `node docs/tools/check-docs.mjs --write` there, with `GIT_DIR`/`GIT_WORK_TREE` pointed at the real
@@ -1124,7 +1124,7 @@ node docs/tools/check-docs.mjs --write
 ```
 
 **It was not run in the wave that raised this, deliberately.** Only the *file* columns of the size table come from
-`git ls-files`; every *line* count is read off disk. With five agents mid-edit, `--write` writes
+`git ls-files`; every *line* count is read off disk. With five lanes mid-edit, `--write` writes
 uncommitted work into the Tracked column, whose entire promise is that it is reproducible from a
 clone — the exact failure this file's own regenerated header now warns about. Running it early is
 worse than leaving the job red for one commit, because a red job announces itself and a poisoned
@@ -1145,7 +1145,7 @@ were still untracked — commit 1716641 added them without re-running `--write`.
 `| android/app/src/main/java | 151 | 132,032 | 151 | 132,032 |`, equal as it must be.**
 `checkFacts` prints the differing rows and **emits the rows whose two file counts
 disagree FIRST**, ahead of the line-count noise, so that row cannot fall off the end of the listing
-however many agents are mid-edit; `selfTestFactsDrift` in `docs/tools/check-docs.mjs` holds that
+however many lanes are mid-edit; `selfTestFactsDrift` in `docs/tools/check-docs.mjs` holds that
 ordering to account.
 
 ## Checks is not a gate on `main`, and nothing in `.github/` can say so

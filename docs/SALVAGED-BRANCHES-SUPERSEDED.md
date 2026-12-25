@@ -2,7 +2,9 @@
 
 Four `worktree-*` branches carry a single "WIP salvage" commit each, together about 6,400 lines of
 real feature work with tests. They look like unmerged value. **They are not. Merging any of them
-regresses `main`.** Checked 2026-08-09, file by file, before nearly merging them.
+regresses `main`.** Checked 2026-08-09, file by file, before nearly merging them. **All four have
+since been deleted:** on 2026-12-26 the repository's only branches are `main` and
+`integration/features`. This page stays as the record of why they were not merged.
 
 | branch | carried | why it must not be merged |
 |---|---|---|
@@ -36,7 +38,8 @@ enough to look like a missing feature, and two of those lines are:
 data object Settings : Screen
 ```
 
-Main **deliberately deleted** that, and says so where it used to be (`MainActivity.kt:452`): nothing
+Main **deliberately deleted** that, and said so where it used to be (`MainActivity.kt:452`, until the
+comment strip of 4 Nov 2026): nothing
 ever assigned it, `navigate` sends SETTINGS to `Appearance` and SETTINGS_HUB to `AdminHub`, so it was
 "a route with no door … a third answer to 'where do settings live' that only a person can delete".
 
@@ -59,12 +62,12 @@ re-check. If you are tempted to merge one of these branches, run it; that is the
 
 | Claim class | Kept true by |
 |---|---|
-| "Main strictly contains it" / "zero lines unique to the branch" | The `diff … \| grep -c '^>'` above, per file, against **today's** `main`. The verdict is not permanent in principle — main could regress and a branch could regain unique value — but every day main moves forward makes it more true, not less. |
+| "Main strictly contains it" / "zero lines unique to the branch" | The `diff … \| grep -c '^>'` above, per file, against **today's** `main`. The verdict is not permanent in principle — main could regress and a branch could regain unique value — but every day main moves forward makes it more true, not less. It can be re-run only against a restored branch, since none exists after 2026-12-26. |
 | The reason each branch is worse than main (the shared `RecordCodeCard`, `lookUpRecordCode`, the resolved photograph rather than `InlinePhotographPlate`) | A read of the named files on main. These are the *substance* of the verdict and they are what a line count cannot show: a branch can be smaller and still be a regression. |
 | The three-dot / two-dot trap | Permanent. `git diff --stat main...<branch>` measures from the merge base and answers "what did this branch add", not "what does main lack". This is the load-bearing methodological point of the document and it does not expire. |
-| The deleted `Screen.Settings` route | `MainActivity.kt` in `android/app/src/main/java/com/designprototype/workshop/`, where main says at the deletion site why it went. The claim that merging resurrects it holds while the branches exist unchanged. |
+| The deleted `Screen.Settings` route | `MainActivity.kt` in `android/app/src/main/java/com/designprototype/workshop/` still has no `data object Settings : Screen`. The claim that merging resurrects it lapsed with the branches. |
 | The line citation `RichTextEditor.kt:366` | Rots silently and probably already has. Grep for `media?.resolve(block.media)` in `android/app/src/main/java/com/designprototype/workshop/ui/designworkshop/RichTextEditor.kt` instead. |
-| That the four branches still exist and still carry one WIP commit each | `git rev-list --count main..<branch>` for each of the four named above — it answers "one commit" directly. **Do not use `git branch --list 'worktree-*'` for this**: agent workflows create ephemeral `worktree-wf_*` branches by the dozen, and that glob currently matches 56 of them, only four of which are salvage branches. A reader running it would conclude that fifty-two new salvage branches had appeared and that the *Review triggers* below had fired. Match the four names, not the prefix. |
+| That the four branches are gone | The repository's branch list (`gh api repos/<owner>/designer-portal/branches --jq '.[].name'`) held only `main` and `integration/features` on 2026-12-26. Match the four names above, not the `worktree-*` prefix, which short-lived branches from parallel workflows also used. |
 
 **Review triggers:** somebody proposing to merge a `worktree-*` branch; a new salvage branch
 appearing, which needs the same treatment and its own row rather than an assumption that this verdict

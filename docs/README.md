@@ -66,8 +66,8 @@ flowchart TD
 | [archive/ASK_THE_ARCHIVE.md](archive/ASK_THE_ARCHIVE.md) | Ask the archive: one question across many recordings, what is filtered before anything is sent, verified citations to the moment, the daily limit, saved and shared answers, the routes, and the report-section entry point |
 | [FIELD_VISIT_REPORT.md](FIELD_VISIT_REPORT.md) | The field-visit report: what it reads, who can make and download it, the daily limit, how section summaries are reused, the files and the routes |
 | [FIELD_VOICES.md](FIELD_VOICES.md) | What this portal sends KalaVigyan: full transcripts and craft images over signed peer routes, scrubbed of contact and identity data, with tombstones for deletions and withdrawals, the two switches, and how an admin withdraws an item |
-| [RELEASE.md](RELEASE.md) | Every release from 0.0.1 to 0.0.11 and what it shipped, and the data steps a release takes on production after its migrations, such as mapping crafts onto the master list |
-| [INVARIANTS.md](INVARIANTS.md) | The reasons and traps that used to be code comments, kept since the 0.0.10 no-comments rule: the queue unit name, the Prisma split, additive migrations under blue/green, memory ceilings, the work directory, rank gaps, the one rule for where a tool shows up |
+| [RELEASE.md](RELEASE.md) | Every release of both version lines, from 0.0.1 on 21 Oct 2026 to 0.0.10 on 24 Dec 2026, and what it shipped, and the data steps a release takes on production after its migrations, such as mapping crafts onto the master list |
+| [INVARIANTS.md](INVARIANTS.md) | The reasons and traps that used to be code comments, kept since the no-comments rule of 4 Nov 2026: the queue unit name, the Prisma split, additive migrations under blue/green, memory ceilings, the work directory, rank gaps, the one rule for where a tool shows up |
 | [MEDIA_PIPELINE.md](MEDIA_PIPELINE.md) | Every tactic both clients use to get a photograph off a phone on a bad network without losing it, and the on-device quality checks that run before it leaves |
 | [DATA_EXPLORER_WEB.md](DATA_EXPLORER_WEB.md) | The `/data` page on the web, shared by both portals: the tree-first layout, every download in one place, the worker that keeps zips going in a background tab, browser limits, resume into a folder, and the tables memory |
 | [TRANSCRIPT_PIPELINE.md](TRANSCRIPT_PIPELINE.md) | Scribe v3 turns, Gemini 3.8 Flash English, the transcript API, its switches, budget, keys and backfill |
@@ -148,8 +148,8 @@ kept in full, because a decision record that deletes the case it lost is worse t
 | [DECISION-ministry-surfaces-web-only.md](DECISION-ministry-surfaces-web-only.md) | The owner's 2026-09-15 ruling that ministry-facing and administrative features are web + backend + database only, with deliberately no Android parity — a CARVE-OUT from this repository's normal rule, argued rather than asserted because five separate mechanisms here enforce the opposite. The split is not "ministry data versus designer data" but AUTHORING versus consuming: the annual plan, the sanction register, oversight and the ministry desk are typed in at a desk, and everything they produce — the workshop, the designer's account, the participant roster — is read on a phone in a courtyard. Names what is **not** covered: the record forms still require both clients, and the release that shipped these four web-only screens shipped the tool form to all four. A dated note records the two powers the 2026-10-09 rulings kept off the handset under it — account provisioning and serving on one workshop — and that the server's forced password change binds both clients |
 | [DECISION-ministry-orange-action-controls.md](DECISION-ministry-orange-action-controls.md) | The owner's 2026-09-20 reversal of one clause of the record above: the ministry's screens wear the ministry's colour on their ACTION controls too, not only on grounds and borders. Records what was overruled (both copies kept verbatim — the CSS block's own header and the test name `the ministry accent is spent on no action control`), what was **not** (the global `:focus-visible` outline, because `--purple-700` also draws two app-wide marks; and `--bg-0`/`--card`, because `applyPreferences` rewrites the mobile address bar on a PREFERENCE change and never on a navigation, so an orange canvas could never be corrected), and how the two MEASUREMENTS the old ruling rested on are answered rather than waived — the unscopeable `hover:shadow-cta` token by a `cta-ministry` rung at hue 45, and the ΔE 0.004 collision with `amber-800` by role, the secondary button keeping `ink-900` so the one control where the two inks would have met does not have them meet |
 | [DECISION-mega-cards-and-group-colour.md](DECISION-mega-cards-and-group-colour.md) | The owner's 2026-09-20 ruling that the dashboard's four headed sections become MEGA CARDS — collapsed on a first visit, colour-coded, two in a row on a large screen and one on a phone, on web and on Android alike, with the same treatment on `/questionnaire`. Records the colour BOUNDARY that made it compatible with "purple-700 is the only action colour": a tone buys an `aria-hidden` icon chip, a hover border and a chevron, and never a button, an input, a focus ring, a card ground or a left-edge rule — which `globals.css` is already a tombstone for. Records the four new ramps (`archive`, `errand`, `steward`, `mango`), why none may be named after a stock Tailwind scale (`amber` in this repo is the standing proof that a colliding key DEEP-MERGES), and the measurement behind the mango: the named site's `--primary: 39 80% 40%` is `oklch(0.637 0.129 75.1)`, which `mango-500` reproduces — while the hue-45 `ministry` ramp STAYS, because `#FFA600` on white is 1.96:1 and cannot be an action colour. Also records the one stated exception to collapsed-by-default (`/questionnaire`'s capture card, because `?new=1` and `questionnaire-capture.spec.ts` both land on it), what the collapse cost `feature-entry-points.spec.ts` and how that spec was made stronger rather than weaker, and the eight measured ways the "My questionnaires" card was the wrong size |
-| [SALVAGED-BRANCHES-SUPERSEDED.md](SALVAGED-BRANCHES-SUPERSEDED.md) | Four `worktree-*` branches that look like unmerged feature work. Merging any of them regresses `main`; the table says why, branch by branch |
-| [PLAN-AI-TIERS-AND-CUSTOM-SECTIONS.md](PLAN-AI-TIERS-AND-CUSTOM-SECTIONS.md) | The three-tier AI plan and designer-defined sections. **Agreed in principle, not started** — and half of it is "stop building what already exists" |
+| [SALVAGED-BRANCHES-SUPERSEDED.md](SALVAGED-BRANCHES-SUPERSEDED.md) | Four `worktree-*` branches that looked like unmerged feature work, deleted since: merging any of them would have regressed `main`, and the table says why, branch by branch |
+| [PLAN-AI-TIERS-AND-CUSTOM-SECTIONS.md](PLAN-AI-TIERS-AND-CUSTOM-SECTIONS.md) | The three-tier AI plan and designer-defined sections. **Agreed in principle; steps 1–3 and 6 built, step 4 measured, step 7 half built** — and half of it is "stop building what already exists" |
 
 ### Measurements
 
@@ -241,7 +241,7 @@ node docs/tools/check-docs.mjs --write   # regenerate REPO_FACTS.md, then verify
 node docs/tools/check-docs.mjs --quiet   # failures only
 ```
 
-It verifies the four things about documentation that *can* be verified:
+It verifies the things about documentation that *can* be verified:
 
 | Check | Catches |
 |---|---|
@@ -257,7 +257,7 @@ It verifies the four things about documentation that *can* be verified:
 It deliberately does **not** check whether a sentence is true. Nothing can. That is what each
 document's own maintenance table is for.
 
-**Mermaid, for certainty.** The lint above is structural. The real render runs in CI since 0.0.10:
+**Mermaid, for certainty.** The lint above is structural. The real render runs in CI since 4 Nov 2026:
 `.github/workflows/readme-check.yml` extracts every mermaid block in `README.md`, `docs/**` and
 `.claude/skills/**`, renders each one with mermaid-cli on the mermaid release github.com ships, and
 then opens every file that has a block on github.com with Playwright at the pushed commit (on a
@@ -286,9 +286,9 @@ document above**, and listing them is the least dishonest thing to do about that
 module is invisible to the checker, to a new reader, and to the review triggers that are supposed to
 catch drift.
 
-Until 0.0.10 each of them carried a substantial module docstring or file header that served as the
-interim source of truth. The source has carried no comments since the 0.0.10 strip, so that text is
-now read at tag `v0.0.9` (`git show v0.0.9:<file>`), and the reasons that still bind the code are in
+Until 4 Nov 2026 each of them carried a substantial module docstring or file header that served as the
+interim source of truth. The source has carried no comments since that day's strip, so that text is
+now read at the 0.0.9 version commit of 2 Nov 2026 (`git show 30a7baa53:<file>`), and the reasons that still bind the code are in
 [INVARIANTS.md](INVARIANTS.md). The table here is the description that remains in the tree. The third
 column is the thing a document would otherwise be relied on to tell you, and it was checked rather
 than assumed.
@@ -339,7 +339,7 @@ Honest about its own state, since that is the standard the rest of the set is he
 
 | Gap | Status |
 |---|---|
-| `SCALABILITY.md`, `DOCKER.md`, `KUBERNETES.md`, `CDN.md`, `AI_FEATURES.md`, `RESEARCH_NOTES.md` have no maintenance section | Owned by another workstream. The checker warns rather than failing; move each name out of `OWNED_ELSEWHERE` in `docs/tools/check-docs.mjs` as its owner adds one. |
+| `OWNED_ELSEWHERE` in `docs/tools/check-docs.mjs` still names six documents | `SCALABILITY.md`, `DOCKER.md`, `KUBERNETES.md`, `CDN.md`, `AI_FEATURES.md` and `RESEARCH_NOTES.md` all have a maintenance section now, so the checker no longer warns about them; emptying the set turns any future regression into a failure. |
 | `SCALABILITY.md` pins line numbers | They will drift. The checker reports how many, per document, so the number cannot grow unnoticed — which is why it is not restated here. `MEDIA_PIPELINE.md` and [DESIGN_WORKSHOP.md](DESIGN_WORKSHOP.md) cite symbol names instead; that is the pattern. |
 | Android has no equivalent of the role-ladder parity check | The Kotlin client's permission mirror is believed to match and is not proven to. Noted in [PERMISSIONS.md](PERMISSIONS.md). |
 | Console state — CloudFront, S3, Vercel, Google Cloud — cannot be verified from a checkout | Every such claim is marked **UNVERIFIED**. The better fix, where it is possible, is the one [CI.md §1](CI.md) took: assert it at deploy time instead of documenting it. |

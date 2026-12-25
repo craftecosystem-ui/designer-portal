@@ -9,8 +9,9 @@ stages of a design & prototype development workshop, and the system generates th
 prose, tables and photographs — as `.docx` or PDF. Two pieces of that shape the architecture and are
 not obvious from the request path below:
 
-- **The stage set is data, not schema.** `backend/app/services/stage_schema.py` declares every stage
-  and every field once, at Basic/Standard/Advanced tiers, and that declaration drives the capture
+- **The stage set is data, not schema.** `backend/app/services/stage_definitions.py` declares every
+  stage and every field once, at Basic/Standard/Advanced tiers, against the machinery in
+  `backend/app/services/stage_schema.py`, and that declaration drives the capture
   form on both clients, the completeness gate, and the report. Answers live as JSON on `DwStageEntry`
   with only the filterable fields promoted to typed columns on `DesignWorkshop`, so a new field is a
   code change rather than a migration mid-season.
@@ -124,8 +125,8 @@ These are **end-to-end** figures including the client's own network, not server 
 > measurement that shaped the code rather than a claim about today. The database was cross-region
 > when these were taken; it is now co-located with the API box and a round trip is one or two
 > milliseconds rather than most of 700. **Nothing here has been re-measured since the move**, so no
-> figure below may be quoted as current — the same warning `backend/app/services/concurrency.py`
-> now carries above its own 756 ms. What survives is §2.2's finding, which is about *how many* round
+> figure below may be quoted as current — the same warning applies to the 756 ms once quoted for
+> `gather_reads` in `backend/app/services/concurrency.py`. What survives is §2.2's finding, which is about *how many* round
 > trips a route makes; the ratio between "in series" and "together" did not move, only the size of
 > the prize.
 
@@ -477,13 +478,15 @@ when the one-minute load average is below a fraction of the CPU count, so spare 
 burstable instance is used rather than wasted. Measurement jobs keep flowing during a transcription
 cooldown — they are lighter and hit a different provider.
 
-**Refinement is separate from transcription.** `OPENAI_API_KEY`'s primary job is rewriting a raw
-transcript into clean interviewer/interviewee dialogue and translating it, per the master-admin
-`transcriptionMode` setting. The admin hub shows it as two choices: "Transcribe and translate"
+**Refinement is separate from transcription.** Rewriting a raw transcript into clean
+interviewer/interviewee dialogue and translating it, per the master-admin `transcriptionMode`
+setting, is a text job. The admin hub shows it as two choices: "Transcribe and translate"
 (`REFINED_TRANSLATED`, the default) and "Transcribe only" (`RAW`, wire field `transcribeOnly` on
 `/settings/transcription`). Anything but `REFINED_TRANSLATED` skips the refinement pass and queues no
-automatic `TRANSCRIPT_INSIGHTS` job, so no Gemini money is spent until a person asks. It only
-*transcribes* when it is reached as the third link in the chain.
+automatic `TRANSCRIPT_INSIGHTS` job, so no Gemini money is spent until a person asks. Since 0.0.10
+every text job on the deployment's key runs on Gemini 3.8 Flash, falling back to 3.7 Flash on a 404;
+OpenAI and Anthropic run it only when `AI_TEXT_PROVIDER` says so or a person brings their own key.
+The OpenAI key only *transcribes* when Whisper is reached as the third link in the chain.
 
 ---
 
@@ -712,19 +715,19 @@ than one you leave alone.
 | Counts (models, endpoints, code volume) | Not stated here. Generated into [REPO_FACTS.md](REPO_FACTS.md). |
 | §5.1's "never writes the record" | Structural, and that is why it is stated as structural: the claim holds exactly as long as `PlaceHit` in `frontend/lib/placeSearch.ts` carries no address field. A `state`, `district` or `pincode` added to that type falsifies the section, and would do it silently — the type is the enforcement. |
 | §2.1 latency table | Re-measure, do not trust. `for u in /health /health/ready /api/artisans; do curl -s -o /dev/null -w "$u %{time_total}\n" https://d3ekigkotd1xa2.cloudfront.net$u; done` — take a median of five and **re-date the table**. Numbers with no date are the ones that mislead. |
-| §2.2 the sequential-waves finding | [SCALABILITY.md](SCALABILITY.md) §1 and §3, and `load_relations` in `backend/app/services/records.py` (its long comment is at tag `v0.0.9`). Re-derive wave counts with the proxy method described in SCALABILITY.md §13. |
+| §2.2 the sequential-waves finding | [SCALABILITY.md](SCALABILITY.md) §1 and §3, and `load_relations` in `backend/app/services/records.py` (its long comment is at commit `30a7baa53`). Re-derive wave counts with the proxy method described in SCALABILITY.md §13. |
 | §2.3 one uvicorn worker | `infra/terraform/user_data.sh` — the `ExecStart` line; the reason is [INVARIANTS.md](INVARIANTS.md) §1. |
 | §4 authentication | `backend/app/core/deps.py` (`get_current_user`, `resolve_user`) and `backend/app/core/security.py`. |
 | §6 the provider chain | `backend/app/services/ai.py` (`transcription_provider_chain`, `_transcribe_sync`, `_AUTH_STATUSES`, `_DEFER_STATUSES`) and `backend/app/services/media_queue.py`. `backend/tests/test_stt_providers.py` covers the failover cases. Default order is generated into [REPO_FACTS.md](REPO_FACTS.md). |
 | §7 the offline outbox | `frontend/lib/offline.ts` and `android/app/src/main/java/com/designprototype/workshop/data/Offline.kt`. |
-| The stage registry (intro) | `backend/app/services/stage_schema.py` — `STAGES`, `Tier`, `FieldSpec`, and `validate_registry`, which the tests run. Storage shape: `DesignWorkshop` / `DwStageEntry` in `backend/prisma/schema.prisma` and `promoted_columns`. |
+| The stage registry (intro) | `backend/app/services/stage_definitions.py` — `ALL_STAGES` — registered into `STAGES` in `backend/app/services/stage_schema.py`, beside `Tier`, `FieldSpec` and `validate_registry`, which the tests run. Storage shape: `DesignWorkshop` / `DwStageEntry` in `backend/prisma/schema.prisma` and `promoted_columns`. |
 | Report rendering (intro) | `backend/app/services/report_model.py` is the shared model; `report_docx.py` and `report_pdf.py` render it server-side, and `DocxWriter.kt` / `PdfWriter.kt` / `ReportModel.kt` under `android/app/src/main/java/com/designprototype/workshop/report/` are the on-device port. If a block type is added to the model, every one of those has to gain a branch or the outputs drift — the Kotlin side has no compiler link to the Python side. |
 | §8–§9 hierarchy and lifecycle | `backend/prisma/schema.prisma`; the authority for transitions is [PERMISSIONS.md](PERMISSIONS.md). |
 | §10 deployment | `infra/terraform/user_data.sh`, `.github/workflows/*.yml`, `docker-compose.yml`. |
 
 **Review triggers:** a new migration, a change to `backend/app/services/ai.py` or `records.py`, a
 change to `infra/terraform/user_data.sh`, any new top-level `backend/app/` package, a stage or
-field added to `stage_schema.py`, or a new block type in `report_model.py`.
+field added to `stage_definitions.py`, or a new block type in `report_model.py`.
 
 **Known unverified:** that the Android renderers still produce the same document as the server's.
 Nothing in this repository diffs a `.docx` written by `DocxWriter.kt` against one written by

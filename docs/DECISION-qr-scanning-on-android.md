@@ -5,9 +5,9 @@
 > This supersedes the 2026-08-22 banner below, which is kept for the reason every earlier banner in
 > this file is kept: the shape of the history is most of what makes the file useful.
 >
-> **What changed and who changed it.** The owner reported on 2026-08-27: *"QR scan on android devices
-> does not pick up the region of interest and scan while the camera is on, that was supposed to be
-> fixed as well by now"*, and *"I do not mind MLKit, use it if it guarantees the behaviour."* This
+> **What changed and who changed it.** The owner reported on 2026-08-27 that the Android QR scan did
+> not pick up the region of interest while the camera was on, and allowed ML Kit if it guaranteed
+> that behaviour. This
 > document's own **"The honest trade"** section had already written down that ML Kit reads a bent,
 > angled or glared live frame better than ZXing and had accepted that as a regression. The accepted
 > regression became the reported defect, so it was re-traded.
@@ -25,15 +25,16 @@
 > this change: **77,009,672 bytes with it, 67,738,370 without — a delta of +9,271,302.** It
 > reconciles entry by entry: 8,191,160 of `libbarhopper_v3.so` for the two shipped ABIs, 880,888 of
 > `.tflite` models, 169,955 of dex after R8, and 29,299 of zip overhead. **R8 cannot shrink 96% of
-> that** — the native library and the models are STORED entries. `android/app/build.gradle.kts` has
-> the table and the two conclusions that follow from it, including the one that surprises: restricting
+> that** — the native library and the models are STORED entries. `android/app/build.gradle.kts` held
+> the table in a comment until the comment strip of 4 Nov 2026, with the two conclusions that follow from
+> it, including the one that surprises: restricting
 > the detector to QR saves inference time, not bytes, because two of the three packaged models are
 > one-dimensional barcode models that ship regardless.
 >
-> **The unbundled variant is still disqualified, and the owner's words reinforce the reason rather
-> than weakening it.** `play-services-mlkit-barcode-scanning` downloads its model on first use, and
-> first use is a courtyard with no signal. A model that must be fetched cannot "guarantee the
-> behaviour". §*Why the small ML Kit is disqualified* below stands entirely.
+> **The unbundled variant is still disqualified, and the owner's condition reinforces the reason
+> rather than weakening it.** `play-services-mlkit-barcode-scanning` downloads its model on first use, and
+> first use is a courtyard with no signal. A model that must be fetched cannot guarantee the
+> behaviour. §*Why the small ML Kit is disqualified* below stands entirely.
 >
 > **ZXing was NOT deleted, and that is the design constraint that shaped the change.** ZXing is pure
 > Java, so `DwQrLiveFrameTest` runs the real shipping decoder on a desktop over symbols this app's own

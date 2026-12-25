@@ -15,10 +15,9 @@ likely to be over-read as "a ministry page is orange now".
 
 ## The instruction
 
-Owner, 2026-09-20: the ministry's own screens should wear the ministry's own colour, **buttons
-included**, and "the pages should have a light accent" — the second clause quoted as it is preserved
-on the `.section-band` rule in `frontend/app/globals.css`, because it is the half that decides how
-far "light accent" is allowed to reach.
+The owner's ruling of 2026-09-20: the ministry's own screens wear the ministry's own colour,
+**buttons included**, and the pages carry a light accent. The second clause is the half that decides
+how far the accent is allowed to reach.
 
 That is a product decision about what the ministry's screens look like. It is not a finding that the
 previous rule was wrong, and this record is written so that the difference survives: the RULING is
@@ -98,7 +97,7 @@ action colour; neither is a ministry mark, and neither would survive being repai
 
 ### 2.2 `--bg-0` and `--card` are never re-pointed — the mobile address bar has no code path back
 
-This is the constraint that decides how far "the pages should have a light accent" can go, and it is
+This is the constraint that decides how far the light accent on the pages can go, and it is
 not a taste argument. Verified by reading `frontend/lib/preferences.ts`:
 
 * `THEME_COLOR` is a two-entry record, `light: "#f7f6fb"` and `dark: "#110f19"`, and its own comment
@@ -286,7 +285,8 @@ Every one of these is outside the scope by a mechanism, and each was decided rat
 
 **This is a decision record: the argument in it is frozen and is not rewritten to agree with later
 code.** What has to stay true is the status line — that the reversal is in force and that §2's two
-survivals are still absent from the block — and the table below. Both halves are executable.
+survivals are still absent from the block — and the table below. Since the 2026-12-13 test prune
+removed `ministry-surface-unit`, both halves are checked by reading `frontend/app/globals.css`.
 
 | Claim | How to check |
 |---|---|

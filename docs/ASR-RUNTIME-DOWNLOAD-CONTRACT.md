@@ -18,11 +18,11 @@ real packaged APKs, and none of it is re-derived here.
 
 ---
 
-## 0. The decision this implements, in the words it was given in
+## 0. The decision this implements
 
-> *"Have the users have the choice to install sherpa-onnx by their choice, we would pose it on first
-> install. Because the app is for designers empanelled by the government, they just go in field for
-> the workshops at times."* — and *"also in the settings page."*
+The owner's decision: installing sherpa-onnx is the user's choice, offered on first install and again
+in Settings, because the app is for designers empanelled by the government who go into the field for
+workshops only at times.
 
 So the engine is **not in the APK**. It is an offer: made once on the dashboard at first run,
 standing permanently in Settings, accepted or ignored. The reason is the second sentence — **only some
@@ -53,8 +53,8 @@ Two measurements make that the only viable shape rather than merely a nice one:
 > So the amendment is narrow and worth stating precisely: **"there is no endpoint" becomes "there is
 > no endpoint that anything trusts".** The row in "How this document is kept true" has been updated to
 > say what would actually void the argument, which is a client that verifies against the manifest
-> instead of against its own constant. A test reads both catalogues and asserts they agree, so that
-> drift is caught in CI.
+> instead of against its own constant. A test read both catalogues and asserted they agree until the
+> 2026-12-13 test prune; nothing catches that drift now.
 >
 > **FURTHER AMENDED 2026-08-20: THERE IS NOW A CLIENT, AND IT READS THE MANIFEST. It reads it ONLY TO
 > REFUSE, which is the amendment's own stated void condition and is therefore the sentence that has
@@ -508,9 +508,9 @@ row below is checkable against the client that is already built.
 
 | Claim class | Kept true by |
 |---|---|
-| That there is **no endpoint the client TRUSTS**, and why | Amended 2026-08-13, see §1. A manifest now exists (`GET /api/asr-models`) and the argument survives because **nothing verifies against it**: the digest the handset checks is `DwAsrModelFile.sha256` in `android/app/src/main/java/com/designprototype/workshop/data/DwAsrModel.kt`, compiled into the APK. What would void the argument is a client that verifies against the manifest instead of its own constant — that is the change that must not be made quietly. `backend/tests/test_asr_model_download.py` reads the Kotlin catalogue and asserts the server's digests, sizes, file names and language list match it, so the two cannot drift silently; and the server refuses to serve any file whose bytes do not hash to what it pins, so the manifest can only ever cause a fetch to be refused. **A client that reads the manifest now exists, which makes this row checkable rather than hypothetical:** `dwAsrManifestVerdict` in `DwAsrModelEndpoint.kt` is refuse-only by contract — read its header and `an unpublished or silent manifest never agrees` in `DwAsrModelEndpointTest`, and check that `downloadFromEndpoint` still hashes every file on disk against the APK constant afterwards. The day `AGREES` is treated as sufficient for anything, §1 is false. |
+| That there is **no endpoint the client TRUSTS**, and why | Amended 2026-08-13, see §1. A manifest now exists (`GET /api/asr-models`) and the argument survives because **nothing verifies against it**: the digest the handset checks is `DwAsrModelFile.sha256` in `android/app/src/main/java/com/designprototype/workshop/data/DwAsrModel.kt`, compiled into the APK. What would void the argument is a client that verifies against the manifest instead of its own constant — that is the change that must not be made quietly. Nothing has compared the server's digests, sizes, file names and language list with the Kotlin catalogue since the 2026-12-13 test prune; the server still refuses to serve any file whose bytes do not hash to what it pins, so the manifest can only ever cause a fetch to be refused. **A client that reads the manifest now exists, which makes this row checkable rather than hypothetical:** `dwAsrManifestVerdict` in `DwAsrModelEndpoint.kt` is refuse-only by contract — read it and `an unpublished or silent manifest never agrees` in `DwAsrModelEndpointTest`, and check that `downloadFromEndpoint` still hashes every file on disk against the APK constant afterwards. The day `AGREES` is treated as sufficient for anything, §1 is false. |
 | That the ENGINE still has no endpoint | `DW_ASR_ARTIFACTS` in `android/app/src/main/java/com/designprototype/workshop/data/DwAsrRuntime.kt` is empty and the engine is vendored into the APK (§8), so there is no engine download at all. The endpoint above serves models only — `backend/app/services/asr_artifacts.py` has no engine row and its catalogue type has no ABI field to put one in. |
-| That nothing is installable today | `DW_ASR_ARTIFACTS` is empty, and `dwAsrMayInstall` is false for every handset shape and connection. `DwAsrRuntimeTest` asserts both, so the day somebody pins a row the tests say so rather than the screen quietly going live. |
+| That nothing is installable today | `DW_ASR_ARTIFACTS` is empty, and `dwAsrMayInstall` is false for every handset shape and connection. No test asserts either since the 2026-12-13 prune (`DwAsrRuntimeTest` now covers digest verification only), so read `DwAsrRuntime.kt` before claiming it. |
 | That the URL cannot be cleartext | `DwAsrArtifact`'s `init` — `require(url.startsWith("https://"))`. It is a constructor check, so no code path in the app can express a cleartext fetch. |
 | That a blank digest fails closed | `dwAsrVerify` returns `NO_PINNED_DIGEST` for an empty expectation, never `VERIFIED`. `expected == actual` on two empty strings is `true`, which is the one plausible line that would turn the whole feature into decoration. Pinned by test. |
 | That the digest is taken from the file on disk | `dwAsrSha256OfFile` in `DwAsrRuntimeUi.kt` opens the written file. A stream digest proves what was received, not what was stored, and the two differ on a short write, a full volume, or a file replaced afterwards. |

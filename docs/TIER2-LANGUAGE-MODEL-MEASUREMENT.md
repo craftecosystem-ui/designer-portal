@@ -301,7 +301,7 @@ Same shape as the speech model's staging (`getExternalFilesDir(null)`, which `ad
 no root and which the app reads with no permission):
 
 ```bash
-ADB="C:/Users/hp/AppData/Local/Android/Sdk/platform-tools/adb.exe"
+ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"
 DIR=/sdcard/Android/data/com.designprototype.workshop/files/dwtier2
 
 $ADB shell mkdir -p $DIR

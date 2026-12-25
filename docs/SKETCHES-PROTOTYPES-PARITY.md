@@ -32,8 +32,8 @@ An over-claim in either direction is expensive here, and the expense is asymmetr
 * **Claiming parity that does not exist** ships a designer to a district with a phone that cannot do
   the thing they were told it could, and they find out with the sheet of paper in their hand.
 
-So this page states the comparison once, cites the code for every row, and is pinned by
-`sketches-parity-matrix-unit` (removed 2026-12-13) so that a symbol it names cannot disappear
+So this page states the comparison once and cites the code for every row. The spec that held every
+pin, `sketches-parity-matrix-unit`, was removed on 2026-12-13, so a symbol it names can now disappear
 silently.
 
 ---
@@ -49,7 +49,7 @@ not a capability, and the corner-guess row below is exactly that case today.
 | Verdict | Means |
 |---|---|
 | **BOTH** | A designer can do it on either client. The shape may differ; the capability does not |
-| **WEB ONLY (deliberate)** | Absent from the handset, and a comment in the tree argues for the absence. The argument is quoted below |
+| **WEB ONLY (deliberate)** | Absent from the handset, and a comment in the tree argued for the absence until the comment strip of 4 Nov 2026. The argument is quoted below |
 | **WEB ONLY (gap)** | Absent from the handset, and nothing in the tree records a decision about it |
 | **ANDROID ONLY (deliberate)** | The mirror of the second row. **Two rows use it** — the cost refusal in Matrix B and the new-row affordance in Matrix D. This legend said "no row in this matrix uses it" until 2026-08-31, while the page itself named one of them at "The chooser is a chooser" |
 | **ANDROID ONLY (gap)** | The mirror of the third row. No row uses it as of 2026-08-31 — the one that did, PDF/EPS/DXF export in Matrix B, was closed that day |
@@ -57,8 +57,9 @@ not a capability, and the corner-guess row below is exactly that case today.
 **Citations.** A pin is written `` `path#Symbol` `` — a repository path, then the name of something
 declared in it. **Paths and symbol names, never line numbers**, because the pins in
 `docs/REPORT-DATA-WIRING.md` had to be removed when they rotted onto unrelated code, and that episode
-is what produced the checker's citation-drift test. Every pin on this page is verified to exist, in
-code rather than in a comment, by the spec named above.
+is what produced the checker's citation-drift test. On 2026-12-26 every pin on this page named a path
+that exists and a symbol that path declares; since the spec named above was removed, nothing
+re-checks that.
 
 **A cell saying a client does not have something carries a date and a re-check command**, because an
 absence is a claim about the state of the world, and this repository's rule is that such a claim is
@@ -137,17 +138,17 @@ not about the portal's engine", and closing it would be "a change to that table 
 That is what shipped. The one thing the row did not name is the piece that actually cost anything:
 the worker sends geometry as six flat typed arrays and `exportDocument` takes a `VecDocument`, so the
 missing part was an ADAPTER — `frontend/components/sketches/upload/geometryToDocument.ts#documentFrom`, about sixty lines, the exact
-inverse of the worker's serialiser. `traceExport.ts`'s own header records that an earlier audit
-finding read "adding them is a table entry each plus a button" and missed it: "the table entry and
-the button are real and are the cheap half; without the adapter they attach to nothing." **A row that
+inverse of the worker's serialiser. An earlier audit finding read "adding them is a table entry each plus a button" and missed it: the
+table entry and the button are real and are the cheap half; without the adapter they attach to
+nothing. **A row that
 names the writers as present is not yet a row that says the capability is one edit away.**
 
-Two losses on the handset's three, measured in the vendored writers rather than assumed:
-`EpsWriter.kt` writes `%%Creator: Offline Tracer` outside the `includeMetadata` guard, so an EPS
-carries the engine vendor's name in one header comment and no option removes it (the PDF and the DXF
-are clean); and `ExportOptions` has no title field, so `DwTraceExportRequest.provenanceNote` is
-carried and dropped for all three rather than reaching `/Title` and `%%Title:` as its own KDoc
-claims. `DwTraceKotlinExporterTest` pins both.
+One loss on the handset's three, read in the vendored writers on 2026-12-26 rather than assumed:
+`DwTraceKotlinExporter` exports with `includeMetadata = false` and `ExportOptions` has no title
+field, so `DwTraceExportRequest.provenanceNote` is carried and dropped for all three formats and
+nothing reaches `/Title` or `%%Title:`. The second loss this paragraph used to name is gone:
+`android/core-export/src/main/java/com/offlinetracer/export/EpsWriter.kt` now writes
+`%%Creator: Offline Tracer` inside the `includeMetadata` guard. No test pins either.
 
 ---
 
@@ -220,7 +221,8 @@ One is settled, one closed on the day this page was written, and one was never w
 
 ### The chooser is a chooser
 
-`android/app/src/main/java/com/designprototype/workshop/ui/designworkshop/SketchesAndPrototypesScreen.kt`:
+`android/app/src/main/java/com/designprototype/workshop/ui/designworkshop/SketchesAndPrototypesScreen.kt`,
+in its header before the comment strip of 4 Nov 2026:
 
 > "A sketch is a `DwSketch` row under stage 11 and a prototype is a `DwPrototype` row under stage 13.
 > That is where their fields, their plates, their captions and their report figures are filed, and
@@ -242,8 +244,8 @@ around a single workshop with **Upload** and **Review** tabs, which is the web's
 **The refusal above is honoured rather than overruled, and here is the check.** Every write from the
 Upload tab goes to the one place a sketch has always lived:
 
-* the row through `WorkshopDraftStore.updateStage`, whose own KDoc reads *"This is what a stage
-  screen should call"*, into the same `StageDraft.rows` the stage form edits;
+* the row through `WorkshopDraftStore.updateStage`, the call a stage screen makes, into the same
+  `StageDraft.rows` the stage form edits;
 * the bytes through `WorkshopDraftStore.importMedia`, into the workshop's own media directory,
   exactly as `StageScreen`'s bridge does;
 * the hop to the repository through `WorkshopSyncEngine.pushStage`, the one place a stage becomes a
@@ -269,8 +271,8 @@ go and open a stage form first.
 
 **Do not quote the argument that used to sit here.** For most of this repository's life,
 `android/app/src/main/java/com/designprototype/workshop/data/DwSketchRectify.kt` argued the omission
-at length, and its header still carries the argument, because the argument set a condition rather
-than closing a door:
+at length in its header (removed with every comment on 4 Nov 2026), because the argument set a
+condition rather than closing a door:
 
 > "The web module carries an AUTOMATIC CORNER GUESS … It is NOT here, and the web module's own comment
 > says why it can be left out without taking the feature with it: 'THE MANUAL PATH IS THE REAL FEATURE
@@ -374,12 +376,12 @@ Also deliberately outside it, with pointers so that nobody reads their absence a
 
 | What can go wrong | What catches it |
 |---|---|
-| A symbol this page cites is renamed or deleted on either client | `sketches-parity-matrix-unit` (removed 2026-12-13) reads this file, extracts every `` `path#Symbol` `` pin, and fails unless the path exists and the symbol is declared in it **outside comments**. Run `npm run test:unit` from `frontend/`, or `npx playwright test sketches-parity-matrix-unit --reporter=line` |
-| A row is added with a verdict nobody defined, or with no citation at all | The same spec: verdicts are checked against the five above, and every row must carry at least one pin |
-| A row claims a client lacks something and nobody can re-check it | The same spec: a row whose verdict is not **BOTH** must carry an ISO date and a runnable command in the absent client's cell |
-| The chooser grows an editor | The same spec asserts that `SketchesAndPrototypesScreen.kt` mounts no capture card and performs no draft write |
+| A symbol this page cites is renamed or deleted on either client | Nothing since 2026-12-13, when `sketches-parity-matrix-unit` was removed. By hand: every `` `path#Symbol` `` pin names a path that exists and declares the symbol |
+| A row is added with a verdict nobody defined, or with no citation at all | Nothing since the same removal; the five verdicts above are the only ones, and every row carries at least one pin |
+| A row claims a client lacks something and nobody can re-check it | Nothing since the same removal; a row whose verdict is not **BOTH** carries an ISO date and a runnable command in the absent client's cell |
+| The chooser grows an editor | Nothing since the same removal; read `SketchesAndPrototypesScreen.kt` for a capture card or a draft write |
 | A cited path is renamed | `node docs/tools/check-docs.mjs`, which verifies every repository path named anywhere in `docs/` |
-| The page is emptied, or its table shape changed, so that every assertion passes vacuously | The same spec asserts floors on how many pins and rows it found, and that both clients are represented among them |
+| The page is emptied, or its table shape changed | Nothing since the same removal |
 
 **What none of that can catch, and what a human must do.** No test can tell whether a *verdict* is
 right — only whether the symbols behind it still exist. Re-read this page when any of these happens:
@@ -395,7 +397,8 @@ right — only whether the symbols behind it still exist. Re-read this page when
 **Counts are deliberately absent.** This page names `PARAM_COUNT` rather than saying how many controls
 the trace panel has, for the reason `docs/README.md` gives: a count is wrong the first time anybody
 adds a slider, and it is wrong silently. `frontend/components/sketches/upload/SketchTraceField.tsx`
-records that lesson against itself — its header "claimed twenty-nine while the table held thirty-two."
+learned that lesson against itself: its header, before the comment strip of 4 Nov 2026, claimed twenty-nine
+while the table held thirty-two.
 
 **Related registers, which this page does not replace.** §16 of
 `.claude/skills/field-repo-frontend/SKILL.md` is the dashboard-tile and wording register and stays

@@ -1,8 +1,8 @@
 # Design-workshop data in View Data, and who may take it out
 
 **Decided 2026-08-30 (access) and implemented 2026-08-31.**
-**Owner ruling, verbatim:** *"professor can view data for design workshops as well, admins and
-master admins can download and view it too."*
+**The owner's ruling:** professors may view design-workshop data, and admins and master admins may
+view and download it.
 
 This document records what the gap was, what the split is, and — for each of the seven choices the
 implementation had to make — what was decided and what was rejected. It is not a summary of the

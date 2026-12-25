@@ -155,7 +155,7 @@ below the line is a property of one deployment and changes without a code change
 |---|---|
 | Engine | **PostgreSQL**. Any provider, any host, managed or self-run. |
 | Version | 17 — production's major (the managed database) and, since 2026-10-09, what `docker-compose.yml` runs locally (`postgres:17.11-alpine3.24`) and CI's integration job applies every migration to (`pgvector/pgvector:0.8.7-pg17-trixie`). It was 16 locally and in CI until then. Nothing in the schema needs a version-specific feature. 18 is not supported yet: the pinned prisma-client-py 0.15.0 carries Prisma 5.17 engines that predate it (docs/OPEN_FINDINGS.md). |
-| Extensions | **None.** `grep -r "CREATE EXTENSION" backend/prisma/migrations/` returns one hit and it is inside a comment explaining why `pg_trgm` was *not* adopted. A stock server is enough. |
+| Extensions | **`pg_trgm`**, since migration `20261025090000_search_document` (a trusted extension on PostgreSQL 13 and later). The same migration installs `vector` only where the server offers it, for meaning ranking, so a stock server is enough. `grep -rn "CREATE EXTENSION" backend/prisma/migrations/` lists both, beside comments that explain why `pg_trgm` was not adopted earlier. |
 | Connection | One `DATABASE_URL` in libpq/Prisma form. TLS for any non-loopback host — see `DATABASE_REQUIRE_SSL` below. |
 | Pooling | The application does not require an external pooler. Prisma opens `DATABASE_CONNECTION_LIMIT` connections per worker; whether those land on a pooler or on the server is the deployment's business. |
 
@@ -182,7 +182,7 @@ sentence names a provider, it is either (a) describing a past incident, in which
 the date and be written in the past tense, or (b) wrong.
 
 **What the runtime code knows about the provider: nothing, as of 2026-08-22.** Both files that touch
-the DSN said so in their own headers until the 0.0.10 comment strip — `backend/app/core/config.py`'s
+the DSN said so in their own headers until the comment strip of 4 Nov 2026 — `backend/app/core/config.py`'s
 read "THIS FILE NAMES NO DATABASE PROVIDER, AND MUST NOT LEARN ONE", and `backend/app/core/db.py`'s read
 "THIS MODULE KNOWS THAT THE DATABASE IS POSTGRESQL AND NOTHING ELSE ABOUT IT". The rule now lives in
 [INVARIANTS.md](INVARIANTS.md) §3. Each of them **used to** know one:
@@ -214,6 +214,7 @@ variable is absent; a blank default means the app **refuses to start** without i
 | `DATABASE_USE_TRANSACTION_POOLER` | No | `true` | No | **A declaration about the endpoint `DATABASE_URL` names — not a router, and it matches no hostname.** True means "this DSN is a transaction-mode pooler", and `build_runtime_database_url` (`backend/app/core/db.py`) adds `pgbouncer=true` so the query engine stops relying on session-pinned named prepared statements that transaction pooling cannot keep. It takes effect on **any remote host**; a loopback/private DSN is returned untouched, and a `pgbouncer` already written into the URL always wins. **Set it `false` when `DATABASE_URL` is a direct, non-pooling endpoint** — including a provider that publishes only one endpoint. Default true because the two mistakes are not symmetric: true-against-direct costs prepared-statement caching, false-against-pooled fails queries under load. It **used to** be a host-suffix rewrite for one vendor's pooler (`.pooler.supabase.com`, `:5432 → :6543`); that was removed on 2026-08-22 and both files' headers record why. **Production sets `false`** (2026-09-02): the DSN names a session-mode endpoint, precisely so `prisma migrate deploy` can read the same URL raw. |
 | `DATABASE_CONNECTION_LIMIT` | No | `10` | No | Client connections **per uvicorn worker**. Do not raise to 40: on the Supabase deployment this ran on until 2026-08-22 that tripped a 200-client pooler ceiling (`EMAXCONN`) and crash-looped startup. The *ceiling* was that provider's; the *lesson* — that this number multiplies by every worker, pod and rollout surge — is arithmetic and applies everywhere. **The ceiling is established again as of 2026-09-02** — the same provider's, so the same shape: a per-project client ceiling in the hundreds and a **session pool of ~15 slots**, which is the binding one for today's session-mode DSN; [KUBERNETES.md](KUBERNETES.md)'s arithmetic applies rather than hangs. **Production sets the limit explicitly to `5`**: two processes (uvicorn's single worker plus the queue service) × 5 = 10 steady-state sessions, leaving 5 slots for deploy-time migrate and restart overlap. That also settles finding **A30-11** of [AUDIT-2026-08-30.md](AUDIT-2026-08-30.md) *in the deployment, as it asked*: `DATABASE_USE_TRANSACTION_POOLER=false` stops `pgbouncer=true` being appended, and the limit is an operator's measured choice (Prisma's CPU-derived default on this box is the same 5), not an unevaluated inheritance. The ⚠ for every other deployment stands: a direct DSN with the flag left on its `true` default is silently given `connection_limit=10`, which was only ever evaluated as a reduction against a pooler. |
 | `DATABASE_POOL_TIMEOUT` | No | unset → Prisma's own (10 s) | No | Seconds to wait for a pooled connection before the query fails. **Production sets it to `5` (2026-09-03), which closes finding A30-13 of [AUDIT-2026-08-30.md](AUDIT-2026-08-30.md).** The reasoning is the one that finding made: with `DATABASE_CONNECTION_LIMIT=5` a saturated pool is a real state on this box, and Prisma's unset default makes every request queue ten seconds behind it — which is long enough for a caller to have given up, retried, and taken another slot. Five seconds fails the request while there is still a person waiting rather than a pile-up. It is a **wait** ceiling, not a query timeout: a slow statement that already holds a connection is unaffected. |
+| `DATABASE_CONNECT_TIMEOUT` | No | `30` | No | Seconds Prisma waits to open a connection (`app/core/db.py`). The read replica uses the same value. |
 | `DATABASE_REQUIRE_SSL` | No | unset → automatic | No | Forces `sslmode=require` on/off. Unset means: append it for a **remote** host, leave a loopback/private host alone (docker-compose Postgres ships no certificate). A URL that already carries an `ssl*` parameter always wins. Matters because libpq/Prisma default to `sslmode=prefer`, which silently falls back to plaintext. |
 
 <a id="the-pool-numbers-stated-once"></a>
@@ -236,6 +237,7 @@ paragraph rather than restating either number.
 |---|---|---|---|---|
 | `JWT_SECRET` | **Yes** | — | **Yes** | HMAC key signing every access token. Generate with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Rotating it logs every user out on web and Android. |
 | `JWT_EXPIRES_MINUTES` | No | `10080` (7 days) | No | Access-token lifetime. |
+| `DATASET_TOKEN_EXPIRES_MINUTES` | No | `43200` (30 days) | No | Lifetime of a `dataset:read` token from `POST /api/datasets/token`. Longer than a session token because it is narrower: it reads the dataset API and nothing else. Revoke it by demoting or deleting the account it names. |
 | `JWT_ALGORITHM` | No | `HS256` | No | Only `HS256`/`HS384`/`HS512` are accepted; anything else (notably `none`, or an `RS*`/`ES*` algorithm) makes the app refuse to start. That is the algorithm-confusion guard — see `Settings._normalise_jwt_algorithm`. |
 | `ALLOW_WEAK_JWT_SECRET` | No | `false` | No | **Local development only.** Lets the API boot with a short/placeholder `JWT_SECRET` instead of refusing to start (`app/core/security.py::verify_jwt_configuration`). Never set it in a deployed environment — a guessable secret lets anyone mint a master-admin token. |
 | `TWO_FACTOR_ENCRYPTION_KEY` | No (yes once two-step is in use) | unset → legacy key derived from `JWT_SECRET`, boot WARNING | **Yes** | 32 random bytes, base64 (`python -c "import base64, secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())"`). Encrypts every stored two-step (TOTP) secret, independently of `JWT_SECRET`, so rotating `JWT_SECRET` no longer locks two-step users out. A malformed value refuses to boot. Production: the GitHub secret of the same name, written to the box `.env` by `deploy-backend.yml` together with `TWO_FACTOR_KEY_REQUIRED=true`. Rotation: put the old value in `TWO_FACTOR_PREVIOUS_KEYS`, set a new one, deploy, run `python -m scripts.reencrypt_two_factor_secrets --apply` on the box, then drop the old one ([SECURITY.md](SECURITY.md) §3.7). |
@@ -285,6 +287,7 @@ Emitted by `app.main.SecurityHeadersMiddleware`. Defaults are correct for local 
 | `FORWARDED_CLIENT_HOPS` | No | `2` | No | How many proxies of ours append to `X-Forwarded-For` (CloudFront, then nginx). The client address is counted that many entries from the right, and only while each hop is verified: the immediate peer must be in `TRUSTED_PROXY_CIDRS`, and the CloudFront hop must carry `ORIGIN_VERIFY_SECRET`. `1` on a box with only nginx in front. |
 | `TRUSTED_PROXY_CIDRS` | No | `127.0.0.1/32,::1/128` | No | Comma-separated networks whose connections may report a client address in `X-Forwarded-For`. The API reads that header only when the socket peer is inside one of them (production: nginx on the same box, so loopback); any other peer is keyed on its own socket address and every forwarded header it sends is ignored. uvicorn runs with `--no-proxy-headers` everywhere, so the socket peer the API sees is the real one. Behind a cluster ingress, list the ingress pod networks (the k8s base config uses the private ranges). |
 | `ORIGIN_VERIFY_SECRET` | No | unset | **Yes** | The `X-Origin-Verify` value CloudFront sends to this origin (`deploy-backend.yml` writes it to nginx and to `.env`). When set, the rate limits walk past the CloudFront hop in `X-Forwarded-For` only on a request that carries the matching header; without it they stop at the address nginx saw. Unset: the hop count alone decides. |
+| `WEB_PROXY_SECRET` | No | unset | **Yes** | Shared with the web app's server (`frontend/proxy.ts`), which sends the visitor's address in `X-Viewer-Address` beside it; the rate limits believe that address only when the secret matches (`app/scale/rate_limit.py`). Unset: the header is ignored. [SECURITY.md](SECURITY.md) has the rotation. |
 
 ### Object storage
 
@@ -326,8 +329,9 @@ Emitted by `app.main.SecurityHeadersMiddleware`. Defaults are correct for local 
 | `YAHOO_CLIENT_ID` | No | unset | No | Client ID (Consumer Key) of the Yahoo app. With `YAHOO_CLIENT_SECRET` it turns Yahoo sign-in on. Same value as `NEXT_PUBLIC_YAHOO_CLIENT_ID` and Android's `yahooClientId`. |
 | `YAHOO_CLIENT_SECRET` | With the above | unset | **Yes** | Client Secret (Consumer Secret) of that app. Yahoo's token endpoint accepts nothing but a secret, which is why the code is redeemed here and never on a phone or in a browser. |
 | `MASTER_ADMIN_EMAIL` | **Yes** | — | No | Google account permanently at `MASTER_ADMIN` (rank 60). The app will not start without it. It is also the break-glass for the forced password change: the one account the API never holds while it carries `mustChangePassword` (`deps.is_configured_master_admin`, since 2026-10-09) — any other `MASTER_ADMIN` is held like everybody else. **Pointing it at an address that already holds a password account needs `scripts/seed_admin.py` first** (since 2026-10-09): the master's Google sign-in makes an existing account the master's only when it already is one or has no password, and answers anything else with a 409 that names the script ([DOCKER.md](DOCKER.md), [SECURITY.md](SECURITY.md) §3.3). |
-| `MASTER_ADMIN_NAME` | No | `Ankit Kumar` | No | Display name for that account. |
+| `MASTER_ADMIN_NAME` | No | a fixed display name in `backend/app/core/config.py` | No | Display name for that account. |
 | `DEFAULT_SIGNUP_ROLE` | No | `CROWDSOURCE_VOLUNTEER` | No | Tier given to brand-new self-registered Google accounts on the eleven-tier ladder. Set `RESEARCHER` to restore the old open-signup behaviour. |
+| `ACCESS_PENDING_MAX` | No | `500` | No | Most access requests that may wait at once (`access_roster.pending_cap`). At the cap a new request from a verified identity is not recorded, and the log says so, until an administrator clears the queue. |
 
 ### Speech-to-text and AI (all optional)
 
@@ -340,12 +344,16 @@ uploads still succeed — transcripts and grid measurements simply stay empty.
 | `ELEVENLABS_STT_MODEL` | No | `scribe_v3` | No | Read the note below before setting it. |
 | `DEEPGRAM_API_KEY` | No | unset | **Yes** | Priority 2: Deepgram Nova-3. Handles code-switched Hindi + English. |
 | `DEEPGRAM_STT_MODEL` | No | `nova-3` | No | |
+| `META_MODEL_API_KEY` | No | unset | **Yes** | Meta Muse Voice Transcribe, the fourth speech-to-text provider. Ships disabled (`AppSetting.sttProvidersDisabled` holds `muse`) until its processing location is accepted. |
+| `MUSE_STT_MODEL` | No | `muse-voice-transcribe-1.0` | No | |
 | `OPENAI_API_KEY` | No | unset | **Yes** | Primary role is transcript **refinement/translation**; only transcribes when neither dedicated STT key is set (priority 3, Whisper). |
 | `OPENAI_TRANSCRIPTION_MODEL` | No | `whisper-1` | No | |
 | `OPENAI_CHAT_MODEL` | No | `gpt-6-luna` | No | Rewrites raw transcripts into clean interviewer/interviewee dialogue. |
+| `ANTHROPIC_API_KEY` | No | unset | **Yes** | The deployment's Claude key. Used for text jobs only when `AI_TEXT_PROVIDER=ANTHROPIC`; the model comes from the catalogue in `app/services/ai_providers.py` (default `claude-sonnet-5-5`), never from a variable. |
+| `AI_TEXT_PROVIDER` | No | `GEMINI` | No | Which deployment key runs the text jobs: `GEMINI` (3.8 Flash, falling back to 3.7 Flash on a 404), `OPENAI` or `ANTHROPIC`; any other value reads as `GEMINI` (`ai_providers.app_text_provider`). A person's own key still runs their own choice. Transcription keeps its own provider order. |
 | `GEMINI_API_KEY` | No | unset | **Yes** | Single legacy key for grid measurement. |
 | `GEMINI_API_KEYS` | No | `""` | **Yes** | Any number of comma- or newline-separated keys; the worker rotates and fails over across them. Combined with `GEMINI_API_KEY` and de-duplicated. |
-| `GEMINI_MEASUREMENT_MODEL` | No | `gemini-3.5-flash-lite` | No | Grid measurement only (0.0.15, owner's choice for now). A 404 on the configured id falls back to `gemini-3.7-flash` (0.0.10). |
+| `GEMINI_MEASUREMENT_MODEL` | No | `gemini-3.5-flash-lite` | No | Grid measurement only (0.0.15, the owner's choice; still the default on 2026-12-26). A 404 on the configured id falls back to `gemini-3.7-flash` (0.0.10). |
 | `GEMINI_CAPTION_MODEL` | No | `gemini-3.8-flash` | No | Photo captions and identity OCR (0.0.15). A 404 on the configured id falls back to `gemini-3.7-flash`. |
 | `NEXT_PUBLIC_MAPTILER_API_KEY` | No | unset | No | Read by the backend only so one `.env` can feed both apps; the browser gets it from the frontend build. |
 
@@ -369,6 +377,7 @@ with no restart. Full semantics: [ARCHITECTURE.md §6](ARCHITECTURE.md).
 | `MEDIA_QUEUE_WORKER_ENABLED` | No | **`false`** (was `true` until 2026-09-03) | No | Whether **uvicorn** also drains the media queue inside itself. Draining there is an explicit dev opt-in — one process, one loop, no systemd unit to run — and nothing else. Production has always run the drain as a separate `fieldrepo-queue` unit (`python -m app.worker`) so ffmpeg and AI work never blocks an HTTP request, and the EC2 unit ships `false` explicitly, so **flipping this default changed nothing on the deployment**; what it changed is the box that starts both without naming the flag, which used to get two drains and two provider bills. Both entry points now also take a **host-wide advisory lock** (`services/media_queue.acquire_queue_worker_lock`), so a second drain refuses to start rather than running quietly beside the first. |
 | `MEDIA_QUEUE_INTERVAL_SECONDS` | No | `5.0` | No | Poll interval between queue sweeps. |
 | `MEDIA_QUEUE_BATCH_SIZE` | No | `3` | No | Jobs claimed per sweep. |
+| `MEDIA_QUEUE_INSIGHTS_CONCURRENCY` | No | `2` | No | Transcript-insights jobs (summaries and translation) in flight at once beside transcription (`media_queue.py`). |
 | `MEDIA_QUEUE_JOB_MAX_ATTEMPTS` | No | `3` | No | Retries before a job is marked failed. Provider throttling (HTTP 429/503) requeues **without** burning an attempt. |
 
 ### E-mail (Amazon SES)
@@ -442,6 +451,7 @@ The names, so this file remains a complete index of what `config.py` reads:
 - Pagination and counts: `SCALE_KEYSET_PAGINATION_ENABLED`, `SCALE_APPROX_COUNT_ENABLED`,
   `SCALE_APPROX_COUNT_THRESHOLD`
 - `DATABASE_READ_REPLICA_URL` — unset by default; a replica connection string for read-only queries.
+- `DATABASE_READ_REPLICA_USE_TRANSACTION_POOLER` — unset by default, which follows `DATABASE_USE_TRANSACTION_POOLER`; set it when the replica's endpoint is a different kind of pooler from the primary's (`app/scale/replica.py`).
 
 ### Aadhaar verification — two flags, both shipped OFF
 
@@ -611,7 +621,7 @@ What leaves and how an admin withdraws it: [FIELD_VOICES.md](FIELD_VOICES.md).
 | Variable | Required | Default | Secret | Notes |
 |---|---|---|---|---|
 | `AI_ANSWER_DRAFTS_ENABLED` | No | **`false`** | No | Lets a researcher draft a section's unanswered questions from the interview's transcript. Drafts are inert until a person accepts or edits the section; accepted answers carry `answerOrigin` `MACHINE_SUGGESTED` / `MACHINE_SUGGESTED_EDITED`, are labelled "Machine-suggested" on screen and in every export. Runs on the researcher's own AI key or the deployment's (the keys above). Off: every `/api/questionnaire/*/drafts` route answers 404. |
-| `QUESTIONNAIRE_V2` | No | **`false`** | No | The shared questionnaire (UNIFY_2026-10-21.md): sessions, takes, coverage, answers and the inbox under `/api/questionnaire`. While false every v2 route answers 404 (except `GET /api/questionnaire/config`, which says so) and the forms and old routes behave as before. Leave it off until the owner switches designer-portal on. |
+| `QUESTIONNAIRE_V2` | No | **`true`** (`false` until 2026-10-22) | No | The shared questionnaire (UNIFY_2026-10-21.md): sessions, takes, coverage, answers and the inbox under `/api/questionnaire`. While false every v2 route answers 404 (except `GET /api/questionnaire/config`, which says so) and the forms and old routes behave as before; `false` is the way back. |
 | `QUESTIONNAIRE_MIN_ANDROID_VERSION_CODE_FOR_CREATE` | No | unset | No | Once every active Android device runs the new build (`GET /api/admin/app-versions` shows `accountsBelow`), set this to that build's **versionCode**. A session create from a lower `X-App-Version-Code`, or an Android build that sends none, then gets `503` + `Retry-After: 86400` and the update banner; its queued clips are always accepted. The version name is never compared. |
 | `QUESTIONNAIRE_MIN_WEB_VERSION_CODE_FOR_CREATE` | No | unset | No | The same for the web, compared with the web's build number. A web request that sends no code is never refused (the page ships with the server). |
 
@@ -644,7 +654,8 @@ grep -rhoP "process\.env\.[A-Z_0-9]+" frontend/app frontend/components frontend/
   frontend/next.config.ts | sort -u
 ```
 
-As of 2026-07-27 that returns exactly those three plus `NODE_ENV` (in `next.config.ts`). The
+On 2026-12-26 that returns those six, `NODE_ENV`, and the build stamp: `NEXT_PUBLIC_APP_VERSION` and
+`NEXT_PUBLIC_BUILD_NUMBER` (`lib/api.ts`; `next.config.ts` fills the second from `GITHUB_RUN_NUMBER`). The
 Playwright scripts additionally read three `PW_*` variables from the shell, but they are never
 bundled.
 
@@ -743,7 +754,7 @@ Set at **Settings → Secrets and variables → Actions**. Never in a file.
 
 | Secret | Used by | Required | Secret | Notes |
 |---|---|---|---|---|
-| `EC2_HOST` | `deploy-backend.yml` | Yes | No | Elastic IP of **this portal's** API box: `13.206.216.18` (instance `i-0e091ca8e6b417b52`, tagged `designrepo-api`). `15.207.145.174` is the field repository's box and must never appear here. |
+| `EC2_HOST` | `deploy-backend.yml` | Yes | No | Elastic IP of **this portal's** API box: `13.206.216.18` (instance `i-06c0f0069a6ee942f`, tagged `designrepo-api`). `15.207.145.174` is the field repository's box and must never appear here. |
 | `EC2_SSH_KEY` | `deploy-backend.yml` | Yes | **Yes** | Private `.pem` contents for **this portal's** key pair `designrepo-deploy` — the file is `infra/terraform/designrepo-deploy.pem`. The sibling `fieldrepo-deploy.pem` opens the *other* product's box, and pasting it together with the *other* IP is the pair that deploys successfully onto the wrong machine. See the banner at the top of [CI.md](CI.md) before you set either of these two. |
 | `BACKEND_ENV` | `deploy-backend.yml` | Yes | **Yes** | The **entire** `backend/.env` file. Piped to the box over SSH — never echoed to logs. This is where you edit `BACKEND_CORS_ORIGINS` for production. |
 | `DATABASE_URL` | `backup-db.yml` | Yes | **Yes** | Added 2026-09-03. The **session-pooler** DSN for the production database — *not* the transaction pooler, for the same reason migrations need session mode: `pg_dump` holds one connection open across the whole dump and sets session state on it. Read by the nightly backup job and by nothing else; the running application never sees this secret (its DSN arrives inside `BACKEND_ENV`). Its own name is `DATABASE_URL` because that is what `pg_dump` is handed, not because anything shares it. |
@@ -765,7 +776,10 @@ all three `VERCEL_*` rows above, the five `ANDROID_*` signing secrets, the four 
 "nothing else" clause wrong; the rows in this table stand. **Three more were added on 2026-09-03**
 for the nightly backup — `DATABASE_URL`, `AWS_MEDIA_ACCESS_KEY_ID` and `AWS_MEDIA_SECRET_ACCESS_KEY`,
 tabulated above — so the 2026-09-02 count is itself now a historical number rather than the current
-one. That is the rule working rather than failing: never quote an undated inventory as present-tense
+one. On 2026-12-26 the repository held 38 secrets (names read through the GitHub API). The ones this
+table leaves out — the release signing and publish keys, the release-gate and evidence keys, the
+model-artifact keys, the runner PAT and the deploy's runtime keys — are listed per workflow in
+[CI.md](CI.md) §2; a runtime key's meaning is its row in the backend tables above. That is the rule working rather than failing: never quote an undated inventory as present-tense
 evidence, and date every count you do take — re-run `gh secret list --repo <this repo>` and write the
 date beside the answer.
 
@@ -843,7 +857,7 @@ Two things that follow:
   defect is the missing `encoding=` upstream. `PYTHONUTF8=1` addresses the cause for every character,
   not just the two that happen to be there today.
 * **Regenerate with no test run in flight.** It rewrites files inside `site-packages/prisma/` that a
-  running `pytest` is importing, which produces an inexplicable red build in somebody else's lane.
+  running `pytest` is importing, which produces an inexplicable red build in somebody else's run.
 
 **Check it worked** rather than trusting the exit code — compare the schema's models against the
 client's classes; they must be equal in number and name:
@@ -885,7 +899,8 @@ variable of its own — the "Not read by `config.py`" table is the only index of
 
 **Known unverified:** every value stated as a *production* value — the bucket name, the region, the
 CloudFront hostname, the Vercel org and project ids — is recorded from a deployment, not read from
-code. They are correct as of 2026-07-27 to the extent the deployment has not changed under them.
+code. The CloudFront host answered `/health` and `/health/ready` on 2026-12-26; the rest are correct
+as of 2026-07-27 to the extent the deployment has not changed under them.
 
 ## Cross-portal search and identity are ON in production (since 5 Nov 2026)
 

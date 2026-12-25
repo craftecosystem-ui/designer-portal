@@ -35,7 +35,7 @@ every secret it needs. Sister documents:
 > | | This portal (`designer-portal`) | The field repository — **never put these here** |
 > |---|---|---|
 > | API box (Elastic IP) | `13.206.216.18` | `15.207.145.174` |
-> | EC2 instance | `i-0e091ca8e6b417b52` | `i-06f177db5c4e3b0af` |
+> | EC2 instance | `i-06c0f0069a6ee942f` (since 2026-10-10; it replaced `i-0e091ca8e6b417b52`, since terminated) | `i-012eae3e379fbbeac` (since the 26.04 rebuild) |
 > | SSH key pair / file | `designrepo-deploy` · `infra/terraform/designrepo-deploy.pem` | `fieldrepo-deploy` · `infra/terraform/fieldrepo-deploy.pem` |
 > | S3 media bucket | `designrepo-media-626159998512` | `fieldrepo-media-626159998512` |
 > | Vercel project | `designer-repository` · `prj_uRYcc64FRwcrkvMDZg9Gp7ZEtCoc` | `field-repository` · `prj_EzXN8hhGKpMciFBrZRdxpcgUUzN0` |
@@ -131,11 +131,11 @@ Three properties of that wait are worth knowing before you rely on it:
 |---|---|---|---|---|
 | 1 | Deploy backend to EC2 | `.github/workflows/deploy-backend.yml` | `push` to `main` | `wait-for-checks` (§1.1) → rsync into `releases/<sha>-<run_id>.<attempt>` (per deploy ATTEMPT, so a re-run never writes into the tree that is serving) → write that release's `.env` → ship the venv the runner built from `requirements.lock`, Prisma client inside, at the box's own paths (the box runs no `pip`) → `backend/deploy/blue_green.sh release`: `prisma migrate deploy` with the live API still serving → start the release on the idle loopback port → poll its `/health` (ten minutes) → **switch nginx** → stop the old port, **flip the `current` symlink**, restart `fieldrepo-queue`. See §1.2 for the release layout and the rollback command. |
 | 2 | Deploy frontend to Vercel | `.github/workflows/deploy-frontend.yml` | `workflow_run` on **1** completing | gate → `wait-for-checks` (§1.1, and it runs exactly where **1**'s copy could not) → `vercel pull` → **assert the pulled env carries what the app needs** (and, since 2026-10-09, *warn* when the project's Node.js Version differs from the build's major or the pulled env holds a database credential) → `vercel build --prod` → **assert those values actually reached the bundle** → `vercel deploy --prebuilt --prod` → `vercel alias set` onto the production alias → smoke-check the alias → **assert the bundle the CDN serves is the one that was verified** |
-| 3 | Android build | `.github/workflows/android-build.yml` | `workflow_run` on **2** completing, plus `pull_request` | JDK 27 → `compileDebugKotlin` → `testDebugUnitTest` plus the four `:core-*` engine suites → `assembleDebug` → upload APK, with `lintDebug` (advisory) in its own job beside it since 2026-12-24. After the deploy it builds nothing when the pull request run of this workflow already built and linted the same commit (the proof `scripts/ci/wait_for_checks.sh` makes for the deploys, §1.1), so the debug APK of a release is that run's `app-debug-<sha>` artifact |
-| — | Checks | `.github/workflows/checks.yml` | **every** `pull_request`, `push` to `main`, `workflow_dispatch` — **no `paths:` filter, deliberately**; since 0.0.15 a first `Changed areas` job lets a pull request that touches only `android/` skip the database suites and the browser jobs, never the three that gate (§1.7) | Independent jobs. The three that gate: `Backend tests` (whole pytest suite, DSN `ci.invalid` so the database-backed modules skip — and, despite the job's name, a last step that runs `ruff check .` over `backend/` and can fail the build on its own; the dated baseline in `backend/pyproject.toml` is what keeps it green), `Web typecheck, lint and unit specs` (`tsc --noEmit` on TypeScript 7, `tsc6 --noEmit` on the TypeScript 6 that `next build` runs, `eslint . --max-warnings=0`, `npm run test:unit`), `Docs check` (`node docs/tools/check-docs.mjs`). **`Backend integration tests` is deliberately advisory** — a `pgvector/pgvector:pg17` service container (production's major), `prisma migrate deploy`, then the *whole* suite with a loopback DSN so the database-backed modules that skip in job 1 actually run, split since 0.0.15 into three shards by test file (`Backend integration tests (1 of 3)` to `(3 of 3)`, §1.7). Each shard's last step asserts that `conftest` reported a local database, because a job that silently ran the same DB-less suite would prove nothing while looking green. It is not in `GATING_JOBS` and must not be added to branch protection until somebody has watched a few runs and knows what it costs. `Failing-first proofs` (0.0.15, §1.7) is advisory in the same way. The other ten are just as red when they fail and just as outside `GATING_JOBS`: `Map coverage view in a browser`, `Questionnaire screens in a browser`, `Transcript viewer in a browser` and `Back to the list in a browser` (Playwright specs for that screen in Chromium), `Questionnaire client against a real stack` (the web questionnaire client against a migrated database and the API on the runner), `Container and manifest packaging` (the manifest tree and compose profiles [DOCKER.md](DOCKER.md) describes), `Questionnaire parity (both portals)` (the shared manifests and `shared/questionnaire-features.json` against a checkout of documentation-portal, and `shared/trace-engine.sha256` against the other portal's copy, a warning rather than a failure while the other portal's checkout predates it), `Questionnaire unify migration` (the unify backfill on an empty Postgres), `Deploy scripts` (shellcheck, `backend/deploy/test_blue_green.sh` against stubs, `scripts/ci/test_backup_freshness.sh` against fixed clocks, `scripts/ci/test_peer_checkout.sh` against a local peer that pushes late, moves on or differs, `scripts/ci/test_await_backend_release.sh` against stubbed deploy runs and `/health`, and `scripts/ci/test_wait_for_checks.sh` against stubbed Checks runs and pull requests), `Shared-file manifests` (`scripts/sync_data_report.py --check`, `scripts/sync_field_voices.py --check`, `scripts/sync_questionnaire.py --check` and `scripts/sync_trace_engine.py --check`, the same verdict a local run gives) and `Comment stripper` (`scripts/tools/strip_comments.py`: its self-test, a stripped copy that still parses, then `--check`, which fails when any comment is left in code; 0.0.10. Since 0.0.12 a quoted heredoc that feeds a shell, such as `ssh host 'bash -s' <<'REMOTE'` or a `cat <<'REMOTE'` group piped into one, is read as shell code, so its comments are stripped and checked too, while shebangs, `shellcheck` directives, unquoted heredocs and data heredocs stay; `scripts/tools/verify_strip_workflows.py` then runs `bash -n` over every POSIX `run:` script and every such heredoc body, committed and stripped). |
+| 3 | Android build | `.github/workflows/android-build.yml` | `workflow_run` on **2** completing, plus `pull_request` | JDK 27 → `compileDebugKotlin` → `testDebugUnitTest` plus the five `:core-*` engine suites → `assembleDebug` → upload APK, with `lintDebug` (advisory) in its own job beside it since 2026-12-24. After the deploy it builds nothing when the pull request run of this workflow already built and linted the same commit (the proof `scripts/ci/wait_for_checks.sh` makes for the deploys, §1.1), so the debug APK of a release is that run's `app-debug-<sha>` artifact |
+| — | Checks | `.github/workflows/checks.yml` | **every** `pull_request`, `push` to `main`, `workflow_dispatch` — **no `paths:` filter, deliberately**; since 0.0.15 a first `Changed areas` job lets a pull request that touches only `android/` skip the database suites and the browser jobs, never the three that gate (§1.7) | Independent jobs. The three that gate: `Backend tests` (whole pytest suite, DSN `ci.invalid` so the database-backed modules skip — and, despite the job's name, a last step that runs `ruff check .` over `backend/` and can fail the build on its own; the dated baseline in `backend/pyproject.toml` is what keeps it green), `Web typecheck, lint and unit specs` (`tsc --noEmit` on TypeScript 7, `tsc6 --noEmit` on the TypeScript 6 that `next build` runs, `eslint . --max-warnings=0`, `npm run test:unit`), `Docs check` (`node docs/tools/check-docs.mjs`). **`Backend integration tests` is deliberately advisory** — a `pgvector/pgvector:pg17` service container (production's major), `prisma migrate deploy`, then the *whole* suite with a loopback DSN so the database-backed modules that skip in job 1 actually run, split since 0.0.15 into three shards by test file (`Backend integration tests (1 of 3)` to `(3 of 3)`, §1.7). Each shard's last step asserts that `conftest` reported a local database, because a job that silently ran the same DB-less suite would prove nothing while looking green. It is not in `GATING_JOBS` and must not be added to branch protection until somebody has watched a few runs and knows what it costs. `Failing-first proofs` (0.0.15, §1.7) is advisory in the same way. The other ten are just as red when they fail and just as outside `GATING_JOBS`: `Map coverage view in a browser`, `Questionnaire screens in a browser`, `Transcript viewer in a browser` and `Back to the list in a browser` (Playwright specs for that screen in Chromium), `Questionnaire client against a real stack` (the web questionnaire client against a migrated database and the API on the runner), `Container and manifest packaging` (the manifest tree and compose profiles [DOCKER.md](DOCKER.md) describes), `Questionnaire parity (both portals)` (the shared manifests and `shared/questionnaire-features.json` against a checkout of documentation-portal, and `shared/trace-engine.sha256` against the other portal's copy, a warning rather than a failure while the other portal's checkout predates it), `Questionnaire unify migration` (the unify backfill on an empty Postgres), `Deploy scripts` (shellcheck, `backend/deploy/test_blue_green.sh` against stubs, `scripts/ci/test_backup_freshness.sh` against fixed clocks, `scripts/ci/test_peer_checkout.sh` against a local peer that pushes late, moves on or differs, `scripts/ci/test_await_backend_release.sh` against stubbed deploy runs and `/health`, and `scripts/ci/test_wait_for_checks.sh` against stubbed Checks runs and pull requests), `Shared-file manifests` (`scripts/sync_data_report.py --check`, `scripts/sync_field_voices.py --check`, `scripts/sync_questionnaire.py --check` and `scripts/sync_trace_engine.py --check`, the same verdict a local run gives) and `Comment stripper` (`scripts/tools/strip_comments.py`: its self-test, a stripped copy that still parses, then `--check`, which fails when any comment is left in code, since 4 Nov 2026. Since 0.0.12 (5 Nov 2026) a quoted heredoc that feeds a shell, such as `ssh host 'bash -s' <<'REMOTE'` or a `cat <<'REMOTE'` group piped into one, is read as shell code, so its comments are stripped and checked too, while shebangs, `shellcheck` directives, unquoted heredocs and data heredocs stay; `scripts/tools/verify_strip_workflows.py` then runs `bash -n` over every POSIX `run:` script and every such heredoc body, committed and stripped). |
 
-**The other ten workflows in this repository.** Naming them rather than counting them is the rule
-this document learned the hard way (§5); at 0.0.11 (2026-11-04) there are **fourteen files** under
+**The other workflows in this repository.** Naming them rather than counting them is the rule
+this document learned the hard way (§5); on 2026-12-26 there are **thirty-one files** under
 `.github/workflows/`, and the four above are the pipeline.
 
 * `.github/workflows/keep-supabase-active.yml` — a nightly cron that pings Postgres so a free-tier
@@ -143,7 +143,7 @@ this document learned the hard way (§5); at 0.0.11 (2026-11-04) there are **fou
   2026-09-02** (while production sat on a provider that woke idle compute by itself), **live again
   since**: the two `schedule:` lines are restored and the database secret is set. It asserts nothing
   about the code either way — a red run means the runner could not reach the production database.
-  The file's header carried the story until the 0.0.10 comment strip; the provider itself is named in
+  The file's header carried the story until the comment strip of 4 Nov 2026; the provider itself is named in
   `docs/ENVIRONMENT.md` only.
 * `.github/workflows/codeql.yml` — code scanning (CodeQL advanced setup, since 2026-10-17):
   JavaScript/TypeScript, Python and the workflows on every pull request and push to `main` and
@@ -160,7 +160,7 @@ this document learned the hard way (§5); at 0.0.11 (2026-11-04) there are **fou
 * `.github/workflows/recover-backend.yml` — run by hand only. Finds the API instance behind the
   deploy security group (or by `EC2_HOST`), reports what it can see of it, and reboots it only when the
   `reboot` input is ticked and SSH is unreachable. Gates nothing.
-* `.github/workflows/readme-check.yml` (0.0.10) — on a pull request that touches `README.md`,
+* `.github/workflows/readme-check.yml` (since 4 Nov 2026) — on a pull request that touches `README.md`,
   a Markdown file under `docs/`, `.claude/skills/**` or the README kit. Rebuilds the kit's SVGs from
   `docs/readme-kit/kit.json` and fails on drift, checks every SVG and image reference, renders every
   mermaid block in mermaid-cli on the mermaid release github.com ships, renders each file through
@@ -172,6 +172,32 @@ this document learned the hard way (§5); at 0.0.11 (2026-11-04) there are **fou
   and opens on github.com only the Markdown files it changed, and skips github.com when none of them
   has a mermaid block; a manual run checks every file. A push no longer runs it, because every push to
   the integration branch also updates its pull request, which ran the same check on the same tree.
+* `.github/workflows/design-fidelity.yml` (Design fidelity) — on every pull request and by hand:
+  the approved boards beside the web and Android builds at board size (§1.7). Not in `GATING_JOBS`.
+* `.github/workflows/targeted-tests.yml` (Targeted backend tests) — on a push to `hotfix/**` and by
+  hand: the files listed in `backend/tests/targeted.txt` against a database, the gate a hotfix deploy
+  can name instead of the full Checks run.
+* `.github/workflows/release-gate.yml` (Release gate) and `.github/workflows/e2e-production-android.yml`
+  (Android production end-to-end) — by hand only: read-only checks and journeys against production
+  before a release ([RELEASE.md](RELEASE.md), Release gate).
+* `.github/workflows/gradle-home.yml` (Gradle home for main) — on a push to `main` that changes the
+  Gradle build files, and by hand: builds every APK the pull request jobs build and saves the Gradle
+  home they restore (§1.11).
+* `.github/workflows/perf-bench.yml` (Performance bench) — on a pull request that changes the backend
+  code, schema or lock, and by hand: the hot endpoints before and after on production-scale rows.
+  `.github/workflows/perf-android.yml` (Android performance) — by hand: the release APK, R8 and the
+  Baseline Profile.
+* `.github/workflows/trace-bench.yml` (Trace bench) — on a pull request that changes the trace engine
+  (§1.11); `.github/workflows/trace-bench-private.yml` runs the same bench on the private photo corpus,
+  by hand. `.github/workflows/trace-models-conformance.yml` — on a pull request that changes the
+  trace engine or its learned models: TEED and NAFNet on the JVM and onnxruntime-web against PyTorch. `.github/workflows/trace-runtime-apk-size.yml` — on a pull request that changes
+  the APK's build or shrink rules: the release APK before and after.
+* `.github/workflows/trace-models-export.yml`, `trace-models-reference.yml`,
+  `trace-models-denoise-check.yml`, `trace-ort-web.yml` and `trace-ort-android.yml` — by hand, and on a
+  push to `feature/trace-models` that changes them or their scripts: export, reference outputs and
+  checks for the trace models, and the onnxruntime builds they run on (§1.6).
+* `.github/workflows/ops-share-fourth-toolkit.yml` — by hand: shares the 4th Craft Toolkit Workshop
+  form with every user through the API ([RELEASE.md](RELEASE.md)).
 
 ### Why the order is a dependency, not a preference
 
@@ -265,7 +291,7 @@ runs on **pull requests with no path filter at all**, which is the gap it was wr
 and 2 have no `pull_request` trigger whatever; stage 3 does, but filtered to `android/**` and its own
 workflow file — **so before `checks.yml` a pull request touching only `backend/` and `frontend/` ran
 nothing**, which is the hole, stated the way `android-build.yml`'s own header stated it (until the
-0.0.10 comment strip) rather than as "none of the three run on PRs". **Its result now holds BOTH deploy stages back — corrected
+comment strip of 4 Nov 2026) rather than as "none of the three run on PRs". **Its result now holds BOTH deploy stages back — corrected
 2026-09-03.** This sentence used to read *"Its result does not hold any of the other three back"*, and
 that was true until each deploy workflow grew a `wait-for-checks` job (§1.1). What has not changed is
 stage 3: `android-build.yml` chains on `workflow_run` with no conclusion filter and has no `needs:`,
@@ -409,7 +435,7 @@ leaves it pointing at an older release than the newest directories on disk.
 [SECURITY.md](SECURITY.md) explain why):
 
 ```bash
-aws ssm start-session --target i-0e091ca8e6b417b52
+aws ssm start-session --target i-06c0f0069a6ee942f
 ls -lt /home/ubuntu/app/releases            # newest first; the one below `current` is the target
 bash /home/ubuntu/app/current/backend/deploy/blue_green.sh rollback <older-release>   # starts it beside the live one, switches when healthy
 ```
@@ -658,8 +684,7 @@ must be believed.
 It brings the stack up with a **bare `docker compose up -d`**, which is a dependency on a promise
 [DOCKER.md](DOCKER.md) makes and `checks.yml`'s packaging job asserts: a profileless `up` starts
 exactly three services — postgres, minio, and the one-shot bucket creator. Adding a fourth service
-outside a profile breaks this suite as well as that job. Its header recorded (until the 0.0.10 comment
-strip) **two departures from the document it scripts**, both forced by CI rather than chosen: the **host ports are pinned in the job's
+outside a profile breaks this suite as well as that job. Its header recorded (until the comment strip of 4 Nov 2026) **two departures from the document it scripts**, both forced by CI rather than chosen: the **host ports are pinned in the job's
 `env:`** (`55432` for Postgres, `9010` for MinIO) because 55442 is an override in a gitignored `.env`
 on one laptop and a runner has no such file, and it runs **`prisma migrate deploy`**, which the
 document does not mention because that laptop's database already had the schema.
@@ -667,7 +692,7 @@ document does not mention because that laptop's database already had the schema.
 **`.github/workflows/android-emulator.yml` — instrumented tests.** `workflow_dispatch` only, and
 that is a cost decision rather than a taste. An emulator job needs KVM, boots a system image and
 takes fifteen to thirty minutes — an order of magnitude more runner time than everything else here
-put together, on a fleet whose entire infrastructure is one t3.small. It runs the instrumented test
+put together, on a fleet whose entire infrastructure is one t3.medium. It runs the instrumented test
 classes under `android/app/src/androidTest/` — the ASR engine probes, the device-tier probe, the
 language-pack probe, the custom-section store, the stage-authority and the update-integrity device tests — which
 `android-build.yml` cannot, because that workflow compiles, lints and assembles on a bare runner with
@@ -767,7 +792,7 @@ checks the repository out, deliberately.
 Three things are *not* pinned and all three are on the record. `deploy-frontend.yml` installs
 `vercel@latest` — deliberate, because the CLI must match a platform that changes under it. Every job
 that installs with npm installs `npm@12` first (2026-10-09; no Node release ships npm 12 yet), which
-follows its major the way `node-version-file`'s `engines.node` of `24.x` does, and is deleted once the
+follows its major the way `node-version-file`'s `engines.node` of `26.x` does, and is deleted once the
 Node that field resolves to brings npm 12 itself. And the Android toolchain under `android/` is pinned
 by VERSION, not by digest, with two exceptions: since 2026-10-09 the Gradle wrapper carries a
 `distributionSha256Sum`, so a tampered distribution fails the wrapper's own check, and the vendored
@@ -786,9 +811,9 @@ PR (§1.3). `pip` also ignores **ruff** (minor and major). It used to ignore **b
 passlib's sake; since 2026-10-09 passlib is gone and a bcrypt bump is an ordinary one, gated by
 `backend/tests/test_password_hash_compat.py`.
 
-**The pins as of 2026-10-09**, each the latest release, its tag's commit read off the GitHub API on
-that day: `actions/checkout` v7.0.1, `actions/setup-python` v7.0.0, `actions/setup-node` v7.1.0,
-`actions/setup-java` v6.0.1, `actions/upload-artifact` v7.0.2, `reactivecircus/android-emulator-runner`
+**The pins as of 2026-12-26**, each the latest release, its tag's commit read off the GitHub API on
+that day: `actions/checkout` v7.0.1, `actions/setup-python` v7.1.0, `actions/setup-node` v7.2.0,
+`actions/setup-java` v6.3.0, `actions/upload-artifact` v7.0.2, `reactivecircus/android-emulator-runner`
 v2.38.0, `webfactory/ssh-agent` v0.10.0. checkout v7 refuses to check a FORK's pull request out under
 `pull_request_target` or `workflow_run`; the two `workflow_run` workflows here (deploy-frontend.yml,
 android-build.yml) only ever chain from pushes and dispatches on this repository, so the guard — which
@@ -882,10 +907,11 @@ because 39 of its test modules read Kotlin sources under `android/` (contract an
 it finishes before the Android build anyway. Pushes to `main`, `workflow_dispatch`, and pull requests
 from a `release/*` branch always run everything. If the diff cannot be computed, everything runs.
 
-There is no branch protection on `main` (read 2026-11-08:
+~~There is no branch protection on `main` (read 2026-11-08:
 `gh api repos/craftecosystem-ui/designer-portal/branches/main/protection` answers 404, and the
-repository has no rulesets), so a skipped job cannot leave a required check pending. If protection is
-added, require only the three gating jobs, which never skip.
+repository has no rulesets).~~ On 2026-12-26 the same call shows `main` protected, requiring exactly
+`Checks gate`, `Design fidelity gate` and `Android gate` (not strict). Those gates never skip, so a
+skipped job cannot leave a required check pending.
 
 **Shards.** `Backend integration tests` is a three-way matrix. `scripts/ci/pytest_shard.py` lists every
 `test_*.py` and `*_test.py` under `backend/tests` as pytest would collect them, sorts the paths, and
@@ -999,11 +1025,11 @@ Every fallback to GitHub's runners is unchanged.
 **Commit identity.** On a pull request, this job checks out with full history and lists every
 commit in `pull_request.base.sha..pull_request.head.sha`. It never uses `HEAD`, which is GitHub's
 synthetic merge commit. On any other event it passes with nothing to check. It fails if a
-commit's author or committer email is not `ankits1802@gmail.com`, or if its message carries a
+commit's author or committer email is not the job's `WANT` address in `.github/workflows/checks.yml`, or if its message carries a
 trailer: any git trailer, `Co-authored-by:`, `Signed-off-by:`, or a line beginning
 "Generated with". GitHub's merge and update-branch commits fail too, because GitHub is their
 committer. The job names each commit and why, and prints the `git rebase -r` that resets the
-author. Only the coordinator runs it.
+author. Only whoever integrates the branch runs it.
 
 **Conflict markers.** This job fails when any tracked file has a line matching
 `^(<<<<<<<|>>>>>>>|=======$)`.
@@ -1196,13 +1222,33 @@ change, once Adoptium has published its findings.
 
 | Secret | Used by | Where to get the value |
 |---|---|---|
-| `EC2_HOST` | backend | Elastic IP of **this portal's** API box: `13.206.216.18` (instance `i-0e091ca8e6b417b52`, tagged `designrepo-api`). From the repository: `cd infra/terraform && terraform workspace show` — it must print `designrepo` — then `terraform output api_public_ip`. In the EC2 console pick the instance tagged **`designrepo-api`**, never `fieldrepo-api`: both exist in the same account and region. `15.207.145.174` is the field repository and must never appear here. |
+| `EC2_HOST` | backend | Elastic IP of **this portal's** API box: `13.206.216.18` (instance `i-06c0f0069a6ee942f`, tagged `designrepo-api`). From the repository: `cd infra/terraform && terraform workspace show` — it must print `designrepo` — then `terraform output api_public_ip`. In the EC2 console pick the instance tagged **`designrepo-api`**, never `fieldrepo-api`: both exist in the same account and region. `15.207.145.174` is the field repository and must never appear here. |
 | `EC2_SSH_KEY` | backend | The **entire** private key file for that instance's key pair `designrepo-deploy`, `-----BEGIN…` through `-----END…` inclusive, with the trailing newline: `infra/terraform/designrepo-deploy.pem`. Paste the file contents, not the path. `*.pem` is gitignored — never commit it. The sibling `infra/terraform/fieldrepo-deploy.pem` opens the *other* product's box; pasting it together with the IP above is the pair that deploys successfully onto the wrong machine. |
 | `BACKEND_ENV` | backend | The full contents of the production `backend/.env`: `DATABASE_URL`, `JWT_SECRET`, `AWS_*`, `OPENAI_API_KEY`, `GEMINI_API_KEYS`, `ELEVENLABS_*`, `DEEPGRAM_*`, `BACKEND_CORS_ORIGINS`, … Every key and its meaning is in [ENVIRONMENT.md](ENVIRONMENT.md). Easiest source of truth, over an SSM session on the box: `cat /home/ubuntu/app/current/backend/.env` — `current` is the symlink to the live release (§1.2), and each release carries the `.env` it was deployed with, so reading the path without `current/` reads whichever release happens to be there. The workflow pipes the value over the SSH tunnel; it is never on a command line. |
 | `VERCEL_TOKEN` | frontend | <https://vercel.com/account/tokens> → **Create Token**. Scope it to the **team that owns `designer-repository`**, not "Personal Account", or the CLI 403s. Set an expiry you will actually remember — the deploy starts failing with `Error: Not authorized` the day it lapses. This is the only genuinely sensitive value of the three Vercel ones. **Measured 2026-10-09 (token metadata, never the value):** the token this repository uses had USER scope and NO expiry, so a leak would give permanent control of every project on the account. Replacing it with a team-scoped, expiring one, then revoking the old one, is an open owner decision; record the expiry date here when it is made. |
 | `VERCEL_ORG_ID` | frontend | `team_pcTf4Alb2DCIwq2IZcdu00dS`. Also at Vercel → Team Settings → General → **Team ID**, or in the `.vercel/project.json` that a local `vercel link` writes inside `frontend/` (`orgId`). An identifier, not a credential. Both products live in this one team, so it is the one Vercel value that is the same either way — and therefore the one that cannot warn you. |
-| `VERCEL_PROJECT_ID` | frontend | `prj_uRYcc64FRwcrkvMDZg9Gp7ZEtCoc` — Vercel → Project **`designer-repository`** → Settings → General → **Project ID**. CORRECTED 2026-08-23: this row said `design-repository`, and the owner has confirmed the production target is **`designer-repository`** — measured, `designer-repository.vercel.app/login` answers 200 and `design-repository.vercel.app/login` answers 404. A root-path probe returns 200 for both and proves nothing. (Until 2026-10-09 this sentence named `designer-repository` on both sides, which made the evidence a tautology; `deploy-backend.yml`'s CORS comment kept, until the 0.0.10 comment strip, the original measurement.) The id was written by `vercel link`, whose `.vercel/project.json` recorded `projectName: designer-repository`; that file is gone from every checkout. **Corroborated 2026-10-09 against the live record instead:** the deployment the alias serves carries `githubRepo` `designer-portal` and a `deployedRunId` that is one of this repository's runs, which only a correct `VERCEL_PROJECT_ID` can produce. An identifier, not a credential, but it is the **deploy target**: `prj_EzXN8hhGKpMciFBrZRdxpcgUUzN0` is the field repository's project, and publishing there succeeds — it replaces another product's live site with this one's build. `deploy-backend.yml` pins `BACKEND_CORS_ORIGINS` to `designer-repository.vercel.app`, so the correct target is also the only one the API will answer. |
+| `VERCEL_PROJECT_ID` | frontend | `prj_uRYcc64FRwcrkvMDZg9Gp7ZEtCoc` — Vercel → Project **`designer-repository`** → Settings → General → **Project ID**. CORRECTED 2026-08-23: this row said `design-repository`, and the owner has confirmed the production target is **`designer-repository`** — measured, `designer-repository.vercel.app/login` answers 200 and `design-repository.vercel.app/login` answers 404. A root-path probe returns 200 for both and proves nothing. (Until 2026-10-09 this sentence named `designer-repository` on both sides, which made the evidence a tautology; `deploy-backend.yml`'s CORS comment kept, until the comment strip of 4 Nov 2026, the original measurement.) The id was written by `vercel link`, whose `.vercel/project.json` recorded `projectName: designer-repository`; that file is gone from every checkout. **Corroborated 2026-10-09 against the live record instead:** the deployment the alias serves carries `githubRepo` `designer-portal` and a `deployedRunId` that is one of this repository's runs, which only a correct `VERCEL_PROJECT_ID` can produce. An identifier, not a credential, but it is the **deploy target**: `prj_EzXN8hhGKpMciFBrZRdxpcgUUzN0` is the field repository's project, and publishing there succeeds — it replaces another product's live site with this one's build. `deploy-backend.yml` pins `BACKEND_CORS_ORIGINS` to `designer-repository.vercel.app`, so the correct target is also the only one the API will answer. |
 | `SUPABASE_DATABASE_URL` *or* `DATABASE_URL` | keep-alive cron — **live again since 2026-09-02** (dormant 2026-08-22 → 2026-09-02) | A PostgreSQL connection string for the keep-alive ping. `SUPABASE_DATABASE_URL` is **set** (2026-09-02): the provider hosting production today pauses idle free-tier projects, which is the case the cron exists for. The secret holds the session DSN; the script rewrites `:5432 → :6543` itself for a `.pooler.supabase.com` host so the nightly ping lands on the transaction pooler and never occupies a session slot. Unrelated to deploys either way. |
+
+**Every secret a workflow names**, read from `.github/workflows/` on 2026-12-26 (names only; the
+table above says where the deploy chain's own come from):
+
+| Workflow | Secrets it reads |
+|---|---|
+| `deploy-backend.yml` | `EC2_HOST`, `EC2_SSH_KEY`, `EC2_SSH_HOST_KEYS`, `BACKEND_ENV`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `AWS_SG_ID`, `ORIGIN_VERIFY_SECRET`, `WEB_PROXY_SECRET`, `TWO_FACTOR_ENCRYPTION_KEY`, `TWO_FACTOR_PREVIOUS_KEYS`, `AADHAAR_FINGERPRINT_KEY`, `ARTISAN_CARD_KEY`, `CROSS_PORTAL_TOKEN`, `ELEVENLABS_API_KEY`, `GEMINI_API_KEY`, `MEDIA_CDN_PRIVATE_KEY`, `MICROSOFT_CLIENT_SECRET`, `YAHOO_CLIENT_SECRET`, `CLIENT_REFUSALS_WEBHOOK`, `MODEL_ARTIFACTS_READ_AWS_*` |
+| `deploy-frontend.yml` | `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` |
+| `publish-android.yml` | `ANDROID_RELEASE_KEYSTORE_BASE64`, `ANDROID_RELEASE_KEYSTORE_PASSWORD`, `ANDROID_RELEASE_KEY_ALIAS`, `ANDROID_RELEASE_KEY_PASSWORD`, `ANDROID_RELEASE_CERT_SHA256`, `APP_PUBLISH_EMAIL`, `APP_PUBLISH_PASSWORD`, `MODEL_ARTIFACTS_READ_AWS_*` |
+| `recover-backend.yml` | `EC2_HOST`, `EC2_SSH_KEY`, `EC2_SSH_HOST_KEYS`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `AWS_SG_ID` |
+| `backup-db.yml` | `DATABASE_URL`, `AWS_BACKUP_ACCESS_KEY_ID`, `AWS_BACKUP_SECRET_ACCESS_KEY` |
+| `keep-supabase-active.yml` | `SUPABASE_DATABASE_URL` or `DATABASE_URL` |
+| `monitor.yml` | `ANDROID_RELEASE_CERT_SHA256` |
+| `release-gate.yml` | `RELEASE_GATE_EMAIL`, `RELEASE_GATE_PASSWORD`, `APP_PUBLISH_EMAIL`, `APP_PUBLISH_PASSWORD`, `RELEASE_EVIDENCE_KEY` |
+| `e2e-production-android.yml` | `APP_PUBLISH_EMAIL`, `APP_PUBLISH_PASSWORD`, `RELEASE_EVIDENCE_KEY`, `MODEL_ARTIFACTS_READ_AWS_*` |
+| `ops-share-fourth-toolkit.yml` | `APP_PUBLISH_EMAIL`, `APP_PUBLISH_PASSWORD` |
+| `checks.yml`, `design-fidelity.yml`, `android-emulator.yml` | `GH_RUNNER_ADMIN_PAT`, `MODEL_ARTIFACTS_READ_AWS_*` |
+| `trace-models-export.yml`, `trace-ort-web.yml`, `trace-ort-android.yml` | `MODEL_ARTIFACTS_PUBLISH_AWS_*` |
+| `trace-bench-private.yml` | `AWS_BACKUP_ACCESS_KEY_ID`, `AWS_BACKUP_SECRET_ACCESS_KEY`, `MODEL_ARTIFACTS_READ_AWS_*` |
+| every other Android, CodeQL and trace workflow | `MODEL_ARTIFACTS_READ_AWS_*` |
 
 > `.vercel/` is gitignored and is created by `vercel link`, so it is absent from a fresh clone —
 > which is why the two rows above name it as a directory `vercel link` produces rather than as a
@@ -1257,8 +1303,10 @@ way, because `android-build.yml` chains on completion, not success.
 > one at **Settings → Secrets and variables → Actions**, or `gh secret list`. Do not restate it here
 > — the value of this paragraph is the *mechanism*, and the inventory belongs in the console.
 
-The Android workflow needs **no secrets at all**. It produces a debug-signed APK, and debug signing
-uses the auto-generated debug keystore. The release key is deliberately not in CI.
+The Android build holds **no signing secret**. It produces a debug-signed APK, and debug signing
+uses the auto-generated debug keystore; the one secret it reads is `MODEL_ARTIFACTS_READ_AWS_*`, a
+read-only key for the reduced ONNX Runtime AAR and the trace test model. The release key is in CI in
+exactly one workflow, `publish-android.yml` (§1.4).
 
 ### Not GitHub secrets: the `NEXT_PUBLIC_*` values
 
@@ -1358,12 +1406,12 @@ same value in two places. Change one there and re-run this workflow (or push) to
   go stale, and a replacement figure was then written here — on the same day, and it is gone again,
   because the number had already moved: `checks.yml`'s `Unit specs` comment recorded **550** for this
   exact selection on 2026-08-20, and running it here on 2026-08-20 with nothing on :3000 gives **564
-  passed**. Nobody was wrong; sibling lanes were adding `*-unit.spec.ts` files between the two. That
+  passed**. Nobody was wrong; other branches were adding `*-unit.spec.ts` files between the two. That
   is the whole argument for keeping no total in prose, and it is why the two numbers in this sentence
   are the last ones — they are evidence that the figure rots within a day, not a figure to quote.
-  Until the 0.0.10 comment strip, `checks.yml`'s `Unit specs` step took the same line in a comment and
+  Until the comment strip of 4 Nov 2026, `checks.yml`'s `Unit specs` step took the same line in a comment and
   kept one measurement, of the EXCLUSION — what the pattern collects without the two excluded files,
-  and how they fail — to justify the exclusion list (`git show v0.0.9:.github/workflows/checks.yml`). **The specs that
+  and how they fail — to justify the exclusion list (`git show 30a7baa53:.github/workflows/checks.yml`). **The specs that
   drive a screen are still gated by
   nothing**, and neither is `frontend/scripts/pw-smoke.mjs`. Those need a running app and a
   database, so they remain a genuinely larger job — but the cheap half is no longer an argument for
@@ -1626,12 +1674,12 @@ now resolved at runtime from `.vercel/project.json`; the header names this porta
 
 ## How this document is kept true
 
-Everything here describes five YAML files, so almost all of it is mechanically checkable — and the
+Everything here describes the YAML files under `.github/workflows/` (thirty-one on 2026-12-26), so almost all of it is mechanically checkable — and the
 parts that are not are exactly the parts that were wrong before.
 
 | Claim class | Kept true by |
 |---|---|
-| The workflows, their triggers and their step order | `.github/workflows/*.yml`. `grep -n "^name:\|^on:\|    - name:" .github/workflows/deploy-frontend.yml` renders the shape of a workflow in one command. **This row said "the three workflows"; then five; at 2026-09-03 there are TEN**, named rather than counted because the count is precisely what goes stale — twice now: `android-build.yml`, `android-emulator.yml`, `backup-db.yml`, `checks.yml`, `deploy-backend.yml`, `deploy-frontend.yml`, `e2e-live.yml`, `keep-supabase-active.yml`, `monitor.yml`, `publish-android.yml`. Re-derive them with `ls .github/workflows/` rather than from this sentence; the same stale count was just repaired in `checks.yml`'s own header, which now NAMES the workflows beside it for exactly this reason ("a count is the one fact in this header that a new file falsifies silently and nobody re-reads"). |
+| The workflows, their triggers and their step order | `.github/workflows/*.yml`. `grep -n "^name:\|^on:\|    - name:" .github/workflows/deploy-frontend.yml` renders the shape of a workflow in one command. **This row said "the three workflows"; then five; then TEN at 2026-09-03; on 2026-12-26 there are thirty-one**, named in §1 rather than counted here because the count is precisely what goes stale. Re-derive them with `ls .github/workflows/` rather than from this sentence; `checks.yml` carries no header comment since the comment strip of 4 Nov 2026, so this document is the only place they are named. |
 | **"Runs" versus "gates"** | **Not checkable from a checkout, which is why §1 and §5 say it in words rather than leaving it implied.** A workflow file proves a job RUNS; nothing in `.github/` proves it BLOCKS anything, because required status checks live in the repository's branch-protection settings (`gh api repos/:owner/:repo/branches/main/protection`, or the Settings page). A reader who takes a green Checks tick as protection for `main` is wrong today. **The gap this row used to record is CLOSED and the row is kept for the rule, not the complaint:** `checks.yml` landed on 2026-08-20 with a long header about what it stops and no sentence about what it does not, and it now carries one — the `THIS WORKFLOW RUNS. IT DOES NOT, BY ITSELF, GATE ANYTHING` block, which names the two specific things it does not do (block a merge without the three job names set as required checks, and block a deploy, since `deploy-backend.yml` fires on its own `push: main` trigger and the two RACE). **The second of those two is no longer true, as of 2026-09-03**, and the correction is worth stating precisely rather than crossing the sentence out: both deploy workflows now carry a `wait-for-checks` job that polls the Checks run at the same SHA and refuses to hand over to `deploy` unless the three gating jobs are green (§1.1). **The remaining gap, stated so it is not mistaken for closed:** the backend's wait is scoped to pushes that touched `backend/`, so a frontend-only push is gated by the *frontend's* copy of the wait and by nothing in the backend run — and neither wait touches MERGING at all. A red Checks still merges to `main` until branch protection names the three jobs. Whenever a bullet in §5 moves from "not a gate" to built, say which of the two it became — and say it in the workflow as well as here, because a reader who opens the YAML rarely opens this file. |
 | The deploy wait (§1.1) | `scripts/ci/wait_for_checks.sh`, run by `wait-for-checks` in both deploy workflows and by the `Changed areas` job of a push run, and identical in `documentation-portal` (`peer_checkout.sh` compares it). `GATING_JOBS` in each caller must hold the same three names as `checks.yml`'s jobs. `scripts/ci/test_wait_for_checks.sh` runs it against stubbed runs and pull requests in the Deploy scripts job. |
 | The secrets **table** (names and purposes) | `grep -ho 'secrets\.[A-Z_]*' .github/workflows/*.yml \| sort -u` lists every secret the workflows read. Anything in that output missing from §2 is undocumented. |

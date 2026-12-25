@@ -1,8 +1,10 @@
 # AI features — background removal, layer separation, vectorisation, market research, transcript insights
 
-**Status: dormant.** Every capability described here is off by default, and none of the image
-dependencies are installed anywhere. The one part of the API that reads the package is the
-transcript-insights switch (§11), and with that switch off it draws and sends nothing. A fresh clone with no new
+**Status: dormant, except transcript insights.** Every image capability described here is off by
+default, and none of the image dependencies are installed anywhere. The one part of the API that
+reads the package is the transcript-insights switch (§11): the deploy writes `AI_FEATURES_ENABLED`
+and `AI_TRANSCRIPT_INSIGHTS_ENABLED` as `true` into the box since 0.0.4, so it runs in production,
+and with that switch off it draws and sends nothing. A fresh clone with no new
 environment variables behaves exactly as it did before this document existed. That is deliberate:
 the features were built so they are *ready*, not so they are *running*.
 
@@ -97,7 +99,7 @@ one matte wants most of the queue's 1,100 MB ceiling.
 
 - **Do not run `rembg_local` there.** Measured on a laptop, `import rembg` alone took the process
   from 35 MB to 167 MB, building a U2Net session took it to 564 MB, and a single 1.9-megapixel
-  matte peaked it at **1,032 MB** — more than the whole box, before uvicorn is counted. The lite
+  matte peaked it at **1,032 MB** — more than the whole t3.micro of that day, before uvicorn is counted. The lite
   model (`u2netp`, a 4.7 MB download instead of 176 MB) is not a rescue: it still peaked at 696 MB
   on the same image, because the full-resolution buffers cost more than the weights do.
 - **For background removal and separation on the box as it stands, use `remove_bg`.** It needs no
@@ -304,7 +306,7 @@ AI_FEATURES_LOCAL_MODEL_DIR=/var/lib/fieldrepo/models   # must be writable
 ```
 
 plus `pip install -e '.[ai-local]'` (~400 MB of wheels) and a 176 MB model download on first call.
-**Not on the t3.micro.** The first call is slow — import, session build, download — and every call
+**Not on the production box.** The first call is slow — import, session build, download — and every call
 after it holds the session resident.
 
 ### Transcript insights
@@ -636,7 +638,7 @@ to a decision, and put the new date beside the new figure.
 
 **Translation of unintelligible speech.** Gemini is told to write `[unclear]` when it cannot make out the original. Before 0.0.10 such an answer was shorter than 30% of the original, so the check that catches summaries rejected it twice and marked the turn FAILED. In the Field Repository on 3 November 2026 this happened to 16 single-turn transcripts made from older text transcripts (Hindi, Gujarati, Kannada, Tamil, Telugu and one with no detected language). Their source text was mostly repetitive or garbled speech-to-text output. From 0.0.10, an English answer that contains `[unclear]` skips the length check and the strict number check. An empty answer, or a short answer with no `[unclear]` marker, still fails. Digits in any Unicode script are read as ASCII digits when numbers are compared (`translate.numbers_in`).
 
-**Models.** `GEMINI_MEASUREMENT_MODEL` defaults to `gemini-3.5-flash-lite` since 0.0.15, an owner choice "for now" recorded in DEFERRED_FOR_LAUNCH.md. Grid measurement moves to `gemini-3.7-flash` when the configured model returns 404. Photo captions and identity OCR read their own setting, `GEMINI_CAPTION_MODEL`, which stays on `gemini-3.8-flash`. `OPENAI_CHAT_MODEL` now defaults to `gpt-6-luna` (GPT-6 Luna). An OpenAI model in the GPT-5, GPT-6 or o-series is sent no `temperature`, because those models accept only the default (`ai_providers.openai_sampling`). A box that sets either variable keeps its own value.
+**Models.** `GEMINI_MEASUREMENT_MODEL` defaults to `gemini-3.5-flash-lite` since 0.0.15, an owner choice for launch, kept in the deferred-for-launch register until it is revisited. Grid measurement moves to `gemini-3.7-flash` when the configured model returns 404. Photo captions and identity OCR read their own setting, `GEMINI_CAPTION_MODEL`, which stays on `gemini-3.8-flash`. `OPENAI_CHAT_MODEL` now defaults to `gpt-6-luna` (GPT-6 Luna). An OpenAI model in the GPT-5, GPT-6 or o-series is sent no `temperature`, because those models accept only the default (`ai_providers.openai_sampling`). A box that sets either variable keeps its own value.
 
 **Refusals.** A Gemini prompt block (`promptFeedback.blockReason`), an empty candidate that finished for a safety reason, or an OpenAI `refusal` is now reported as declined (`ModelDeclined`), not as an empty answer. Text verbs return `REFUSED`, and the user sees that the model declined. They are not asked to try again. Transcript summaries close with `MODEL_DECLINED` and are not retried. Gemini's internal thought parts are never shown as the answer.
 
@@ -648,7 +650,7 @@ to a decision, and put the new date beside the new figure.
 
 **AI suggestions on Android.** A workshop's stage index opens *AI suggestions* (`ui/designworkshop/DwAiLayersScreen.kt`), the handset's view of the AI layers the web already had: every machine suggestion on the workshop with its decision history (`GET /design-workshops/{id}/ai-layers` and `/ai-layers/decisions`), *Read in full* for one layer, and *Transcripts without a layer*, which registers a workshop transcript as a layer (`POST /design-workshops/{id}/ai-layers`) so it can be accepted for print. The button shows once the workshop is on the server, because suggestions live there. Before the first AI verb of an IST day the app reads `GET /design-workshops/ai-verb-allowance` once, so the remaining allowance it shows is the server's (`DwAiVerbAllowancePreflight` in `data/DwAiLayerReads.kt`). The stage 8 market findings panel falls back to the analysis last saved on the server (`GET /design-workshops/{id}/market-analysis`) when the phone holds no survey rows.
 
-**Text provider (coordinator decision, 4 November 2026).** Every text verb on the deployment's key (proofread, expand, summarise, translate, captions, refine transcript, answer drafts, transcript summaries) runs on Gemini 3.8 Flash and falls back to Gemini 3.7 Flash when 3.8 returns 404 (`ai_providers.post_gemini`, `gemini_models`). An OpenAI or Anthropic deployment key is not used for these jobs, even when it is configured, unless an operator sets `AI_TEXT_PROVIDER=OPENAI` or `AI_TEXT_PROVIDER=ANTHROPIC` in the box `.env`. A user's own key still runs their own choice. When OpenAI is selected, the default model is `gpt-6-luna` (GPT-6 Luna). When Anthropic is selected, the default model is `claude-sonnet-5-5` (Claude Sonnet 5.5). Transcription keeps its own provider order. Prices per million tokens, input / output, as `price_per_mtok` in `ai_providers.py` records them: Gemini 3.8 Flash and 3.7 Flash USD 0.75 / 3.75, GPT-6 Luna USD 0.10 / 0.50 (its published price, set on 4 November 2026), Claude Sonnet 5.5 USD 2.00 / 10.00. On `GET /transcripts/{id}/versions`, cost and badges follow one rule: ADMIN, MASTER_ADMIN and MINISTRY_ADMIN see them, and no one else does.
+**Text provider (decision, 4 November 2026).** Every text verb on the deployment's key (proofread, expand, summarise, translate, captions, refine transcript, answer drafts, transcript summaries) runs on Gemini 3.8 Flash and falls back to Gemini 3.7 Flash when 3.8 returns 404 (`ai_providers.post_gemini`, `gemini_models`). An OpenAI or Anthropic deployment key is not used for these jobs, even when it is configured, unless an operator sets `AI_TEXT_PROVIDER=OPENAI` or `AI_TEXT_PROVIDER=ANTHROPIC` in the box `.env`. A user's own key still runs their own choice. When OpenAI is selected, the default model is `gpt-6-luna` (GPT-6 Luna). When Anthropic is selected, the default model is `claude-sonnet-5-5` (Claude Sonnet 5.5). Transcription keeps its own provider order. Prices per million tokens, input / output, as `price_per_mtok` in `ai_providers.py` records them: Gemini 3.8 Flash and 3.7 Flash USD 0.75 / 3.75, GPT-6 Luna USD 0.10 / 0.50 (its published price, set on 4 November 2026), Claude Sonnet 5.5 USD 2.00 / 10.00. On `GET /transcripts/{id}/versions`, cost and badges follow one rule: ADMIN, MASTER_ADMIN and MINISTRY_ADMIN see them, and no one else does.
 
 **Refine transcript on the web (R1).** Under a stored transcript, the uploader and the content admins see Refine transcript and Refine & translate (`components/media/TranscriptRefine.tsx`, `lib/transcriptRefine.ts`, identical in both portals). The cost confirmation, its "Do not remind me again" switch (kept in this browser), the refined Markdown and Approve or Reject match Android. Approve saves through `POST /media/{id}/transcript`. Read-only record pages and held workshops show no control.
 

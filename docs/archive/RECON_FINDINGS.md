@@ -1,12 +1,12 @@
 # Recon findings — the 27 requested changes mapped against the code
 
-Produced by a 14-agent read-only reconnaissance pass over the repository at
+Produced by a 14-area read-only reconnaissance pass over the repository at
 commit `7c60e81` ("Cut 0.0.3"). Thirteen of the fourteen areas completed; the
-fourteenth (workshop dropdowns on record pages, requirements 9-13) died on an
-API error and is the one gap to re-run.
+fourteenth (workshop dropdowns on record pages, requirements 9-13) did not
+finish and is the one gap to re-run.
 
-Every claim below was cited to `path:line` by the agent that verified it. Where
-an agent reported something as absent, it searched for it and did not find it —
+Every claim below was cited to `path:line` by the pass that verified it. Where
+a pass reported something as absent, it searched for it and did not find it —
 those are findings, not omissions.
 
 ---
@@ -844,7 +844,7 @@ SVG is the first `<li>` because it is the first row of `EXPORT_FORMATS`.
 - THE SKETCHES PARITY MATRIX IS A MAINTAINED ARTEFACT, NOT PROSE. docs/SKETCHES-PROTOTYPES-PARITY.md rows carry per-row 'Verified <date>; re-check with <grep>' instructions and a four-value verdict vocabulary (BOTH / WEB ONLY (deliberate) / WEB ONLY (gap) / ANDROID ONLY (…)). Row 110 is already stale. Editing it means re-running the row's own grep and re-stamping the date, not just flipping the word.
 - DICTATION IS DELIBERATELY ABSENT FROM THREE BOX KINDS ON BOTH CLIENTS — a name, a code and a number — because a recogniser returns the nearest dictionary word and the respondent's name is the string sittings are searched by. Any landing-page or walkthrough copy claiming 'a microphone on every box' would be false; the shipped claim in the commit is 'a microphone on every record page' and the guide's existing wording is 'A microphone on every narrative box' (frontend/components/guide/steps.ts:597). Reuse that wording.
 - THE INSPECTOR TIER IS NOT 'INSPECTOR AND ABOVE'. frontend/lib/permissions.ts:842 defines INSPECTION_ROLES as exactly frozenset({'INSPECTOR'}), and permissions.ts:822-842 warns that rank 37 sitting between DESIGNER and PROFESSOR misleads every threshold instinct. Copy describing the inspector as a senior designer, or as something a professor also gets, would be wrong. permissions.ts:220 also records that twenty-two hand-kept copies of the ladder had to be corrected when INSPECTOR landed — the landing page's AccessLadder derives its count from TIERS_LOW_TO_HIGH.length precisely so it cannot drift again.
-- MCP NOTE: the codegraph MCP server failed to connect this session and the codegraph CLI was not on PATH, so every claim above was verified by reading files and git directly rather than through the index.
+- INDEX NOTE: the CodeGraph index was unavailable for this area, so every claim above was verified by reading files and git directly rather than through the index.
 
 ---
 
@@ -1450,7 +1450,7 @@ SVG is the first `<li>` because it is the first row of `EXPORT_FORMATS`.
 
 - Prisma model Artisan carries the stated integer: `experienceYears Int?` — with a long column comment saying the number ages with the record, not the artisan ("an artisan documented in 2024 with 30 years reads 30 in 2030")
   - `backend/prisma/schema.prisma:652`
-- Prisma model Artisan also carries the DATE feeder the years are derived from: `craftStartDate DateTime?`, added 2026-08-23 at the owner's request "experience should also be a derived field, with a field to enter the date of joining the craft serving as the feeder." NULL on every pre-existing row, deliberately
+- Prisma model Artisan also carries the DATE feeder the years are derived from: `craftStartDate DateTime?`, added 2026-08-23 at the owner's request that experience be derived, with a field for the date of joining the craft as its feeder. NULL on every pre-existing row, deliberately
   - `backend/prisma/schema.prisma:628`
 - Prisma model DesignerProfile (declared at :3946) carries a SECOND, unrelated `experienceYears Int?`. I enumerated every column on this model: there is NO practice-start date. The only DateTime fields are `empanelmentDate`, `createdAt`, `updatedAt`
   - `backend/prisma/schema.prisma:3958`
@@ -1617,7 +1617,7 @@ SVG is the first `<li>` because it is the first row of `EXPORT_FORMATS`.
 
 - STORAGE RECOMMENDATION — SPLIT BY MODEL, because the two fields are not the same shape. (A) DesignerProfile: you MUST add `experienceMonths Int?`. There is no date on that model to derive from (verified column-by-column at backend/prisma/schema.prisma:3946-4010), and you cannot recover months from an integer count of years. (B) Artisan: add `experienceMonths Int?` as well, but treat it exactly as `experienceYears` is treated today — the SECOND answer, behind `craftStartDate`. Where a row has a `craftStartDate`, derive BOTH dropdowns from it (a date already contains the month, so `derive_experience_months` is pure arithmetic on the same date, band 0..11, and it adds no new stored fact); where it does not, the two dropdowns write the stated pair. This preserves the existing precedence intact rather than competing with it.
 - WHY NOT 'ONE NUMERIC COLUMN, DERIVE Y/M' — it works for Artisan-with-a-date and fails everywhere else. `Artisan.experienceYears Int?` is a whole-year count with no sub-year resolution, and it is the ONLY answer for every row written before 2026-08-23 (backend/prisma/migrations/20260823093000_artisan_craft_start_date/migration.sql:36-70 refuses to backfill a date precisely so those rows keep printing what they printed yesterday). Deriving months from it would always yield 0 months, which is a fabricated precision. For DesignerProfile it fails outright: no date exists to derive from.
-- MIGRATION CONSEQUENCES — follow the 20260823093000 precedent exactly: one nullable additive column per table, `ADD COLUMN IF NOT EXISTS` (that file explains at :101-103 that several agents apply migrations against one local Postgres, so a re-run is realistic), and NO BACKFILL. A backfill of `experienceMonths = 0` would be a claim nobody made, on rows already inside filed ministry documents. Note the file's own warning: THERE IS NO DOWN-MIGRATION IN THIS PROJECT, and pushing main deploys with no test gate — so rollback is a manual `ALTER TABLE … DROP COLUMN`.
+- MIGRATION CONSEQUENCES — follow the 20260823093000 precedent exactly: one nullable additive column per table, `ADD COLUMN IF NOT EXISTS` (that file explains at :101-103 that several parallel lanes apply migrations against one local Postgres, so a re-run is realistic), and NO BACKFILL. A backfill of `experienceMonths = 0` would be a claim nobody made, on rows already inside filed ministry documents. Note the file's own warning: THERE IS NO DOWN-MIGRATION IN THIS PROJECT, and pushing main deploys with no test gate — so rollback is a manual `ALTER TABLE … DROP COLUMN`.
 - DO NOT DISABLE OR DELETE THE EXISTING NUMBER BOX when a date is present. frontend/components/forms/ArtisanForm.tsx:1345-1354 documents a live trap: a disabled input is omitted from FormData, `submit` reads the absence as an explicit null, and `_CLEARABLE_COLUMNS` (backend/app/api/routes/artisans.py:167-168) makes the API clear the column — so clearing the joining date a week later would leave the artisan with no experience at all. android/…/MainActivity.kt:7973-7978 repeats the same warning. A disabled `<select>` behaves identically.
 - BAND ENFORCEMENT IS MIRRORED IN 3-4 PLACES PER FIELD AND IS LOAD-BEARING. Artisan 0..90: backend/app/services/stage_definitions.py:806, backend/app/schemas/records.py:156 and :220, frontend/components/forms/ArtisanForm.tsx:1361-1363, android/…/MainActivity.kt:7971 (`.take(2)`), and the derivation's own band at backend/app/services/records.py:213. Designer 0..70: backend/app/services/stage_definitions.py:364, backend/app/schemas/designers.py:138, frontend/components/designers/DesignerProfileForm.tsx:464-465, android/…/DesignerProfileScreen.kt:680. A months dropdown must be 0..11 in every one of the corresponding places or a hydrated value gets refused on a box nobody typed in.
 - `validate_entry` RE-COERCES EVERY FIELD ON EVERY SAVE, not just the ones a designer touched (documented at backend/app/services/records.py:182-189). An out-of-band hydrated months value would become a refused answer counted in `refusedAnswers` on a control the designer never opened. This is exactly why `derive_experience_years` returns None rather than an out-of-range number, and a months derivation must do the same.

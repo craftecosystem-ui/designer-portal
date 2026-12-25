@@ -804,14 +804,13 @@ parity test was removed; the three copies are kept in step by hand.
 
 **Where prose is still allowed to summarise, it says so in one place.** Four entries are worded as
 sentences rather than as labels — the artisan's two-part location, and the three *per step* / *per
-question* repeating blocks. Each is licensed by name in `PROSE_PARAPHRASES` in that test, and the
-licence is itself checked: the wording must still be present, and the row must still be needed. A
-paraphrase table nobody checked would be the same problem one level down.
+question* repeating blocks. Each was licensed by name in `PROSE_PARAPHRASES` in that test until
+2026-12-13; with the test gone, check by hand that the wording is still present and still needed.
 
 **Everything else here — the *Why it exists* paragraphs, the watch-outs, Steps A–K — is prose, and is
 maintained by walking it.** Those are not field-for-field claims and are not asserted by anything.
 
-**The check runs one way, on purpose: the register is a floor, not a ceiling.** This document may
+**The check ran one way, on purpose, and a check by hand still should: the register is a floor, not a ceiling.** This document may
 name a field the register omits. It no longer does — the gap that made the asymmetry necessary was
 closed on 2026-08-31, in the register itself (see the row below) — but the direction stays as it is,
 because the reason for it was never the artisan step. A symmetric check would report the printed

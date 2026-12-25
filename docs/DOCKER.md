@@ -102,7 +102,7 @@ the API never opens a socket to Redis, never imports a Redis client, and declare
 the container. A `depends_on: redis` would have made the API's startup contingent on an optional
 component — the exact coupling the flag design exists to prevent — so there isn't one.
 
-To actually use it, set all three together (they are commented out in `.env.docker.example`):
+To actually use it, set all three together (`.env.docker.example` leaves them out):
 
 ```bash
 SCALE_CACHE_ENABLED=true
@@ -120,8 +120,8 @@ convention as PostgreSQL's `55432` — offset so it cannot collide with a Redis 
 
 The container holds no volume. A cache with a volume invites being treated as a store of record.
 It is capped at 128 MB with `allkeys-lru`, and RDB/AOF persistence is switched off: the
-fork-to-snapshot briefly doubles the resident set, which is the one behaviour a 1 GiB production
-box cannot absorb, so it is not rehearsed here either.
+fork-to-snapshot briefly doubles the resident set, which is the one behaviour the 1 GiB production
+box of the time could not absorb, so it is not rehearsed here either.
 
 ---
 
@@ -221,7 +221,7 @@ dead is one whose logs you read.
 
 ### Frontend
 
-Three stages on `node:24-alpine` (the major `engines.node` in `frontend/package.json` names): `deps`
+Three stages on `node:26.15.1-alpine3.25` (`NODE_VERSION`; the major `engines.node` in `frontend/package.json` names): `deps`
 (npm 12, then `npm ci` against the lockfile alone), `builder`, `runtime`. npm 12 is installed over the
 image's own npm 11 because it is what every workflow builds with, and it runs a dependency's install
 script only when `allowScripts` in `frontend/package.json` approves it; npm 11 would run them all.
@@ -388,7 +388,8 @@ brought the stack up with, or `--profile full`, which stops everything.
 
 ### Matching the production memory ceiling
 
-Production is a 1 GiB box. Nothing here enforces that, because an OOM kill mid-debug is a bad
+Production is a 4 GiB box (a t3.medium since 2026-10-10; 2 GiB from 2026-09-17, 1 GiB before), and a
+release briefly runs two API ports on it. Nothing here enforces that, because an OOM kill mid-debug is a bad
 trade for a dev machine — but when you want to reproduce one:
 
 ```bash
@@ -483,6 +484,6 @@ docker compose config | sed -n '/^  api:/,/^  [a-z]/p' | grep -oE '^      [A-Z_0
 | The compose file parses, and every `dockerfile:` path exists | The same job's `docker compose config --quiet` step. A `dockerfile:` pointing at a deleted path is otherwise invisible until somebody runs `--profile api up`. |
 | Both images actually build | The same job, **on a manual run only** (`gh workflow run Checks`). Two image builds per push is CI time nobody asked for, and nothing deploys these images. |
 | Environment defaults | `docker-compose.yml`'s `${VAR:-default}` interpolation, and `backend/app/core/config.py` behind it. [ENVIRONMENT.md](ENVIRONMENT.md) is the index of the names. |
-| The refusal-to-boot guard | `docker/backend/entrypoint.sh`. It classifies a database host by SHAPE, not by provider name — see the note in `PROVIDER_ALLOWLIST` in `docs/tools/check-docs.mjs` about the two stale vendor mentions its header carried until the 0.0.10 comment strip. |
-| What the two account scripts write | The scripts themselves, `backend/scripts/seed_admin.py` and `backend/scripts/provision_account.py` (comment-free since 0.0.10), and the tests that pin them: `test_the_seed_script_resets_only_the_master_admin_and_every_password_it_writes_is_temporary` in `backend/tests/test_auth_identity_and_password_links.py`, and the script's cases at the foot of `backend/tests/test_account_provisioning.py` — `test_the_script_*`, `test_the_password_comes_from_the_environment_and_is_never_echoed` and `test_google_only_*`. Why a handover onto an existing password account needs `seed_admin.py` first is `_refuse_to_promote_a_password_account` in `backend/app/api/routes/auth.py`, pinned by `test_the_masters_google_sign_in_promotes_no_account_somebody_else_holds_a_password_to` in the same identity test file. This document repeats only what an operator needs at the prompt. |
-| The bucket and database names must not be renamed | Stated at length in `docker-compose.yml` beside each one. Both are `initdb`/`mc mb` facts: renaming either asks an already-initialised volume for something that was never created. Nothing automated can catch this — it is a comment because it has to be. |
+| The refusal-to-boot guard | `docker/backend/entrypoint.sh`. It classifies a database host by SHAPE, not by provider name — see the note in `PROVIDER_ALLOWLIST` in `docs/tools/check-docs.mjs` about the two stale vendor mentions its header carried until the comment strip of 4 Nov 2026. |
+| What the two account scripts write | The scripts themselves, `backend/scripts/seed_admin.py` and `backend/scripts/provision_account.py` (comment-free since 4 Nov 2026), and the tests that pin them: `test_the_seed_script_resets_only_the_master_admin_and_every_password_it_writes_is_temporary` in `backend/tests/test_auth_identity_and_password_links.py`, and the script's cases at the foot of `backend/tests/test_account_provisioning.py` — `test_the_script_*`, `test_the_password_comes_from_the_environment_and_is_never_echoed` and `test_google_only_*`. Why a handover onto an existing password account needs `seed_admin.py` first is `_refuse_to_promote_a_password_account` in `backend/app/api/routes/auth.py`, pinned by `test_the_masters_google_sign_in_promotes_no_account_somebody_else_holds_a_password_to` in the same identity test file. This document repeats only what an operator needs at the prompt. |
+| The bucket and database names must not be renamed | Stated here; `docker-compose.yml` carries no comments. Both are `initdb`/`mc mb` facts: renaming either asks an already-initialised volume for something that was never created. Nothing automated can catch this — it is a comment because it has to be. |

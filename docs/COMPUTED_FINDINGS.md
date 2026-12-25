@@ -85,8 +85,8 @@ band is *wrong* on the strength of six numbers is not.
 
 `NARROW_COVERAGE` is not a statistical threshold and is not presented as one. It is the coverage at
 which "your band misses most of the people you asked" becomes worth interrupting a designer to say.
-None of these three numbers is MEASURED; they are declared judgements, argued in the constants'
-own docstrings, and the code says so.
+None of these three numbers is MEASURED; they are declared judgements, argued here, and the code
+holds them as named constants.
 
 ### 2.3 The verdict vocabulary, and why `UNVERIFIABLE` is not a criticism
 
@@ -196,13 +196,14 @@ where `NaN` is truthy in Python and falsy in JavaScript.
 > in Kotlin and diffs the two documents leaf by leaf — naming the case, the JSON path and both values
 > when it fails. The cases were chosen at the seams listed in the table above rather than for
 > coverage: half-to-even, `\p{M}`, code-point ordering, `PY_FLOAT`'s grammar, `DwPy.strip` against
-> `trim()`. **The table is itself tested by mutation** — its header records how many leaves each
-> guard moves when broken (HALF_EVEN→HALF_UP moves 5, dropping `\p{M}` moves 4, `toDoubleOrNull`
-> moves 16, `trim()` moves 31) and records one case, `m28-python-whitespace-forms`, added because
-> `trim()` originally moved NOTHING. A guard nothing can break is a guard nobody can trust, and that
+> `trim()`. **The table was itself tested by mutation**, and the record of it lived in the test's header
+> until the comment strip of 4 Nov 2026: HALF_EVEN→HALF_UP moves 5 leaves, dropping `\p{M}` moves 4,
+> `toDoubleOrNull` moves 16, `trim()` moves 31, and one case, `m28-python-whitespace-forms`, was
+> added because `trim()` originally moved NOTHING. A guard nothing can break is a guard nobody can trust, and that
 > is what makes this a proof rather than a green tick. **No case count is stated here on purpose.**
 > This document carried "59" in three places while the table held 62 (29 market + 5 competitor
-> positions + 28 cost), copied out of a KDoc that has since stopped stating one for the same reason:
+> positions + 28 cost), copied out of a KDoc that later stopped stating one for the same reason (the KDoc went with every
+> other comment on 4 Nov 2026):
 > a number in prose beside a table that grows is a claim that rots on the next commit, and
 > `DwAnalysisParityTest`'s first assertion — that the case table and the golden describe the same
 > cases — is the only thing a reader wanted the number for. Two of the cases are not synthetic at all:
@@ -241,8 +242,7 @@ where `NaN` is truthy in Python and falsy in JavaScript.
 
 `stage_schema.derive_value` takes `(spec, row)` and reads only the keys named in `spec.derived_from`
 — **the same row's other fields**. A roll-up across a sibling collection is out of its reach by
-construction, which is why `stage_definitions` says so in a comment on `materialCost` instead of
-declaring a derivation there. This is not a limitation being routed around; it is why the arithmetic
+construction, which is why `materialCost` in `stage_definitions` declares no derivation. This is not a limitation being routed around; it is why the arithmetic
 lives in its own pure module.
 
 ### 3.2 The tolerance, and why it is a rupee
@@ -352,15 +352,15 @@ just a yes.*
 | `backend/app/services/cost_integrity.py` | Complete, covered by `backend/tests/test_cost_integrity.py` |
 | `GET /design-workshops/{id}/cost-integrity` | Live, read-only, gated by `load_workshop_or_404`. **Consumed by the web panel as a FALLBACK only** — `CostFindingsPanel` calls `dwCostIntegrity(workshopId)` when this browser has never downloaded the stage collections; when it has, it computes locally, as Android does |
 | A TypeScript port | **BUILT — 2026-08-20.** `frontend/lib/costIntegrity.ts`, held equal to `backend/app/services/cost_integrity.py` case for case by `frontend/e2e/cost-integrity-port-unit.spec.ts` |
-| A web UI | **BUILT — 2026-08-20.** `frontend/components/designworkshop/CostFindingsPanel.tsx`, mounted from `frontend/app/(protected)/design-workshops/[id]/stages/[stageKey]/page.tsx` at `COSTING_STAGE`. Its header opens by stating the gap it closed, in the past tense ("the browser **had** NEITHER a port nor a panel … returned zero") — read that as the argument for the file, not as a live claim about the tree |
+| A web UI | **BUILT — 2026-08-20.** `frontend/components/designworkshop/CostFindingsPanel.tsx`, mounted from `frontend/app/(protected)/design-workshops/[id]/stages/[stageKey]/page.tsx` at `COSTING_STAGE` |
 | `DwCostIntegrity.kt` | **Surfaced.** `DwFindingsPanel.CostFindingsCard` calls `DwCostIntegrity.analyse`, and `DwFindingsPanel.DwStageFindings` is mounted by `StageScreen` on every stage form |
 | `DwMarketAnalysis.kt` | **Surfaced.** `DwFindingsPanel.MarketFindingsCard` calls `DwMarketAnalysis.analyse`, through the same `DwStageFindings` mount |
 
 ~~So today a designer sees a cost-integrity finding **on Android … and nowhere in a browser.** The web
 is the half that is still missing, and it is missing entirely: no port, no panel, no call to the
 endpoint.~~ **Closed 2026-08-20, and struck rather than deleted because it was quoted onward — into
-§4's re-run greps below and into the `workshop_cost_integrity` docstring (that docstring was
-corrected on 2026-08-22 and now states the two surfaces with the greps that check them — see §7).**
+§4's re-run greps below and into the `workshop_cost_integrity` docstring (corrected on 2026-08-22, then removed with every
+other comment on 4 Nov 2026 — see §7).**
 A designer now sees the
 cost findings beside the costing stage in the browser as well, from `CostFindingsPanel` over the
 TypeScript port, with the endpoint as the fallback for a browser that holds no collections. **What
@@ -371,9 +371,9 @@ rather than by trust.
 
 `DwStageFindings` dispatches on the stage key, so the two cards reach the designer standing in the
 courtyard with the radio off, which is the arrangement §1 says the whole exercise is for. Nothing it
-renders is written back — `DwFindingsPanel`'s own header states why, and `DwFindingsSurfaceTest`
-pins every registry key it reads against the bundled registry, so a renamed field key fails a test
-rather than silently emptying a card.
+renders is written back. `DwFindingsSurfaceTest`, which pinned every registry key it reads against
+the bundled registry, was removed in the 2026-12-13 test prune, so a renamed field key now empties a
+card silently instead of failing a test.
 
 Market analysis is no longer the contrasting case it was: it is surfaced on the web
 (`MarketFindingsPanel`, mounted on stage 9 in
@@ -501,14 +501,14 @@ Two differences between them are deliberate and easy to miss when copying one to
 ## 7. Places the code and its own comments disagree
 
 Found while writing this document, left **unchanged** because in each case the right fix is a
-judgement about the code rather than about the prose. Each is a one-line edit for whoever owns the
-module. *Re-checked 2026-08-19; the Status column is that recheck.*
+judgement about the code rather than about the prose. *Re-checked 2026-12-26; the Status column is
+that recheck. Since the rule of 4 Nov 2026 that the code carries no comments, no row here can reopen.*
 
 | Where | Says | Actually | Status |
 |---|---|---|---|
 | ~~`cost_integrity.py` module docstring, and the comment in `analyse_cost_integrity`~~ | ~~`report_builder._child_groups`~~ | The method is `_parent_groups` | **CLOSED.** Both now cite `report_builder._parent_groups`; `grep -rn "_child_groups" backend/` is empty |
-| `backend/tests/test_report_child_grouping.py`, the docstring on `test_a_sheet_that_has_not_synced_yet_claims_none_of_the_orphans` | "`cost_integrity.summarise_sheets` guards the identical join" | There is no `summarise_sheets`. The join is in `analyse_cost_integrity` | **OPEN**, and it MOVED: `report_builder._parent_groups` was fixed and the test that repeats the same citation was missed. This one line is why §7's closure grep can never come back empty |
-| `frontend/lib/designWorkshopViewers.ts` header | "A design workshop is **currently** visible to exactly ONE account", and describes the viewer routes as "being built in parallel with this screen" | `load_workshop_or_404` has consulted `has_viewer_grant` since the grant landed, and all three routes exist | **OPEN.** The quoted `createdById != user.id and not admin` two-liner no longer exists in `design_workshops.py`; the live condition also consults `has_viewer_grant` |
+| ~~`backend/tests/test_report_child_grouping.py`, the docstring on `test_a_sheet_that_has_not_synced_yet_claims_none_of_the_orphans`~~ | ~~"`cost_integrity.summarise_sheets` guards the identical join"~~ | There is no `summarise_sheets`. The join is in `analyse_cost_integrity` | **CLOSED** with the comment strip of 4 Nov 2026, which removed the docstring; `grep -rn "summarise_sheets" backend/` is empty |
+| ~~`frontend/lib/designWorkshopViewers.ts` header~~ | ~~"A design workshop is **currently** visible to exactly ONE account", and describes the viewer routes as "being built in parallel with this screen"~~ | `load_workshop_or_404` has consulted `has_viewer_grant` since the grant landed, and all three routes exist | **CLOSED** with the comment strip of 4 Nov 2026; the file has no header comment |
 
 The `_child_groups` / `summarise_sheets` pair — the first two rows — were the same mistake in both
 directions, two modules citing each other by a symbol neither has, and they matter more than they
@@ -527,8 +527,9 @@ the ports and a panel land, not before". A docstring that ends that way is an in
 reader obeys — so when X lands and nobody deletes it, the sentence is not merely stale, it is armed:
 the only reader who can act on it is one who already knows the answer, and the claim above it is
 exactly what stops them looking. Both ports landed (§3.6) and the paragraph outlived them.
-**Closed 2026-08-22**: the docstring now carries a dated statement and the two greps that re-check
-it, which is the shape to prefer over an instruction — "true as of «date»; check `«grep»`".
+**Closed 2026-08-22**: the docstring was given a dated statement and the two greps that re-check
+it, which is the shape to prefer over an instruction — "true as of «date»; check `«grep»`". The
+comment strip of 4 Nov 2026 removed the docstring; such statements now live in `docs/`.
 
 ---
 
@@ -536,11 +537,11 @@ it, which is the shape to prefer over an instruction — "true as of «date»; c
 
 | Claim class | Kept true by |
 |---|---|
-| The floors, the tolerance and the verdict vocabularies | They are module-scope constants and docstrings: `MIN_SAMPLE_FOR_QUANTILES`, `MIN_SAMPLE_FOR_VERDICT`, `NARROW_COVERAGE` in `backend/app/services/market_analysis.py`; `TOLERANCE_RUPEES`, `MARGIN_TOLERANCE_POINTS`, `COST_HEADS` in `backend/app/services/cost_integrity.py`. Each table above should be diffable against the dataclass docstring that defines it in one read. |
-| The port-parity rules (§2.7) | **Kotlin ↔ Python is mechanical now:** `android/app/src/test/java/com/designprototype/workshop/data/DwAnalysisParityTest.kt` diffs the whole of `dw-analysis-cases.json` against a golden frozen from the two backend modules (**no count restated — this row said 59 while the table held 62, and the KDoc now declines to state one at all**), and `DwOverflowParityTest.kt` covers the overflow edges. Regenerate the golden from the backend when either side changes; the Python is the authority. **TypeScript ↔ Python is not:** only `pySum` is pinned, by `market-analysis-sum-unit` (removed 2026-12-13). That is the honest remaining **UNVERIFIED**, and this row said "there is no cross-language test" for eleven days after one landed. |
+| The floors, the tolerance and the verdict vocabularies | They are module-scope constants: `MIN_SAMPLE_FOR_QUANTILES`, `MIN_SAMPLE_FOR_VERDICT`, `NARROW_COVERAGE` in `backend/app/services/market_analysis.py`; `TOLERANCE_RUPEES`, `MARGIN_TOLERANCE_POINTS`, `COST_HEADS` in `backend/app/services/cost_integrity.py`. Each table above should be diffable against the constant or dataclass that defines it in one read. |
+| The port-parity rules (§2.7) | **Kotlin ↔ Python is mechanical now:** `android/app/src/test/java/com/designprototype/workshop/data/DwAnalysisParityTest.kt` diffs the whole of `dw-analysis-cases.json` against a golden frozen from the two backend modules (**no count restated — this row said 59 while the table held 62, and the KDoc now declines to state one at all**), (`DwOverflowParityTest.kt`, which covered the overflow edges, was removed on 2026-12-13). Regenerate the golden from the backend when either side changes; the Python is the authority. **TypeScript ↔ Python is mechanical too:** `frontend/e2e/market-analysis-port-unit.spec.ts` and `frontend/e2e/cost-integrity-port-unit.spec.ts` diff the same case table against the same golden. This row said "there is no cross-language test" for eleven days after one landed. |
 | "Nothing is ever written back" | Structural, and therefore the easiest claim here to keep: both services are pure functions over dicts and both endpoints are `GET`. A `PUT`, a `db.` call or a returned form value in either module falsifies §1 and §3.4 at once. |
-| Which surfaces actually render a finding (§3.6) | Four greps, and **the expected answer is different for each — none of the four is "empty" any more, and this row has now been wrong in both directions.** It first said "both should stay empty", which read a shipped Android panel as unwanted wiring; it was then corrected to say the frontend pair "is expected to stay EMPTY until somebody builds the web panel", and the web panel landed on 2026-08-20, so that half inverted too. Current expectations: `grep -rn "DwCostIntegrity\|DwMarketAnalysis" android/app/src/main` returns `ui/designworkshop/DwFindingsPanel.kt`; `grep -rn "cost-integrity\|costIntegrity" frontend/` returns `lib/costIntegrity.ts`, `components/designworkshop/CostFindingsPanel.tsx`, the `stages/[stageKey]/page.tsx` mount and `e2e/cost-integrity-port-unit.spec.ts`; `grep -rn "marketAnalysis" frontend/` returns `MarketFindingsPanel`. **For all four, DISAPPEARANCE is the alarm, not presence** — which is the shape this row should have had from the start, and is why it is written as "returns X" rather than as a yes/no. |
-| §7's contradictions | They close when the cited symbols are corrected, and the Status column records which are still open. Re-run `grep -rn "_child_groups\|summarise_sheets" backend/`: `_child_groups` is now empty (row 1 closed), and `summarise_sheets` returns exactly one line, in `backend/tests/test_report_child_grouping.py`. When that line names `analyse_cost_integrity` the grep goes empty and rows 1 and 2 should both go. |
+| Which surfaces actually render a finding (§3.6) | Four greps, and **the expected answer is different for each — none of the four is "empty" any more, and this row has now been wrong in both directions.** It first said "both should stay empty", which read a shipped Android panel as unwanted wiring; it was then corrected to say the frontend pair "is expected to stay EMPTY until somebody builds the web panel", and the web panel landed on 2026-08-20, so that half inverted too. Current expectations: `grep -rn "DwCostIntegrity\|DwMarketAnalysis" android/app/src/main` returns `ui/designworkshop/DwFindingsPanel.kt`; `grep -rln "cost-integrity\|costIntegrity" frontend/ --include=*.ts --include=*.tsx` returns `lib/designWorkshops.ts`, `components/designworkshop/CostFindingsPanel.tsx` and `e2e/cost-integrity-port-unit.spec.ts`, and `CostFindingsPanel` is mounted in `stages/[stageKey]/page.tsx`; `grep -rn "marketAnalysis" frontend/components` returns `MarketFindingsPanel`. **For all four, DISAPPEARANCE is the alarm, not presence** — which is the shape this row should have had from the start, and is why it is written as "returns X" rather than as a yes/no. |
+| §7's contradictions | All three are closed. `grep -rn "_child_groups\|summarise_sheets" backend/` is empty, and the code carries no comments to contradict it since 4 Nov 2026. |
 
 **Review triggers:** any change to `backend/app/services/market_analysis.py`,
 `backend/app/services/cost_integrity.py`, `frontend/lib/marketAnalysis.ts`,
@@ -550,13 +551,13 @@ it, which is the shape to prefer over an instruction — "true as of «date»; c
 stage-8/9/17 entity declarations in `backend/app/services/stage_definitions.py` — a renamed field key
 silently empties an analysis rather than failing it.
 
-**Known unverified:** the TypeScript half of the market-analysis parity (§2.7) — nothing diffs
-`frontend/lib/marketAnalysis.ts` against the Python by value, and the browser is now the only
-unpinned surface. **The old wording of this note — "whether `DwMarketAnalysis.kt` and
+**Known unverified:** nothing, for the parity of the three ports: the Kotlin and both TypeScript
+modules are diffed against the same Python golden (§2.7). What no test holds since the 2026-12-13
+prune is the Android card's registry keys (§3.6). **The old wording of this note — "whether `DwMarketAnalysis.kt` and
 `DwCostIntegrity.kt` are faithful ports at all: they compile and they are unreferenced, so neither a
 test nor a running screen has ever exercised them" — is withdrawn as of 2026-08-19, because both
 halves of it became false.** `DwAnalysisParityTest` exercises them by value against a Python golden
 and `DwFindingsPanel` renders them on the stage form. Nor does the old note's last clause survive on
 the Kotlin side: the golden holds each finding's rendered `message` and `note` string, ₹-formatting
-and all, so the leaf-by-leaf diff pins the SENTENCES as well as the numbers. That clause is still
-true of the TypeScript, where nothing compares the wording to the Python's at all.
+and all, so the leaf-by-leaf diff pins the SENTENCES as well as the numbers. The TypeScript specs diff the
+same golden, so the clause no longer holds there either.

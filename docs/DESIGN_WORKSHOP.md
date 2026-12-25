@@ -470,8 +470,8 @@ The requirement behind `fieldProvenance` is "do not duplicate the record per des
 meet like this: **the value is copied and stays copied; only authorship is attributed.** Nothing
 resolves a hydrated field through its `refId` at render time, and making it do so would reintroduce
 exactly the defect hydration exists to prevent. The full argument was the module docstring of
-`backend/app/services/entry_provenance.py` until the 0.0.10 comment strip; read it at tag `v0.0.9`
-(`git show v0.0.9:backend/app/services/entry_provenance.py`). It also records the private per-designer overlay that
+`backend/app/services/entry_provenance.py` until the comment strip of 4 Nov 2026; read it at the 0.0.9 version commit of 2 Nov 2026
+(`git show 30a7baa53:backend/app/services/entry_provenance.py`). It also records the private per-designer overlay that
 was deliberately **not** built and the two written policies it would contradict.
 
 `GET /design-workshops/{id}/provenance` (admin and master admin only) adds the one thing no other
@@ -764,7 +764,8 @@ printed several ways and which is right depends on the **audience**, not on the 
 | `AUTO` | the builder decides from the fields' `ReportRole` | the default |
 
 `SpecialSection` covers the parts of a report that are not one of the stages at all: `COVER`, `TOC`,
-`ACKNOWLEDGEMENT`, `SUMMARY_METRICS`, `SIGNATURES`, `ANNEXURE_MEDIA`, `COMPLETENESS`.
+`ACKNOWLEDGEMENT`, `SUMMARY_METRICS`, `SIGNATURES`, `ANNEXURE_MEDIA`, `ANNEXURE_TRANSCRIPTS`,
+`ANNEXURE_QUESTIONNAIRES`, `ANNEXURE_AI_LAYERS`, `CUSTOM_SECTION`, `COMPLETENESS`, `MAP`, `CHART`.
 
 `PHOTO_CATALOGUE` and `DETAILED_TECHNICAL` print the same stages. They differ **only** in these
 presentation choices, their `max_tier` and their `ReportTheme`. That is the entire justification for
@@ -1149,7 +1150,7 @@ naming the wrong gap sends the next person to write a harness twice.*
   `backend/tests/test_stage_schema.py`.
 - **The PDF renderer: `backend/tests/test_report_pdf.py`**, and it asserts on the FILE rather than on
   the renderer's state — the bytes are read back with `pypdf` and the drawing operators read out of
-  the content stream. Its header says why: both failures it was opened for produced a PDF that opens
+  the content stream, because both failures it was opened for produced a PDF that opens
   perfectly, raises nothing, and is wrong — a contents page whose every number was ten pages short,
   and a table header underlined in the download and not on the phone. Neither is visible from any
   assertion about the model.
@@ -1185,29 +1186,30 @@ automated test", is the largest known gap in this area; see [QA_AUDIT.md](QA_AUD
 > document — "two files, one desk, different documents" is the failure this whole area is designed
 > to prevent — and it was false while it was being read.
 
-**What the handset genuinely cannot honour is three special sections, and it says so on the file.**
-`ReportSettings.UNSUPPORTED_SECTIONS` is the list, with the sentence a designer reads for each, and
-two of the three are CONDITIONAL rather than absolute:
+**What the handset genuinely cannot honour is two special sections.** `UNSUPPORTED_SECTIONS` in
+`android/…/report/ReportSettings.kt` is the list, with the sentence a designer reads for each where
+there is one. Transcripts are no longer on it: `ReportScreen.kt` draws the transcript annexure on the
+phone (`renderTranscriptAnnexure`).
 
-- **Transcripts** — the recordings are on the phone; transcription happens after they reach the
-  server, so the office's copy carries them.
-- **Questionnaire answers** — drawn on the device from `DwQuestionnaireStore` once this handset has
-  read the workshop's questionnaire list even once. The warning fires only on a device that never
-  has, which is why it is phrased conditionally: an unconditional "the answers are missing" would be
-  a false alarm on most exports, and that is how a designer learns to stop reading warnings.
-- **AI layers** — unconditional. A layer is a server row carrying which model produced it and who
-  accepted it; nothing under `data/` on the handset holds one and no screen offers to fetch them.
+- **Questionnaire answers** — CONDITIONAL. Drawn on the device from `DwQuestionnaireStore` once this
+  handset has read the workshop's questionnaire list even once. The warning fires only on a device
+  that never has, which is why it is phrased conditionally: an unconditional "the answers are
+  missing" would be a false alarm on most exports, and that is how a designer learns to stop reading
+  warnings.
+- **AI layers** — unconditional, and silent: the map holds no sentence for it, so `reportWarnings`
+  adds none, and `ReportScreen.kt` draws nothing for `ANNEXURE_AI_LAYERS`. A layer is a server row
+  carrying which model produced it and who accepted it.
 
 Quote that map rather than a count of settings. A section that becomes renderable is deleted from it
 in the same edit, so the map cannot silently outlive its own truth the way the paragraph above did.
 
-**One computed-findings module reaches no designer, and it is the BROWSER half.** `DwMarketAnalysis.kt`
-and `DwCostIntegrity.kt` are both surfaced on the handset now, through
-`ui/designworkshop/DwFindingsPanel.kt`, which `StageScreen` mounts on every stage form — that half of
-this entry was false and is corrected here. What remains true is that there is **no cost-integrity
-port or UI in the browser at all**: no module under `frontend/lib/`, no panel, and nothing calling
-`GET /design-workshops/{id}/cost-integrity`. See [COMPUTED_FINDINGS.md](COMPUTED_FINDINGS.md) §3.6
-for exactly what is surfaced where.
+**Both computed-findings modules reach a designer on both clients.** `DwMarketAnalysis.kt` and
+`DwCostIntegrity.kt` are surfaced on the handset through `ui/designworkshop/DwFindingsPanel.kt`,
+which `StageScreen` mounts on every stage form. The browser half, which this entry used to say did
+not exist, is `frontend/lib/costIntegrity.ts` and `components/designworkshop/CostFindingsPanel.tsx`,
+mounted on the stage page for stage 17 and calling `GET /design-workshops/{id}/cost-integrity`
+through `dwCostIntegrity` in `frontend/lib/designWorkshops.ts`. See
+[COMPUTED_FINDINGS.md](COMPUTED_FINDINGS.md) §3.6 for exactly what is surfaced where.
 
 ---
 
@@ -1227,8 +1229,8 @@ them:
 | The template table | `TEMPLATES` in `backend/app/services/report_templates.py` | Diff against `template_choices()` output |
 | The parent-grouping invariants | `ReportBuilder._parent_groups` in `backend/app/services/report_builder.py`, and `DwParentGroups.kt` | `backend/tests/test_report_child_grouping.py` — every invariant in that subsection is one named test there, including the "renders exactly as before" comparison and the guard listing which stages declare a parent |
 | The endpoint table | `backend/app/api/routes/design_workshops.py` **and** `backend/app/api/routes/design_workshop_viewers.py` | Compare against the `@router` decorators in **both** files. The viewer routes live in their own module and are registered first in `backend/app/api/router.py`, because `GET /design-workshops/{workshop_id}` would otherwise swallow `/design-workshops/eligible-viewers` |
-| §10's limitations | Nothing. **This is the section that rots**, and it has now rotted three times — the two client entries retracted on 2026-08-08, and the template entry on 2026-08-19. Each entry names a file or a symbol, so each is one grep. List `frontend/app/(protected)/design-workshops/` and grep `WorkshopRepositoryApi.kt` for the client entries; grep `android/…/report/ReportTemplates.kt` for `applyReportSettings` and `ui/designworkshop/ReportPlan.kt` for its call before repeating anything about the handset and templates; grep `android/app/src/main` for `DwCostIntegrity`/`DwMarketAnalysis` before repeating anything about the ports being unsurfaced. **A grep that comes back NON-empty is the alarm here** — every one of these entries asserts an absence, which is the class of claim a reader cannot falsify by reading the document |
-| The offline story | `WorkshopDraftStore.kt`, `Offline.kt`, `ReportExport.kt` under `android/app/src/main/java/com/designprototype/workshop/` | Read the KDoc on each |
+| §10's limitations | Nothing. **This is the section that rots**, and it has now rotted four times — the two client entries retracted on 2026-08-08, the template entry on 2026-08-19, and the browser cost-integrity and handset transcript entries on 2026-12-26. Each entry names a file or a symbol, so each is one grep. List `frontend/app/(protected)/design-workshops/` and grep `WorkshopRepositoryApi.kt` for the client entries; grep `android/…/report/ReportTemplates.kt` for `applyReportSettings` and `ui/designworkshop/ReportPlan.kt` for its call before repeating anything about the handset and templates; grep `android/app/src/main` for `DwCostIntegrity`/`DwMarketAnalysis` and `frontend/` for `cost-integrity` before repeating anything about a findings module being unsurfaced; read `UNSUPPORTED_SECTIONS` before repeating what the handset leaves out. **A grep that comes back NON-empty is the alarm here** — every one of these entries asserts an absence, which is the class of claim a reader cannot falsify by reading the document |
+| The offline story | `WorkshopDraftStore.kt`, `Offline.kt`, `ReportExport.kt` under `android/app/src/main/java/com/designprototype/workshop/` | Read each file; the code carries no comments since 4 Nov 2026, so the reasons are in this document and [INVARIANTS.md](INVARIANTS.md) |
 | The two masked identity numbers on the roster, and the 2026-08-24 reversal that put the second one there | `REFERENCE_MODELS["Artisan"].data` in `backend/app/services/design_workshops.py` (the two `mask_identity_number` calls), and `participant.artisanCardNo` / `participant.aadhaarNumber` in `stage_definitions.py` | `backend/tests/test_reference_carry.py`: `test_both_identity_numbers_arrive_masked_and_neither_arrives_bare` (the values), `test_a_full_aadhaar_typed_into_the_carried_box_is_stored_as_the_mask` (mask idempotence), `test_the_designers_own_answers_survive_the_widening` (a typed number is not reverted). **If either `mask_identity_number` call is gone, this subsection is false and something leaked** |
 
 No count appears in this document's prose. The stage and template tables are enumerations — the rows

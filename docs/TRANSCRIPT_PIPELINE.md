@@ -39,7 +39,9 @@ re-translate a turn, Ask, auto-draft, quote card).
 
 - Everything is behind the existing AI switch (`AI_FEATURES_ENABLED` + `AI_TRANSCRIPT_INSIGHTS_ENABLED`);
   every `/api/transcripts` route answers 404 while it is off.
-- Transcription stays paused (`AppSetting.transcriptionPaused`) until the coordinator un-pauses it.
+- Transcription is paused while `AppSetting.transcriptionPaused` is true (the migration adds it true).
+  It was un-paused in both portals on 1 Nov 2026, with the nightly window off, so work runs as it
+  arrives.
 - **Budget:** `AppSetting.transcriptMonthlyBudgetUsd` (default USD 100). At 80 % the admins get one
   notice a month; at 100 % `transcriptionPaused` is set and translation jobs wait too. Spend is
   `SttUsage` (Scribe v3: USD 0.25 an hour when key terms are sent, USD 0.20 when not, as on the

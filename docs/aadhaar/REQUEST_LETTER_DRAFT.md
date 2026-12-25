@@ -96,8 +96,8 @@ Sir/Madam,
      recorded with the method, outcome and last four digits only. The record is append-only.
      [Retention under regulation 18: entries are kept online for two years and archived for five
      more, then deleted unless a court order or pending dispute requires otherwise / as agreed with
-     UIDAI.] *Keep this sentence only once Blocker B7 is settled; today nothing deletes or archives
-     the entries.*
+     UIDAI.] *Blocker B7 is built and released, so this sentence can stay; keep "as agreed with UIDAI"
+     only if UIDAI's answer to Question 13(c) differs.*
    - **Withdrawal.** The resident can remove the result at any time; the removal is recorded.
    - **Abuse limits.** OTP requests are limited per user and per Aadhaar number, without storing
      the number.
@@ -106,9 +106,8 @@ Sir/Madam,
    - **Off by default.** The feature is switched off and invisible until this office is licensed.
 
 7. **Commitments before going live.** *[Edit to match what has been decided.]*
-   - The artisan register's Aadhaar numbers, currently kept as a duplicate check, will be
-     [moved into an Aadhaar Data Vault with a reference key / replaced by a one-way keyed hash and
-     the last four digits] before production access.
+   - The artisan register keeps no Aadhaar number: a one-way keyed hash and the last four digits
+     serve as its duplicate check.
    - The key used to sign authentication requests will be held in a FIPS 140-2 Hardware Security
      Module [of this office / provided by the ASA].
    - A CERT-In empanelled auditor will audit the system before production and every year after.
@@ -164,9 +163,11 @@ Ministry of Textiles, Government of India
   current figure if the scheme has been renewed.
 - **Fees.** Transaction fees do not apply to the Central Government (Payment of Fees Regulations
   2023, reg. 3(3)(c)). Whether the licence fee applies is open; see QUESTIONS_FOR_UIDAI.md, Question 10.
-- **Do not** claim the portal stores no Aadhaar number anywhere until Blocker B1 is fixed: the
-  verification never stores it, but the artisan register does today.
-- **Do not** claim an HSM until Blocker B4 is fixed: today the key is a password-protected file.
+- **Blocker B1 is fixed:** the artisan register keeps only a keyed hash and the last four digits.
+  Database dumps taken before the drop still hold the old numbers until they expire
+  (GO_LIVE_CHECKLIST.md, B1).
+- **Do not** claim an HSM until Blocker B4's KMS key exists and UIDAI accepts a cloud HSM
+  (Question 7): the code can sign through AWS KMS, but no key has been created.
 - **Sub-AUA alternative.** If an existing government AUA (for example a State department or another
   Ministry) agrees, this office could instead be appointed its Sub-AUA (UIDAI Circular 2 of 2025,
   https://uidai.gov.in/images/Circular_2_of_2025_Amended__Sub-AUA_and_Sub-KUA_application_form__Joint_Undertaking.pdf ),
