@@ -1,14 +1,14 @@
 # Implementation plan
 
-Working document. Survives session restarts. Companion to `RECON_FINDINGS.md`,
+Working document. Survives restarts. Companion to `RECON_FINDINGS.md`,
 which holds the 13 completed reconnaissance area maps with `path:line` citations.
 
 ---
 
-## 0. Session context — read this first after a restart
+## 0. Context — read this first after a restart
 
 **The repository moved.** It used to live at `F:\Portal_Development_Designer` on a
-USB-attached HDD. That enclosure failed mid-session: its USB-SATA bridge crashed
+USB-attached HDD. That enclosure failed mid-work: its USB-SATA bridge crashed
 and wrote its own Bulk-Only Transport frames (`USBC`, `dCBWDataTransferLength =
 0x1000`) onto the platters, destroying MFT records 0-3 and `$MFTMirr`. The volume
 no longer mounts. The disk itself is healthy; the caddy is the fault.
@@ -19,7 +19,7 @@ no longer mounts. The disk itself is healthy; the caddy is the fault.
 | Centre of Excellence site | `C:\dev\cxa-cms` (clone of `github.com/cxacraftecosystem-ui/cxa-cms`) |
 | Recon findings | `RECON_FINDINGS.md` in this repo |
 | Recovered secrets | `C:\Recovered-env` |
-| Disk recovery kit + volume index | `C:\Users\anujk\Desktop\RESCUE-F` |
+| Disk recovery kit + volume index | `%USERPROFILE%\Desktop\RESCUE-F` |
 
 **Outstanding recovery work** (not blocking development):
 
@@ -39,7 +39,7 @@ no longer mounts. The disk itself is healthy; the caddy is the fault.
 
 ## 1. URGENT — auth: allow-listed designers refused at sign-in
 
-Reported live: `sandycraft3@gmail.com` is on the allow-list but Google sign-in
+Reported live: a designer's Gmail address is on the allow-list but Google sign-in
 answers *"Your designer access has been suspended."*
 
 ### Diagnosis (verified in code, not inferred)
@@ -124,7 +124,7 @@ never had one; it does not overturn a withdrawal.
 
 **The trap:** `normalise_email()` (`designers.py:72`) is only `.strip().lower()`,
 and it is the canonical key for **both** rosters. Google is the only sign-in path
-for designers. So `sandy.craft3@gmail.com` and `sandycraft3@gmail.com` are one
+for designers. So a Gmail address and its dotted form are one
 mailbox to Google and two different keys here — a row that looks correct on the
 admin screen and can never match. This is a latent cause of exactly the refusal
 reported above, and it will recur.
@@ -164,9 +164,9 @@ Status as of the recon pass. Full evidence in `RECON_FINDINGS.md`.
 | 6 | Make the two processing cards consistent | ✅ area 7 | |
 | 7 | Same for Prototypes where applicable | ✅ area 8 | |
 | 8 | File-format description full width | ✅ area 1 | **Root cause: `max-w-prose` at `SketchTraceField.tsx:1656`.** Android twin already correct |
-| 9-13 | Unified workshop selection | ❌ **MISSING** | The one agent that died. **Re-run first.** |
+| 9-13 | Unified workshop selection | ❌ **MISSING** | The one recon area that did not finish. **Re-run first.** |
 | 14 | Experience → Years + Months | ✅ area 10 | |
-| 15 | IIT KGP + DC Handicrafts logos | ✅ area 3 | Assets at `C:\Users\anujk\Desktop\*.svg/.png`; optimiser written |
+| 15 | IIT KGP + DC Handicrafts logos | ✅ area 3 | Assets at `%USERPROFILE%\Desktop\*.svg/.png`; optimiser written |
 | 16 | Logo links | ✅ | IIT `https://www.iitkgp.ac.in/`, DCH `https://handicrafts.nic.in/`, CoE `https://cxa-cms.vercel.app/` |
 | 17 | Centre of Excellence integration | ✅ area 13 | **Decision: redirect, not import** (owner's call). No `/centre-of-excellence` route exists — the CoE page is the site root |
 | 18 | Singular sketch upload (emphasis) | ✅ area 7 | |
@@ -184,7 +184,7 @@ opposite in its own first sentence — a first-run walkthrough ALREADY EXISTS an
 SharedPreferences flag — and whose first listed trap is, verbatim, **"THERE IS ALREADY A
 WALKTHROUGH. Do not build a second one."**
 
-The implementing agent checked the claim against the live tree instead of trusting this table, found
+The implementation pass checked the claim against the live tree instead of trusting this table, found
 the existing feature, and re-scoped from "build onboarding" to "upgrade the onboarding that ships".
 Had it trusted this row, Android would now carry two walkthroughs disagreeing about what the product
 does — the exact "two answers to one question" failure `MainActivity.kt:575-586` records deleting
@@ -234,7 +234,7 @@ here.**
 
 ## 2A. Additional requirements — added 2026-08-29
 
-`sandycraft3@gmail.com` was **a missing `DesignerRoster` row**, not a Gmail
+The reported designer's address was **a missing `DesignerRoster` row**, not a Gmail
 near-miss, and adding it on `/admin/designers` fixed the sign-in. That settles the
 priority between the two auth fixes: **Fix 1 (auto-empanelment) is the one that
 matters in practice**; Fix 2 remains worth doing as prevention.
@@ -346,13 +346,12 @@ Cross-check against the offline outbox (`lib/offline.ts` and the Android twin):
 a queued record referencing an id that never existed server-side is a different
 failure from one whose dropdown was empty.
 
-### 32. Housekeeping — remove the memory entry when this is done
+### 32. Housekeeping — remove the recovery note when this is done
 
-`C:\Users\anujk\.claude\projects\F--Portal-Development-Designer\memory\repo-moved-to-c-drive.md`
-and its pointer line in `MEMORY.md` exist only to carry the drive failure and the
-new repo path across sessions. **Delete both once the recovery is finished and the
-work here has landed** — a memory describing a resolved incident becomes misleading
-context for every future session.
+The local note that carries the drive failure and the new repo path across restarts
+exists only for that. **Delete it once the recovery is finished and the work here has
+landed** — a note describing a resolved incident becomes misleading context for
+whoever reads it next.
 
 ---
 
@@ -360,7 +359,7 @@ context for every future session.
 
 1. Re-index CodeGraph on `C:\dev\designer-portal`.
 2. **Auth Fix 1 — auto-empanelment, including the backfill** (req 28). Other
-   allow-listed designers are hitting the refusal `sandycraft3@gmail.com` hit; the
+   allow-listed designers are hitting the refusal the reported designer hit; the
    backfill is what clears them. Then Fix 2 (Gmail canonicalisation) as prevention.
 3. Re-run the workshop-dropdown recon (reqs 9-13), the one missing area, and settle
    the offline-dropdown design (req 31) — reqs 9-13, 30 and 31 all depend on it.
@@ -373,8 +372,8 @@ context for every future session.
 9. Walkthrough: req 2 (web), then req 3/19 (Android) — the largest single piece.
 10. Reqs 14, 27.
 11. Research instrumentation: reqs 21-26, with the consent question settled first.
-12. Housekeeping: req 32 — delete the `repo-moved-to-c-drive` memory and its
-    `MEMORY.md` pointer once recovery is finished and this work has landed.
+12. Housekeeping: req 32 — delete the recovery note once recovery is finished and
+    this work has landed.
 
 **Sequencing note.** Steps 2 and 3 are ordered that way deliberately: the auth
 backfill unblocks real people today, while reqs 9-13, 30 and 31 are one cluster —

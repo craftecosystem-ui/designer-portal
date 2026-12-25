@@ -10,10 +10,8 @@ and §4 is about nothing else.
 
 ## The ruling
 
-Owner, 2026-09-15:
-
-> ministry-facing and administrative features are web + backend + database only — no Android parity,
-> because that work is done in offices on desktops.
+The owner ruled on 2026-09-15 that ministry-facing and administrative features are web, backend and
+database only, with no Android parity, because that work is done in offices on desktops.
 
 ## 1. The rule this is a carve-out from, stated first so the size of the exception is visible
 

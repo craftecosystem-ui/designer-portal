@@ -9,7 +9,7 @@ switches a flag on (§2).
 
 | | |
 |---|---|
-| Backend | `backend/app/services/aadhaar/` (package header lists the modules), `backend/app/api/routes/aadhaar.py` |
+| Backend | `backend/app/services/aadhaar/`, `backend/app/api/routes/aadhaar.py` |
 | Web | `frontend/components/aadhaar/`, `frontend/lib/aadhaar.ts`, `frontend/lib/aadhaarQrImage.ts` |
 | Android | `android/app/src/main/java/com/designprototype/workshop/ui/aadhaar/AadhaarVerification.kt`, `android/app/src/main/java/com/designprototype/workshop/data/AadhaarApi.kt` |
 | Certificates | `backend/app/data/uidai/` + `manifest.json` |
@@ -121,8 +121,8 @@ fingerprint is never served. Rows written before that date still hold the number
 **Consent** is shown in full before any scan, upload or number entry — what is read, what is kept,
 what is never kept, how to undo it — and must be ticked; the server refuses a request whose
 `consent` is not `true` and audits the refusal. The words are one text on both clients
-(`frontend/lib/aadhaar.ts` `consentPoints`; `AadhaarCopy.consentPoints`, held equal by
-`AadhaarVerificationTest`). For an artisan, the box says the artisan heard it read out and agreed.
+(`frontend/lib/aadhaar.ts` `consentPoints`; `AadhaarCopy.consentPoints`, two copies that no test
+holds equal since 2026-12-13). For an artisan, the box says the artisan heard it read out and agreed.
 
 **Age.** An offline e-KYC file older than `AADHAAR_OFFLINE_XML_MAX_AGE_DAYS` (default 3) is refused.
 UIDAI publishes no maximum; three days is the RBI KYC Master Direction's rule for an XML or QR
@@ -377,8 +377,8 @@ Switching on the **offline** methods is step 6 in reverse for `AADHAAR_OFFLINE_V
 | Every route is 404 while its flag is off | `test_aadhaar_api.py::test_with_both_flags_off_every_route_is_a_404_even_unauthenticated` |
 | Every route refuses a stranger when on | `test_anonymous_route_sweep.py` (runs with both flags on) |
 | Only the listed columns exist and are written | `test_aadhaar_api.py` (stored-column sets against `records.USER_COLUMNS` / `ARTISAN_COLUMNS`) |
-| The pinned fingerprints | `test_aadhaar_offline.py::test_every_pinned_certificate_matches_its_manifest_fingerprint_and_names_its_source` |
-| The consent words are one text | `AadhaarVerificationTest` (Android reads the web file) |
+| The pinned fingerprints | `certs.trusted_certificates` refuses a file whose SHA-256 differs from `manifest.json` (`test_aadhaar_offline.py::test_a_certificate_swapped_on_disk_is_refused`) |
+| The consent words are one text | Nothing since 2026-12-13; compare `consentPoints` in `frontend/lib/aadhaar.ts` with `AadhaarCopy.consentPoints` in `AadhaarVerification.kt` |
 | The variables are documented | [ENVIRONMENT.md](ENVIRONMENT.md)'s set-difference command |
 | The register keeps no number; no response, export, history entry or log carries it | `test_aadhaar_fingerprint.py` |
 | Logs archived after 2 years, deleted after the archive period, legal holds respected | `test_aadhaar_log_retention.py` |

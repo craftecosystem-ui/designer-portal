@@ -75,9 +75,8 @@ Two more, specific to this cluster, derived below and used throughout:
 
 > **⚠ R6 WAS NARROWED BY THE OWNER ON 2026-09-16, ON THE HANDSET ONLY. READ THIS BEFORE CITING IT.**
 >
-> The owner's instruction: *"The info for the designer workshop needs to be saved locally for the
-> upcoming/ongoing workshops the particular designer has been allotted to, so that they can attribute
-> their work to the same."* The clause of R6 that forbade caching the two workshop lists outright is
+> The owner's instruction: a designer's upcoming and ongoing allotted workshops are saved on the
+> device, so that the designer can attribute work to them. The clause of R6 that forbade caching the two workshop lists outright is
 > therefore **repealed for Android**, and `android/.../data/DwLocalWorkshops.kt` is the cache. What
 > replaced it is narrower and is the rule to cite now:
 >
@@ -822,8 +821,8 @@ versus edit (`:116-123`).
 >
 > This section describes a THREE-box arrangement: `WorkshopSelect` over the `Workshop` table, then a
 > `WORKSHOP_KIND` box that narrowed the list under it and saved nothing, then a `DesignWorkshop` box.
-> The owner ruled it down to TWO, in these words: *"we do not need one separately for each of the
-> type of the workshops"* and *"Do not invent complexity."* What a record form draws now is:
+> The owner ruled it down to TWO: no separate box per workshop type, and no added complexity. What a
+> record form draws now is:
 >
 > 1. **"Type of workshop"** — rows of the new `WorkshopTypeOption` table (`GET /workshop-types`), an
 >    administrator's list rather than `stage_schema.ENUMS["WORKSHOP_KIND"]`.
@@ -1723,12 +1722,12 @@ and the filter row becomes a shared component so the two pages cannot word one t
   `DesignerRosterWireTest.kt`, `AppNavigationBadgeTest.kt`, `DashboardTileParityTest.kt`.
 ---
 
-# 5. WHAT EACH IMPLEMENTATION AGENT DOES
+# 5. WHAT EACH IMPLEMENTATION PARCEL DOES
 
 ## 5.0 How this is parcelled, and the two rules that keep it parallel
 
 **Single-owner files.** These are touched by exactly one parcel, whatever else that parcel needs to
-reach into. Two agents in one of them is a merge conflict in a 17,000-line file.
+reach into. Two parcels in one of them is a merge conflict in a 17,000-line file.
 
 | File | Owner |
 |---|---|

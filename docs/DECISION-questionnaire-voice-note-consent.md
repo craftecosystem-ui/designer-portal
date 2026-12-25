@@ -7,11 +7,9 @@ designer-owned form builder, which is a separate feature with a separate model.
 
 ## The requirement
 
-Owner, 2026-08-30:
-
-> in questionnaire page, whenever the conversation is recorded even using the voice note, that voice
-> note is then to be streamed to the same api through which the dictate button is facilitated as
-> well, until the elevenlabs, deepgram, or whisper api transcription and translation comes in […]
+The owner's requirement of 2026-08-30: on the questionnaire page, a voice note recorded during the
+conversation is sent to the same API the Dictate button uses, until a dedicated ElevenLabs, Deepgram
+or Whisper transcription and translation path arrives.
 
 That makes the interview form a caller of `POST /design-workshops/{id}/dictate`. It is the point at
 which a named artisan's recorded voice leaves the device for a third-party provider, synchronously,

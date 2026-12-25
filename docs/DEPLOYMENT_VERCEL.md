@@ -421,7 +421,7 @@ To test a value by hand first, open a shell on the box (there is no standing SSH
 live release's `.env`, and restart:
 
 ```bash
-aws ssm start-session --target i-0e091ca8e6b417b52
+aws ssm start-session --target i-06c0f0069a6ee942f
 sudo -u ubuntu nano /home/ubuntu/app/current/backend/.env
 sudo -u ubuntu bash /home/ubuntu/app/current/backend/deploy/blue_green.sh restart
 curl -fsS http://127.0.0.1/health/ready      # through nginx, to whichever port is live
@@ -587,13 +587,16 @@ two assertions it slipped past, and the answer belongs in this section.
 
 Audited on the current tree:
 
-- **No `app/api/**/route.ts` handlers** — nothing needs a serverless function of ours.
+- ~~**No `app/api/**/route.ts` handlers** — nothing needs a serverless function of ours.~~ **Since
+  2026-10-17 there are six**, the session routes under `frontend/app/api/auth/*` and
+  `frontend/app/api/session/*` (§0): each reads the API's answer to set or clear the session cookie.
+  Every other `/api/*` call is a rewrite in `frontend/proxy.ts`, which Vercel forwards without a function.
 - **No server actions** (`"use server"` appears nowhere).
 - **No `fs` / `node:*` imports in application code.** The only match is
   `frontend/scripts/pw-smoke.mjs`, a Playwright smoke script that is never imported by the app and
   never bundled.
 - **No `output: "standalone"`.** That setting produces a self-hosted Node bundle and breaks the
-  Vercel build — `frontend/next.config.ts` documents why it must stay off. It is only relevant if
+  Vercel build — `frontend/next.config.ts` does not set it, and must not. It is only relevant if
   the frontend is ever moved onto the EC2 box or into a container.
 - **Fonts are local** (`frontend/fonts/*.woff2` via `next/font/local`), so builds do not depend on
   a network fetch to Google Fonts.
@@ -643,7 +646,7 @@ out of the console and into an assertion should be.
 | §2.2 the Sensitive-vs-Encrypted trap | Now **enforced**, not just documented: stage 2 of the pipeline fails when a required value is missing from the pull, from the build, or from the served bundle ([CI.md §1](CI.md)). That is the model to follow — a trap that a runbook can only warn about is a trap that will be hit. |
 | §3 the deploy flow | `.github/workflows/deploy-frontend.yml`. |
 | §4.1 CORS, §4.2 bucket CORS, §4.3 Google origins | `BACKEND_CORS_ORIGINS` and the backend's `NEXT_PUBLIC_APP_URL` are pinned by `.github/workflows/deploy-backend.yml`, which fails the deploy if either line does not land and then asserts a real preflight from the production origin on the box. The other two are AWS and Google console state, **UNVERIFIED from here**. §7.3 is the symptom-side check for the first. |
-| §8 what makes this Vercel-compatible | `frontend/next.config.ts`, plus the absence of route handlers and server actions. `grep -rl "use server\|export async function GET" frontend/app` returning nothing is the check, and it is the property the whole section rests on. The function region is `frontend/vercel.json`, in the repository. |
+| §8 what makes this Vercel-compatible | `frontend/next.config.ts`, plus the absence of server actions and of route handlers beyond the session routes. `grep -rlE "use server|export async function (GET|POST)" frontend/app` listing only `frontend/app/api/auth/*` and `frontend/app/api/session/*` is the check, and it is the property the whole section rests on. The function region is `frontend/vercel.json`, in the repository. |
 | Project settings: Root Directory, Git link, `createDeployments`, Node.js Version, env types, store connections | Dashboard state. Root Directory is **asserted** at deploy time. A Node.js Version whose major differs from the build's, and any database credential in the pulled environment, are **warned about** on every deploy. The rest are **UNVERIFIED** here. The 2026-10-09 measurements in §2 and §3 are dated so they can be re-taken, not trusted. |
 | §3.1 which addresses are project domains | Dashboard state, **UNVERIFIED** from a checkout: **Project → Settings → Domains**, or `GET /v9/projects/{id}/domains` with a token. The workflow's `vercel alias set` step keeps the alias on each new deployment whatever the answer, and whether or not a rollback has turned auto-assignment off, so a wrong answer costs a rollback that does not move the site, not a stale publish. What a rollback does to auto-assignment is Vercel's documented behaviour (linked in §3.1), not something measured here. |
 

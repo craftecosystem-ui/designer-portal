@@ -1,11 +1,10 @@
 # Android offline audit — 2026-10-16
 
 **What this is.** A screen-by-screen review of the Android app (`android/app/`) against one rule the
-owner set on 2026-10-16:
-
-> On every screen, anything a user enters or captures is kept safely on the device until there is
-> internet, and then syncs — with nothing lost across app kills, reboots, sign-out/sign-in or app
-> updates. Read-only screens show the last cached data offline instead of failing.
+owner set on 2026-10-16: on every screen, anything a user enters or captures is kept safely on the
+device until there is internet, and then syncs, with nothing lost across app kills, reboots,
+sign-out and sign-in, or app updates; read-only screens show the last cached data offline instead of
+failing.
 
 Every screen is recorded with what it writes, where pending data lives, whether it survives the
 process dying, how and when it syncs, how conflicts are handled, what the user sees offline and

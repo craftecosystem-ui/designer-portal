@@ -1,11 +1,23 @@
 # Open findings
 
-**Status: 51 open, 2 decisions recorded and 0 deferrals, 122 closed.** Every count re-counted by
-heading on 2026-10-10: main's 31 open and 106 closed that day (the 15 open of 2026-10-09, plus 18
-opened by the Android copy sweep, less the 2 of those closed the same day), plus the toolchain
+**Status: 46 open, 2 decisions recorded and 0 deferrals, 124 closed,** re-counted by heading on
+2026-12-26 (the first paragraph below). The recount by heading of 2026-10-10 read: main's 31 open
+and 106 closed that day (the 15 open of 2026-10-09, plus 18 opened by the Android copy sweep, less the 2 of those closed the same day), plus the toolchain
 upgrade's 2 opened and 2 closed, merged the same day, and the design-workshop approvals' 2 opened and
 1 closed (the deferral), plus the web copy rewrite's 19 opened. The entries closed on 2026-10-09 were
 checked against the tree that day, and the older closed sections were last re-checked on 2026-09-03.
+
+**A recount by heading on 2026-12-26 found 48 open, not 51, and closed two more.** Fifteen entries
+the web copy rewrite opened on 2026-10-10 sat under *Closed on 2026-10-09 — by the toolchain
+upgrade*, though none was closed, and they are now at the end of *Open*. Counting every open heading,
+wherever it sat, gives 33 defects under *Open* plus those 15 = 48, beside the 2 decisions. The
+closed count of 122 holds: 1 + 1 + 7 + 2 + 9 + 6 + 1 + 31 + 13 + 8 + 12 + 3 + 1 + 28 headings across the
+closed sections, less the 2026-08-15 copy of the refused-save entry, = 122. The running total had been
+three too many at least since 2026-12-13, the oldest copy of this file in the history. One of
+the fifteen, web and Android requests told apart in usage figures, was closed by screen analytics on
+2026-12-22 and is now under *Closed on 2026-12-22 — by screen analytics*; another, the missing
+questionnaire delete, was found built and is under *Closed on 2026-12-26 — found closed in the tree*.
+The other open entries were not re-checked in this recount. 48 − 2 = 46 open, and 122 + 2 = 124 closed.
 
 **The dependency upgrade of 2026-12-24 opened one entry.** Every dependency was moved to its newest
 release, and one could not be: the web app's `typescript` package stays on 6.0 beside TypeScript 7,
@@ -110,7 +122,7 @@ puts in every link, and the browser's history, which keeps the address a link wa
 either form, keep it open, and it is rewritten to say exactly that: a heading narrowed is not a
 heading closed. Counted by heading: still 15 open and 95 closed.
 
-**A verifier's pass over what the release writes to logs and terminals moved both numbers by one,
+**A review pass over what the release writes to logs and terminals moved both numbers by one,
 the same day.** It closed a set-password link's token reaching the API's journal every time the link
 was checked — both clients sent the token in the query string of `GET /api/auth/set-password`, and
 uvicorn's access log wrote the line down — and opened what that fix cannot reach: anything in front of
@@ -224,7 +236,7 @@ paragraph below records as this file's 40-versus-41 error, so **dedupe before yo
 
 **An adversarial audit ran against this tree on 2026-08-19, and its findings are NOT in the count
 above.** Method, because it decides how much the pass is worth: ten independent lenses were run over
-the repository, and every finding one lens raised was then handed to a second agent whose job was to
+the repository, and every finding one lens raised was then handed to a second reviewer whose job was to
 REFUTE it against the code — several were refuted and dropped, and several survived in a narrower
 form than they were raised in. **This paragraph carried a total ("69 findings") until 2026-08-20 and
 it is withdrawn rather than updated, because there is nothing in the repository to count it against.**
@@ -264,7 +276,7 @@ carrying forward rather than leaving in a commit message:
 sections held 41 (9 closed on 08-13, 3 on 08-12, 1 on 08-08, 28 earlier) — most likely the part-closed
 "one refused save was reported as two different numbers" entry being counted on both sides of the
 ledger. Recounted by heading: **6 open; 12 + 3 + 1 + 28 = 44 closed.** Three of the twelve were added
-by the viewer-picker pass on 2026-08-13 and the file was edited by more than one lane that day, so
+by the viewer-picker pass on 2026-08-13 and the file was edited by more than one change that day, so
 re-count rather than trusting this line if it disagrees with the headings again.
 
 This file used to hold 29 defects. Every one of them was re-read against the working tree on
@@ -303,7 +315,7 @@ from it are promoted into this register as they are taken on.
 
 **A second such audit ran on 2026-08-19, and none of its findings are in this section.** Same one-way
 rule, for the same reason: ten independent lenses over the tree, every finding then handed to a second
-agent to REFUTE against the code, and only what survived that refutation counted. Some were dropped
+reviewer to REFUTE against the code, and only what survived that refutation counted. Some were dropped
 outright and some survived narrower than they were raised. **It has no write-up file, which is why
 this paragraph no longer states a total** — see the header. Promote an item in only after it has a
 fix and a test that fails without the fix.
@@ -910,6 +922,74 @@ and an eslint-config-next that follows it. Then replace both entries with one `"
 move the specs that import `typescript` to the 7.x API or to another parser, and do it in both portals
 in the same batch. Open as of 2026-12-24.
 
+### [MEDIUM] There is no lasting record of who looked at one person's usage history (backend, frontend) — opened 2026-10-10
+
+F26 (2 of 3). As of 2026-10-10 each master-admin read of one account's activity (`GET /usage/accounts/{user_id}/trail` in `backend/app/api/routes/usage.py`) leaves only a server log line naming the reader, the subject and the period; there is no audit table, so the record of who read whose history is lost with the logs. The notice's "who can read it" entry (`readable_by()` in `backend/app/services/usage.py`) and the "One person's activity" panel (`AccountTrailPanel` in `frontend/app/(protected)/settings/usage/page.tsx`) used to say "there is no durable audit table"; those sentences were removed in the 2026-10-10 copy rewrite. Closing it would take an audit table written on every such read and a way for the master admin (and the subject) to see it; note `/usage/*` is deliberately not recorded in `UsageEvent`, so it needs its own table.
+
+### [MEDIUM] Inspection notes cannot be saved offline in the browser to send later (frontend) — opened 2026-10-10
+
+F12. As of 2026-10-10 filing a correction suggestion or sending a report back from `frontend/app/(protected)/design-workshop-inspections/[id]/page.tsx` (`FeedbackPanel`) is online-only: there is no outbox for `recordInspectionFeedback` / `sendWorkshopBackForRevision`, so with no signal nothing is filed. The page's failure message used to narrate "There is no offline queue on an inspection"; it was removed in the 2026-10-10 copy rewrite and now reads "Couldn't send your note. Check your connection and try again — your text is still in the box." Closing it would mean queueing the note in the outbox (the server already accepts a `recordedAt` moment on these routes) and draining it on reconnect, as the Android app has done since 2026-10-10.
+
+### [LOW] Report history cannot show which field changed between two generated files (frontend, backend) — opened 2026-10-10
+
+New (not in the sweep). As of 2026-10-10 a generated report records only its checksum, size, page count and template, so the comparison on `frontend/app/(protected)/design-workshops/[id]/report/history/page.tsx` (the `Limits` panel) can say a stage was "rewritten" but not which answer changed or from what. The panel used to say that "storing a snapshot of the workshop alongside each export is what would turn … into 'the unit cost went from ₹420 to ₹455'"; that sentence was removed in the 2026-10-10 copy rewrite. Closing it would take storing a stage-data snapshot with each export (the `report-history` payload served by `backend/app/api/routes/design_workshops.py`) and a field-level diff on the history screen.
+
+### [MEDIUM] Custom questions cannot be a photo, file, recording, formatted text, coordinates or a record reference (frontend) — opened 2026-10-10
+
+F19. As of 2026-10-10 a workshop's own custom questions are limited to the plain answer types in `V1_CUSTOM_TYPES` (`frontend/lib/customSections.ts`; the server's own check is `validate_definition` in `backend/app/services/custom_sections.py`); the editor only offers those. The validation message in `customDefinitionProblems` used to add that the other types "are deliberately not available" and why; that sentence was removed in the 2026-10-10 copy rewrite (web and backend now say only which types to choose). Closing it means making custom-question answers carry media and references through stage sync and the report, on web and Android, before widening `V1_CUSTOM_TYPES`.
+
+### [LOW] Questionnaire answers cannot be saved offline on the web (frontend) — opened 2026-10-10
+
+New (R2). As of 2026-10-10 the web reads a cached copy of a questionnaire offline but refuses to save answers until a connection returns. `frontend/lib/questionnaireFormCache.ts` (`cachedQuestionnaireNotice`) used to say so in capitals with a paragraph about why only the server knows whether a question may still be answered; the sentence was cut in the 2026-10-10 copy rewrite to "Connect to the internet to save answers." Closing it would take an outbox path for answers that pins them to the questionnaire version they were given against, plus a server rule for answers whose question has since been retired.
+
+### [LOW] "Never signed in" can be wrong for accounts last used before August 2026 (frontend) — opened 2026-10-10
+
+New (R2). As of 2026-10-10 sign-ins have only been recorded since August 2026, so an account whose last sign-in predates that shows the status "Never signed in" on Manage users. `frontend/app/(protected)/users/page.tsx` used to explain this with a dated history sentence under the status legend; the 2026-10-10 copy rewrite replaced it with "“Never signed in” means no sign-in has been recorded for the account." Closing it would take backfilling `firstLoginAt`/last-sign-in from session or usage history, or a distinct status for "no record before tracking began" (`ACCOUNT_STATUS_LABEL` in `frontend/app/(protected)/users/accountAdmin.ts`).
+
+### [LOW] Older Android handsets mis-word the "choose a new password" screen (android) — opened 2026-10-10
+
+New (R2). As of 2026-10-10 phones on app version 0.0.15 or older say "An administrator set your password" when an administrator only required a password change. `RequirePasswordChangeDialog` in `frontend/app/(protected)/users/AccountDialogs.tsx` used to warn about this by naming the app version; the warning was removed in the 2026-10-10 copy rewrite. Closing it means making sure every field handset is on a release newer than 0.0.15 (for example a minimum-version prompt), after which nothing remains to warn about.
+
+### [LOW] Months of experience on a designer profile are not printed on reports (backend) — opened 2026-10-10
+
+New (R2). As of 2026-10-10 a designer profile stores years and months of experience, but the report prints the years only, because the stage registry has no field to receive `experienceMonths`. `DESIGNER_PROFILE_HELP.experienceYears` in `frontend/components/designers/profileCopy.ts` used to say the months "are not printed on a report yet"; the 2026-10-10 copy rewrite states only that reports print the years. Closing it would take a registry field for the months and a line for it in the report renderers.
+
+### [LOW] Some states have no district list for record locations (backend) — opened 2026-10-10
+
+New (R2). As of 2026-10-10 the address reference data can carry a state with no districts, in which case a record's district cannot be chosen. The location card in `frontend/components/forms/LocationFields.tsx` used to tell the user to "save without one and report the gap"; the 2026-10-10 copy rewrite now says only that the record can be saved without a district. Closing it means completing the district lists in the reference data the address picker reads.
+
+### [LOW] Deleting an unfiled record cannot be undone (frontend) — opened 2026-10-10
+
+New (R2). As of 2026-10-10 discarding a record from "Records not filed under a workshop" deletes it permanently: there is no trash for those record types. `discard` in `frontend/components/settings/UnfiledRecordCard.tsx` used to say "there is no trash on this record type and nothing to restore it from"; the 2026-10-10 copy rewrite keeps only "This cannot be undone." Closing it would take a soft-delete with a restore screen for artisans, products, tools, processes, crafts, interviews and media, as design workshops already have.
+
+### [LOW] The report's locator map is left empty when the boundary files are absent from the backend host (backend) — opened 2026-10-10
+
+D6. As of 2026-10-10 `_dropped_warnings` in `backend/app/services/design_workshops.py` reports a `map:` drop when `backend/app/services/report_map.py` cannot find its boundary geometry, and the section that places the workshop and its artisans prints empty. The warning used to end "the boundary geometry is missing on the server"; that clause was removed in the 2026-10-10 copy rewrite. Closing it means making the boundary assets part of every deployment and failing start-up (or a health check) when they are missing.
+
+### [LOW] Photo-heavy reports leave photographs out to stay within one report's memory budget (backend) — opened 2026-10-10
+
+D6. As of 2026-10-10 the report export in `backend/app/services/design_workshops.py` (the `over_budget` warning beside `_font_warnings`) omits photographs once a single report reaches its in-memory picture budget, and says how many were left out. The warning used to say embedding them "would have taken this server past the memory it has available for one report"; that wording was removed in the 2026-10-10 copy rewrite. Closing it means streaming images into the .docx/.pdf writers instead of holding them in memory, or a larger host.
+
+### [LOW] A correction suggestion cannot be filed on a workshop whose submission count reads zero (backend) — opened 2026-10-10
+
+D7. As of 2026-10-10 `feedback_plan` in `backend/app/schemas/design_workshop_review_loop.py` refuses a suggestion when the workshop's `submissionRound` is 0, which can only happen if a caller skipped copying it from the workshop. The refusal used to name the CHECK constraint `DwInspectionFeedback_round_check` and say a database refusal reaches the officer as a 500; in the 2026-10-10 copy rewrite it became "This suggestion couldn't be filed because the workshop's submission couldn't be read. Reload the workshop and try again." Closing it means proving no route can reach `feedback_plan` with a zero round (or deriving the round inside it) so the officer never sees this.
+
+---
+
+## Closed on 2026-12-26 — found closed in the tree
+
+### [LOW] Questionnaires cannot be deleted, only deactivated (frontend) — opened 2026-10-10
+
+F24. As of 2026-10-10 a designer's own questionnaire can only be taken out of use (deactivated) and brought back; there is no delete. The My questionnaires list (`frontend/app/(protected)/questionnaires/page.tsx`, beside the "Show deactivated" toggle) used to say "Deactivation is what this app has instead of deleting. The answers are still there."; that sentence was replaced with "Deactivating keeps every answer." in the 2026-10-10 copy rewrite. Android's `android/app/src/main/java/com/designprototype/workshop/ui/questionnaires/QuestionnaireListScreen.kt` still carries the old sentence as of 2026-10-10. Closing it would take a delete route for a questionnaire with no recorded sittings (or an explicit retention decision that deactivation is the only removal), plus the control on web and Android.
+
+**Superseded on 2026-10-20 and 2026-10-21.** Content admins (Admin, Master Admin, Ministry Admin) now soft-delete and restore questionnaires and sittings (`DELETE /questionnaires/{id}`, `POST /questionnaires/{id}/restore`, and the same pair per sitting) since 2026-10-20, and interviews (`DELETE /questionnaire/interviews/{id}`, `POST /questionnaire/interviews/{id}/restore`) since 2026-10-21. Removing anything from a questionnaire is a content admin's on every path, workbook re-upload included (owner, 2026-10-21). **Amended 2026-10-22 (owner):** a form and everything in it (sections, questions, re-upload removals, the form's delete and restore) is its author's or a content admin's; sittings, interviews and recordings stay content-admin only.
+
+**Closed by** the forms library, found closed in the tree on 2026-12-26. `DELETE /questionnaires/{id}`
+in `backend/app/api/routes/questionnaire_forms.py` deletes a form softly (`deletedAt`), for its owner
+or a content admin (`mayDeleteQuestionnaire` in `frontend/lib/permissions.ts`), `POST
+/questionnaires/{id}/restore` brings it back, and the list has a Deleted tab
+(`frontend/components/questionnaires/DeletedQuestionnairesCard.tsx`).
+
 ---
 
 ## Closed on 2026-12-23 — by the screen analytics retention change
@@ -939,6 +1019,21 @@ HarfBuzz shaping when `uharfbuzz` is installed, which the lock pins. Words too w
 between grapheme clusters, never inside a conjunct. **Pinned by** no new test, under the 2026-12-12 test
 policy; the evidence is the field-visit report's Odia, Bengali, Devanagari and rupee fixture rendered
 on CI.
+
+---
+
+## Closed on 2026-12-22 — by screen analytics
+
+### [LOW] Usage figures cannot tell web requests from Android requests (frontend, android, backend) — opened 2026-10-10
+
+F26 (1 of 3). As of 2026-10-10 neither the web client nor the Android app sends the `x-client-app` header (`CLIENT_APP_HEADER` in `backend/app/services/usage.py`), so every recorded request is filed under the fallback label and the admin "Web and Android" chart on `frontend/app/(protected)/settings/usage/page.tsx` cannot split traffic by app. The recording notice (`collects()` in `backend/app/services/usage.py`) and the clients note in `usage_clients` in `backend/app/api/routes/usage.py` used to say "neither the web nor the Android layer sends the header yet"; both sentences were removed in the 2026-10-10 copy rewrite. Closing it would take `frontend/lib/api.ts` and the Android HTTP client each sending the header on every request (and the API allowing it in CORS).
+
+**Closed by** the screen analytics change of 2026-12-22. The web sets `X-Client-App` on every request
+in `frontend/lib/api.ts`, and every Android request carries it from `clientAppInterceptor` in
+`android/app/src/main/java/com/designprototype/workshop/data/ClientApp.kt`, which `ApiClient.kt` adds
+to its client; the server reads it as `CLIENT_APP_HEADER` in `backend/app/services/usage.py`. The
+web's half is pinned by `frontend/e2e/cookie-session-proxy-unit.spec.ts`, which checks the header
+survives the session proxy. Handsets still on a build before 0.0.9 send none and are counted as `api`.
 
 ---
 
@@ -1081,68 +1176,6 @@ the public URL, a ranged presigned GET and a delete. `docker-compose.yml` names 
 (rustfs/rustfs) and why it is not a drop-in.
 
 ---
-
-### [LOW] Usage figures cannot tell web requests from Android requests (frontend, android, backend) — opened 2026-10-10
-
-F26 (1 of 3). As of 2026-10-10 neither the web client nor the Android app sends the `x-client-app` header (`CLIENT_APP_HEADER` in `backend/app/services/usage.py`), so every recorded request is filed under the fallback label and the admin "Web and Android" chart on `frontend/app/(protected)/settings/usage/page.tsx` cannot split traffic by app. The recording notice (`collects()` in `backend/app/services/usage.py`) and the clients note in `usage_clients` in `backend/app/api/routes/usage.py` used to say "neither the web nor the Android layer sends the header yet"; both sentences were removed in the 2026-10-10 copy rewrite. Closing it would take `frontend/lib/api.ts` and the Android HTTP client each sending the header on every request (and the API allowing it in CORS).
-
-### [MEDIUM] There is no lasting record of who looked at one person's usage history (backend, frontend) — opened 2026-10-10
-
-F26 (2 of 3). As of 2026-10-10 each master-admin read of one account's activity (`GET /usage/accounts/{user_id}/trail` in `backend/app/api/routes/usage.py`) leaves only a server log line naming the reader, the subject and the period; there is no audit table, so the record of who read whose history is lost with the logs. The notice's "who can read it" entry (`readable_by()` in `backend/app/services/usage.py`) and the "One person's activity" panel (`AccountTrailPanel` in `frontend/app/(protected)/settings/usage/page.tsx`) used to say "there is no durable audit table"; those sentences were removed in the 2026-10-10 copy rewrite. Closing it would take an audit table written on every such read and a way for the master admin (and the subject) to see it; note `/usage/*` is deliberately not recorded in `UsageEvent`, so it needs its own table.
-
-### [MEDIUM] Inspection notes cannot be saved offline in the browser to send later (frontend) — opened 2026-10-10
-
-F12. As of 2026-10-10 filing a correction suggestion or sending a report back from `frontend/app/(protected)/design-workshop-inspections/[id]/page.tsx` (`FeedbackPanel`) is online-only: there is no outbox for `recordInspectionFeedback` / `sendWorkshopBackForRevision`, so with no signal nothing is filed. The page's failure message used to narrate "There is no offline queue on an inspection"; it was removed in the 2026-10-10 copy rewrite and now reads "Couldn't send your note. Check your connection and try again — your text is still in the box." Closing it would mean queueing the note in the outbox (the server already accepts a `recordedAt` moment on these routes) and draining it on reconnect, as the Android app has done since 2026-10-10.
-
-### [LOW] Report history cannot show which field changed between two generated files (frontend, backend) — opened 2026-10-10
-
-New (not in the sweep). As of 2026-10-10 a generated report records only its checksum, size, page count and template, so the comparison on `frontend/app/(protected)/design-workshops/[id]/report/history/page.tsx` (the `Limits` panel) can say a stage was "rewritten" but not which answer changed or from what. The panel used to say that "storing a snapshot of the workshop alongside each export is what would turn … into 'the unit cost went from ₹420 to ₹455'"; that sentence was removed in the 2026-10-10 copy rewrite. Closing it would take storing a stage-data snapshot with each export (the `report-history` payload served by `backend/app/api/routes/design_workshops.py`) and a field-level diff on the history screen.
-
-### [MEDIUM] Custom questions cannot be a photo, file, recording, formatted text, coordinates or a record reference (frontend) — opened 2026-10-10
-
-F19. As of 2026-10-10 a workshop's own custom questions are limited to the plain answer types in `V1_CUSTOM_TYPES` (`frontend/lib/customSections.ts`; the server's own check is `validate_definition` in `backend/app/services/custom_sections.py`); the editor only offers those. The validation message in `customDefinitionProblems` used to add that the other types "are deliberately not available" and why; that sentence was removed in the 2026-10-10 copy rewrite (web and backend now say only which types to choose). Closing it means making custom-question answers carry media and references through stage sync and the report, on web and Android, before widening `V1_CUSTOM_TYPES`.
-
-### [LOW] Questionnaires cannot be deleted, only deactivated (frontend) — opened 2026-10-10
-
-F24. As of 2026-10-10 a designer's own questionnaire can only be taken out of use (deactivated) and brought back; there is no delete. The My questionnaires list (`frontend/app/(protected)/questionnaires/page.tsx`, beside the "Show deactivated" toggle) used to say "Deactivation is what this app has instead of deleting. The answers are still there."; that sentence was replaced with "Deactivating keeps every answer." in the 2026-10-10 copy rewrite. Android's `android/app/src/main/java/com/designprototype/workshop/ui/questionnaires/QuestionnaireListScreen.kt` still carries the old sentence as of 2026-10-10. Closing it would take a delete route for a questionnaire with no recorded sittings (or an explicit retention decision that deactivation is the only removal), plus the control on web and Android.
-
-**Superseded on 2026-10-20 and 2026-10-21.** Content admins (Admin, Master Admin, Ministry Admin) now soft-delete and restore questionnaires and sittings (`DELETE /questionnaires/{id}`, `POST /questionnaires/{id}/restore`, and the same pair per sitting) since 2026-10-20, and interviews (`DELETE /questionnaire/interviews/{id}`, `POST /questionnaire/interviews/{id}/restore`) since 2026-10-21. Removing anything from a questionnaire is a content admin's on every path, workbook re-upload included (owner, 2026-10-21). **Amended 2026-10-22 (owner):** a form and everything in it (sections, questions, re-upload removals, the form's delete and restore) is its author's or a content admin's; sittings, interviews and recordings stay content-admin only.
-
-### [LOW] Questionnaire answers cannot be saved offline on the web (frontend) — opened 2026-10-10
-
-New (R2). As of 2026-10-10 the web reads a cached copy of a questionnaire offline but refuses to save answers until a connection returns. `frontend/lib/questionnaireFormCache.ts` (`cachedQuestionnaireNotice`) used to say so in capitals with a paragraph about why only the server knows whether a question may still be answered; the sentence was cut in the 2026-10-10 copy rewrite to "Connect to the internet to save answers." Closing it would take an outbox path for answers that pins them to the questionnaire version they were given against, plus a server rule for answers whose question has since been retired.
-
-### [LOW] "Never signed in" can be wrong for accounts last used before August 2026 (frontend) — opened 2026-10-10
-
-New (R2). As of 2026-10-10 sign-ins have only been recorded since August 2026, so an account whose last sign-in predates that shows the status "Never signed in" on Manage users. `frontend/app/(protected)/users/page.tsx` used to explain this with a dated history sentence under the status legend; the 2026-10-10 copy rewrite replaced it with "“Never signed in” means no sign-in has been recorded for the account." Closing it would take backfilling `firstLoginAt`/last-sign-in from session or usage history, or a distinct status for "no record before tracking began" (`ACCOUNT_STATUS_LABEL` in `frontend/app/(protected)/users/accountAdmin.ts`).
-
-### [LOW] Older Android handsets mis-word the "choose a new password" screen (android) — opened 2026-10-10
-
-New (R2). As of 2026-10-10 phones on app version 0.0.15 or older say "An administrator set your password" when an administrator only required a password change. `RequirePasswordChangeDialog` in `frontend/app/(protected)/users/AccountDialogs.tsx` used to warn about this by naming the app version; the warning was removed in the 2026-10-10 copy rewrite. Closing it means making sure every field handset is on a release newer than 0.0.15 (for example a minimum-version prompt), after which nothing remains to warn about.
-
-### [LOW] Months of experience on a designer profile are not printed on reports (backend) — opened 2026-10-10
-
-New (R2). As of 2026-10-10 a designer profile stores years and months of experience, but the report prints the years only, because the stage registry has no field to receive `experienceMonths`. `DESIGNER_PROFILE_HELP.experienceYears` in `frontend/components/designers/profileCopy.ts` used to say the months "are not printed on a report yet"; the 2026-10-10 copy rewrite states only that reports print the years. Closing it would take a registry field for the months and a line for it in the report renderers.
-
-### [LOW] Some states have no district list for record locations (backend) — opened 2026-10-10
-
-New (R2). As of 2026-10-10 the address reference data can carry a state with no districts, in which case a record's district cannot be chosen. The location card in `frontend/components/forms/LocationFields.tsx` used to tell the user to "save without one and report the gap"; the 2026-10-10 copy rewrite now says only that the record can be saved without a district. Closing it means completing the district lists in the reference data the address picker reads.
-
-### [LOW] Deleting an unfiled record cannot be undone (frontend) — opened 2026-10-10
-
-New (R2). As of 2026-10-10 discarding a record from "Records not filed under a workshop" deletes it permanently: there is no trash for those record types. `discard` in `frontend/components/settings/UnfiledRecordCard.tsx` used to say "there is no trash on this record type and nothing to restore it from"; the 2026-10-10 copy rewrite keeps only "This cannot be undone." Closing it would take a soft-delete with a restore screen for artisans, products, tools, processes, crafts, interviews and media, as design workshops already have.
-
-### [LOW] The report's locator map is left empty when the boundary files are absent from the backend host (backend) — opened 2026-10-10
-
-D6. As of 2026-10-10 `_dropped_warnings` in `backend/app/services/design_workshops.py` reports a `map:` drop when `backend/app/services/report_map.py` cannot find its boundary geometry, and the section that places the workshop and its artisans prints empty. The warning used to end "the boundary geometry is missing on the server"; that clause was removed in the 2026-10-10 copy rewrite. Closing it means making the boundary assets part of every deployment and failing start-up (or a health check) when they are missing.
-
-### [LOW] Photo-heavy reports leave photographs out to stay within one report's memory budget (backend) — opened 2026-10-10
-
-D6. As of 2026-10-10 the report export in `backend/app/services/design_workshops.py` (the `over_budget` warning beside `_font_warnings`) omits photographs once a single report reaches its in-memory picture budget, and says how many were left out. The warning used to say embedding them "would have taken this server past the memory it has available for one report"; that wording was removed in the 2026-10-10 copy rewrite. Closing it means streaming images into the .docx/.pdf writers instead of holding them in memory, or a larger host.
-
-### [LOW] A correction suggestion cannot be filed on a workshop whose submission count reads zero (backend) — opened 2026-10-10
-
-D7. As of 2026-10-10 `feedback_plan` in `backend/app/schemas/design_workshop_review_loop.py` refuses a suggestion when the workshop's `submissionRound` is 0, which can only happen if a caller skipped copying it from the workshop. The refusal used to name the CHECK constraint `DwInspectionFeedback_round_check` and say a database refusal reaches the officer as a 500; in the 2026-10-10 copy rewrite it became "This suggestion couldn't be filed because the workshop's submission couldn't be read. Reload the workshop and try again." Closing it means proving no route can reach `feedback_plan` with a zero round (or deriving the round inside it) so the officer never sees this.
 
 ## Closed on 2026-10-10
 
@@ -1441,7 +1474,7 @@ making it, or by the review of it the same day, and closed by that change — si
 the six that end with the two join-card scans, five of them after the review had recorded them open
 and one found by that pass itself; the eight after those by a focused review of that final pass,
 which found each and saw it closed the same day without recording it open; and, after those, a
-set-password link's token in the API's journal, by a verifier's pass over what the release writes to
+set-password link's token in the API's journal, by a review pass over what the release writes to
 logs and terminals, which closed it and recorded its residue open. Every entry below was verified
 against the tree on the day it was written and names the test that fails without the fix.
 
@@ -1827,7 +1860,7 @@ outlived a temporary password), `POST /api/auth/change-password` began to answer
 `{"ok": true, "accessToken": "<token>"}`, so that the session making the change could carry on. Every
 handset build that can call the route — 0.0.6 to 0.0.15, the builds with the gate screen — declares
 that answer as `Map<String, Boolean>` (read it with
-`git show v0.0.15:android/app/src/main/java/com/designprototype/workshop/data/WorkshopRepositoryApi.kt`),
+`git show bf16110ee:android/app/src/main/java/com/designprototype/workshop/data/WorkshopRepositoryApi.kt`, the commit that cut 0.0.15 on 2026-09-20),
 so decoding the token failed AFTER the server had changed the password: the gate showed the decoder's
 message, which quotes the whole token, as the reason the change had failed — putting on the screen a
 live seven-day session that nothing had stored. Reproduced that day by decoding the answer the way
@@ -2292,7 +2325,7 @@ itself are what remain.
 
 ## Closed on 2026-09-03
 
-A remediation wave across five lanes. Every entry below was verified against the tree on the day it
+A remediation wave across five areas. Every entry below was verified against the tree on the day it
 was written, and each names the test that fails without the fix — the rule this register has enforced
 since 2026-08-13.
 
@@ -2378,7 +2411,7 @@ The cost is one HEAD request per fetched photograph, and that request is what bu
 `backend/app/services/uploads.py::read_upload_bounded` rather than `await file.read()` followed by a
 length comparison — so the ceiling is enforced against the declared `Content-Length` before a byte
 moves, and against the running total when no `Content-Length` was sent. The helper itself belongs to
-another lane; this entry covers the two doors. It is the design-workshop half of
+another change; this entry covers the two doors. It is the design-workshop half of
 [AUDIT-2026-08-30.md](AUDIT-2026-08-30.md) A30-10, whose other two doors closed in the same wave.
 Pinned by `backend/tests/test_upload_bounds.py`.
 
@@ -2671,7 +2704,7 @@ They are in the same order as the closures above.
 
 **Where.** `backend/app/services/records.py`, `contains` — `{"contains": value.translate(_UNSEARCHABLE), "mode": "insensitive"}`. Its own docstring counts **57 call sites**; `grep -c 'contains('` over `app/api/routes/*.py` and `app/services/*.py` now totals **67**.
 
-**Found 2026-08-13 while adversarially probing the viewer-picker search that was added the same night** — the brief for that lane's verifier asked specifically whether a term containing `%` or `_` would behave as a wildcard, "a different bug arriving". It does. The lane's own verifiers did not report it, so it is recorded here rather than left in a workflow transcript.
+**Found 2026-08-13 while adversarially probing the viewer-picker search that was added the same night** — the brief for that change's reviewer asked specifically whether a term containing `%` or `_` would behave as a wildcard, "a different bug arriving". It does. The lane's own verifiers did not report it, so it is recorded here rather than left in a workflow transcript.
 
 **What.** Prisma's `contains` compiles to `ILIKE '%' || term || '%'` and the term is interpolated unescaped. `%` and `_` are LIKE metacharacters, so they are honoured rather than matched. Measured live against the running API, admin token, this database:
 
@@ -2755,7 +2788,7 @@ prisma/schema.prisma`, then re-run the suite.
 **Why the pass that found it did not run that.** Regenerating rewrites files inside
 `site-packages/prisma/` that several other test runs were importing at that moment — six `pytest`
 processes were live — so doing it would have produced exactly the kind of inexplicable red build this
-repository has already been burned by, in somebody else's lane. And the 835-line `schema.prisma`
+repository has already been burned by, in somebody else's work. And the 835-line `schema.prisma`
 change it belongs to is uncommitted work in flight, so regenerating from it bakes in whatever state
 that edit happens to be in. It belongs to whoever owns that schema change, run when no other suite
 is mid-flight.
@@ -3290,7 +3323,7 @@ tab/newline term, hermetic by moving the ceiling rather than counting the table)
 quantity from the page size, and an order of magnitude above it — not a magic number).
 
 **Evidence.** Every mutation applied IN PROCESS through a pytest plugin that rebinds the name the
-route imported, so the shared tree was never edited and no concurrent lane could pick up a broken
+route imported, so the shared tree was never edited and no concurrent change could pick up a broken
 module. `order` deleted → the ordering test fails, naming `'Viewer Admin' != 'Second Designer'`, i.e.
 the answer arrived in insertion order. Tiebreaker removed → the shared-name test fails. `.strip()`
 removed → the whitespace test fails with `{13 ids} <= set()`. The roster cap re-shrunk to 2000 → the
@@ -3362,7 +3395,7 @@ why the wording, not the plumbing, is what they test.
 
 ### [HIGH] CORRECTNESS — The server's OCR clipped a card's 16-digit VID into a 12-digit "Aadhaar number" printed nowhere on the card (backend) — **CLOSED**
 
-**This register said this was open, and it was not.** It had been fixed by the identity-card lane
+**This register said this was open, and it was not.** It had been fixed by the identity-card change
 (`0e64f04`, "Merge browser identity-card reading, and the server VID fix it found") and this file was
 not updated in the same commit — the exact failure its own header warns about, three paragraphs
 above where the entry sat. Re-checked by reading the module rather than by trusting either document:
@@ -3474,11 +3507,11 @@ breaking the rule turns that test red with the fabricated number in the failure 
 
 **The fix.** Require the whole run to be twelve digits, as the device does — the lookahead must
 reject a following separator-plus-digit, not only a following digit. Left open rather than applied:
-it is the backend lane's file and `backend/tests` pin the current behaviour, so the change needs its
+it is the backend's file and `backend/tests` pin the current behaviour, so the change needs its
 test updated in the same commit by somebody who owns both.
 
 > **That is the text as it stood, and its last paragraph is what went wrong.** The fix it describes
-> was applied — exactly as described, by the lane that owned the file — and this entry was left in
+> was applied — exactly as described, by the change that owned the file — and this entry was left in
 > the *Open* section anyway, so the register went on advertising a live Aadhaar defect for three
 > days. Nothing was wrong with the diagnosis; the closure was simply not written down in the commit
 > that earned it. **Kept here rather than deleted**, because "the fix landed and the register did
@@ -3492,8 +3525,8 @@ test updated in the same commit by somebody who owns both.
 ### [MEDIUM] ENHANCEMENT — The field copy never says it is the abridged one, and when the designer is offline the office's export log does not say so either (android)
 
 **Note.** Deliberately not fixed in the same pass that found it: the line sits inside the same
-function the web-sync lane was editing concurrently, and two agents in one hunk is how work gets
-lost. It is small and self-contained.
+function the web-sync change was editing at the same time, and two changes in one hunk is how work
+gets lost. It is small and self-contained.
 
 **RESOLVED 2026-08-09, in two halves — and the second half was not in this write-up.** The sentence
 was split on `isSchemaRefusal` (`frontend/lib/offline.ts`) as the Fix above describes. That alone
@@ -3573,8 +3606,8 @@ reader can re-check in one grep rather than taking this file's word for it.
 | Finding | Closed by |
 |---|---|
 | [HIGH] SECURITY — report generation and the transcript annexure fetch ANY MediaFile by client-supplied id | `0d4da23` — both `mediafile.find_many` calls are AND-composed with `owned_or_granted_where(viewer, owner_field="uploadedById")`, threaded through as a keyword with no default so a call site cannot silently skip it |
-| [MEDIUM] SECURITY — `MediaFile.url` is taken verbatim from the upload payload | `92e4ae0` / `0d4da23` lane — the field is kept (removing it would 422 every installed build) and ignored: the stored URL is always derived from the object key |
-| [MEDIUM] PERFORMANCE — one extra query per newly-attached audio clip on every stage save | `0d4da23` lane — one `mediaprocessingjob.find_many` over the candidate ids replaces the per-clip `find_first` (`backend/app/services/workshop_transcripts.py`) |
+| [MEDIUM] SECURITY — `MediaFile.url` is taken verbatim from the upload payload | `92e4ae0` / `0d4da23` — the field is kept (removing it would 422 every installed build) and ignored: the stored URL is always derived from the object key |
+| [MEDIUM] PERFORMANCE — one extra query per newly-attached audio clip on every stage save | `0d4da23` — one `mediaprocessingjob.find_many` over the candidate ids replaces the per-clip `find_first` (`backend/app/services/workshop_transcripts.py`) |
 
 ### group-c — what the phone's report contains
 
@@ -3592,15 +3625,15 @@ reader can re-check in one grep rather than taking this file's word for it.
 | Finding | Closed by |
 |---|---|
 | [HIGH] The .docx writer holds every photograph's full original bytes on the heap at once | `5886fd9` — `MediaPart` holds an `ImageRef`, not a `ByteArray`; bytes are re-asked for and streamed into the zip entry |
-| [LOW] The PDF export reads every photograph's whole file three times | `5886fd9` — same lane; the size cache is no longer cleared wholesale |
+| [LOW] The PDF export reads every photograph's whole file three times | `5886fd9` — same change; the size cache is no longer cleared wholesale |
 
 ### group-e — report inputs and the backend read path
 
 | Finding | Closed by |
 |---|---|
 | [HIGH] The report input load is up to ten sequential round trips | `0d4da23` — `_report_inputs` uses `gather_reads` (`backend/app/api/routes/design_workshops.py`) |
-| [MEDIUM] The one-photo-per-record lookup caps its read at 4xN rows GLOBALLY | `0d4da23` lane — `_reference_photos` asks per parent instead of spending one global budget oldest-first |
-| [MEDIUM] Report preview and generate scan the whole Location table uncapped on all six templates | `0d4da23` lane — the anchor load is skipped for a template carrying no map, and capped when it runs |
+| [MEDIUM] The one-photo-per-record lookup caps its read at 4xN rows GLOBALLY | `0d4da23` — `_reference_photos` asks per parent instead of spending one global budget oldest-first |
+| [MEDIUM] Report preview and generate scan the whole Location table uncapped on all six templates | `0d4da23` — the anchor load is skipped for a template carrying no map, and capped when it runs |
 | [LOW] The design-workshop module docstring states a permission rule the module does not implement | Rewritten in place — `backend/app/api/routes/design_workshops.py` now describes the four clauses it enforces, including that `can_run_design_workshops` is a SET and a Professor is outside it |
 
 ### group-f — grants, storage and the analytics rationale
@@ -3608,7 +3641,7 @@ reader can re-check in one grep rather than taking this file's word for it.
 | Finding | Closed by |
 |---|---|
 | [MEDIUM] Data-access grants rebuild their scope with delete-then-N-inserts outside any transaction | `0d4da23` — `_upsert_grant` runs inside `async with db.tx()` with a single `create_many` |
-| [MEDIUM] PERFORMANCE — a fresh boto3 S3 client is constructed for every single object | `0d4da23` lane — `_client()` is `@lru_cache`d in `backend/app/services/s3.py` |
+| [MEDIUM] PERFORMANCE — a fresh boto3 S3 client is constructed for every single object | `0d4da23` — `_client()` is `@lru_cache`d in `backend/app/services/s3.py` |
 | [LOW] The analytics module's performance rationale contradicts an index that shipped in a migration | Rewritten in place — `backend/app/api/routes/analytics.py` now says the index exists and points at `schema.prisma` as the single source of truth |
 
 ### group-g — web accessibility

@@ -1116,11 +1116,11 @@ Every enum, and the thing to know about each. The list of names is generated int
 | Enum | Values | Note |
 |---|---|---|
 | `UserRole` | the eleven tiers, `DESIGNER` at 35, `INSPECTOR` at 37 and the three directorate tiers at 42/45/48 | strictly ordered by rank, but **`can_run_design_workshops` is a SET** (`DESIGN_WORKSHOP_ROLES`: Designer, the three directorate tiers, Admin, Master Admin — this cell named three until 2026-10-09), so both a Professor and an Inspector outrank a Designer and still cannot run a design workshop. `INSPECTOR` reaches a workshop only through the read-only per-workshop scope, which the three administering tiers may also hold by appointment — see [PERMISSIONS.md](PERMISSIONS.md) §1, §4.5 and §4.8 |
-| `AuthProvider` | `LOCAL`, `GOOGLE` | an account a Google sign-in CREATED has no password hash at all; a password account stays `LOCAL`, hash and all, when its owner later signs in with Google — see "The sign-in columns on `User`" in §5 |
+| `AuthProvider` | `LOCAL`, `GOOGLE`, `MICROSOFT`, `YAHOO` | an account a Google sign-in CREATED has no password hash at all; a password account stays `LOCAL`, hash and all, when its owner later signs in with Google — see "The sign-in columns on `User`" in §5 |
 | `RecordStatus` | `DRAFT`, `PENDING`, `APPROVED`, `REJECTED`, `NEEDS_REVISION` | `NEEDS_REVISION` is the "sent back with comments" state |
-| `ReviewRecordType` | artisan, workshop, product, tool, process, questionnaire, media | processes and interviews are reviewable because the late-submission gate can pin them `PENDING` |
+| `ReviewRecordType` | artisan, workshop, product, tool, process, questionnaire, media, design workshop | processes and interviews are reviewable because the late-submission gate can pin them `PENDING` |
 | `MediaType` | image, video, audio, pdf, document, other | |
-| `MediaProcessingJobType` | `TRANSCRIPTION`, `MEASUREMENT`, `TRANSCRIPT_INSIGHTS` | the third is text only and is drained only while its AI switch is on |
+| `MediaProcessingJobType` | `TRANSCRIPTION`, `MEASUREMENT`, `TRANSCRIPT_INSIGHTS`, `SHA_VERIFY`, `AUDIO_ISOLATION` | `TRANSCRIPT_INSIGHTS` is text only and is drained only while its AI switch is on; `SHA_VERIFY` checks an uploaded questionnaire take's sha256; `AUDIO_ISOLATION` runs the Voice Isolator, off unless its `AppSetting` switch is on |
 | `MediaProcessingJobStatus` | queued, processing, completed, failed, cancelled | a throttled job returns to `QUEUED` **without** spending an attempt |
 | `ProcessStepType` | `SEQUENTIAL`, `GROUP` | ordered stage versus things done together |
 | `DataAccessTier` | `DOWNLOAD` < `COMMENT` < `EDIT` | ordered; each includes the ones below |

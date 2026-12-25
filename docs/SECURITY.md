@@ -8,8 +8,8 @@ already in the repository.
 Audience: whoever operates the deployment (the AWS, database-provider and Vercel consoles) and
 whoever reviews changes to `backend/app/core/*` and the Android network configuration.
 
-Docstrings quoted on this page are of the source at tag `v0.0.9`: since the 0.0.10 comment strip the
-code carries none (`git show v0.0.9:<file>` reads them; [INVARIANTS.md](INVARIANTS.md) keeps the
+Docstrings quoted on this page are of the source at the 0.0.9 version commit of 2 Nov 2026, `30a7baa53`: since the comment strip of 4 Nov 2026 the
+code carries none (`git show 30a7baa53:<file>` reads them; [INVARIANTS.md](INVARIANTS.md) keeps the
 reasons that still bind).
 
 ---
@@ -452,9 +452,9 @@ canonicalised by `designers.canonical_email`. The sign-in reads it through
 `access_roster.accounts_on_the_mailbox_for_sign_in`, which has Postgres return only the candidate
 rows and then applies the same canonicalisation, so the answer is `accounts_on_the_mailbox`'s without
 reading every Gmail account on every such sign-in (the parity is pinned in
-`backend/tests/test_account_provisioning.py`). That is what stops a provisioner's
-`sandy.craft3@gmail.com` and its owner's Google `sandycraft3@gmail.com` becoming two accounts for one
-person, with their workshops split across both.
+`backend/tests/test_account_provisioning.py`). That is what stops an account a provisioner
+made under one spelling of a Gmail address and its owner's Google sign-in under another becoming two
+accounts for one person, with their workshops split across both.
 
 - **Never for the configured master admin** (2026-10-09). The master's sign-in writes `MASTER_ADMIN`
   onto whatever account it lands on, so the fold would have promoted an account a provisioner made
@@ -1689,6 +1689,9 @@ credential along with the old code.
    stops mattering once the old instance is retired. Its plaintext `.env` copies are still on it while
    it sits stopped as the rollback, so terminate it, with its volume, once the rebuild has held.
    The account-level default is still worth setting.
+   **Status 2026-12-26:** the old instance is gone (`describe-instances` no longer finds it), the live
+   box's 30 GB gp3 root reads `Encrypted: true`, and EBS encryption by default is still off in
+   `ap-south-1`.
 2. Move secrets to **AWS Systems Manager Parameter Store (SecureString)** or Secrets Manager and
    have the deploy fetch them at start, rather than writing a plaintext `.env`.
 3. `chmod 600 /home/ubuntu/app/releases/*/backend/.env` (systemd `EnvironmentFile=` reads it as
@@ -1749,7 +1752,7 @@ regress. The half that genuinely changed something is `http_put_response_hop_lim
 to 2 so a container on the instance can reach the endpoint through the docker bridge, and nothing on
 this box runs in a container — uvicorn and the queue are plain systemd units. The instance profile it
 protects is `designrepo-ssm`, carrying `AmazonSSMManagedInstanceCore`, which is enough to open a
-shell on this box. Verify with `aws ec2 describe-instances --instance-ids i-0e091ca8e6b417b52 --query
+shell on this box. Verify with `aws ec2 describe-instances --instance-ids i-06c0f0069a6ee942f --query
 'Reservations[].Instances[].MetadataOptions'`.
 
 ---
@@ -1833,7 +1836,7 @@ is removed and the entry stays. Both teach the reader to trust the wrong thing. 
 | §1.2 response headers | `SecurityHeadersMiddleware` in `backend/app/main.py`. Check live: `curl -sI https://d3ekigkotd1xa2.cloudfront.net/health`. |
 | §1.4 docs exposure | `curl -s -o /dev/null -w "%{http_code}" https://d3ekigkotd1xa2.cloudfront.net/openapi.json`. **This entry closes when that returns 404**, not when the code changes. |
 | §3 tokens | `backend/app/core/security.py`; the startup guard is `verify_jwt_configuration`. |
-| §3.2 the watermark's writers | The comment at the foot of `deps._user_from_bearer` lists them. Re-check the list against the code with `grep -rn "sessionsValidFrom" backend/app backend/scripts` — a writer found there and not named in §3.2 is the drift. |
+| §3.2 the watermark's writers | §3.2 lists them; `deps._user_from_bearer` carries no comment since the comment strip of 4 Nov 2026. Re-check the list against the code with `grep -rn "sessionsValidFrom" backend/app backend/scripts` — a writer found there and not named in §3.2 is the drift. |
 | §3.3–§3.5 Google sign-in, the forced change, password links | `backend/app/core/deps.py` (`PASSWORD_CHANGE_ALLOWED_ROUTES`, `password_change_pending`, `refuse_while_password_change_pending`), `backend/app/services/account_provisioning.py` (`is_master_email`, `is_master_address`, `issuer_still_manages`, `assert_not_escaping_a_bar`, `empanelment_active`, `email_in_use`, `holds_a_temporary_password`), `_lift_existing_account` in `backend/app/api/routes/access.py`, `backend/app/services/credential_links.py` (`purpose_for`, `FIRST_LOGIN_TRACKED_SINCE`, the two TTLs, `revoke_outstanding`), `backend/app/services/access_roster.py` (`follow_email_change`, `accounts_on_the_mailbox_for_sign_in`), `backend/app/services/sanction_orders.py` (`master_mailbox_reason`, `designer_standing_verdict`, `reissue_credential_link`) and `backend/app/api/routes/auth.py` (`_refuse_to_promote_a_password_account`, and `verify_google_token`'s log line), with `AccessLogRedaction` in `backend/app/main.py` for the link check's access line. Pinned by `backend/tests/test_password_change_enforcement.py`, which also asserts that every allow-listed route is one the application publishes, `backend/tests/test_account_provisioning.py` (its sections on a bar staying with the account and on the old address staying barred, one account per mailbox, an ended empanelment carried onto an active one, a promotion — by `PATCH` and by the access screen's approval — and the master admin's mailbox among them), `backend/tests/test_auth_identity_and_password_links.py` (`test_the_masters_google_sign_in_promotes_no_account_somebody_else_holds_a_password_to` among them, and its section on what a credential leaves in a log or on a terminal) and `backend/tests/test_change_password_budget.py`; the sanction register's refusal by `test_no_order_names_any_spelling_of_the_master_admins_mailbox` in `backend/tests/test_sanction_orders.py`, `test_the_master_admins_mailbox_is_refused_by_the_real_verdict_and_never_confirmed` in `backend/tests/test_sanction_import.py` and `test_no_link_is_reissued_for_an_account_on_the_master_admins_mailbox` in `backend/tests/test_sanction_order_designer_eligibility.py`. Added 2026-10-09. |
 | §3.6 the password binding | `security.CREDENTIAL_CLAIM` and `create_access_token` in `backend/app/core/security.py`; `password_credential` and the second check in `_user_from_bearer` in `backend/app/core/deps.py`. Pinned by `backend/tests/test_password_change_enforcement.py` — its database-backed tests end a temporary password's sessions, a raced sign-in and a dataset token, keep a Google session through a name correction, and accept a token from before the binding. The answer's shape — a body of exactly `{"ok": true}` and the token in `X-Session-Token` — is held on every change those tests make, and `test_the_new_session_token_rides_in_a_header_a_browser_may_read` and `test_a_browser_may_send_the_change_and_read_the_token_it_hands_back` hold the header to CORS `expose_headers`, the second through a real preflight and a cross-origin answer. The clients' half is `frontend/e2e/password-change-enforcement-unit.spec.ts`, `frontend/e2e/change-password-card-unit.spec.ts`, `frontend/e2e/first-login-password-unit.spec.ts` and `android/app/src/test/java/com/designprototype/workshop/data/ChangePasswordSessionTest.kt`, which also drives the gate's question after a lost answer; when a handset notices an ended session, and that credential writes go out once, is `android/app/src/test/java/com/designprototype/workshop/data/SessionEndedSignalTest.kt`, which runs the app's own `ApiClient.httpClient` against canned answers and a local server. **The tell that it has rotted is a door that hands out a bearer token without `credential=`**, which that first test names. Added 2026-10-09. |
 | §4 the ladder | [PERMISSIONS.md](PERMISSIONS.md), which is itself checked — `docs/tools/check-docs.mjs` fails if the backend and web role ladders diverge. |

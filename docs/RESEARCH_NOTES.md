@@ -1168,10 +1168,10 @@ which are pre-existing data and not a schema problem.
 ### 12.1 The problem
 
 Every file was uploaded under a name the capture screen minted, and those names are codes:
-`D_SEC_GIRIRAJ_001046_010720261824.wav`, `TOOL_blocks_IMG_5_23062026104218.jpg`. They identify a file
+`D_SEC_<NAME>_001046_010720261824.wav`, `TOOL_blocks_IMG_5_23062026104218.jpg`. They identify a file
 to the app that wrote it and to nobody else. A researcher who has extracted a ZIP onto a laptop
-cannot tell from `D_SEC_GIRIRAJ` what record the clip belongs to, what part of the interview it
-covers, or which of several artisans named Giriraj spoke. **The folder carried all of that, and a
+cannot tell from `D_SEC_<NAME>` what record the clip belongs to, what part of the interview it
+covers, or which of several artisans of that name spoke. **The folder carried all of that, and a
 downloaded file has no folder.**
 
 ### 12.2 The scheme
@@ -1179,8 +1179,8 @@ downloaded file has no folder.**
 ```
 {RecordType}-{RecordName}-{Descriptor}-{ddMMyyyyHHmm}.{ext}
 
-Artisan-Giriraj-Prasad-Chhipa-Interview-Section-D-010720261824.wav
-Artisan-Rashpal-Singh-Billoria-Interview-Section-K-Answer-1-010720261728.m4a
+Artisan-<name>-Interview-Section-D-010720261824.wav
+Artisan-<name>-Interview-Section-K-Answer-1-010720261728.m4a
 Product-Bagru-Hand-Block-printing-Video-8-22062026104346.mp4
 Tool-tray-attachment-Grid-Measurement-Height-19062026101703.jpg
 Process-preparation-of-the-Bamboo-Step-4-weaving-Video-4-23062026151955.mp4

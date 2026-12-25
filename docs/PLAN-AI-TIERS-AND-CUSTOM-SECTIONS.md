@@ -1,6 +1,7 @@
 # Plan: three-tier AI, and designer-defined sections
 
-Status: **agreed in principle, not started.** Written 2026-08-09 so the reasoning survives the
+Status: **agreed in principle 2026-08-09; steps 1–3 and 6 of §5 are built, step 4 was measured and
+step 7 is half built.** Written 2026-08-09 so the reasoning survives the
 conversation it came from. Everything below is grounded in what the repository does today, with
 file:line, because half of this plan is "stop building what already exists".
 
@@ -11,7 +12,7 @@ file:line, because half of this plan is "stop building what already exists".
 The cloud tier is not a future addition. It is the oldest part of this system.
 
 `backend/app/services/ai.py` already runs a **provider chain** with fallbacks: OpenAI
-transcription, **ElevenLabs Scribe v2**, **Deepgram Nova-3**, and Gemini with multi-key rotation
+transcription, **ElevenLabs Scribe** (now `scribe_v3` by default, `ELEVENLABS_STT_MODEL`), **Deepgram Nova-3**, and Gemini with multi-key rotation
 (`_next_gemini_start`). Two details matter for the plan:
 
 - **Deepgram Nova-3 is called with `language=multi`** (`ai.py:220`) — chosen precisely because it
@@ -39,6 +40,9 @@ Decision 1.
 ---
 
 ## 1. Decision: Android online must use the same service as the web
+
+> **DONE 2026-08-12 (§5, step 1).** Android dictation calls `POST design-workshops/{id}/dictate`
+> (`WorkshopRepositoryApi.kt`, through `DwDictationUpload.kt`). The gap below is the tree before that.
 
 ### The gap, precisely
 
@@ -520,9 +524,9 @@ Ordered so each step is verifiable before the next depends on it.
 ### Step 4 changed shape on 2026-08-12, by the user's decision, and the measurement is why
 
 **THE RUNTIME IS NOT IN THE APK. IT IS AN OFFER THE DESIGNER ACCEPTS.** Posed once on first install,
-and standing permanently in Settings. In the user's own words: *"the app is for designers empanelled
-by the government, they just go in field for the workshops at times."* Only some of them need an
-offline engine, and only sometimes.
+and standing permanently in Settings. The owner's reason: the app is for designers empanelled by the
+government, who go into the field for workshops only at times. Only some of them need an offline
+engine, and only sometimes.
 
 The measurement is what forced it. Bundling was costed off eight real packaged APKs
 (`docs/ASR-RUNTIME-MEASUREMENT.md`): the ARM-pair APK goes **26,244,416 → 79,552,612 bytes, +53.3 MB,
@@ -598,9 +602,9 @@ reasoning is not written down gets re-opened from scratch.
    rejected alternative was "ship uncapped and measure", whose measurement is the first bill.
 
    **SCOPE, SETTLED 2026-08-12 — THE CAP IS A MONEY CONTROL, NOT A RATE LIMIT, and that decides
-   exactly what it may count.** In the user's words: it *"should only apply to the global `/dictate`
-   when it is utilizing the ElevenLabs / Deepgram / Whisper API, and not the browser / internet one,
-   or the one through sherpa-onnx or from the local SLM."*
+   exactly what it may count.** The owner ruled that it applies only to the global `/dictate`
+   when it uses the ElevenLabs, Deepgram or Whisper API, and not to the browser's engine, sherpa-onnx
+   or the local SLM.
 
    So the ceiling exists to bound a **bill**, and anything that costs nothing must be outside it:
 
@@ -656,8 +660,8 @@ reasoning is not written down gets re-opened from scratch.
 
 ## How this document is kept true
 
-**A plan is true until it is executed, and then it is history.** This one is explicitly *"agreed in
-principle, not started"*, and the danger is not that it decays into misinformation about the code —
+**A plan is true until it is executed, and then it is history.** This one was *"agreed in
+principle, not started"* when written and is now partly executed (§5), and the danger is not that it decays into misinformation about the code —
 it is that it is read as a description of the system when it is a description of an intention. Two
 of its sections have already been overtaken by measurement, and both say so in the body rather than
 being edited to match. That is the pattern to follow: **overtake a section with a dated block, do not

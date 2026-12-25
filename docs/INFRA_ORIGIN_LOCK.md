@@ -1,7 +1,6 @@
 # API origin lock: the box answers CloudFront and nothing else
 
-Done on 2026-10-17, live, with the owner's go-ahead ("do everything that is required for both the
-servers, do it now"). The sibling documentation portal was locked the same way the same day.
+Done on 2026-10-17, live, with the owner's go-ahead that day. The sibling documentation portal was locked the same way the same day.
 
 ## Why
 
@@ -64,8 +63,9 @@ and there is no Let's Encrypt renewal to keep alive.
 | Distribution | `E2XKM13U9R3Q6` (`d3ekigkotd1xa2.cloudfront.net`) |
 | VPC | `vpc-0010b4077934ea06d` |
 
-The stopped previous box `i-0e091ca8e6b417b52` shares the old group and therefore lost its open
-80/443 too. If it is ever started again, attach the new group to it as well.
+~~The stopped previous box `i-0e091ca8e6b417b52` shares the old group and therefore lost its open
+80/443 too. If it is ever started again, attach the new group to it as well.~~ It has since been
+terminated: on 2026-12-26 `aws ec2 describe-instances` no longer finds it.
 
 ## Before and after
 
@@ -156,7 +156,9 @@ Standard logs are managed in Terraform, in `infra/terraform/media_cdn.tf`: Cloud
 
 ## How this document is kept true
 
-Everything above is live AWS state as of 2026-10-17, and each claim has a one-line check:
+Everything above is live AWS state as of 2026-10-17, re-read on 2026-12-26 (the instance, both groups
+and their rules, the origin header; a direct request to port 80 gets no answer), and each claim has a
+one-line check:
 
 | Claim | Kept true by |
 |---|---|

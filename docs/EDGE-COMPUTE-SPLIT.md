@@ -36,7 +36,7 @@ The rule this document therefore enforces on every surface:
    `android/app/src/main/java/com/designprototype/workshop/ui/designworkshop/DwPhotoMeasureField.kt`.
 5. **Do not queue a machine reading.** `ENQUEUEABLE_PROCESSING_REQUESTS` in
    `backend/app/api/routes/media.py` refuses it by name. Its comment carried the incident until the
-   0.0.10 strip (`git show v0.0.9:backend/app/api/routes/media.py`): a background worker once wrote a vision model's `lengthInches` straight onto a costed, printed
+   comment strip of 4 Nov 2026 (`git show 30a7baa53:backend/app/api/routes/media.py`): a background worker once wrote a vision model's `lengthInches` straight onto a costed, printed
    dimension nobody had ever seen.
 
 ---
@@ -66,7 +66,7 @@ flowchart TD
 | **Measure a dimension from a photograph** (stage forms) | The designer's device — plane projective geometry over marked points | **No** | Do the whole thing, on any photograph whose bytes are on this device, and accept the reading into the field |
 | **Document using grid** (product and tool forms) | The server, then a vision model | **Yes** | Type the dimension into the length / breadth / height boxes, which nothing disables. The grid photograph is still attached and still uploads with the record |
 | **Straighten a photographed sketch into a plate** | The designer's device | **No** | Do the whole thing |
-| **Trace a sketch to line art or vectors** | The designer's device, in a Web Worker | **No** | Do the whole thing |
+| **Trace a sketch to line art or vectors** | The designer's device: a Web Worker in the browser, the Kotlin port on the handset | **No** | Do the whole thing |
 | **Text AI verbs** (summarise, expand, …) | The server, then a provider | **Yes** | Write the passage by hand. The verbs are unavailable and are deliberately not queued |
 | **Save a record or a stage** | The device, then the outbox | **No** | Save. `frontend/lib/offline.ts` banks it and replays it; the handset has its own journal |
 
@@ -76,8 +76,8 @@ flowchart TD
 
 ### 3.1 The on-device path, which is the default
 
-`frontend/lib/photoMeasure.ts` is the authority for both clients, and its own header says why the
-computation is arithmetic rather than a service: *"the feature has to be available at the moment the
+`frontend/lib/photoMeasure.ts` is the authority for both clients, and its header said, until the
+comment strip of 4 Nov 2026, why the computation is arithmetic rather than a service: *"the feature has to be available at the moment the
 object is still in the designer's hands, which in this application means a village with no connection
 for days. Everything below is plane projective geometry over four to eight marked points — no
 network, no model, no image decoding, and no matrix library."*
@@ -89,12 +89,12 @@ grep -n "fetch\|apiFetch\|XMLHttpRequest" frontend/lib/photoMeasure.ts \
   frontend/components/designworkshop/PhotoMeasureField.tsx
 ```
 
-The only hits are prose — the module header's own "no `fetch`" and the panel header's "NO NETWORK, NO
-CANVAS READBACK, NO RE-ENCODING". The panel imports React, an icon set, `@/components/ui/Dropdown`,
+On 2026-08-27 the only hits were prose in the two headers; since the comment strip of 4 Nov 2026 the grep
+returns nothing (re-run 2026-12-26). The panel imports React, an icon set, `@/components/ui/Dropdown`,
 `@/lib/designWorkshops` and `@/lib/photoMeasure`, and nothing that can reach the network.
 
-The handset's port carries the same guarantee in one line of its own header —
-*"Everything below runs on this device. There is no network call anywhere in this file."* — and names
+The handset's port carried the same guarantee in one line of its header —
+*"Everything below runs on this device. There is no network call anywhere in this file."* — and named
 `frontend/lib/photoMeasure.ts` as the authority, so parity here is web↔handset with no server in the
 middle. `android/app/src/test/java/com/designprototype/workshop/data/DwPhotoMeasureTest.kt` and
 `frontend/e2e/photo-measure-unit.spec.ts` both drive constructions whose answers are known in advance,
@@ -181,8 +181,8 @@ evidence that one is half-built.
 The engine depends on no package and issues no request; the vendoring note records that every import
 specifier inside it is relative, which is why taking the copy added nothing to
 `frontend/package.json`. The surface, `frontend/components/sketches/upload/SketchTraceField.tsx`,
-already prints the sentence on screen: *"Everything below is computed on this device — the photograph
-is not sent anywhere to be traced."*
+prints the sentence on screen: *"Traced on this device. The drawing is added to … ; the photo is
+unchanged."*
 
 **The limit, quoted rather than paraphrased, because it is the sentence most likely to be
 over-claimed.** The upstream application does not merely claim to be offline, it makes the platform
@@ -194,9 +194,9 @@ this portal calls the API, uploads to signed URLs and loads map tiles. So, in th
 > true, and is the claim that matters for a designer four days from a connection. The claim it must
 > **not** make is "the image cannot leave the device", because nothing here stops that.
 
-The handset's member of this family is sketch rectification rather than this engine:
-`DwSketchRectifyField.kt`, whose own copy reads *"It runs on this device and needs no connection."*
-Its web twin `frontend/lib/sketchRectify.ts` states the same and explains its refusal to vectorise —
+The handset traces on the device too, through a Kotlin port of the engine (`DwSketchTrace.kt` over
+`dwTraceKotlinRuntime` in `DwTraceKotlinRuntime.kt`, built on the `android/core-pipeline` and `android/core-vector` modules), and
+sketch rectification (`DwSketchRectifyField.kt`) sits beside it. Rectification's web twin `frontend/lib/sketchRectify.ts` states the same and explains its refusal to vectorise —
 the plate it produces is a raster that stands on its own in the report.
 
 ---
@@ -210,11 +210,18 @@ the plate it produces is a raster that stands on its own in the report.
 | Nothing records HOW a stored dimension was produced | Open on the clients. The server half is built — `backend/app/services/measurement_provenance.py` holds the marker shape and the argument | Sending the method marker back with the accepted value, from both clients |
 | A photograph that exists only as an uploaded media row cannot be measured with no signal | Open, and may stay open — the bytes are not on the device to measure (§3.1) | Nothing is planned. It is recorded so the offline claim is not read as stronger than it is |
 
+**Re-checked 2026-12-26: the first three rows are closed.** The web's grid control writes only on
+Accept (`gridReduce` in `frontend/components/media/gridProposal.ts`); `classifyMeasurementFailure` in
+`frontend/lib/measurementFailure.ts` tells an unconfigured provider (503) apart from no signal; and
+both clients send `measurementMethods` with an accepted value
+(`frontend/components/forms/measurementMethods.ts`, `RecordFormBodies.kt` on Android). The fourth row
+stands.
+
 ---
 
 ## 6. If you are adding a feature to this family
 
-Answer these before writing the first line, and put the answer in the file header:
+Answer these before writing the first line, and put the answer in §2 of this document:
 
 1. **Can this be arithmetic?** If it can, it must be. `frontend/lib/photoMeasure.ts` and
    `frontend/lib/sketchRectify.ts` are the pattern: a pure core with no DOM, no `File` and no `fetch`,
@@ -231,7 +238,7 @@ Answer these before writing the first line, and put the answer in the file heade
 
 ## How this document is kept true
 
-Everything above is either a quotation from a file header or a claim with a command beside it, so the
+Everything above is either a quotation from a file header as it stood before the comment strip of 4 Nov 2026 or a claim with a command beside it, so the
 whole document is re-checkable in a few minutes without reading any of the modules end to end.
 
 **The checks, in the order they are worth running:**
@@ -270,4 +277,5 @@ node docs/tools/check-docs.mjs
 **What this document deliberately does not do:** repeat what `frontend/lib/trace/README.md`,
 `docs/MEDIA_PIPELINE.md` or `docs/AI_FEATURES.md` already say. It answers one question — device or
 server, and what survives with no signal — and points at the authority for everything else. If you
-find yourself explaining *how* a homography is solved here, that belongs in the module header.
+find yourself explaining *how* a homography is solved here, that belongs in
+[MEDIA_PIPELINE.md](MEDIA_PIPELINE.md), not here.

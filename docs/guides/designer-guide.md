@@ -21,7 +21,7 @@ For designers running a design and prototype workshop. Use the website **designe
 ## Work without signal
 
 1. Open the workshop once while you are online, so a copy is on your device.
-2. Carry on as normal. Each save says **Saved on this device** and uploads by itself when you are back online.
+2. Carry on as normal. Each save says **Saved on this device** (on the phone, **Saved on this phone**) and uploads by itself when you are back online.
 3. On the phone, press **Sync now** in the workshop list to send your work straight away.
 4. Do not uninstall the app or clear the browser's data while work is still waiting to upload.
 

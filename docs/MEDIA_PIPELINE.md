@@ -90,9 +90,9 @@ sequenceDiagram
 re-presigns per attempt for whole objects.
 
 `s3.py` also has `presign_get_url` — used for APK release downloads (`app_release.py`), and, since
-2026-09-03, for media reads too when `MEDIA_PRESIGNED_READS` is on. That flag ships **off**; it is
-one step of the P0 sequence in [SECURITY.md](SECURITY.md), whose operator runbook is the authority on
-the order the steps must go in.
+2026-09-03, for media reads too when `MEDIA_PRESIGNED_READS` is on. That flag ships **on** since the
+private media storage of 0.0.15 (8 Nov 2026); it was one step of the P0 sequence in [SECURITY.md](SECURITY.md),
+whose operator runbook is the authority on the order the steps went in.
 
 ### 1.1 The upload doors will not sign anything — the type gate (2026-09-03)
 
@@ -671,7 +671,7 @@ each other and hold the whole of the exception:
 
 | Fault | What happens | Why |
 |---|---|---|
-| `BLUR` | **Refused** | "Shaky", the owner's own first word |
+| `BLUR` | **Refused** | A shaky photograph was the owner's first complaint |
 | `LOW_RESOLUTION` | **Refused** | Provably cannot fill a report plate at `RENDER_DPI`; unarguable |
 | `DUPLICATE`, identical SHA-256 | **Refused** | Complying costs nothing — the bytes are already here |
 | `DUPLICATE`, perceptual hash | **Admitted, warned** | Two exposures of one object seconds apart land *inside* the threshold (§3.2.3), which is how twenty-five motifs on one length of cloth get photographed |

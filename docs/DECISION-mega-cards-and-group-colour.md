@@ -1,15 +1,11 @@
 # DECISION — the dashboard's sections became collapsible, colour-coded mega cards
 
 **Status:** ruled and shipped, 2026-09-20.
-**Owner ruling, verbatim:**
-
-> Each of the megacard is supposed to be a larger card that would stay minimized unless it is clicked
-> upon, colour code so that it is easier for people to understand and navigate, there should be two
-> cards in a row for a megacard only on the larger screens, and 1 card on mobile screens, implement
-> this for both web and android, use the mango colour from this place for the ministry one,
-> https://transaction-flow-analyser.vercel.app/ … in addition to all of this, this functionality
-> should be there in the record questionnaire page as well … My questionnaires, and the card size for
-> this one currently is also different, fix that.
+**The owner's ruling, 2026-09-20:** each dashboard section becomes a larger card that stays
+collapsed until it is opened and is colour-coded so it is easier to find one's way; two cards in a
+row on large screens and one on phones; on both web and Android; the ministry card takes the mango
+colour of a site the owner named; the same treatment on the record questionnaire page; and "My
+questionnaires" brought to the same card size as its neighbours.
 
 Sister documents: [DECISION-ministry-orange-action-controls.md](DECISION-ministry-orange-action-controls.md)
 (the ministry accent's own boundary), [DECISION-ministry-surfaces-web-only.md](DECISION-ministry-surfaces-web-only.md)
@@ -263,7 +259,8 @@ web-only, exactly as `ministry` is.
 
 **This is a decision record: the argument in it is frozen and is not rewritten to agree with later
 code.** What has to stay true is §2's boundary, §4's refusal to replace the `ministry` ramp, and §5's
-one stated exception. Every row below is executable.
+one stated exception. Most rows below name specs removed on 2026-12-13; until a
+replacement exists, those claims are checked by reading the code.
 
 | Claim | How to check |
 |---|---|

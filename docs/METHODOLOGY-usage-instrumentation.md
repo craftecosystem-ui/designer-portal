@@ -15,8 +15,8 @@
 >   leave out the grants nobody gave.
 > * **`usage.NOTICE_VERSION` moved to `2026-12-22.1`,** so every account is asked once more, on the
 >   web as well when already signed in.
-> * **`X-Client-App` on every request** is the screen-analytics programme's change, landing beside
->   this one; until it is live, `clientApp` reads as §6 says.
+> * **`X-Client-App` on every request** is the screen-analytics programme's change, live beside this
+>   one since 2026-12-22 on the web and from Android build 0.0.9, so `clientApp` tells those apart (§6).
 > * **One service in both portals.** `usage.py`, `usage_reports.py`, `usage_middleware.py` and
 >   `api/routes/usage.py` are byte-identical in documentation-portal, pinned by `shared/usage.sha256`
 >   and copied with `scripts/sync_usage.py --to`; portal facts live in
@@ -304,14 +304,13 @@ cannot get in" is one of the things this record exists to be able to show.
 
 ## 6. What is not yet wired, and would change the numbers if it were
 
-* **`clientApp` is `api` on every row, and it is now VISIBLE that it is.** Neither
-  `frontend/lib/api.ts` nor the Android network layer sends the `x-client-app` header, and an
-  unlabelled client is honestly an unknown client. Until one of them does, **web and Android traffic
-  cannot be told apart** — which matters more than it looks, because "how do they navigate" has
-  different answers on a laptop and on a handset that runs offline for a fortnight at a time, and
-  averaging the two describes a designer who does not exist. `GET /api/usage/clients` reports the
-  split and currently reports one client; that endpoint exists precisely so the gap is visible to the
-  people who can close it, which is two header lines.
+* ~~**`clientApp` is `api` on every row.**~~ **Fired 2026-12-22.** `frontend/lib/api.ts` and the
+  Android network layer (`clientAppInterceptor` in `data/ClientApp.kt`, from build 0.0.9) send the
+  `x-client-app` header, so web and Android traffic can be told apart from that day. Every row
+  recorded before it, and every request from a handset still on an older build, stays `api`, an
+  unknown client: a window spanning 2026-12-22 mixes the two clients before that day and splits them
+  after it, and "how do they navigate" has different answers on a laptop and on a handset that runs
+  offline for a fortnight at a time. `GET /api/usage/clients` reports the split.
 * ~~**No consent flow, so no attributed rows.**~~ **Fired 2026-08-30.** The flow exists and attributed
   rows exist; §3 has the consequences, including the one that is new — a withdrawal DELETES that
   account's rows, so an attributed figure is not reproducible after one.
@@ -458,11 +457,11 @@ its own system never produced; that endpoint exists so this document cannot beco
 | §4 the withholding floor | `usage.MIN_IDENTIFIED_USERS_FOR_ROUTE`, pinned by `test_a_screen_too_few_people_used_is_withheld_rather_than_reported_as_a_number` |
 | §5 the caps and the batching numbers | the constants block in `backend/app/services/usage.py`; all of them are echoed by `GET /api/usage/collection` under `limits` |
 | §5 losses are counted | `GET /api/usage/collection` → `losses`, from `usage.buffer_stats()` |
-| §6 `clientApp` is `api` on every row | `grep -r "x-client-app" frontend/lib android/` — **the day that returns a hit, §1 and §6 both change** |
+| §6 `clientApp` from 2026-12-22 | `grep -ri "x-client-app" frontend/lib android/` returns the web's `api.ts` and the Android `ClientApp.kt`; the day it stops, §1 and §6 both change |
 
 **Review triggers**, each of which invalidates a specific paragraph rather than the document as a
 whole: a change to `DEFAULT_UNASKED_COLLECTION` or the arrival of a consent flow (§3, §6, and the
-status banner); either client starting to send `x-client-app` (§1, §6); a new column on `UsageEvent`
+status banner); either client ceasing to send `x-client-app` (§1, §6); a new column on `UsageEvent`
 (§1); a change to `MIN_IDENTIFIED_USERS_FOR_ROUTE`, `MAX_RANGE_DAYS` or `MAX_TEMPLATES_PER_QUERY`
 (§4, §5); **any new read route at all** (§4, and `usage.readable_by()`, which is part of the notice a
 person already agreed to), or a `?userId=` on any existing one (§4 — and see the paragraph there

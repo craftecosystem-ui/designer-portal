@@ -83,7 +83,10 @@ removes anything a killed process left behind.
 
 ## 4. Play Console declaration
 
-Play Console, *App content*, *Foreground service permissions*: tick **Data sync** and paste the text below.
+The app is published as a signed APK by `publish-android.yml`, not through Google Play. If it is ever
+listed there, in Play Console, *App content*, *Foreground service permissions*: tick **Data sync** and paste the text below.
+Also tick **Media playback**: the user starts an audio recording from the Data screen and it keeps playing,
+with a media notification, while they browse or lock the phone.
 
 > **Task:** Download research data the user asked for.
 >
@@ -115,7 +118,7 @@ notification with Cancel, pressing Home, and the finished notification with Open
 | `GET /transcripts/{id}/download?format=zip` | one transcript, every format |
 | `GET /data/transcript-bundle?path` | every transcript of a folder, every format |
 | `GET /data/transcripts/languages` | the transcript language filter |
-| `GET /data/report?format=xlsx&path` | the report; `503` with `Retry-After` shows *Busy, retrying in 60 s* and retries once |
+| `GET /data/report?format=xlsx&path` | the report; requests queue on the server, and `503` with `Retry-After` waits and retries up to five times; never `Range`-resumed |
 
 ## 6. Tests
 
@@ -135,4 +138,4 @@ notification with Cancel, pressing Home, and the finished notification with Open
 The screen is `explorer/ui/ExplorerScreen.kt`, the download engine `explorer/data/ExplorerEngine.kt`, the
 background runner `explorer/data/ExplorerWorker.kt`, and the permissions `android/app/src/main/AndroidManifest.xml`.
 `SharedExplorerTreeTest` fails when either app's copy drifts, and the tests in section 6 pin each behaviour
-above. Change the declaration text here and in the Play Console together.
+above. Once the app is listed on Google Play, change the declaration text here and in the Play Console together.
