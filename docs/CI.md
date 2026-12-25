@@ -702,7 +702,9 @@ action's own `input keyevent 82` right after boot failed with `Broken pipe` befo
 commands ran. The script creates the AVD, starts the emulator, runs `scripts/ci/android_settle.sh`,
 which waits until `system_server` has kept one pid and the package service has answered for 60
 seconds and keeps the logcat and dropbox entries of any restart it sees, then turns animations off
-and runs the job's commands.
+and runs the job's commands. The script also replaces command-line tools older than 23.0 and refuses
+an AVD whose `target=` is not the API level asked for, for the reason the next paragraphs give: the
+Field Repository's jobs, which lacked that step, met the same SurfaceFlinger abort on 2026-12-25.
 
 **A green run means tests ran, since 2026-10-09.** The workflow's first run that day (37930568222)
 went green with nothing executed: the debug APK did not fit the emulator's default data partition,
