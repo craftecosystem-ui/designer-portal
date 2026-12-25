@@ -157,26 +157,15 @@ jobs:
 
       - name: Run the named instrumented tests on the emulator
         if: ${{ inputs.device-tests != '' }}
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           DEVICE_TESTS: ${{ inputs.device-tests }}
-        with:
-          api-level: ${{ inputs.api-level || '37.2' }}
-          target: google_apis_ps16k
-          arch: x86_64
-          profile: pixel_7
-          cores: 4
-          ram-size: 6144M
-          disk-size: 8G
-          emulator-boot-timeout: 900
-          emulator-options: >-
+          EMULATOR_API: ${{ inputs.api-level || '37.2' }}
+          EMULATOR_OUT: ${{ github.workspace }}/android/app/build/outputs/androidTest-results/emulator
+          EMULATOR_OPTIONS: >-
             -no-window -gpu swiftshader_indirect -no-boot-anim
             -no-snapshot-save -no-snapshot-load -camera-back none -camera-front none
-          disable-animations: true
-          working-directory: android
-          script: |
-            bash "$GITHUB_WORKSPACE/scripts/ci/android_settle.sh"
-            ./gradlew :app:connectedDebugAndroidTest --console=plain -Pandroid.testInstrumentationRunnerArguments.class="$DEVICE_TESTS" || { mkdir -p app/build/outputs/androidTest-results && "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" logcat -d -b all -v threadtime > app/build/outputs/androidTest-results/logcat-all.txt; exit 1; }
+          EMULATOR_SCRIPT: ./gradlew :app:connectedDebugAndroidTest --console=plain -Pandroid.testInstrumentationRunnerArguments.class="$DEVICE_TESTS"
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/android_emulator.sh"
 
       - name: Upload the test reports
         if: ${{ always() }}
@@ -285,29 +274,20 @@ jobs:
           ls -l /dev/kvm
 
       - name: Run the instrumented tests
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           API_LEVEL: ${{ inputs.api-level || '37.2' }}
           SHARD: ${{ matrix.shard }}
-        with:
-          api-level: ${{ inputs.api-level || '37.2' }}
-          target: google_apis_ps16k
-          arch: x86_64
-          profile: Nexus 6
-          emulator-options: >-
+          EMULATOR_API: ${{ inputs.api-level || '37.2' }}
+          EMULATOR_PROFILE: Nexus 6
+          EMULATOR_CORES: "2"
+          EMULATOR_OUT: ${{ github.workspace }}/android/app/build/outputs/androidTest-results/emulator
+          EMULATOR_OPTIONS: >-
             -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
             -no-snapshot-save -no-snapshot-load -camera-back none -camera-front none
-          disable-animations: true
-          disk-size: 8G
-          ram-size: 6144M
-          working-directory: android
-          script: |
+          EMULATOR_SCRIPT: |
             grep -Fx "target=android-$API_LEVEL" "$ANDROID_AVD_HOME/test.ini" || { echo "::error::The AVD was not created for API $API_LEVEL: $(grep '^target=' "$ANDROID_AVD_HOME/test.ini")"; exit 1; }
-            bash "$GITHUB_WORKSPACE/scripts/ci/android_settle.sh"
-            "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" logcat -G 16M || true
-            ./gradlew :app:connectedDebugAndroidTest --console=plain --stacktrace -Pandroid.testInstrumentationRunnerArguments.numShards=2 -Pandroid.testInstrumentationRunnerArguments.shardIndex="$((SHARD - 1))" || echo "$?" > "$RUNNER_TEMP/connected-exit"
-            if [ -e "$RUNNER_TEMP/connected-exit" ]; then mkdir -p app/build/outputs/androidTest-results && "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" logcat -d -b all -v threadtime > app/build/outputs/androidTest-results/logcat-all.txt || true; fi
-            test ! -e "$RUNNER_TEMP/connected-exit"
+            ./gradlew :app:connectedDebugAndroidTest --console=plain --stacktrace -Pandroid.testInstrumentationRunnerArguments.numShards=2 -Pandroid.testInstrumentationRunnerArguments.shardIndex="$((SHARD - 1))"
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/android_emulator.sh"
 
       - name: Fail unless instrumented tests ran, and none failed
         if: ${{ !cancelled() }}

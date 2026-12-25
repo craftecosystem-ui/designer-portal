@@ -694,17 +694,22 @@ device runs 16 KB memory pages, so every native library the app ships must be 16
 uses a `Nexus 6` profile with animations disabled, 4 GB of RAM and an 8 GB data partition, and the job runs
 `./gradlew :app:connectedDebugAndroidTest` under JDK 27 with an explicit KVM udev step. It fetches and
 verifies the sherpa-onnx AAR the same way `android-build.yml` does — until 2026-10-09 it did not, so
-no run of it could have compiled. Since 2026-12-25, before anything is installed,
-`scripts/ci/android_settle.sh` waits until `system_server` has kept one pid and the package service
-has answered for 60 seconds: the API 37.2 image restarted `system_server` shortly after first boot on
-GitHub's runners, and an install in that window failed with `Can't find service: package`.
+no run of it could have compiled. Since 2026-12-25 both jobs boot the emulator with
+`scripts/ci/android_emulator.sh` rather than `reactivecircus/android-emulator-runner`. The API 37.2
+image restarted `system_server` shortly after first boot on GitHub's runners: an install in that
+window failed with `Can't find service: package`, and in the Field Repository's stack job the
+action's own `input keyevent 82` right after boot failed with `Broken pipe` before any of the job's
+commands ran. The script creates the AVD, starts the emulator, runs `scripts/ci/android_settle.sh`,
+which waits until `system_server` has kept one pid and the package service has answered for 60
+seconds and keeps the logcat and dropbox entries of any restart it sees, then turns animations off
+and runs the job's commands.
 
 **A green run means tests ran, since 2026-10-09.** The workflow's first run that day (37930568222)
 went green with nothing executed: the debug APK did not fit the emulator's default data partition,
 and AGP 9.4's `connectedDebugAndroidTest` logged the failed install, ended `BUILD SUCCESSFUL` and
 wrote a report counting 0 tests. The job now reads that report after the emulator step and fails
 when no test executed or one failed, writes the counts to the job summary, and, when the tests fail,
-keeps the whole logcat (`adb logcat -d -b all`) as `logcat-all.txt` in the
+keeps the whole logcat (`adb logcat -d -b all`) as `emulator/logcat-all.txt` in the
 `android-instrumented-results-shard-<n>` artifacts.
 
 The second run (37935344589) failed that check, correctly, and its logcat showed why: SurfaceFlinger
