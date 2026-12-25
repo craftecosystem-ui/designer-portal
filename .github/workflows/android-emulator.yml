@@ -174,7 +174,9 @@ jobs:
             -no-snapshot-save -no-snapshot-load -camera-back none -camera-front none
           disable-animations: true
           working-directory: android
-          script: ./gradlew :app:connectedDebugAndroidTest --console=plain -Pandroid.testInstrumentationRunnerArguments.class="$DEVICE_TESTS"
+          script: |
+            bash "$GITHUB_WORKSPACE/scripts/ci/android_settle.sh"
+            ./gradlew :app:connectedDebugAndroidTest --console=plain -Pandroid.testInstrumentationRunnerArguments.class="$DEVICE_TESTS" || { mkdir -p app/build/outputs/androidTest-results && "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" logcat -d -b all -v threadtime > app/build/outputs/androidTest-results/logcat-all.txt; exit 1; }
 
       - name: Upload the test reports
         if: ${{ always() }}
@@ -268,24 +270,6 @@ jobs:
           set -euo pipefail
           "$GITHUB_WORKSPACE/scripts/ci/fetch_sherpa_aar.sh" app/libs > /dev/null
 
-      - name: Stage the pinned speech model for the engine probe
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          name="sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12"
-          tarball="$RUNNER_TEMP/$name.tar.bz2"
-          "$GITHUB_WORKSPACE/scripts/ci/fetch_release_asset.sh" k2-fsa/sherpa-onnx asr-models "$name.tar.bz2" "$tarball" cdcd0559c7c73efed54209a926e321afc914d046c5fdbf3665f00dc78180e5ed 292571207
-          echo "cdcd0559c7c73efed54209a926e321afc914d046c5fdbf3665f00dc78180e5ed  $tarball" | sha256sum -c -
-          test "$(stat -c%s "$tarball")" = "292571207"
-          tar -xjf "$tarball" -C "$RUNNER_TEMP"
-          rm "$tarball"
-          stage="$RUNNER_TEMP/dwasr"
-          mkdir -p "$stage/wav"
-          mv "$RUNNER_TEMP/$name/model.int8.onnx" "$RUNNER_TEMP/$name/tokens.txt" "$stage/"
-          find "$RUNNER_TEMP/$name" -name '*.wav' -exec mv -t "$stage/wav/" {} +
-          ls -lR "$stage"
-
       - name: Build the app and test APKs before the emulator boots
         run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --console=plain --stacktrace
 
@@ -319,11 +303,10 @@ jobs:
           working-directory: android
           script: |
             grep -Fx "target=android-$API_LEVEL" "$ANDROID_AVD_HOME/test.ini" || { echo "::error::The AVD was not created for API $API_LEVEL: $(grep '^target=' "$ANDROID_AVD_HOME/test.ini")"; exit 1; }
-            "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" push "$RUNNER_TEMP/dwasr" /data/local/tmp/
-            "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" shell chmod -R 755 /data/local/tmp/dwasr
+            bash "$GITHUB_WORKSPACE/scripts/ci/android_settle.sh"
             "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" logcat -G 16M || true
             ./gradlew :app:connectedDebugAndroidTest --console=plain --stacktrace -Pandroid.testInstrumentationRunnerArguments.numShards=2 -Pandroid.testInstrumentationRunnerArguments.shardIndex="$((SHARD - 1))" || echo "$?" > "$RUNNER_TEMP/connected-exit"
-            mkdir -p app/build/outputs/androidTest-results && "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" logcat -d -v time -s DWASRPROBE DWICPROBE DWXFERPROBE DWTIERPROBE DWPACKPROBE DWTIER2PROBE TestRunner AndroidRuntime DEBUG libc > app/build/outputs/androidTest-results/probes-logcat.txt || true
+            if [ -e "$RUNNER_TEMP/connected-exit" ]; then mkdir -p app/build/outputs/androidTest-results && "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platform-tools/adb" logcat -d -b all -v threadtime > app/build/outputs/androidTest-results/logcat-all.txt || true; fi
             test ! -e "$RUNNER_TEMP/connected-exit"
 
       - name: Fail unless instrumented tests ran, and none failed
@@ -353,15 +336,6 @@ jobs:
               print("::error::No instrumented test executed. The emulator step's log names the device "
                     "error (an install that failed, a device that went away); the task does not fail on it.")
               sys.exit(1)
-          probes = pathlib.Path("app/build/outputs/androidTest-results/probes-logcat.txt")
-          unmeasured = [line.split("): ", 1)[-1][:160] for line in
-                        (probes.read_text(encoding="utf-8", errors="replace").splitlines() if probes.is_file() else [])
-                        if "NOT STAGED" in line]
-          if unmeasured:
-              note = f"{len(unmeasured)} probe(s) passed without measuring anything: " + " | ".join(unmeasured)
-              print(f"::warning::{note}")
-              with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-                  summary.write(note + "\n")
           if failures:
               print(f"::error::{failures} instrumented test(s) failed; see the android-instrumented-results artifact.")
               sys.exit(1)

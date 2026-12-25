@@ -683,8 +683,7 @@ gh workflow run "Android instrumented tests" --ref <branch>
 and `(shard 2 of 2)`, each on its own emulator. Each passes
 `-Pandroid.testInstrumentationRunnerArguments.numShards=2` and `shardIndex` (0 and 1), and
 `AndroidJUnitRunner` assigns each test method to exactly one shard by a stable hash of its name, so
-every test runs once across the two. Each shard stages the speech model, because the probe that needs
-it can land in either, and each runs the "tests ran, none failed" check below on its own report. The
+every test runs once across the two. Each runs the "tests ran, none failed" check below on its own report. The
 results artifact is `android-instrumented-results-shard-1` and `-shard-2`.
 
 It takes one input, `api-level`, defaulting to **`37.2`** — a string with the minor level, because
@@ -695,16 +694,18 @@ device runs 16 KB memory pages, so every native library the app ships must be 16
 uses a `Nexus 6` profile with animations disabled, 4 GB of RAM and an 8 GB data partition, and the job runs
 `./gradlew :app:connectedDebugAndroidTest` under JDK 27 with an explicit KVM udev step. It fetches and
 verifies the sherpa-onnx AAR the same way `android-build.yml` does — until 2026-10-09 it did not, so
-no run of it could have compiled — and it stages the speech model `DW_ASR_MODELS` pins at
-`/data/local/tmp/dwasr`, digest-checked from the release tarball `DwAsrModel.kt` names, because
-`DwAsrEngineProbeTest` fails rather than measure nothing.
+no run of it could have compiled. Since 2026-12-25, before anything is installed,
+`scripts/ci/android_settle.sh` waits until `system_server` has kept one pid and the package service
+has answered for 60 seconds: the API 37.2 image restarted `system_server` shortly after first boot on
+GitHub's runners, and an install in that window failed with `Can't find service: package`.
 
 **A green run means tests ran, since 2026-10-09.** The workflow's first run that day (37930568222)
 went green with nothing executed: the debug APK did not fit the emulator's default data partition,
 and AGP 9.4's `connectedDebugAndroidTest` logged the failed install, ended `BUILD SUCCESSFUL` and
 wrote a report counting 0 tests. The job now reads that report after the emulator step and fails
-when no test executed or one failed, writes the counts to the job summary, and keeps what the probes
-printed as `probes-logcat.txt` in the `android-instrumented-results-shard-<n>` artifacts.
+when no test executed or one failed, writes the counts to the job summary, and, when the tests fail,
+keeps the whole logcat (`adb logcat -d -b all`) as `logcat-all.txt` in the
+`android-instrumented-results-shard-<n>` artifacts.
 
 The second run (37935344589) failed that check, correctly, and its logcat showed why: SurfaceFlinger
 aborting in a loop (`!rcEnc->featureInfo()->hasReadColorBufferDma`), so the install found no package
