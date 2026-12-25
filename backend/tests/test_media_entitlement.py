@@ -96,6 +96,8 @@ async def env():
         foreign_audio = await _media(stranger.id, stamp, "AUDIO", "their-interview.m4a",
                                      transcriptStatus="COMPLETED",
                                      transcriptText=STRANGER_TRANSCRIPT)
+        removed_audio = await _media(stranger.id, stamp, "AUDIO", "their-removed-take.m4a",
+                                     removedAt=datetime.now(UTC))
         colleague = await db.user.create(data={
             "email": f"ent-colleague-{stamp}@example.org", "name": "Ent Colleague",
             "role": "DESIGNER", "passwordHash": hash_password("unused"),
@@ -158,6 +160,7 @@ async def env():
             "foreign_photo": foreign_photo.id,
             "own_audio": own_audio.id,
             "foreign_audio": foreign_audio.id,
+            "removed_audio": removed_audio.id,
             "team_workshop": team_workshop.id,
             "team_audio": team_audio.id,
             "other_photo": other_photo.id,
@@ -371,6 +374,7 @@ def test_a_strangers_transcript_is_withheld_by_the_media_list_route(env, client)
     assert "THE-STRANGERS-PRIVATE-WORDS" not in response.text
     ids = {item["id"] for item in response.json()["items"]}
     assert env["foreign_audio"] in ids, "the row must still be listed — this is a read-open repository"
+    assert env["removed_audio"] not in ids, "a take removed on 0.0.10 stayed in the media list"
 
 
 def test_the_dataset_download_boolean_does_not_hand_over_every_url(env, downloader_client):

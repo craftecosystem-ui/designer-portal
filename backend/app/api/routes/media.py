@@ -19,6 +19,7 @@ from app.core.deps import (
     require_record_creator,
 )
 from app.questionnaire import chips as questionnaire_chips, filters as questionnaire_filters
+from app.questionnaire.live import live_media_where, live_session_where
 from app.questionnaire.schemas import UploadAbandonRequest
 from app.schemas.media import (
     MediaCompleteRequest,
@@ -756,6 +757,10 @@ async def list_media(
     if uploadedBy:
         where["uploadedById"] = uploadedBy
     add_date_range(where, "createdAt", dateFrom, dateTo)
+    where = {"AND": [live_media_where(where), {"OR": [
+        {"questionnaireInterviewId": None},
+        {"questionnaireInterview": {"is": live_session_where()}},
+    ]}]}
     total, items = await gather_reads(
         db.mediafile.count(where=where),
         db.mediafile.find_many(
