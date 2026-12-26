@@ -1164,9 +1164,15 @@ async def get_media(
 
 @router.delete("/{media_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_media(media_id: str, current_user: Any = Depends(get_current_user)) -> None:
+    from app.questionnaire import recordings as v2_recordings
+
     assert_can_delete(current_user)
     media = await require_record(db.mediafile, media_id)
     await design_workshop_posts.refuse_a_holders_media_write(media, current_user)
+    take = await db.questionnairerecording.find_unique(where={"mediaFileId": media_id})
+    if take is not None:
+        await v2_recordings.remove(take.id, current_user)
+        return
     object_key = getattr(media, "objectKey", None)
     try:
         await db.mediafile.delete(where={"id": media_id})
