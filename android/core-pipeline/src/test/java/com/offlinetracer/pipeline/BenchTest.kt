@@ -118,7 +118,7 @@ class BenchTest {
             buildJsonObject { put("error", failure(e)) }
         }
         val runs = LinkedHashMap<String, JsonElement>()
-        for ((presetId, params) in chosen.flatMap { listOf(it, everyLine(it)) }) {
+        for ((presetId, params) in chosen.flatMap { listOf(it, ignoringTexture(it)) }) {
             runs[presetId] = try {
                 val stages = ArrayList<String>()
                 val a = traceOnce(photo, params, stages)
@@ -161,9 +161,9 @@ class BenchTest {
         }
     }
 
-    private fun everyLine(preset: Pair<String, TraceParams>): Pair<String, TraceParams> {
+    private fun ignoringTexture(preset: Pair<String, TraceParams>): Pair<String, TraceParams> {
         val (id, params) = preset
-        return "$id:every-line" to params.copy(cleanup = params.cleanup.copy(surfaceTexture = TextureMode.OFF))
+        return "$id:ignore-texture" to params.copy(cleanup = params.cleanup.copy(surfaceTexture = TextureMode.AUTO))
     }
 
     private fun linesLeftOut(result: TraceResult): Int =

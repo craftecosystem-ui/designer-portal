@@ -659,8 +659,8 @@ function writeRgba(dir: string, name: string, image: RgbaImage): void {
   writeFileSync(path.join(dir, name), deflateSync(Buffer.concat([header("TRC1", image.width, image.height), body]), { level: 1 }));
 }
 
-function everyLine(preset: Preset): Preset {
-  return { id: `${preset.id}:every-line`, params: withOverrides(preset.params, { cleanup: { surfaceTexture: TextureMode.OFF } }) };
+function ignoringTexture(preset: Preset): Preset {
+  return { id: `${preset.id}:ignore-texture`, params: withOverrides(preset.params, { cleanup: { surfaceTexture: TextureMode.AUTO } }) };
 }
 
 function linesLeftOut(result: TraceResult): number {
@@ -687,7 +687,7 @@ async function corpusTrace(entry: CorpusEntry): Promise<Run> {
     classifier = { error: failure(err) };
   }
   const runs: Record<string, Run> = {};
-  for (const preset of chosen.flatMap((p) => [p, everyLine(p)])) {
+  for (const preset of chosen.flatMap((p) => [p, ignoringTexture(p)])) {
     try {
       const stages: string[] = [];
       const a = await traceOnce(photo, preset.params, stages);
