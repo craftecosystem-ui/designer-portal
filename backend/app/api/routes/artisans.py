@@ -90,7 +90,7 @@ def _card_source(request: Request | None) -> str:
     return card_store.SOURCE_ANDROID if normalise_client_app(raw) == "android" else card_store.SOURCE_WEB
 
 
-async def _attach_cards(items: list[dict[str, Any]], user: Any, source: str = "WEB") -> None:
+async def _attach_cards(items: list[dict[str, Any]]) -> None:
     settings = get_settings()
     if not items or not artisan_card.active(settings):
         return
@@ -98,9 +98,7 @@ async def _attach_cards(items: list[dict[str, Any]], user: Any, source: str = "W
 
     ids = [item["id"] for item in items if isinstance(item, dict) and item.get("id")]
     try:
-        cards = await card_store.ensure_cards(
-            ids, user_id=get_value(user, "id"), source=source, settings=settings
-        )
+        cards = await card_store.live_cards(ids)
         links = await db.crossportalartisanlink.find_many(
             where={"artisanId": {"in": ids}, "remoteCardCode": {"not": None}}
         )
@@ -422,7 +420,7 @@ async def list_artisans(
         relations=RELATIONS,
     )
     encoded = await attach_completeness("artisan", public_encode(items, current_user))
-    await _attach_cards(encoded, current_user, _card_source(request))
+    await _attach_cards(encoded)
     return page_payload(encoded, total, page, page_size)
 
 
@@ -487,15 +485,11 @@ async def create_artisan(
         value = aadhaar if field == "aadhaarNumber" else data.get(field)
         raise await _identity_conflict(field, value) from exc
     await link_workshop_artisan(created.workshopId, created.id)
-    if artisan_card.active(get_settings()):
-        from app.services import artisan_card_store as card_store
+    from app.services import artisan_card_store as card_store
 
-        try:
-            await card_store.ensure_card(
-                created.id, user_id=get_value(current_user, "id"), source=_card_source(request)
-            )
-        except Exception:
-            logger.warning("artisan create: card not issued yet", exc_info=True)
+    await card_store.issue_after_create(
+        [created.id], user_id=get_value(current_user, "id"), source=_card_source(request)
+    )
     await _store_likely(created.id, likely, acknowledged)
     return await attach_completeness("artisan", public_encode(created, current_user))
 

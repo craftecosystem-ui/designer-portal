@@ -10,7 +10,7 @@ from typing import Any, Literal
 from fastapi import HTTPException
 
 from app.core.db import db
-from app.services import aadhaar_fingerprint, artisan_duplicates
+from app.services import aadhaar_fingerprint, artisan_card_store, artisan_duplicates
 from app.services.artisan_identity import (
     FORMER_PEHCHAN_CODES,
     FORMER_PEHCHAN_LIMIT,
@@ -1232,6 +1232,7 @@ async def undo(merge_id: str, *, user: Any, settings: Any) -> dict[str, Any]:
         if cross and cross.get("mode") == "moved":
             await _peer_move_link(settings, cross["remoteArtisanId"], gone_id, keep_id, cross.get("matchedBy") or "AADHAAR", user, compensating=True)
         raise
+    await artisan_card_store.issue_after_create([gone_id, keep_id], user_id=getattr(user, "id", None))
     await artisan_duplicates.rescore_artisan(gone_id)
     await artisan_duplicates.rescore_artisan(keep_id)
     return {
