@@ -3862,7 +3862,7 @@ class WorkshopRepository(
                     linkedRecordType = linkedRecordType,
                     linkedRecordId = linkedRecordId,
                     onProgress = onProgress,
-                    resume = held?.let { start -> PartResume(start) { held = it } }
+                    resume = PartResume(held) { held = it }
                 )
                 val media = try {
                     completeUpload(
