@@ -425,9 +425,9 @@ far worse than re-uploading one.
 
 | Situation | What happens |
 | --- | --- |
-| File removed from the attach list (`Discard`) | `discardStagedFile` aborts the XHR and `DELETE /media/object`s whatever reached storage |
-| Eager upload failed | the record is marked `error`, the tile offers **Retry**, and the save path re-uploads from scratch after binning the failed attempt's object |
-| Save never happens; user navigates away in the SPA | the owning component unmounts -> `releaseStagedOwner` -> after a 2 s grace (React StrictMode re-runs effects on mount) any object nobody else owns is aborted and deleted |
+| File removed from the attach list (`Discard`) | `discardStagedFile` aborts the XHR and the multipart, and `DELETE /media/object`s whatever reached storage |
+| Eager upload failed | the record is marked `error`, the tile offers **Retry**, and both Retry and the save send only the parts still missing (§3.5); a file of 16 MiB or less goes up again whole |
+| Save never happens; user navigates away in the SPA | the owning component unmounts -> `releaseStagedOwner` -> after a 2 s grace (React StrictMode re-runs effects on mount) any upload nobody else owns is aborted and its landed object deleted; an object the outbox took over is left alone (`wasHandedOver`), and so are the parts of an upload that had already failed, so attaching the file again continues them |
 | Tab closed mid-form | `pagehide` (skipped when `event.persisted`, i.e. bfcache) fires a `keepalive` DELETE per staged object |
 | Tab closed **while bytes are still moving** | `beforeunload` warns the user first; if they leave anyway the object is reclaimed by the sweep below |
 | Browser crash, power loss, keepalive lost | the **journal sweep**: every presigned key is written to `localStorage["field_repo_staged_objects"]` with a timestamp, refreshed by a 60 s heartbeat while the tab still owns it. A key not heart-beaten for 5 minutes is deleted on the next page load and every 5 minutes thereafter. Because a live form keeps heart-beating, the sweeper can never delete an object out from under an open form; because `/media/object` 409s on attached objects, it can never delete a linked one either. |
@@ -474,9 +474,18 @@ attempts each with an 800 ms × attempt pause) -> `complete`. The part loop has 
 (`shared/web-common.sha256`). The record uploads in `frontend/lib/media.ts` and the interview-take
 queue in `frontend/lib/questionnaire/queue.ts` both call it; each supplies its own routes.
 
-- **An upload nothing queued keeps its state in memory.** An eager pre-upload or a save made online
-  **aborts** on failure, as Android's does (§2.3), so half-written parts never linger.
-- **A queued file resumes where it stopped.** The outbox (§3.1 below) and the take queue save the
+- **An upload nothing queued keeps its state in memory** (`frontend/lib/keptUploads.ts`, byte-identical
+  in both portals). When an eager pre-upload or a save made online fails, its sent parts are kept for
+  this page: attaching or sending the same file again (same size, `lastModified` and type) sends only
+  the missing parts. A file whose bytes landed but whose `/media/complete` answer was lost is
+  completed again with the same object key for the same record, so the server answers with the row it
+  already made and no second one appears. When the save goes to the outbox instead, the kept state
+  moves onto the queued entry (`withKeptUploads`), so it also survives a reload. Removing the file
+  aborts its parts, and so does leaving the form while they are still being sent. A change of account
+  forgets the kept state. A reload with nothing queued loses it with the file, and the bucket's
+  lifecycle rule clears the unfinished parts.
+- **A queued file resumes where it stopped.** The outbox (§3.1 below), the take queue and a photo
+  waiting in an offline workshop (`DwDraftMedia.upload`, `frontend/lib/designWorkshopStore.ts`) save the
   upload's state after every part, and the next attempt sends only the missing parts, then
   completes.
 - **Only three things start a file again from its first byte**, the same three as Android: storage
@@ -903,11 +912,11 @@ transfer (stall watchdog). If it is ever wanted, it should be an explicit, off-b
 "low-bandwidth mode" that transplants the original EXIF onto the resized JPEG and records
 `extraMetadata.downscaledFrom` — never a silent default.
 
-**Handing an eager pre-upload to the outbox.** Android's outbox takes over an eager upload that was
-still running when its record was queued (§2.3). On the web the eager upload keeps its parts in
-memory and is released with the form, so a queued save sends its files from the outbox, which then
-resumes them across reloads. Not built: the web queues a save only when the request could not reach
-the server, which is when the eager transfer has stopped too.
+**Handing a running eager pre-upload to the outbox.** Android's outbox takes over an eager upload
+that was still running when its record was queued (§2.3). The web's outbox takes over one that had
+finished, or had failed with parts sent (§3.5); one still moving at that moment is released with the
+form, and the outbox sends that file from its first byte. Not built: the web queues a save only when
+the request could not reach the server, which is when the eager transfer has stopped too.
 
 **Asking storage which parts it holds before resuming a record file.** The clip outbox asks
 `GET /media/uploads/{clientClipKey}`, which reads the server's upload intent for that clip. Record
@@ -1004,7 +1013,7 @@ data (see [QA_AUDIT.md](QA_AUDIT.md) §3):
 | Which flags actually have a check (§3.2.8) | `MEDIA_QUALITY_FLAG` in `backend/app/services/stage_schema.py` is the vocabulary; `QualityFlag` in `frontend/lib/imageQuality.ts` is the implemented subset. A token added to the enum with no check silently widens the gap that paragraph names. |
 | §7's procedures | Manual. Steps 6 and 7 correspond to real regressions and are the two to run before any release that touches `frontend/lib/offline.ts` or `Offline.kt`. |
 
-**Review triggers:** `frontend/lib/media.ts`, `frontend/lib/partUploads.ts`, `frontend/lib/uploads.tsx`, `frontend/lib/offline.ts`,
+**Review triggers:** `frontend/lib/media.ts`, `frontend/lib/partUploads.ts`, `frontend/lib/keptUploads.ts`, `frontend/lib/uploads.tsx`, `frontend/lib/offline.ts`,
 `frontend/lib/imageQuality.ts`, `frontend/components/forms/MediaCaptureField.tsx`,
 `backend/app/api/routes/media.py`, `backend/app/services/s3.py`, and the Android `data/` package.
 

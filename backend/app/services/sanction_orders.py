@@ -22,7 +22,7 @@ from app.core.deps import (
     role_rank,
     role_value,
 )
-from app.core.security import hash_password
+from app.core.security import hash_password, password_work_off_loop
 from app.services import (
     access_roster,
     annual_plan,
@@ -546,7 +546,7 @@ async def create_from_sanction(payload: Any, officer: Any) -> dict[str, Any]:
                     data={
                         "email": designers.normalise_email(designer.email),
                         "name": designer.name,
-                        "passwordHash": hash_password(secret),
+                        "passwordHash": await password_work_off_loop(hash_password, secret),
                         "passwordSetAt": datetime.now(UTC),
                         "mustChangePassword": False,
                         "role": "DESIGNER",

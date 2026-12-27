@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -8,6 +9,8 @@ from fastapi import HTTPException, status
 from app.core.config import get_settings
 from app.core.db import db
 from app.services import artisan_card
+
+logger = logging.getLogger(__name__)
 
 ACTION_ISSUE = "ISSUE"
 ACTION_REISSUE = "REISSUE"
@@ -87,6 +90,13 @@ async def live_card(artisan_id: str) -> Any | None:
     return await db.artisancard.find_first(where={"artisanId": artisan_id, "revokedAt": None})
 
 
+async def live_cards(artisan_ids: list[str]) -> dict[str, Any]:
+    if not artisan_ids:
+        return {}
+    rows = await db.artisancard.find_many(where={"artisanId": {"in": artisan_ids}, "revokedAt": None})
+    return {row.artisanId: row for row in rows}
+
+
 async def replaced_count(artisan_id: str) -> int:
     return await db.artisancard.count(where={"artisanId": artisan_id, "revokedAt": {"not": None}})
 
@@ -132,8 +142,7 @@ async def ensure_cards(
     if not ids:
         return {}
     for _ in range(_ISSUE_ATTEMPTS):
-        rows = await db.artisancard.find_many(where={"artisanId": {"in": ids}, "revokedAt": None})
-        cards = {row.artisanId: row for row in rows}
+        cards = await live_cards(ids)
         missing = [artisan_id for artisan_id in ids if artisan_id not in cards]
         if not missing:
             return cards
@@ -151,8 +160,17 @@ async def ensure_cards(
         )
         if created:
             await log_event(ACTION_ISSUE, source, user_id=user_id, count=created)
-    rows = await db.artisancard.find_many(where={"artisanId": {"in": ids}, "revokedAt": None})
-    return {row.artisanId: row for row in rows}
+    return await live_cards(ids)
+
+
+async def issue_after_create(artisan_ids: list[str], *, user_id: str | None, source: str = SOURCE_WEB) -> None:
+    settings = get_settings()
+    if not artisan_ids or not artisan_card.active(settings):
+        return
+    try:
+        await ensure_cards(artisan_ids, user_id=user_id, source=source, settings=settings)
+    except Exception:
+        logger.warning("artisan cards: %s not issued yet", len(artisan_ids), exc_info=True)
 
 
 async def reissue(

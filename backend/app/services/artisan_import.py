@@ -8,7 +8,13 @@ from pydantic import ValidationError
 
 from app.schemas.common import LocationInput
 from app.schemas.records import ArtisanCreate
-from app.services import aadhaar_fingerprint, artisan_duplicates, design_workshops, records
+from app.services import (
+    aadhaar_fingerprint,
+    artisan_card_store,
+    artisan_duplicates,
+    design_workshops,
+    records,
+)
 from app.services.artisan_identity import mask_aadhaar
 from app.services.artisan_xlsx import MAX_ARTISANS, ParsedArtisan, ParsedArtisanList
 from app.services.standard_values import StandardValueError, apply_artisan_values
@@ -81,6 +87,7 @@ async def import_artisans(
     matched = 0
     linked = 0
     ordered_ids: list[str] = []
+    created_ids: list[str] = []
 
     for artisan in rows:
         existing = clashes.get(artisan.aadhaarNumber) or (
@@ -120,11 +127,13 @@ async def import_artisans(
             created += 1
             ordered_ids.append(artisan_id or "")
             if artisan_id:
+                created_ids.append(artisan_id)
                 await _flag_possible_duplicate(artisan_id, artisan, warn)
         elif outcome == ImportOutcome.LINKED:
             linked += 1
             ordered_ids.append(artisan_id or "")
 
+    await artisan_card_store.issue_after_create(created_ids, user_id=getattr(actor, "id", None))
     ordered_ids = [aid for aid in ordered_ids if aid]
     participants = await _write_roster(workshop, ordered_ids, actor=actor, warn=warn)
 

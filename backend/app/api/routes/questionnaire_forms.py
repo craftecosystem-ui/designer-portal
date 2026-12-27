@@ -207,7 +207,7 @@ def _xlsx_response(payload: bytes, filename: str) -> Response:
 @router.get("/pro-forma")
 async def download_pro_forma(current_user: Any = Depends(get_current_user)) -> Response:
     _require_designer(current_user)
-    return _xlsx_response(build_pro_forma(), PRO_FORMA_FILENAME)
+    return _xlsx_response(await asyncio.to_thread(build_pro_forma), PRO_FORMA_FILENAME)
 
 
 @router.get("/{questionnaire_id}/xlsx")
@@ -234,7 +234,7 @@ async def download_questionnaire(
     payload = await export_payload(questionnaire_id)
     if payload is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Record not found")
-    workbook = build_questionnaire_workbook(**payload)
+    workbook = await asyncio.to_thread(build_questionnaire_workbook, **payload)
     return _xlsx_response(workbook, download_filename(payload["title"]))
 
 
@@ -246,7 +246,8 @@ async def download_question_set(
     payload = await export_question_set_payload(questionnaire_id)
     if payload is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Record not found")
-    workbook = build_question_set_workbook(
+    workbook = await asyncio.to_thread(
+        build_question_set_workbook,
         title=payload["title"],
         description=payload["description"],
         sections=payload["sections"],

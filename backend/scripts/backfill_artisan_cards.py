@@ -1,7 +1,7 @@
 """Issue a QR card for every artisan that has no live one. Dry run by default.
 
-Cards are issued lazily the first time one is read (``services/artisan_card_store.ensure_card``),
-so nothing breaks without this script. It exists so that the register a phone caches already
+Cards are issued when an artisan is created and when one person's card is opened
+(``services/artisan_card_store``), so nothing breaks without this script. It exists so that the register a phone caches already
 carries every artisan's card the day cards ship, and a card scanned offline matches.
 
 Run it on the box after the release that added ``ArtisanCard`` is live, with the release's own

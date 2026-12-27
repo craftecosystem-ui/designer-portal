@@ -28,7 +28,7 @@ from app.core.security import verify_jwt_configuration
 from app.core.validation_errors import install_validation_handler
 from app.release import live_release
 from app.scale import install_rate_limit
-from app.services import aadhaar_fingerprint, two_factor, usage
+from app.services import aadhaar_fingerprint, slow_requests, two_factor, usage
 from app.services.account_provisioning import EXISTING_ACCOUNT_HEADER
 from app.services.app_versions import AppVersionMiddleware
 from app.services.archive.cap import install_handler as install_archive_cap_handler
@@ -102,6 +102,7 @@ async def lifespan(app: FastAPI):
         logger.warning("two-factor: key census skipped at boot (%s)", type(exc).__name__)
     db_reconnect_task: asyncio.Task[None] = asyncio.create_task(_keep_db_connected())
     usage_flush_task: asyncio.Task[None] = asyncio.create_task(usage.run_flush_worker())
+    lag_task: asyncio.Task[None] = asyncio.create_task(slow_requests.LOOP_LAG.watch())
     settings = get_settings()
     queue_task: asyncio.Task[None] | None = None
     queue_lock: Any | None = None
@@ -138,6 +139,9 @@ async def lifespan(app: FastAPI):
         usage_flush_task.cancel()
         with suppress(asyncio.CancelledError):
             await usage_flush_task
+        lag_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await lag_task
         await usage.flush_all()
         await disconnect_db()
 
@@ -440,6 +444,7 @@ def create_app() -> FastAPI:
     app.add_middleware(UnhandledErrorMiddleware)
     install_rate_limit(app)
     app.add_middleware(UsageEventMiddleware)
+    app.add_middleware(slow_requests.SlowRequestMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cors_origins,

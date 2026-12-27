@@ -1200,8 +1200,11 @@ and which card code, never a name or an identity number.
 
 **`CrossPortalArtisanLink.remoteCardCode`** (nullable, `@unique`) is the Field Repository's live card
 code for the linked artisan, pulled at link and refresh, so a scanned `F` card resolves here with no
-network call. Cards are issued by `backend/scripts/backfill_artisan_cards.py` at deploy and lazily on
-first read. There is no cluster column: the card face derives it from the workshop's `clusterName`,
+network call. A card is issued when an artisan is created, imported from a roster, added as a
+workshop placeholder or restored by undoing a merge (`issue_after_create` in
+`backend/app/services/artisan_card_store.py`); `backend/scripts/backfill_artisan_cards.py` issues any
+that are missing. `GET /artisans` only reads: an artisan without a card carries `card: null`, and
+opening that artisan's card (`GET /artisans/{id}/card` or the PDF) issues it. There is no cluster column: the card face derives it from the workshop's `clusterName`,
 then `Location.village`, `Location.district`, then `Artisan.place`.
 
 ## Duplicate artisans and merges — added 2026-10-18
