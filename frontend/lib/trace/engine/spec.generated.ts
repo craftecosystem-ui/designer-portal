@@ -2413,6 +2413,8 @@ export const NOISE = {
   "textureBins": 64,
   "textureMinPixels": 32,
   "textureStub": 8,
+  "textureMaxRun": 60,
+  "textureLongRun": 200,
   "textureMinOctaves": 1.17,
   "textureMinValley": 0.2,
 } as const;

@@ -2,7 +2,7 @@ import { GrayF, Mask } from './buffers';
 import { label } from './components';
 import { GradientOp, gaussianBlur, gradients } from './convolve';
 import { NOISE } from './spec.generated';
-import { pruneSpurs } from './thinning';
+import { crossingOf, pruneSpurs } from './thinning';
 
 const FILTERED_KINDS: ReadonlySet<string> = new Set(['TEXTURED', 'SMOOTH_OBJECT', 'PHOTOGRAPH']);
 
@@ -27,7 +27,9 @@ export function separate(skeleton: Mask, ink: Mask, gray: GrayF): TextureOutcome
   const levels = lineLevels(strengths, pixels, skeleton.width, skeleton.height);
   const cut = textureCut(levels);
   if (cut === null) return kept;
-  const mask = trimCuts(skeleton, pixels, levels, cut);
+  const weak = shortRuns(weakPixels(skeleton, pixels, levels, cut));
+  if (weak === null) return kept;
+  const mask = trimCuts(skeleton, weak);
   return { mask, dropped: label(skeleton.subtract(mask), 8).count };
 }
 
@@ -187,19 +189,49 @@ function hasValley(counts: Float64Array, split: number): boolean {
   return floor <= (1 - NOISE.textureMinValley) * Math.min(smooth[low], smooth[high]);
 }
 
-function trimCuts(skeleton: Mask, pixels: Int32Array, levels: Int32Array, cut: number): Mask {
+function weakPixels(skeleton: Mask, pixels: Int32Array, levels: Int32Array, cut: number): Mask {
+  const weak = skeleton.blank();
+  for (let k = 0; k < pixels.length; k++) if (levels[k] < cut) weak.data[pixels[k]] = 1;
+  return weak;
+}
+
+function shortRuns(weak: Mask): Mask | null {
+  const w = weak.width;
+  const h = weak.height;
+  const pieces = label(weak, 8);
+  const breaks = new Int32Array(pieces.count + 1);
+  let total = 0;
+  let totalBreaks = 0;
+  for (let i = 0; i < weak.data.length; i++) {
+    if (weak.data[i] === 0) continue;
+    total++;
+    const y = (i / w) | 0;
+    if (crossingOf(weak.data, w, h, i - y * w, y) === 2) continue;
+    breaks[pieces.labels[i]]++;
+    totalBreaks++;
+  }
+  if (total > NOISE.textureMaxRun * Math.max(1, totalBreaks)) return null;
+  const out = weak.copy();
+  for (let i = 0; i < out.data.length; i++) {
+    if (out.data[i] === 0) continue;
+    const piece = pieces.labels[i];
+    if (pieces.area[piece] >= NOISE.textureLongRun * Math.max(1, breaks[piece])) out.data[i] = 0;
+  }
+  return out;
+}
+
+function trimCuts(skeleton: Mask, weak: Mask): Mask {
   const w = skeleton.width;
   const h = skeleton.height;
-  const strong = skeleton.copy();
-  for (let k = 0; k < pixels.length; k++) if (levels[k] < cut) strong.data[pixels[k]] = 0;
+  const strong = skeleton.subtract(weak);
   const cuts = skeleton.blank();
-  for (let k = 0; k < pixels.length; k++) {
-    if (levels[k] >= cut) continue;
-    const y = (pixels[k] / w) | 0;
-    const x = pixels[k] - y * w;
-    for (let ny = Math.max(0, y - 1); ny <= Math.min(h - 1, y + 1); ny++) {
-      for (let nx = Math.max(0, x - 1); nx <= Math.min(w - 1, x + 1); nx++) {
-        cuts.data[ny * w + nx] = strong.data[ny * w + nx];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (weak.data[y * w + x] === 0) continue;
+      for (let ny = Math.max(0, y - 1); ny <= Math.min(h - 1, y + 1); ny++) {
+        for (let nx = Math.max(0, x - 1); nx <= Math.min(w - 1, x + 1); nx++) {
+          cuts.data[ny * w + nx] = strong.data[ny * w + nx];
+        }
       }
     }
   }

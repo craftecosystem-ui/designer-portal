@@ -25,7 +25,8 @@ object Texture {
         if (pixels.size < NoiseSpec.TEXTURE_MIN_PIXELS) return kept
         val levels = lineLevels(strengths, pixels, skeleton.width, skeleton.height)
         val cut = textureCut(levels) ?: return kept
-        val mask = trimCuts(skeleton, pixels, levels, cut)
+        val weak = shortRuns(weakPixels(skeleton, pixels, levels, cut)) ?: return kept
+        val mask = trimCuts(skeleton, weak)
         return Outcome(mask, Components.label(skeleton.subtract(mask), 8).count)
     }
 
@@ -186,19 +187,48 @@ object Texture {
         return floor <= (1 - NoiseSpec.TEXTURE_MIN_VALLEY) * min(smooth[low], smooth[high])
     }
 
-    private fun trimCuts(skeleton: Mask, pixels: IntArray, levels: IntArray, cut: Int): Mask {
+    private fun weakPixels(skeleton: Mask, pixels: IntArray, levels: IntArray, cut: Int): Mask {
+        val weak = skeleton.blank()
+        for (k in pixels.indices) if (levels[k] < cut) weak.data[pixels[k]] = true
+        return weak
+    }
+
+    private fun shortRuns(weak: Mask): Mask? {
+        val w = weak.width
+        val h = weak.height
+        val pieces = Components.label(weak, 8)
+        val breaks = IntArray(pieces.count + 1)
+        var total = 0
+        var totalBreaks = 0
+        for (i in weak.data.indices) {
+            if (!weak.data[i]) continue
+            total++
+            if (Thinning.crossing(weak.data, w, h, i) == 2) continue
+            breaks[pieces.labels[i]]++
+            totalBreaks++
+        }
+        if (total > NoiseSpec.TEXTURE_MAX_RUN * max(1, totalBreaks)) return null
+        val out = weak.copy()
+        for (i in out.data.indices) {
+            if (!out.data[i]) continue
+            val piece = pieces.labels[i]
+            if (pieces.area[piece] >= NoiseSpec.TEXTURE_LONG_RUN * max(1, breaks[piece])) out.data[i] = false
+        }
+        return out
+    }
+
+    private fun trimCuts(skeleton: Mask, weak: Mask): Mask {
         val w = skeleton.width
         val h = skeleton.height
-        val strong = skeleton.copy()
-        for (k in pixels.indices) if (levels[k] < cut) strong.data[pixels[k]] = false
+        val strong = skeleton.subtract(weak)
         val cuts = skeleton.blank()
-        for (k in pixels.indices) {
-            if (levels[k] >= cut) continue
-            val y = pixels[k] / w
-            val x = pixels[k] - y * w
-            for (ny in max(0, y - 1)..min(h - 1, y + 1)) {
-                for (nx in max(0, x - 1)..min(w - 1, x + 1)) {
-                    cuts[nx, ny] = strong[nx, ny]
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                if (!weak[x, y]) continue
+                for (ny in max(0, y - 1)..min(h - 1, y + 1)) {
+                    for (nx in max(0, x - 1)..min(w - 1, x + 1)) {
+                        cuts[nx, ny] = strong[nx, ny]
+                    }
                 }
             }
         }

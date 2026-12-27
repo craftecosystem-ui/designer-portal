@@ -180,7 +180,7 @@ function degreeOf(d: Uint8Array, w: number, h: number, x: number, y: number): nu
   return deg;
 }
 
-function crossingOf(d: Uint8Array, w: number, h: number, x: number, y: number): number {
+export function crossingOf(d: Uint8Array, w: number, h: number, x: number, y: number): number {
   let a = 0;
   let prev = 0;
   {

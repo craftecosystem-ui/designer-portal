@@ -372,7 +372,7 @@ object Thinning {
         return n
     }
 
-    private fun crossing(d: BooleanArray, w: Int, h: Int, idx: Int): Int {
+    internal fun crossing(d: BooleanArray, w: Int, h: Int, idx: Int): Int {
         val x = idx % w
         val y = idx / w
         val p2 = at(d, w, h, x, y - 1)

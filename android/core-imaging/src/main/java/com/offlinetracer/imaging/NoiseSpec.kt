@@ -62,6 +62,8 @@ object NoiseSpec {
     const val TEXTURE_BINS = 64
     const val TEXTURE_MIN_PIXELS = 32
     const val TEXTURE_STUB = 8
+    const val TEXTURE_MAX_RUN = 60
+    const val TEXTURE_LONG_RUN = 200
     const val TEXTURE_MIN_OCTAVES = 1.17
     const val TEXTURE_MIN_VALLEY = 0.2
 }

@@ -56,6 +56,7 @@ NOISE_INTS = (
     "gradientBins", "strongMedianRadius", "deblockGrid", "cleanBandRows", "cleanJpegQuality", "cleanBytesPerPixel",
     "chromaDownscale", "chromaRadiusMin", "flattenDownscale", "flattenRadiusMin", "flattenBins", "flattenSurfaceIterations", "flattenSurfaceMinCells",
     "textureReach", "textureReachMax", "textureWindow", "textureBins", "textureMinPixels", "textureStub",
+    "textureMaxRun", "textureLongRun",
 )
 CLASSIFIER_INTS = ("proxyLongEdge", "orientationBins", "flatGraphicMaxColours", "textureRadius")
 SOURCE_KINDS = ("UNKNOWN", "LINE_ART", "FLAT_GRAPHIC", "TEXTURED", "SMOOTH_OBJECT", "PHOTOGRAPH")
