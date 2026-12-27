@@ -4652,10 +4652,10 @@ class WorkshopRepository(
     }
 
     suspend fun retryDesignWorkshopSync(context: Context, workshopId: String): SyncPassResult =
-        screenPass(context) { WorkshopSyncEngine.retryWorkshop(context, this, workshopId) } ?: SyncPassResult(handedOff = true)
+        workshopPassFromScreen(context) { WorkshopSyncEngine.retryWorkshop(context, this, workshopId) }
 
     suspend fun syncDesignWorkshops(context: Context): SyncPassResult =
-        screenPass(context) { WorkshopSyncEngine.syncAll(context, this) } ?: SyncPassResult(handedOff = true)
+        workshopPassFromScreen(context) { WorkshopSyncEngine.syncAll(context, this) }
 
     private sealed interface ReplayOutcome {
         data object Synced : ReplayOutcome

@@ -40,6 +40,8 @@ import com.designprototype.workshop.data.dwDeviceSyncBanner
 import com.designprototype.workshop.ui.Text
 import com.designprototype.workshop.ui.field
 
+internal const val DW_SYNC_HANDED_OFF = "Sending continues in the background."
+
 internal fun syncBytes(bytes: Long): String = when {
     bytes >= 1_000_000_000 -> String.format(java.util.Locale.ROOT, "%.1f GB", bytes / 1_000_000_000.0)
     bytes >= 1_000_000 -> String.format(java.util.Locale.ROOT, "%.1f MB", bytes / 1_000_000.0)
@@ -47,8 +49,10 @@ internal fun syncBytes(bytes: Long): String = when {
     else -> "$bytes B"
 }
 
+private fun dwSendingLabel(label: String, percent: Int?): String = if (percent == null) label else "$label $percent%"
+
 @Composable
-internal fun WorkshopSyncChip(status: WorkshopSyncStatus, sending: Boolean) {
+internal fun WorkshopSyncChip(status: WorkshopSyncStatus, sending: Boolean, percent: Int? = null) {
     val (icon, tint, container) = when {
         sending -> Triple(
             Icons.Filled.CloudUpload,
@@ -80,7 +84,7 @@ internal fun WorkshopSyncChip(status: WorkshopSyncStatus, sending: Boolean) {
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
         Text(
-            if (sending) "Sending…" else status.summary,
+            if (sending) dwSendingLabel("Sending…", percent) else status.summary,
             color = tint,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Medium
@@ -174,6 +178,7 @@ internal fun DeviceSyncBanner(
     unsentDeletions: Int,
     droppedAnswers: Int,
     busy: Boolean,
+    percent: Int? = null,
     onSyncNow: () -> Unit,
 ) {
     val banner = dwDeviceSyncBanner(
@@ -222,7 +227,7 @@ internal fun DeviceSyncBanner(
             )
         }
         OutlinedButton(onClick = onSyncNow, enabled = !busy) {
-            Text(if (busy) "Syncing…" else "Sync now", style = MaterialTheme.typography.labelMedium)
+            Text(if (busy) dwSendingLabel("Syncing…", percent) else "Sync now", style = MaterialTheme.typography.labelMedium)
         }
     }
 }

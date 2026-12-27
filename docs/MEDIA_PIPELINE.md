@@ -331,7 +331,11 @@ something wakes it. `data/AttendedWork.kt` reads the importance the system gives
 (`processImportance`); cached means nothing keeps it running. Every pass started on screen
 (the outbox tray's actions, the main screen's loop, and the workshop list's Sync now and Send) runs through `screenPass`: once the app has been left alone for 4 s (`whileAttended`) the
 pass is cancelled, the part in flight with it, and a job is asked for, so the transfer carries on
-there. A pass stopped because its screen closed asks for the job as well. Each poll logs the
+there. A pass stopped because its screen closed asks for the job as well. A workshop pass that stopped
+on a bad connection asks for it too (`workshopPassFromScreen`), and one that ran inside the job counts
+as work still waiting (`WorkshopSyncEngine.owesAnotherPass`), so the job backs off and tries again
+until the workshops are sent; a refused item does not count, because only a person can clear it. The
+list shows the pass wherever it runs: the workshop being sent, and the percent of its current file. Each poll logs the
 importance it read under the `OutboxDrain` tag. A
 file uploaded early while its form is open (`preuploadObject`) is not guarded: the app is often left
 alone behind the camera or the picker it opened, and an early upload that freezes simply fails when
