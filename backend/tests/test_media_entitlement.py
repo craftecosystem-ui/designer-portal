@@ -98,6 +98,16 @@ async def env():
                                      transcriptText=STRANGER_TRANSCRIPT)
         removed_audio = await _media(stranger.id, stamp, "AUDIO", "their-removed-take.m4a",
                                      removedAt=datetime.now(UTC))
+        interview_take = await _media(admin.id, stamp, "AUDIO", "interview-take.m4a")
+        await db.questionnairerecording.create(data={
+            "mediaFileId": interview_take.id,
+            "clientClipKey": f"ent-take-{stamp}",
+            "capturedAt": datetime.now(UTC),
+            "capturedAtSource": "DEVICE",
+            "rosterCount": 1,
+            "recordedById": admin.id,
+            "provenance": "NATIVE",
+        })
         colleague = await db.user.create(data={
             "email": f"ent-colleague-{stamp}@example.org", "name": "Ent Colleague",
             "role": "DESIGNER", "passwordHash": hash_password("unused"),
@@ -161,6 +171,7 @@ async def env():
             "own_audio": own_audio.id,
             "foreign_audio": foreign_audio.id,
             "removed_audio": removed_audio.id,
+            "interview_take": interview_take.id,
             "team_workshop": team_workshop.id,
             "team_audio": team_audio.id,
             "other_photo": other_photo.id,
@@ -182,10 +193,18 @@ class _As:
     def put(self, url: str, json: dict):
         return self._client.put(url, json=json, headers=self._headers)
 
+    def delete(self, url: str):
+        return self._client.delete(url, headers=self._headers)
+
 
 @pytest.fixture
 def client(env):
     return _As(env["client"], env["designer"])
+
+
+@pytest.fixture
+def admin_client(env):
+    return _As(env["client"], env["admin"])
 
 
 @pytest.fixture
@@ -375,6 +394,14 @@ def test_a_strangers_transcript_is_withheld_by_the_media_list_route(env, client)
     ids = {item["id"] for item in response.json()["items"]}
     assert env["foreign_audio"] in ids, "the row must still be listed — this is a read-open repository"
     assert env["removed_audio"] not in ids, "a take removed on 0.0.10 stayed in the media list"
+
+
+def test_an_interview_take_deleted_from_media_leaves_the_list(env, admin_client):
+    listed = "/api/media?mediaType=AUDIO&pageSize=100"
+    assert env["interview_take"] in {item["id"] for item in admin_client.get(listed).json()["items"]}
+    response = admin_client.delete(f"/api/media/{env['interview_take']}")
+    assert response.status_code == 204, response.text
+    assert env["interview_take"] not in {item["id"] for item in admin_client.get(listed).json()["items"]}
 
 
 def test_the_dataset_download_boolean_does_not_hand_over_every_url(env, downloader_client):
