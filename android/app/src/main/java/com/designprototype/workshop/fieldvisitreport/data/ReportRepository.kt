@@ -6,6 +6,7 @@ import com.designprototype.workshop.data.ConnectivityObserver
 import com.designprototype.workshop.data.TokenStore
 import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.httpRefusalSentence
+import com.designprototype.workshop.data.saveBodyTo
 import com.designprototype.workshop.data.userMessage
 import java.io.File
 import java.io.IOException
@@ -36,11 +37,11 @@ class ReportRepository internal constructor(
         if (!online()) throw ReportOffline()
         val response = api.download(report.id, format)
         if (!response.isSuccessful) throw HttpException(response)
-        val body = response.body() ?: throw IOException("The report came back empty.")
+        if (response.body() == null) throw IOException("The report came back empty.")
         folder.mkdirs()
         val partial = File(folder, "${target.name}.part")
         try {
-            body.use { stream -> partial.outputStream().use { out -> stream.byteStream().copyTo(out) } }
+            response.saveBodyTo(partial)
             if (!partial.renameTo(target)) {
                 partial.copyTo(target, overwrite = true)
             }

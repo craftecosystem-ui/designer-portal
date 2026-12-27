@@ -25,6 +25,7 @@ import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.questionnaire.data.QContinueRequest
 import com.designprototype.workshop.questionnaire.data.QProposal
 import com.designprototype.workshop.questionnaire.data.QSession
+import com.designprototype.workshop.questionnaire.data.SessionUnit
 import com.designprototype.workshop.questionnaire.data.QSessionCreate
 import com.designprototype.workshop.questionnaire.data.QSessionDetail
 import com.designprototype.workshop.questionnaire.data.QSessionLocation
