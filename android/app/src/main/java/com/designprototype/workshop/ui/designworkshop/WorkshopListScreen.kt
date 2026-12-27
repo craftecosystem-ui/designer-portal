@@ -56,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.designprototype.workshop.data.ConnectivityObserver
 import com.designprototype.workshop.data.DW_LOCAL_ID_PREFIX
 import com.designprototype.workshop.data.DW_WORKSHOP_CREATE_REFUSAL
@@ -77,6 +78,7 @@ import com.designprototype.workshop.data.SchemaResponse
 import com.designprototype.workshop.data.WorkshopDraft
 import com.designprototype.workshop.data.WorkshopDraftStore
 import com.designprototype.workshop.data.WorkshopRepository
+import com.designprototype.workshop.data.DwMediaUploadProgress
 import com.designprototype.workshop.data.WorkshopSyncEngine
 import com.designprototype.workshop.data.WorkshopSyncStatus
 import com.designprototype.workshop.data.apiErrorMessage
@@ -192,6 +194,7 @@ fun WorkshopListScreen(
     var partial by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var unfilterableLocal by remember { mutableIntStateOf(0) }
     val sendingId by WorkshopSyncEngine.busyWorkshop.collectAsState()
+    val sendingPercent by DwMediaUploadProgress.sendingPercent.collectAsStateWithLifecycle(initialValue = null)
     val syncRevision by WorkshopSyncEngine.revision.collectAsState()
 
     LaunchedEffect(reload, search, kindFilter) {
@@ -491,13 +494,14 @@ fun WorkshopListScreen(
             unsentDeletions = outstanding.sumOf { it.unsentDeletions },
             droppedAnswers = droppedNow,
             busy = busy || sendingId != null,
+            percent = sendingPercent,
             onSyncNow = {
                 busy = true
                 scope.launch {
                     val result = attempt { repository.syncDesignWorkshops(appContext) }.getOrNull()
                     when {
                         result == null -> onError("Couldn't start the sync.")
-                        result.handedOff -> Unit
+                        result.handedOff -> onMessage(DW_SYNC_HANDED_OFF)
                         result.skipped -> onMessage(
                             "Offline. Everything is saved and will upload later."
                         )
@@ -579,6 +583,7 @@ fun WorkshopListScreen(
                     row = row,
                     busy = busy,
                     sending = sendingId == row.localId,
+                    sendingPercent = sendingPercent,
                     onAdopt = if (offerMove && row.localOnly && row.hasLocalDraft && !row.otherAccount) {
                         { adopting = row }
                     } else {
@@ -598,7 +603,7 @@ fun WorkshopListScreen(
                             }.getOrNull()
                             when {
                                 result == null -> onError("Couldn't send “${row.title}”.")
-                                result.handedOff -> Unit
+                                result.handedOff -> onMessage(DW_SYNC_HANDED_OFF)
                                 result.skipped -> onMessage(
                                     "Offline. “${row.title}” is saved and will upload later."
                                 )
@@ -734,6 +739,7 @@ private fun WorkshopCard(
     row: WorkshopRow,
     busy: Boolean,
     sending: Boolean,
+    sendingPercent: Int?,
     onOpen: () -> Unit,
     onSend: () -> Unit,
     onFreeSpace: () -> Unit,
@@ -809,7 +815,7 @@ private fun WorkshopCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    WorkshopSyncChip(status = status, sending = sending)
+                    WorkshopSyncChip(status = status, sending = sending, percent = sendingPercent)
                     Spacer(Modifier.weight(1f))
                 }
                 if (!status.isFullySynced || status.releasableMedia > 0) {

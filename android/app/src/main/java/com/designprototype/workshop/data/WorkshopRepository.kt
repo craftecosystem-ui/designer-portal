@@ -428,11 +428,11 @@ class WorkshopRepository(
                     ?: "Couldn't download the pro-forma. Try again."
             )
         }
-        val body = response.body() ?: throw IllegalStateException("Couldn't download the pro-forma. Try again.")
+        val _ = response.body() ?: throw IllegalStateException("Couldn't download the pro-forma. Try again.")
         val name = filenameFromContentDisposition(response.headers()["Content-Disposition"])
             ?: "artisan-list-pro-forma.xlsx"
         val tmp = File(context.cacheDir, name)
-        body.byteStream().use { input -> FileOutputStream(tmp).use { out -> input.copyTo(out) } }
+        response.saveBodyTo(tmp)
         val location = persistFileToDownloads(context, tmp, name, XLSX_MIME)
         tmp.delete()
         location
@@ -791,7 +791,7 @@ class WorkshopRepository(
         if (!response.isSuccessful) {
             throw DwAiVerbRefused(response.code(), errorBodyDetail(response.errorBody()?.string()))
         }
-        val body = response.body()
+        val _ = response.body()
             ?: throw IllegalStateException("The subtitle download was empty.")
         val name = filenameFromContentDisposition(response.headers()["Content-Disposition"])
             ?: buildString {
@@ -802,7 +802,7 @@ class WorkshopRepository(
                 append(format.extension)
             }
         val tmp = File(context.cacheDir, name)
-        body.byteStream().use { input -> FileOutputStream(tmp).use { out -> input.copyTo(out) } }
+        response.saveBodyTo(tmp)
         val location = persistFileToDownloads(context, tmp, name, format.mimeType)
         tmp.delete()
         location
@@ -2111,12 +2111,12 @@ class WorkshopRepository(
                     ?: "That workbook could not be downloaded. Try again."
             )
         }
-        val body = response.body()
+        val _ = response.body()
             ?: throw IllegalStateException("That workbook could not be downloaded. Try again.")
         val name = filenameFromContentDisposition(response.headers()["Content-Disposition"])
             ?: defaultArtefactFilename(artefact, fallbackStem)
         val tmp = File(context.cacheDir, name)
-        body.byteStream().use { input -> FileOutputStream(tmp).use { out -> input.copyTo(out) } }
+        response.saveBodyTo(tmp)
         val location = persistFileToDownloads(context, tmp, name, XLSX_MIME)
         tmp.delete()
         location
@@ -3032,7 +3032,7 @@ class WorkshopRepository(
         dir.listFiles()?.forEach { val _ = attempt { it.delete() } }
         val out = File(dir, "design-workshop-v$versionCode.apk")
         val request = Request.Builder().url(url).get().build()
-        storageClient.newCall(request).await().use { response ->
+        storageClient.newCall(request).receive { response ->
             if (!response.isSuccessful) {
                 throw IllegalStateException("The update could not be downloaded. Try again.")
             }
@@ -3351,9 +3351,7 @@ class WorkshopRepository(
         val truncated = ManifestStream.flag(response.headers()[ManifestStream.TRUNCATED_HEADER])
         val skipped = maxOf(0, ManifestStream.count(response.headers()[ManifestStream.SKIPPED_HEADER]))
         try {
-            body!!.byteStream().use { input ->
-                FileOutputStream(spool).use { out -> input.copyTo(out) }
-            }
+            response.saveBodyTo(spool)
             var unreadable = 0
             spool.reader(Charsets.UTF_8).use { reader ->
                 val lines = ManifestLines(reader, ApiClient.json, deserializer)
@@ -3437,13 +3435,13 @@ class WorkshopRepository(
         if (!response.isSuccessful) throw IllegalStateException(
             errorBodyDetail(response.errorBody()?.string()) ?: "The report could not be downloaded. Try again."
         )
-        val body = response.body() ?: throw IllegalStateException("The report could not be downloaded. Try again.")
+        val _ = response.body() ?: throw IllegalStateException("The report could not be downloaded. Try again.")
         val name = Naming.exportFilename(
             "Dataset", "Report", "xlsx", withTime = true,
             subject = path.substringAfterLast('/').blankToNull() ?: "All Records",
         )
         val tmp = File(context.cacheDir, name)
-        body.byteStream().use { input -> FileOutputStream(tmp).use { out -> input.copyTo(out) } }
+        response.saveBodyTo(tmp)
         val location = persistFileToDownloads(context, tmp, name, XLSX_MIME)
         tmp.delete()
         trackAction(ScreenAction.EXPORT)
@@ -3512,7 +3510,7 @@ class WorkshopRepository(
             val response = api.downloadDataMedia(mediaId, "mp4")
             val body = response.body()
             if (!response.isSuccessful || body == null) return@attempt false
-            body.byteStream().use { it.copyTo(sink) }
+            response.copyBodyTo(sink)
             true
         }.getOrDefault(false)
 
@@ -3522,10 +3520,10 @@ class WorkshopRepository(
             val response = api.apiPath(url)
             val body = response.body()
             if (!response.isSuccessful || body == null) throw IllegalStateException("The file could not be downloaded. Try again.")
-            body.byteStream().use { it.copyTo(sink) }
+            response.copyBodyTo(sink)
             return
         }
-        storageClient.newCall(Request.Builder().url(url).build()).await().use { resp ->
+        storageClient.newCall(Request.Builder().url(url).build()).receive { resp ->
             if (!resp.isSuccessful) throw IllegalStateException("The file could not be downloaded. Try again.")
             resp.body.byteStream().copyTo(sink)
         }
@@ -3539,10 +3537,10 @@ class WorkshopRepository(
     ): String = withContext(Dispatchers.IO) {
         val response = api.downloadDataMedia(mediaId, format?.blankToNull())
         if (!response.isSuccessful) throw IllegalStateException("The file could not be downloaded. Try again.")
-        val body = response.body() ?: throw IllegalStateException("The file could not be downloaded. Try again.")
+        val _ = response.body() ?: throw IllegalStateException("The file could not be downloaded. Try again.")
         val name = filename.blankToNull()?.replace(Regex("[^A-Za-z0-9._-]+"), "_") ?: mediaId
         val tmp = File(context.cacheDir, name)
-        body.byteStream().use { input -> FileOutputStream(tmp).use { out -> input.copyTo(out) } }
+        response.saveBodyTo(tmp)
         val mime = response.headers()["Content-Type"]?.substringBefore(';')?.trim().blankToNull()
             ?: "application/octet-stream"
         val location = persistFileToDownloads(context, tmp, name, mime)
@@ -3864,7 +3862,7 @@ class WorkshopRepository(
                     linkedRecordType = linkedRecordType,
                     linkedRecordId = linkedRecordId,
                     onProgress = onProgress,
-                    resume = held?.let { start -> PartResume(start) { held = it } }
+                    resume = PartResume(held) { held = it }
                 )
                 val media = try {
                     completeUpload(
@@ -4076,7 +4074,7 @@ class WorkshopRepository(
         override suspend fun start(): PartUpload {
             val created = api.createMultipart(create)
             StagedJournal.record(context, created.objectKey, uploadId = created.uploadId)
-            return PartUpload(created.objectKey, created.uploadId, created.bucket, created.partSize, create.sizeBytes)
+            return PartUpload(created.objectKey, created.uploadId, created.bucket, partSizeFor(create.sizeBytes, created.partSize), create.sizeBytes)
         }
 
         override suspend fun put(upload: PartUpload, partNumber: Int, bytes: ByteArray, onSent: (Long) -> Unit): String {
@@ -4131,7 +4129,7 @@ class WorkshopRepository(
                     { java.io.ByteArrayInputStream(bytes) },
                     { sent, _ -> onSent(sent) }
                 )
-                storageClient.newCall(Request.Builder().url(target).put(body).build()).await().use { response ->
+                storageClient.send(Request.Builder().url(target).put(body).build()).use { response ->
                     if (response.isSuccessful) {
                         return response.header("ETag")
                             ?: throw IllegalStateException("The upload could not be confirmed. Try again.")
@@ -4652,10 +4650,10 @@ class WorkshopRepository(
     }
 
     suspend fun retryDesignWorkshopSync(context: Context, workshopId: String): SyncPassResult =
-        screenPass(context) { WorkshopSyncEngine.retryWorkshop(context, this, workshopId) } ?: SyncPassResult(handedOff = true)
+        workshopPassFromScreen(context) { WorkshopSyncEngine.retryWorkshop(context, this, workshopId) }
 
     suspend fun syncDesignWorkshops(context: Context): SyncPassResult =
-        screenPass(context) { WorkshopSyncEngine.syncAll(context, this) } ?: SyncPassResult(handedOff = true)
+        workshopPassFromScreen(context) { WorkshopSyncEngine.syncAll(context, this) }
 
     private sealed interface ReplayOutcome {
         data object Synced : ReplayOutcome
@@ -5302,7 +5300,7 @@ class WorkshopRepository(
                 val body = StreamingRequestBody(contentLength, mimeType.toMediaType(), openStream, onProgress, digest)
                 val builder = Request.Builder().url(target).put(body)
                 targetHeaders.forEach { (name, value) -> builder.header(name, value) }
-                storageClient.newCall(builder.build()).await().use { response ->
+                storageClient.send(builder.build()).use { response ->
                     if (response.isSuccessful) return
                     if (response.code == 403 && !refreshed && repesign != null) {
                         expired = true

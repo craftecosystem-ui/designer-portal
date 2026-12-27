@@ -19,6 +19,7 @@ class OutboxSyncJobService : DrainJobService() {
         val takes = attempt {
             com.designprototype.workshop.questionnaire.data.QuestionnaireV2.get(app).let { v2 -> v2.outbox.waiting(v2.meId()) }
         }.getOrDefault(0)
-        return waiting + takes
+        val workshops = if (WorkshopSyncEngine.owesAnotherPass) 1 else 0
+        return waiting + takes + workshops
     }
 }

@@ -2,9 +2,12 @@ package com.designprototype.workshop.data
 
 import android.content.Context
 import android.os.SystemClock
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 sealed interface DwUploadState {
 
@@ -29,6 +32,10 @@ object DwMediaUploadProgress {
     private val _states = MutableStateFlow<Map<String, DwUploadState>>(emptyMap())
 
     val states: StateFlow<Map<String, DwUploadState>> = _states.asStateFlow()
+
+    val sendingPercent: Flow<Int?> = _states
+        .map { states -> states.values.filterIsInstance<DwUploadState.Sending>().maxByOrNull { it.atElapsedRealtime }?.percent }
+        .distinctUntilChanged()
 
     private val lastPublishedAt = HashMap<String, Long>()
 

@@ -2,7 +2,6 @@ package com.designprototype.workshop.questionnaire.data
 
 import com.designprototype.workshop.data.TOO_LARGE_SENTENCE
 import com.designprototype.workshop.data.attempt
-import com.designprototype.workshop.data.await
 import com.designprototype.workshop.data.StorageHttp
 import com.designprototype.workshop.data.httpRefusalSentence
 import com.designprototype.workshop.questionnaire.portal.QuestionnairePortal
@@ -66,6 +65,8 @@ class QuestionnaireTransport(
         val response = api.abandonUpload(QUploadAbandon(clientClipKey))
         val code = response.code()
         if (response.isSuccessful || (code in ABANDON_SETTLED && !(code == 404 && v2SwitchedOff()))) return
+        if (code == 401) throw DiscardRefused(QuestionnaireCopy.s("tray.discardedSignIn"))
+        if (code == 403) throw DiscardRefused(httpRefusalSentence(code, attempt { response.errorBody()?.string() }.getOrNull(), QuestionnaireCopy.s("tray.discardedSignIn")))
         throw IOException(httpRefusalSentence(code, null, "Try again in a moment."))
     }
     override suspend fun presign(body: QPresignRequest): QPresignResponse = call { api.presign(body) }
@@ -89,7 +90,7 @@ class QuestionnaireTransport(
     override suspend fun put(url: String, headers: Map<String, String>, file: File, offset: Long, length: Long, contentType: String): String {
         val body = FileRangeBody(file, offset, length, contentType)
         val request = Request.Builder().url(url).put(body).apply { headers.forEach { (k, v) -> header(k, v) } }.build()
-        return storage.newCall(request).await().use { response ->
+        return storage.send(request).use { response ->
             if (response.code == 403) throw SignedUrlExpired("The upload link expired. Try again.")
             if (response.code == 404) throw UploadMissing("Storage no longer holds this upload.")
             if (response.code in 400..499 && response.code != 408 && response.code != 429) {

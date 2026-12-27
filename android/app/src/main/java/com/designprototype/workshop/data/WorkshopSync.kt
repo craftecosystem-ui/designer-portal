@@ -355,6 +355,10 @@ object WorkshopSyncEngine {
 
     val revision: StateFlow<Int> = _revision.asStateFlow()
 
+    @Volatile
+    var owesAnotherPass: Boolean = false
+        private set
+
     private fun bump() {
         _revision.value = _revision.value + 1
     }
@@ -508,6 +512,7 @@ object WorkshopSyncEngine {
             } catch (e: Throwable) {
                 tally.stoppedOffline = true
             }
+            owesAnotherPass = tally.stoppedOffline || tally.filesToRetry > 0
             bump()
             tally.toResult()
         }
@@ -581,6 +586,7 @@ object WorkshopSyncEngine {
         var media = 0
         var refused = 0
         var blocked = 0
+        var filesToRetry = 0
         var stoppedOffline = false
 
         fun toResult() = SyncPassResult(
@@ -838,6 +844,7 @@ object WorkshopSyncEngine {
                             "the upload didn't finish; it'll retry next time.",
                             permanent = false,
                         )
+                        tally.filesToRetry++
                         return@forEachIndexed
                     }
                     val reason = "the upload was refused. The file is still on this phone."

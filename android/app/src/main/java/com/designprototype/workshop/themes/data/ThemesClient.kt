@@ -5,6 +5,7 @@ import com.designprototype.workshop.data.ApiClient
 import com.designprototype.workshop.data.Naming
 import com.designprototype.workshop.data.TokenStore
 import com.designprototype.workshop.data.attempt
+import com.designprototype.workshop.data.copyBodyTo
 import com.designprototype.workshop.data.errorBodyObject
 import com.designprototype.workshop.data.serverRefusalSentence
 import com.designprototype.workshop.data.statusSentence
@@ -70,7 +71,7 @@ object ThemesExport {
         withContext(Dispatchers.IO) {
             val output = ExplorerSaver.open(context.applicationContext, name, mimeOf(format))
             try {
-                body.byteStream().use { input -> input.copyTo(output.stream) }
+                response.copyBodyTo(output.stream)
                 output.finish()
             } catch (failure: Throwable) {
                 output.abort()
