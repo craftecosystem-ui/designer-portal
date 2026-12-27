@@ -20,7 +20,7 @@ from app.core.deps import (
     role_rank,
     role_value,
 )
-from app.core.security import hash_password
+from app.core.security import hash_password, password_work_off_loop
 from app.core.user_fields import HAS_PASSWORD_KEY, SECRET_USER_FIELDS
 from app.schemas.users import UserCreate, UserUpdate
 from app.services import (
@@ -207,7 +207,7 @@ async def update_user(
 
     ends_sessions = False
     if "password" in data:
-        data["passwordHash"] = hash_password(data.pop("password"))
+        data["passwordHash"] = await password_work_off_loop(hash_password, data.pop("password"))
         data["passwordIssuerKnown"] = True
         data.setdefault("mustChangePassword", True)
         ends_sessions = True

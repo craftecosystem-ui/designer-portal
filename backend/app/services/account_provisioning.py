@@ -23,7 +23,7 @@ from app.core.deps import (
     role_rank,
     role_value,
 )
-from app.core.security import hash_password
+from app.core.security import hash_password, password_work_off_loop
 from app.services import access_roster, credential_links
 from app.services.designers import (
     GMAIL_DOMAINS,
@@ -461,6 +461,7 @@ async def _write_in_one_transaction(
     actor_id = getattr(actor, "id", None)
     actor_email = getattr(actor, "email", None) or "an administrator"
     has_password = password is not None
+    password_hash = await password_work_off_loop(hash_password, password) if password is not None else None
     role_lists: list[str] = []
     try:
         async with db.tx() as tx:
@@ -468,7 +469,7 @@ async def _write_in_one_transaction(
                 data={
                     "email": plan.email,
                     "name": plan.name,
-                    "passwordHash": hash_password(password) if password is not None else None,
+                    "passwordHash": password_hash,
                     "mustChangePassword": plan.must_change_password and has_password,
                     "passwordIssuerKnown": has_password,
                     "passwordSetAt": now if has_password else None,
