@@ -742,7 +742,7 @@ async function traceLines(
   await ctx.begin(STAGE_PRUNE);
   const beforePrune = mask;
   if (dropTexture) {
-    const separated = Texture.separate(mask, processedGray);
+    const separated = Texture.separate(mask, beforeSkeleton, processedGray);
     mask = separated.mask;
     if (separated.dropped > 0) ctx.note(Texture.describe(separated.dropped));
   }

@@ -19,11 +19,12 @@ export function filters(kind: string | null): boolean {
   return kind !== null && FILTERED_KINDS.has(kind);
 }
 
-export function separate(skeleton: Mask, gray: GrayF): TextureOutcome {
-  const pixels = inkPixels(skeleton);
+export function separate(skeleton: Mask, ink: Mask, gray: GrayF): TextureOutcome {
+  const strengths = edgeStrengths(skeleton, ink, gray);
+  const pixels = measuredPixels(strengths);
   const kept: TextureOutcome = { mask: skeleton, dropped: 0 };
   if (pixels.length < NOISE.textureMinPixels) return kept;
-  const levels = lineLevels(skeleton, pixels, edgeStrengths(skeleton, gray, pixels));
+  const levels = lineLevels(strengths, pixels, skeleton.width, skeleton.height);
   const cut = textureCut(levels);
   if (cut === null) return kept;
   const mask = trimCuts(skeleton, pixels, levels, cut);
@@ -37,47 +38,63 @@ export function describe(dropped: number): string {
   );
 }
 
-function inkPixels(skeleton: Mask): Int32Array {
-  const d = skeleton.data;
-  const out = new Int32Array(skeleton.countTrue());
+function measuredPixels(strengths: Float32Array): Int32Array {
+  let count = 0;
+  for (let i = 0; i < strengths.length; i++) if (strengths[i] > 0) count++;
+  const out = new Int32Array(count);
   let n = 0;
-  for (let i = 0; i < d.length; i++) if (d[i] !== 0) out[n++] = i;
+  for (let i = 0; i < strengths.length; i++) if (strengths[i] > 0) out[n++] = i;
   return out;
 }
 
-function edgeStrengths(skeleton: Mask, gray: GrayF, pixels: Int32Array): Float32Array {
-  const w = skeleton.width;
-  const h = skeleton.height;
+function edgeReach(ink: Mask, x: number, y: number): number {
+  for (let reach: number = NOISE.textureReach; reach <= NOISE.textureReachMax; reach *= 2) {
+    if (!isSolid(ink, x, y, reach)) return reach;
+  }
+  return 0;
+}
+
+function isSolid(ink: Mask, x: number, y: number, reach: number): boolean {
+  for (let ny = Math.max(0, y - reach); ny <= Math.min(ink.height - 1, y + reach); ny++) {
+    for (let nx = Math.max(0, x - reach); nx <= Math.min(ink.width - 1, x + reach); nx++) {
+      const dx = nx - x;
+      const dy = ny - y;
+      if (dx * dx + dy * dy <= reach * reach && ink.data[ny * ink.width + nx] === 0) return false;
+    }
+  }
+  return true;
+}
+
+function edgeStrengths(skeleton: Mask, ink: Mask, gray: GrayF): Float32Array {
+  const w = gray.width;
+  const h = gray.height;
   const g = gradients(gaussianBlur(gray, NOISE.textureBlurSigma), GradientOp.SCHARR);
   const gx = g.gx.data;
   const gy = g.gy.data;
-  const reach = NOISE.textureReach;
   const out = new Float32Array(w * h);
-  for (let k = 0; k < pixels.length; k++) {
-    const i = pixels[k];
-    const y = (i / w) | 0;
-    const x = i - y * w;
-    let strongest = 0;
-    for (let dy = -reach; dy <= reach; dy++) {
-      const ny = y + dy;
-      if (ny < 0 || ny >= h) continue;
-      for (let dx = -reach; dx <= reach; dx++) {
-        const nx = x + dx;
-        if (nx < 0 || nx >= w || dx * dx + dy * dy > reach * reach) continue;
-        const j = ny * w + nx;
-        const v = gx[j] * gx[j] + gy[j] * gy[j];
-        if (v > strongest) strongest = v;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (skeleton.data[y * w + x] === 0) continue;
+      const reach = edgeReach(ink, x, y);
+      if (reach === 0) continue;
+      let strongest: number = NOISE.textureFloor;
+      for (let ny = Math.max(0, y - reach); ny <= Math.min(h - 1, y + reach); ny++) {
+        for (let nx = Math.max(0, x - reach); nx <= Math.min(w - 1, x + reach); nx++) {
+          const dx = nx - x;
+          const dy = ny - y;
+          if (dx * dx + dy * dy > reach * reach) continue;
+          const j = ny * w + nx;
+          const v = gx[j] * gx[j] + gy[j] * gy[j];
+          if (v > strongest) strongest = v;
+        }
       }
+      out[y * w + x] = strongest;
     }
-    out[i] = strongest;
   }
   return out;
 }
 
-function lineLevels(skeleton: Mask, pixels: Int32Array, strengths: Float32Array): Int32Array {
-  const w = skeleton.width;
-  const h = skeleton.height;
-  const d = skeleton.data;
+function lineLevels(strengths: Float32Array, pixels: Int32Array, w: number, h: number): Int32Array {
   const span = 2 * NOISE.textureWindow + 1;
   const near = new Int32Array(span * span);
   const values = new Float32Array(span * span);
@@ -96,7 +113,7 @@ function lineLevels(skeleton: Mask, pixels: Int32Array, strengths: Float32Array)
         for (let ny = Math.max(0, y - 1); ny <= Math.min(h - 1, y + 1); ny++) {
           for (let nx = Math.max(0, x - 1); nx <= Math.min(w - 1, x + 1); nx++) {
             const j = ny * w + nx;
-            if (d[j] === 0 || seen[j] === k + 1) continue;
+            if (strengths[j] === 0 || seen[j] === k + 1) continue;
             seen[j] = k + 1;
             near[n++] = j;
           }
@@ -173,8 +190,8 @@ function hasValley(counts: Float64Array, split: number): boolean {
 function trimCuts(skeleton: Mask, pixels: Int32Array, levels: Int32Array, cut: number): Mask {
   const w = skeleton.width;
   const h = skeleton.height;
-  const strong = skeleton.blank();
-  for (let k = 0; k < pixels.length; k++) if (levels[k] >= cut) strong.data[pixels[k]] = 1;
+  const strong = skeleton.copy();
+  for (let k = 0; k < pixels.length; k++) if (levels[k] < cut) strong.data[pixels[k]] = 0;
   const cuts = skeleton.blank();
   for (let k = 0; k < pixels.length; k++) {
     if (levels[k] >= cut) continue;
