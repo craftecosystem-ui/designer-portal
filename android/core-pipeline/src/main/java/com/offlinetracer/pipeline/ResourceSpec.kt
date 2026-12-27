@@ -26,7 +26,7 @@ object ResourceSpec {
         "morphology" to mapOf("on" to 2L),
         "blobs" to mapOf("on" to 5L),
         "skeleton" to mapOf("on" to 5L),
-        "prune" to mapOf("on" to 5L),
+        "prune" to mapOf("texture" to 18L, "on" to 5L),
         "bridge" to mapOf("on" to 13L),
         "distance" to mapOf("on" to 12L),
         "vectorise" to mapOf("on" to 5L, "colour" to 88L),

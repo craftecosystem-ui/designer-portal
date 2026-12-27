@@ -181,7 +181,7 @@ object Thinning {
         return a
     }
 
-    fun pruneSpurs(skeleton: Mask, minBranchLength: Int, maxRounds: Int = 10): Mask {
+    fun pruneSpurs(skeleton: Mask, minBranchLength: Int, maxRounds: Int = 10, starts: Mask? = null): Mask {
         val w = skeleton.width
         val h = skeleton.height
         val d = skeleton.data.copyOf()
@@ -196,7 +196,7 @@ object Thinning {
             java.util.Arrays.fill(toDelete, false)
             var removedAny = false
             for (start in d.indices) {
-                if (!d[start]) continue
+                if (!d[start] || (starts != null && !starts.data[start])) continue
                 if (degree(d, w, h, start) != 1) continue
 
                 var prev = -1
