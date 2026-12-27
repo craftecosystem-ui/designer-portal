@@ -8,6 +8,14 @@ import {
 } from "@/lib/api";
 import { LocalRefusalError, StorageError, triageFailure, underlyingError } from "@/lib/failureTriage";
 import { byCount, bytes } from "@/lib/format";
+import {
+  claimKeptUpload,
+  keepsUnfinishedObject,
+  noteReadyUpload,
+  signatureOf,
+  takeUnfinishedUpload,
+  wasHandedOver
+} from "@/lib/keptUploads";
 import { field, questionSequence, recordingFilename, sectionSequence, splitExtension } from "@/lib/naming";
 import {
   browserOffline,
@@ -414,8 +422,16 @@ type ObjectUploadOptions = {
 
 let multipartAvailable = true;
 
-export function uploadStorageObject(options: ObjectUploadOptions): Promise<StagedObject> {
-  return uploadObject(options);
+export async function uploadStorageObject(options: Omit<ObjectUploadOptions, "resume">): Promise<StagedObject> {
+  const kept = claimKeptUpload(options.file, null);
+  let sent = false;
+  try {
+    const stored = await uploadObject({ ...options, resume: kept ?? undefined });
+    sent = true;
+    return stored;
+  } finally {
+    kept?.close(sent);
+  }
 }
 
 async function uploadObject(options: ObjectUploadOptions): Promise<StagedObject> {
@@ -498,6 +514,7 @@ async function uploadInParts(options: ObjectUploadOptions, mediaType: MediaType,
   const post = <T>(path: string, body: unknown) =>
     apiRetry<T>(path, { method: "POST", body: JSON.stringify(body) }, { redirectOn401 });
   let held: PartUpload | null = options.resume?.saved ?? null;
+  if (held) onObjectKey?.(held.objectKey);
   const resume: PartResume = {
     saved: held,
     save: async (upload) => {
@@ -592,7 +609,7 @@ function rememberStagedObject(objectKey: string) {
   startHeartbeat();
 }
 
-function forgetStagedObject(objectKey: string) {
+export function forgetStagedObject(objectKey: string) {
   liveObjectKeys.delete(objectKey);
   const journal = readJournal();
   if (objectKey in journal) {
@@ -685,10 +702,6 @@ export type StageEntry = {
   staged: StagedObject | null;
 };
 
-function signatureOf(file: File): string {
-  return `${file.size}:${file.lastModified}:${file.type}`;
-}
-
 class StageRecord {
   readonly file: File;
   readonly signature: string;
@@ -758,6 +771,7 @@ function setStageProgress(record: StageRecord, loaded: number) {
 }
 
 async function runStage(record: StageRecord): Promise<StagedObject> {
+  const kept = claimKeptUpload(record.file, null);
   try {
     const staged = await uploadObject({
       file: record.file,
@@ -766,8 +780,11 @@ async function runStage(record: StageRecord): Promise<StagedObject> {
         record.objectKey = objectKey;
         rememberStagedObject(objectKey);
       },
-      onProgress: (loaded) => setStageProgress(record, loaded)
+      onProgress: (loaded) => setStageProgress(record, loaded),
+      resume: kept ?? undefined
     });
+    kept?.close(true);
+    noteReadyUpload(record.file, landedUpload(staged, record.file));
     record.staged = staged;
     record.status = "ready";
     record.loaded = staged.sizeBytes;
@@ -775,12 +792,19 @@ async function runStage(record: StageRecord): Promise<StagedObject> {
     notifyStaging();
     return staged;
   } catch (error) {
+    kept?.close(false);
+    if (record.controller.signal.aborted) releaseUnfinished(record.file);
     record.status = "error";
     record.error = error instanceof Error ? error.message : "Upload failed";
     if (record.objectKey) liveObjectKeys.delete(record.objectKey);
     notifyStaging();
     throw error;
   }
+}
+
+function releaseUnfinished(file: File) {
+  const left = takeUnfinishedUpload(file);
+  if (left) void releaseHeldUpload(left);
 }
 
 let lifecycleInstalled = false;
@@ -829,6 +853,7 @@ export function discardStagedFile(file: File) {
   stagedByFile.delete(file);
   notifyStaging();
   record.controller.abort();
+  if (record.status === "error") releaseUnfinished(file);
   discardRecordObject(record);
 }
 
@@ -875,11 +900,16 @@ export function releaseStagedOwner(ownerId: string) {
 }
 
 function discardRecordObject(record: StageRecord) {
-  void record.promise
-    .then((staged) => deleteStagedObject(staged.objectKey))
-    .catch(() => {
-      if (record.objectKey) void deleteStagedObject(record.objectKey);
-    });
+  const drop = (objectKey: string | null) => {
+    if (objectKey && !wasHandedOver(objectKey) && !keepsUnfinishedObject(objectKey)) void deleteStagedObject(objectKey);
+  };
+  void record.promise.then(
+    (staged) => {
+      if (stagedByFile.get(record.file) !== record) noteReadyUpload(record.file, null);
+      drop(staged.objectKey);
+    },
+    () => drop(record.objectKey)
+  );
 }
 
 function takeStagedFor(files: File[]): Array<StageRecord | null> {
@@ -1009,20 +1039,62 @@ async function linkOrUpload({
       }
     }
   }
+  const kept = resume ? null : claimKeptUpload(file, params);
+  let sent = false;
+  try {
+    const media = await sendAndLink({ file, staged, params, onProgress, resume: resume ?? kept ?? undefined, journal: !resume, signal, redirectOn401 });
+    sent = true;
+    return media;
+  } finally {
+    kept?.close(sent);
+  }
+}
+
+async function sendAndLink({
+  file,
+  staged: ready,
+  params,
+  onProgress,
+  resume,
+  journal,
+  redirectOn401,
+  signal
+}: {
+  file: File;
+  staged: StagedObject | null;
+  params: CompleteParams;
+  onProgress?: (loaded: number, total: number) => void;
+  resume?: PartResume;
+  journal: boolean;
+  redirectOn401?: boolean;
+  signal?: AbortSignal;
+}): Promise<MediaFile> {
+  let staged = ready;
   const send = (held?: PartResume) =>
     uploadObject({
       file,
       linkedRecordType: params.linkedRecordType,
       linkedRecordId: params.linkedRecordId,
       onProgress,
-      onObjectKey: held ? undefined : rememberStagedObject,
+      onObjectKey: journal ? rememberStagedObject : undefined,
       redirectOn401,
       resume: held,
       signal
     });
-  if (!staged) staged = await send(resume);
+  const earlier = landedFor(resume, file);
+  if (staged && earlier && earlier.objectKey !== staged.objectKey) {
+    void deleteStagedObject(staged.objectKey);
+    staged = null;
+  }
+  if (staged) {
+    await resume?.save(landedUpload(staged, file));
+    if (!journal) forgetStagedObject(staged.objectKey);
+  } else {
+    staged = await send(resume);
+  }
   try {
     const media = await completeUpload(file, staged, params, redirectOn401);
+    noteReadyUpload(file, null);
     forgetStagedObject(staged.objectKey);
     return media;
   } catch (error) {

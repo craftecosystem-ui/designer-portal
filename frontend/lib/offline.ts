@@ -1,6 +1,7 @@
 "use client";
 
 import { byCount, countNoun } from "@/lib/format";
+import { forgetKeptUploads, handOverKeptUpload, keptUploadFor } from "@/lib/keptUploads";
 import { ApiError, apiFetch, getSessionMarker, noteRequestSucceeded, sessionOwesPasswordChange } from "@/lib/api";
 import { possibleDuplicateHold, type DuplicateCandidate } from "@/lib/duplicates";
 import { editedFields } from "@/lib/recordDiff";
@@ -12,7 +13,7 @@ import {
   schemaRefusalError,
   underlyingIsTransient
 } from "@/lib/failureTriage";
-import { MediaBatchError, releaseHeldUpload, uploadMediaBatch, type BatchResult } from "@/lib/media";
+import { forgetStagedObject, MediaBatchError, releaseHeldUpload, uploadMediaBatch, type BatchResult } from "@/lib/media";
 import type { PartResume, PartUpload } from "@/lib/partUploads";
 import { setSpokenLanguages, spokenLanguagesOf, transcribeFlags } from "@/lib/transcript/uploadChoice";
 import { writeBody } from "@/lib/writeBody";
@@ -304,6 +305,7 @@ let outboxSessionUserId: string | null = null;
 
 export function setOutboxSessionUser(userId: string | null): void {
   if (outboxSessionUserId === userId) return;
+  if (outboxSessionUserId !== null) forgetKeptUploads();
   outboxSessionUserId = userId;
   publish();
 }
@@ -427,14 +429,43 @@ function mintClientKey(): string | null {
   }
 }
 
+function withKeptUploads(
+  batch: OutboxMediaBatch,
+  linkedRecordId: string | null | undefined,
+  taken: Set<string>
+): OutboxMediaBatch {
+  const link = { linkedRecordType: batch.linkedRecordType, linkedRecordId };
+  const uploads = batch.files.map((file, index) => batch.uploads?.[index] ?? keptUploadFor(file, link));
+  const distinct = uploads.map((upload) => {
+    if (!upload || taken.has(upload.objectKey)) return null;
+    taken.add(upload.objectKey);
+    return upload;
+  });
+  return distinct.some(Boolean) ? { ...batch, uploads: distinct } : batch;
+}
+
+function handOverKeptUploads(media: OutboxMediaBatch[]): void {
+  for (const batch of media) {
+    batch.uploads?.forEach((upload, index) => {
+      if (!upload) return;
+      handOverKeptUpload(batch.files[index], upload);
+      forgetStagedObject(upload.objectKey);
+    });
+  }
+}
+
 export async function queueOffline(
   entry: Omit<OutboxEntry, "id" | "createdAt" | "attempts" | "failure" | "ownerUserId">
 ): Promise<void> {
   void requestPersistence();
+  const taken = new Set<string>();
+  const media = (entry.media ?? [])
+    .map(withTranscribeFlags)
+    .map((batch) => withKeptUploads(batch, entry.createdId, taken));
   await tx("readwrite", (store) =>
     store.add({
       ...entry,
-      media: (entry.media ?? []).map(withTranscribeFlags),
+      media,
       createdAt: Date.now(),
       attempts: 0,
       failure: null,
@@ -443,6 +474,7 @@ export async function queueOffline(
       idempotencyKey: outboxSendsIdempotencyHeader(entry) ? (entry.idempotencyKey ?? mintClientKey()) : null
     } as OutboxEntry)
   );
+  handOverKeptUploads(media);
   queuedHere += 1;
   await refreshOutbox();
 }

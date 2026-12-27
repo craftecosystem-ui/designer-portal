@@ -35,7 +35,8 @@ import {
   type DwCustomDefinition,
   type DwCustomField
 } from "@/lib/customSections";
-import { uploadMediaBatch } from "@/lib/media";
+import { releaseHeldUpload, uploadMediaBatch } from "@/lib/media";
+import type { PartUpload } from "@/lib/partUploads";
 import { wantsTranscription } from "@/lib/transcript/uploadChoice";
 import {
   DESIGN_WORKSHOP_CREATE_REFUSAL,
@@ -178,6 +179,7 @@ export type DwDraftMedia = {
   lastError: string | null;
   failure?: DwDraftFailure | null;
   transcribe?: boolean;
+  upload?: PartUpload | null;
 };
 
 type RegistryRecord = { version: string; registry: DwRegistry; storedAt: number };
@@ -768,12 +770,14 @@ export async function markStagePushed(
 export async function discardDraft(id: string): Promise<void> {
   const draft = await loadDraft(id);
   if (!draft) return;
+  const uploads = (await draftMedia(draft.localId)).flatMap((media) => (media.upload ? [media.upload] : []));
   await transact([STORE_DRAFTS, STORE_MEDIA], "readwrite", async (stores) => {
     await req(stores[STORE_DRAFTS].delete(draft.localId));
     const index = stores[STORE_MEDIA].index(MEDIA_BY_DRAFT);
     const ids = await req<IDBValidKey[]>(index.getAllKeys(draft.localId) as IDBRequest<IDBValidKey[]>);
     for (const key of ids) await req(stores[STORE_MEDIA].delete(key));
   });
+  for (const upload of uploads) void releaseHeldUpload(upload);
   await refreshDrafts();
 }
 
@@ -872,7 +876,8 @@ export async function confirmLocalMedia(localMediaId: string, remoteMediaId: str
         remoteMediaId,
         confirmedAt: Date.now(),
         lastError: null,
-        blob: null
+        blob: null,
+        upload: null
       })
     );
   });
@@ -880,12 +885,24 @@ export async function confirmLocalMedia(localMediaId: string, remoteMediaId: str
 }
 
 export async function removeLocalMedia(localMediaId: string): Promise<void> {
+  const left = await transact([STORE_MEDIA], "readwrite", async (stores) => {
+    const media = await req<DwDraftMedia | undefined>(
+      stores[STORE_MEDIA].get(localMediaId) as IDBRequest<DwDraftMedia | undefined>
+    );
+    if (!media || media.confirmedAt) return null;
+    await req(stores[STORE_MEDIA].delete(localMediaId));
+    return media.upload ?? null;
+  });
+  if (left) void releaseHeldUpload(left);
+}
+
+async function keepLocalMediaUpload(localMediaId: string, upload: PartUpload | null): Promise<void> {
   await transact([STORE_MEDIA], "readwrite", async (stores) => {
     const media = await req<DwDraftMedia | undefined>(
       stores[STORE_MEDIA].get(localMediaId) as IDBRequest<DwDraftMedia | undefined>
     );
-    if (media && !media.confirmedAt) await req(stores[STORE_MEDIA].delete(localMediaId));
-  });
+    if (media && !media.confirmedAt) await req(stores[STORE_MEDIA].put({ ...media, upload }));
+  }).catch(() => undefined);
 }
 
 function rewriteMediaRefs(draft: DwDraft, from: string, to: string): DwDraft {
@@ -2070,7 +2087,7 @@ async function runSync(): Promise<DwSyncResult> {
           if (media.failure?.permanent) noteRefused(media.stageKey, media.name);
           continue;
         }
-        const file = new File([media.blob], media.name, { type: media.mimeType });
+        const file = new File([media.blob], media.name, { type: media.mimeType, lastModified: media.capturedAt });
         let uploaded: Awaited<ReturnType<typeof uploadMediaBatch>>["uploaded"];
         let failed: Awaited<ReturnType<typeof uploadMediaBatch>>["failed"] = [];
         try {
@@ -2079,7 +2096,11 @@ async function runSync(): Promise<DwSyncResult> {
             linkedRecordType: "designWorkshop",
             linkedRecordId: remoteId,
             caption: media.caption ?? undefined,
-            transcribe: [Boolean(media.transcribe)]
+            transcribe: [Boolean(media.transcribe)],
+            resumeFor: () => ({
+              saved: media.upload ?? null,
+              save: (upload) => keepLocalMediaUpload(media.id, upload)
+            })
           }));
         } catch (error) {
           if (isUnreachable(error) || isCredentialExpiry(error)) throw error;
