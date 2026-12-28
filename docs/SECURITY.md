@@ -617,9 +617,9 @@ matched on the exact method and path.
   `verify_password` answers an over-long value as a wrong password rather than a 500.
 - **The clients.** The web keeps the session on a gated 401, re-reads `/me`, draws **Set a new
   password** and pauses its offline drains until the flag clears. Android draws the same gate screen
-  from build 0.0.6, and its handling of the gated 401 itself — keep the session, pause the outbox and
+  from the old line's build 0.0.6, and its handling of the gated 401 itself — keep the session, pause the outbox and
   the design-workshop and join-card sends — is in every published build of the current version
-  lines, from 0.0.1 (code 27, 21 Oct 2026) on. **Builds 0.0.2 to 0.0.5 have no gate screen**, so somebody
+  lines, from 0.0.1 (code 27, 21 Oct 2026) on. **The old line's builds 0.0.2 to 0.0.5 have no gate screen**, so somebody
   flagged while on one of them must choose the password on the web first. That cost was accepted.
   When the change goes through, every other session of the account ends and the answer hands the
   session that made it a fresh token in its `X-Session-Token` header, the body staying exactly
@@ -880,7 +880,7 @@ change it makes.
   password, so its next request is refused with the plain 401 above. Those builds read a session's end
   only at launch: until the app is next started, or signed out by hand, its queues keep their work and
   retry with the dead token, and the person then signs in with the password they have just chosen. Any
-  client that ignores the header — a script included — meets the same 401. (Builds 0.0.2 to 0.0.5 draw
+  client that ignores the header — a script included — meets the same 401. (The old line's builds 0.0.2 to 0.0.5 draw
   no gate and never call this route — §3.4.)
 - **An answer with no header** — a server older than the binding, which ends no session when the
   password changes — leaves each client's stored token where it was.
