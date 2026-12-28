@@ -2,12 +2,6 @@ name: Trace models reference
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feature/trace-models
-    paths:
-      - .github/workflows/trace-models-reference.yml
-      - scripts/trace_models/reference.py
 
 permissions:
   contents: read

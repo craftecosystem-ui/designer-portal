@@ -2,11 +2,6 @@ name: Trace ORT web runtime
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feature/trace-models
-    paths:
-      - .github/workflows/trace-ort-web.yml
 
 permissions:
   contents: read

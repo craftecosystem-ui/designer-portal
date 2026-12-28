@@ -195,10 +195,8 @@ this document learned the hard way (§5); on 2026-12-26 there are **thirty-one f
   trace engine or its learned models: TEED and NAFNet on the JVM and onnxruntime-web against PyTorch. `.github/workflows/trace-runtime-apk-size.yml` — on a pull request that changes
   the APK's build or shrink rules: the release APK before and after.
 * `.github/workflows/trace-models-export.yml`, `trace-models-reference.yml`,
-  `trace-models-denoise-check.yml`, `trace-ort-web.yml` and `trace-ort-android.yml` — by hand, and on a
-  push to `feature/trace-models` that changes them or their scripts (that branch is gone, so by hand
-  only in practice): export, reference outputs and
-  checks for the trace models, and the onnxruntime builds they run on (§1.6).
+  `trace-models-denoise-check.yml`, `trace-ort-web.yml` and `trace-ort-android.yml` — by hand: export,
+  reference outputs and checks for the trace models, and the onnxruntime builds they run on (§1.6).
 * `.github/workflows/ops-share-fourth-toolkit.yml` — by hand: shares the 4th Craft Toolkit Workshop
   form with every user through the API ([RELEASE.md](RELEASE.md)).
 
@@ -209,9 +207,9 @@ proxy or rewrite in front of it (DEPLOYMENT_VERCEL.md §0). So the bundle Vercel
 every endpoint it calls already exists. A single commit routinely adds a page *and* the API route
 that page reads — if the Vercel deploy wins that race, the live site spends the gap calling routes
 that answer `404`, which users see as empty lists, failed saves and "Failed to fetch" toasts. The
-window is not theoretical: the backend deploy **stops the `fieldrepo` service** before running
-`prisma migrate deploy`, so there is a real interval where the API is down and a freshly-shipped
-frontend would be pointing straight at it. Backend first, frontend second, always.
+window is not theoretical: the old release keeps serving until the new one answers `/health`
+(blue/green, since 2026-10-19), so for the minutes a backend deploy takes, a freshly shipped frontend
+would be talking to the previous API. Backend first, frontend second, always.
 
 **Android last, and unconditional.** Stage 3 builds an APK; it deploys nothing. (Getting a build
 onto phones is a separate deliberate act — the in-app OTA updater compares `versionCode` against a

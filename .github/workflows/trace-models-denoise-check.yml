@@ -2,12 +2,6 @@ name: Trace models denoise check
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feature/trace-models
-    paths:
-      - .github/workflows/trace-models-denoise-check.yml
-      - scripts/trace_models/denoise_check.py
 
 permissions:
   contents: read

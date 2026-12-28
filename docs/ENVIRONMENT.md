@@ -409,7 +409,7 @@ A monthly pack per scheme — an Excel workbook (Summary first, then one sheet p
 |---|---|---|---|---|
 | `MINISTRY_EXPORTS_ENABLED` | No | **`false`** | No | The master switch for the scheduler, the routes and the three entry points. |
 | `MINISTRY_EXPORTS_RUN_HOUR_IST` | No | `6` | No | The scheduler queues last month's packs at or after this hour on the 1st, India time, and catches up later in the month if the worker was down. |
-| `MINISTRY_EXPORTS_PREFIX` | No | `exports/ministry/` | No | Storage prefix. Must stay under `exports/`: `media/` is public-read and `backups/` is put-only for the API key. |
+| `MINISTRY_EXPORTS_PREFIX` | No | `exports/ministry/` | No | Storage prefix. Must stay under `exports/`: `media/` holds uploads and `backups/` is denied to the API key. |
 | `MINISTRY_EXPORTS_LINK_SECONDS` | No | `300` | No | Lifetime of one download link, minted per click and logged. |
 | `MINISTRY_EXPORTS_MAX_WORKSHOPS` | No | `2000` | No | Workshops per pack. A scheme with more is capped and both files say so. |
 

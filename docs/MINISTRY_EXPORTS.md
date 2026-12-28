@@ -82,7 +82,8 @@ workshops is EMPTY and has no files. No past months are backfilled on first depl
 
 `exports/ministry/{period}/{scheme}/r{revision}/ministry-pack-{scheme-slug}-{period}.xlsx|.pdf`.
 
-Not under `media/`, which is public-read, and not under `backups/`, where the API key may only put.
+Not under `media/`, which holds uploads, and not under `backups/`, which the bucket policy denies to the
+API key.
 Terraform gives the key Put and Get on `exports/*` (no delete) and expires the prefix after
 `ministry_export_days` (400 days, 13 months and a little). The row outlives its files; a download
 after that answers 410 and the page says to generate it again.

@@ -13,14 +13,6 @@ on:
         required: false
         default: true
         type: boolean
-  push:
-    branches:
-      - feature/trace-models
-    paths:
-      - .github/workflows/trace-models-export.yml
-      - scripts/trace_models/export.py
-      - scripts/trace_models/publish.sh
-      - scripts/trace_models/same_model.py
 
 permissions:
   contents: read
@@ -120,7 +112,7 @@ jobs:
 
       - name: Check the exports against the bucket, then publish what is new
         env:
-          PUBLISH: ${{ (github.event_name != 'workflow_dispatch' || inputs.publish) && 'true' || 'false' }}
+          PUBLISH: ${{ inputs.publish && 'true' || 'false' }}
         run: |
           set -euo pipefail
           if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${BUCKET:-}" ]; then

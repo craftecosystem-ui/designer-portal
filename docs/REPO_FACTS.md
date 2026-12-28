@@ -135,8 +135,8 @@ A gap between the two is normal and means "not deployed yet". A gap in the other
 someone deployed from a branch.
 
 > Note: that command only works while `BACKEND_EXPOSE_DOCS` is true on the deployment. The default
-> is now **false** — see [SECURITY.md](SECURITY.md). Once it is false in production, count from a
-> checkout of the deployed commit instead.
+> is **false**, and production answers 404 there (read on 2026-12-28) — see [SECURITY.md](SECURITY.md)
+> — so for production, count from a checkout of the deployed commit instead.
 
 ## Role ladder
 
@@ -172,16 +172,17 @@ no key is skipped wherever it sits.
 
 The backend case count is `def test_` occurrences; pytest reports a larger number because
 parametrised cases expand.
-**The backend suite gates the deploy, the web suite half-gates it, and
-neither gates a merge.** `Backend tests` — the job that runs the whole pytest suite — and `Web
-typecheck, lint and unit specs`, which runs `npm run test:unit`, are two of the three names in the
+**The backend suite and the web unit specs gate both deploys, and three gate checks guard
+a merge.** `Backend tests` — the job that runs the whole pytest suite — `Web typecheck, lint and
+unit specs`, which runs `npm run test:unit`, and `Docs check` are the three names in the
 `GATING_JOBS` list that `deploy-backend.yml` and `deploy-frontend.yml` each poll for at the SHA
 being shipped, and neither workflow hands over to its `deploy` job until all three have concluded
-green. The web one is only **half** a gate because `test:unit` is every `*-unit.spec.ts` bar one
-excluded by name for wanting a dev server: the specs that drive a real screen are gated by nothing.
-Merging is a separate question with a separate answer — required status checks live in branch
-protection, which no file in a checkout can prove — so a red Checks still merges to `main`. See
-[CI.md](CI.md) §1.1 and §5, and [QA_AUDIT.md](QA_AUDIT.md).
+green. `test:unit` is every `*-unit.spec.ts` bar one excluded by name for wanting a dev server; of
+the specs that drive a real screen, a chosen set runs in the `Browser specs` jobs of the full tier of
+Checks, and the rest do not run there. Merging is a separate question, answered by branch protection,
+which no file in a checkout can prove: read on 2026-12-28, `main` requires `Checks gate`, `Design
+fidelity gate` and `Android gate`, and does not enforce them on administrators. See [CI.md](CI.md)
+§1.1 and §5, and [QA_AUDIT.md](QA_AUDIT.md).
 
 **THIS TABLE USED TO SAY `:app:testDebugUnitTest` REPORTS NO-SOURCE, AND IT WAS FALSE.** The string
 was a hard-coded literal in the generator, and the counter beside it only read a flat directory —

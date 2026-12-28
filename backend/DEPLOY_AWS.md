@@ -1,11 +1,12 @@
-# Deploying the Design Prototype Workshop backend + media storage on AWS (free tier)
+# Deploying the Design Prototype Workshop backend + media storage on AWS
 
-> **Where the box stands on 4 Nov 2026.** The API runs on a **t3.medium** (4 GiB, encrypted gp3) on
-> **Ubuntu 26.04.1**, instance `i-06c0f0069a6ee942f`, launched 10 Oct 2026. The interpreter is **upstream
-> CPython 3.15.3** from the pinned python-build-standalone build `20261215` (3.15.2 from 0.0.7), releases are
-> **blue/green** on ports 8000 and 8001 behind nginx, and the release venv is built on the GitHub runner.
-> Measured that day: API 281 MB and worker 186 MB PSS, 46 MB of swap in use. Sections that describe the
-> 24.04 box, the t3.micro or t3.small, deadsnakes or Python 3.12 and 3.14 are the record of how it got here.
+> **Where the box stands on 28 Dec 2026.** The API runs on a **t3.medium** (4 GiB, encrypted gp3) on
+> **Ubuntu 26.04.1**, instance `i-06c0f0069a6ee942f`, launched 10 Oct 2026. The interpreter is
+> **upstream CPython 3.15.3** from the pinned python-build-standalone build `20261215` (3.15.2 from
+> 0.0.7), releases are **blue/green** on ports 8000 and 8001 behind nginx, and the release venv is
+> built on the GitHub runner. Measured on 4 Nov 2026: API 281 MB and worker 186 MB PSS, 46 MB of swap
+> in use. Dated notes about the 24.04 box, the t3.micro or t3.small, or Python 3.12 and 3.14 are the
+> record of how it got here.
 
 Architecture for the cheapest durable setup:
 
@@ -24,30 +25,29 @@ anytime without data loss. That is the whole reason this guide provisions no dat
 ## 1. Which EC2 instance
 
 - **Recommended: `t3.medium`** — 2 vCPU (burstable), **4 GiB RAM**, **not free-tier eligible**
-  ($0.0448/hr on demand in `ap-south-1`, ~$33/month; AWS price list, read 2026-10-09). This is what
-  `infra/terraform/main.tf` declares since 2026-10-09 for the Ubuntu 26.04 rebuild: Python 3.14 holds
-  ~170 MiB more per process than 3.12, ~356 MB across uvicorn and the queue worker, and on 2 GiB that
-  comes out of the memory the app sizes its media reads by ([docs/OPEN_FINDINGS.md](../docs/OPEN_FINDINGS.md)).
-  Production ran on a **`t3.small`** (2 GiB, $0.0224/hr) from 2026-09-17 until the rebuild went live on
-  2026-10-10; it has been a `t3.medium` on Ubuntu 26.04.1 since.
-- **`t3.micro` (1 GiB, free-tier eligible) is no longer enough, and that is a measurement rather
-  than caution.** It was the recommendation here until 2026-09-17, when a deploy failed with the
-  API unable to answer `/health` on its own loopback for five minutes. The box was thrashing —
-  1 GiB in swap, ~14 MB/s paging both ways, 85% iowait, and steal time 0, so not CPU credits.
-  `systemctl status fieldrepo` showed uvicorn pinned to its 500M cgroup ceiling with 484 MB of it
-  swapped out; released, the same process settled at **634 MB**. uvicorn alone wants ~634 MB, which
-  does not fit in 911 MiB beside the queue worker, nginx and the kernel. The old cgroup ceilings
-  were not sizing it, they were forcing it through swap.
+  ($0.0448/hr on demand in `ap-south-1`, ~$33/month; AWS price list, read 2026-10-09). It is what
+  `infra/terraform/main.tf` declares and what production has run since 2026-10-10, on Ubuntu 26.04.
+  Production ran on a **`t3.small`** (2 GiB, $0.0224/hr) from 2026-09-17 until then. The reason for
+  4 GiB was that Python 3.14 held ~170 MiB more per process than 3.12, ~356 MB across uvicorn and the
+  queue worker, out of the memory the app sizes its media reads by
+  ([docs/OPEN_FINDINGS.md](../docs/OPEN_FINDINGS.md)).
+- **`t3.micro` (1 GiB, free-tier eligible) is no longer enough, and that is a measurement rather than
+  caution.** It was the recommendation here until 2026-09-17, when a deploy failed with the API unable
+  to answer `/health` on its own loopback for five minutes. The box was thrashing — 1 GiB in swap, ~14
+  MB/s paging both ways, 85% iowait, and steal time 0, so not CPU credits. `systemctl status
+  fieldrepo` showed uvicorn pinned to its 500M cgroup ceiling with 484 MB of it swapped out; released,
+  the same process settled at **634 MB**. uvicorn alone wanted ~634 MB, which did not fit in 911 MiB
+  beside the queue worker, nginx and the kernel. The old cgroup ceilings were not sizing it, they were
+  forcing it through swap.
 - `t2.micro` is the older free-tier option. Both free-tier types are 1 GiB and neither fits this
   workload any more; choose one only for a cut-down deployment with the media queue worker
   disabled, and expect to tune the ceilings below downwards.
 - **Do NOT** try to `npm run build` the Next.js frontend on this box either way — deploy the
   frontend to **Vercel**, which is what this project does (see `docs/DEPLOYMENT_VERCEL.md`).
 - AMI: **Ubuntu Server 26.04 LTS** (resolute) for a new box — what `infra/terraform/main.tf` selects
-  since 2026-10-09, and what production runs since 2026-10-10. The 24.04 (noble) steps below are the record
-  of the box before it. Storage:
-  **30 GiB gp3** (free-tier max).
-- Add a **2 GiB swap file** (below) so `pip install` / `prisma generate` don't get OOM-killed.
+  and what production has run since 2026-10-10. Storage: **30 GiB gp3**, encrypted.
+- Add a **2 GiB swap file** (below), so a hand `pip install` / `prisma generate` does not get
+  OOM-killed; the deploy runs neither on the box.
 
 > The "Free tier eligible" badge on larger types (m7i-flex.large etc.) refers to the new account
 > credits plan, not the classic 750-hour free tier. There is no genuinely free instance type that
@@ -62,19 +62,22 @@ anytime without data loss. That is the whole reason this guide provisions no dat
    (download the `.pem`).
 2. **Elastic IP**: Allocate one and **associate it** with the instance. This gives a *stable* public
    IP (DHCP-style changes were exactly the LAN problem earlier — don't repeat it in the cloud).
-3. **Security group (inbound rules):**
-   - `22/tcp` SSH — **source: My IP** only.
-   - `8000/tcp` API — source `0.0.0.0/0` for a quick demo (or restrict to your IP). If you put nginx
-     in front, open `80`/`443` instead and keep 8000 internal.
+3. **Security group (inbound rules):** `80/tcp` from the AWS-managed prefix list
+   `com.amazonaws.global.cloudfront.origin-facing` only, and nothing else. nginx listens on 80 and
+   proxies to uvicorn on loopback; 8000 and 8001 are never opened, and the box answers nobody but
+   CloudFront ([docs/INFRA_ORIGIN_LOCK.md](../docs/INFRA_ORIGIN_LOCK.md)).
+4. **Shell access** is `aws ssm start-session --target <INSTANCE_ID>`, which needs an instance profile
+   with `AmazonSSMManagedInstanceCore`. There is no standing rule for port 22: the deploy opens it for
+   its own runner's address and closes it again.
 
 ---
 
 ## 3. Provision the box
 
 ```bash
-ssh -i your-key.pem ubuntu@<ELASTIC_IP>
+aws ssm start-session --target <INSTANCE_ID>   # then: sudo -iu ubuntu
 
-# swap (protects 1 GiB box during installs)
+# swap (protects the box during installs)
 sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
@@ -109,7 +112,7 @@ sudo mv -T "$STAGE/python" "$PY_HOME" && sudo rm -rf "$STAGE"
 mkdir -p /home/ubuntu/app/releases/manual/backend
 # Say "a human is using this" before the long copy below. Since 2026-09-17 the deploy's prune step
 # sweeps any release directory that is more than an hour old and has never been flipped onto — and
-# `cp -a` of a repo plus a venv, on a t3.micro, can easily outlast the hour. A push to main landing
+# `cp -a` of a repo plus a venv, on a slow box, can outlast the hour. A push to main landing
 # during the incident QUEUES (it does not overlap), so it runs the moment the box is free and would
 # otherwise delete the tree you are half way through building. Remove the file when you are done, or
 # leave it: the first automated deploy after `current` points here marks this release properly.
@@ -127,7 +130,7 @@ cd /home/ubuntu/app/current/backend
 ./.venv/bin/pip install -r requirements.lock
 ./.venv/bin/pip install -e . --no-deps
 # Through the script, not a bare `prisma generate`: it adds the one line that keeps the generated
-# client importable in seconds on Python 3.14 (without it, minutes and well over a gigabyte).
+# client importable in seconds on Python 3.14 and later (without it, minutes and well over a gigabyte).
 PATH="$PWD/.venv/bin:$PATH" ./.venv/bin/python scripts/generate_prisma_client.py
 ```
 
@@ -186,19 +189,14 @@ Aadhaar, register the same person twice and start storing full numbers again. Ch
 "Aadhaar fingerprint: the run order" below first, and fix forward if it is not 0.
 
 **A release runs the interpreter it was built with, and a rollback needs that interpreter still
-installed.** Releases built before 2026-10-09 run Python 3.12 — their venvs symlink
-`/usr/bin/python3.12`, Ubuntu 24.04's own interpreter. A release built from the deadsnakes PPA's
-`python3.14` — which this runbook and the deploy named on 24.04 for a few hours of 2026-10-09, before
-any deploy ran it — would run `/usr/bin/python3.14`. Every release since runs the pinned upstream
-CPython under `/opt/cpython/<version>+<build>`. So do not remove `python3.12`, a deadsnakes
-`python3.14`, or an older `/opt/cpython/*` build while a release in `releases/` still runs it —
-`readlink -f releases/*/backend/.venv/bin/python` says which, and the deploy's install step prints the
-same list and warns about any that will not run. The deploy keeps three released trees, so old ones
-age out on their own three deploys later. A 24.04 box that has the deadsnakes PPA keeps it until then;
-the deploy neither adds it nor upgrades from it any more, and the step's comment has the one-line
-removal for afterwards.
+installed.** Every release runs the pinned upstream CPython it was built on, under
+`/opt/cpython/<version>+<build>`, so do not remove an older `/opt/cpython/*` build while a release in
+`releases/` still runs it — `readlink -f releases/*/backend/.venv/bin/python` says which, and the
+deploy's install step prints the same list and warns about any that will not run. The deploy keeps
+three released trees, so an old one ages out three deploys later. The box has no `python3.12` and no
+deadsnakes PPA: those belonged to the 24.04 box that was replaced on 2026-10-10.
 
-Seconds, no network fetch. **The one thing a flip cannot undo is an applied migration** — if the
+No build and no network fetch. **The one thing a flip cannot undo is an applied migration** — if the
 release you are rolling back to predates a migration that has run, the old code meets a schema it was
 not written for. That is a restore, not a rollback. It is also why a failed `prisma migrate deploy`
 does **not** flip: the box stays on code that matches the schema the database actually has.
@@ -252,7 +250,7 @@ sudo journalctl -u fieldrepo-api@8001 -n 80 --no-pager                 # the por
 Smoke test, then run as a service:
 
 ```bash
-./.venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8000   # Ctrl-C after /health works
+./.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000   # Ctrl-C after /health works
 ```
 
 ### systemd unit (keeps it running + restarts on reboot)
@@ -260,7 +258,7 @@ Smoke test, then run as a service:
 > **FIRST, WHICH BOX.** This portal and the field repository run SEPARATE EC2 instances, separate S3
 > buckets (`designrepo-media-626159998512` here, `fieldrepo-media-626159998512` there) and separate
 > Vercel projects — but IDENTICAL systemd unit names, because `infra/terraform/user_data.sh` writes
-> `/etc/systemd/system/fieldrepo.service` as a literal string instead of templating it from
+> `fieldrepo-api@.service` and `fieldrepo-queue.service` as literal names instead of templating it from
 > `var.project`. Nothing in a unit name, an nginx site or `deploy-backend.yml` tells the two apart.
 > **The only thing that decides which machine a push touches is the `EC2_HOST` secret in the
 > repository being pushed, so those secrets must never be copied between the two repositories.**
@@ -297,11 +295,12 @@ EnvironmentFile=/home/ubuntu/app/slot-%i/backend/.env
 # SIGKILL/orphaned-Prisma-engine 500 outage (commit 44923bc); the media queue runs in its own
 # service below, so the web process must have MEDIA_QUEUE_WORKER_ENABLED=false in .env.
 Environment=MEDIA_QUEUE_WORKER_ENABLED=false
-ExecStart=/home/ubuntu/app/slot-%i/backend/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port %i --workers 1
+Environment=MALLOC_ARENA_MAX=2
+ExecStart=/home/ubuntu/app/slot-%i/backend/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port %i --workers 1 --no-proxy-headers
 # A SOFT ceiling only, and no MemoryMax: over it the cgroup is throttled and reclaimed hard, so a
 # heavy request gets slow instead of everything else getting killed. Killing uvicorn to save memory
-# is the outcome these limits exist to prevent — on a 1 GiB box the kernel's OOM killer picks by
-# badness score, and that has meant uvicorn dying because the QUEUE was hungry, with the API then
+# is the outcome these limits exist to prevent — the kernel's OOM killer picks by badness score, and
+# on the old 1 GiB box that meant uvicorn dying because the QUEUE was hungry, with the API then
 # 502ing for a reason that appears nowhere in its own log.
 # 1000M since 2026-09-17, raised from 500M. uvicorn was measured at 634 MB once the old ceiling was
 # lifted; 500M had been holding it there with 484 MB in swap. ~1.6x the measured figure, so ordinary
@@ -329,6 +328,7 @@ After=network.target
 User=ubuntu
 WorkingDirectory=/home/ubuntu/app/current/backend
 EnvironmentFile=/home/ubuntu/app/current/backend/.env
+Environment=MALLOC_ARENA_MAX=2
 ExecStart=/home/ubuntu/app/current/backend/.venv/bin/python -m app.worker
 # The queue runs ffmpeg and AI transcription, and one large audio job can take it past what is left
 # after uvicorn. MemoryHigh throttles it first (slow, still working); MemoryMax kills it if it keeps
@@ -371,46 +371,66 @@ curl http://localhost:8000/health
 
 ## 4. S3 bucket
 
-1. **Create bucket** (globally-unique name), in the **same region** as `AWS_REGION`.
-2. **Public read for media** (simplest so the app can show images/audio/video by URL):
-   - Bucket → Permissions → **uncheck "Block all public access"**.
-   - Add this bucket policy (read-only GET on the `media/` prefix; uploads stay private via presign):
-     ```json
-     {
-       "Version": "2012-10-17",
-       "Statement": [{
-         "Sid": "PublicReadMedia",
-         "Effect": "Allow",
-         "Principal": "*",
-         "Action": "s3:GetObject",
-         "Resource": "arn:aws:s3:::YOUR_BUCKET/media/*"
-       }]
-     }
-     ```
-   - (More locked-down alternative: keep private and serve via presigned GET URLs — needs a small code
-     addition; ask if you want it.)
-3. **CORS** (needed for the **web** browser's presigned PUT/GET; the Android app uses OkHttp and is
-   unaffected). Bucket → Permissions → CORS:
+The bucket is **private**, and Terraform (§8.1) creates it that way: `infra/terraform/main.tf` holds
+the bucket, its policy, CORS and lifecycle rules, and `infra/terraform/media_cdn.tf` the CloudFront
+distribution that reads it. By hand, the same result is:
+
+1. **Create bucket** (globally-unique name), in the **same region** as `AWS_REGION`, with versioning on.
+2. **Leave "Block all public access" on**, all four settings. No statement in the bucket policy lets
+   the public read anything, and no object has a public address. The policy of this deployment's
+   bucket (`designrepo-media-626159998512`) has three statements: CloudFront's media distribution may
+   `s3:GetObject` through its origin access control, and only that distribution
+   (`AWS:SourceArn`); CloudFront may never touch `backups/*` or `tfstate/*`; and neither may the API's
+   own IAM user.
+3. **How a browser or a phone reads a file.** The API checks the caller's permission, then puts a
+   signed address in the media `url` (`MEDIA_PRESIGNED_READS`, on by default), good for 900 seconds
+   (`MEDIA_PRESIGNED_READ_TTL_SECONDS`). With `MEDIA_CDN_ENABLED=true`, which is what production runs,
+   it is a CloudFront signed URL on the media distribution; with it off, or with any of its three
+   settings missing, it is an S3 presigned GET for the same time. Setting `MEDIA_PRESIGNED_READS=false`
+   returns plain object addresses, which this bucket refuses. The variables are in
+   [docs/ENVIRONMENT.md](../docs/ENVIRONMENT.md) and the caching rules in [docs/CDN.md](../docs/CDN.md).
+4. **CORS** (needed for the **web** browser's presigned PUT/GET; the Android app uses OkHttp and is
+   unaffected). `ETag` must be exposed, or a multipart upload from the browser cannot be completed.
+   Bucket → Permissions → CORS:
    ```json
    [{
      "AllowedHeaders": ["*"],
      "AllowedMethods": ["PUT", "GET", "HEAD"],
      "AllowedOrigins": ["https://your-frontend-domain"],
-     "ExposeHeaders": ["ETag"]
+     "ExposeHeaders": ["ETag"],
+     "MaxAgeSeconds": 3000
    }]
    ```
-4. **IAM user** (programmatic access) with this policy, then create an access key:
+5. **IAM user** (programmatic access) for the API, scoped to the prefixes it writes, then an access
+   key for it. This is the `designrepo-media-s3` policy in `main.tf`; `backups/`, `tfstate/` and the rest of
+   the bucket are out of its reach:
    ```json
    {
      "Version": "2012-10-17",
-     "Statement": [{
-       "Effect": "Allow",
+     "Statement": [
+     { "Sid": "AppMediaObjects", "Effect": "Allow",
+       "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject", "s3:AbortMultipartUpload"],
+       "Resource": "arn:aws:s3:::YOUR_BUCKET/media/*" },
+     { "Sid": "AppMinistryExports", "Effect": "Allow",
+       "Action": ["s3:PutObject", "s3:GetObject"],
+       "Resource": "arn:aws:s3:::YOUR_BUCKET/exports/*" },
+     { "Sid": "ReportDeliveries", "Effect": "Allow",
+       "Action": ["s3:PutObject", "s3:GetObject"],
+       "Resource": "arn:aws:s3:::YOUR_BUCKET/report-deliveries/*" },
+     { "Sid": "AadhaarLogArchive", "Effect": "Allow",
        "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"],
-       "Resource": "arn:aws:s3:::YOUR_BUCKET/*"
-     }]
+       "Resource": "arn:aws:s3:::YOUR_BUCKET/aadhaar-log-archive/*" },
+     { "Sid": "AppThumbnails", "Effect": "Allow",
+       "Action": ["s3:PutObject", "s3:GetObject"],
+       "Resource": "arn:aws:s3:::YOUR_BUCKET/thumbnails/*" },
+     { "Sid": "FieldVoiceCopies", "Effect": "Allow",
+       "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"],
+       "Resource": "arn:aws:s3:::YOUR_BUCKET/field-voices/*" }
+     ]
    }
    ```
-   (`DeleteObject` is required for the cancel-staged-upload cleanup.)
+   (`DeleteObject` is required for the cancel-staged-upload cleanup, and `AbortMultipartUpload` for a
+   cancelled large upload.)
 
 ---
 
@@ -437,14 +457,15 @@ MASTER_ADMIN_EMAIL=you@example.com
 # DEFAULT_SIGNUP_ROLE=CROWDSOURCE_VOLUNTEER  # tier for brand-new Google sign-ins
 
 # Real S3 — leave AWS_S3_ENDPOINT UNSET so boto3 talks to AWS (it was localhost:9000 for MinIO).
-# Use the DUAL-STACK public base URL so media loads on IPv6-only mobile networks.
+# The base URL (dual-stack) builds the address recorded with a file. The bucket is private, so what a
+# client is given is signed: see section 4, and MEDIA_PRESIGNED_READS and MEDIA_CDN_* in docs/ENVIRONMENT.md.
 AWS_ACCESS_KEY_ID=AKIA...
 AWS_SECRET_ACCESS_KEY=...
 AWS_REGION=ap-south-1
 AWS_S3_BUCKET=your-bucket
 AWS_S3_PUBLIC_BASE_URL=https://your-bucket.s3.dualstack.ap-south-1.amazonaws.com
 
-# Speech-to-text provider chain (any subset; priority: ElevenLabs -> Deepgram -> Whisper).
+# Speech-to-text provider chain (any subset; priority: ElevenLabs -> Deepgram -> Whisper -> Muse).
 # OPENAI_API_KEY also powers transcript refinement/translation.
 ELEVENLABS_API_KEY=...
 DEEPGRAM_API_KEY=...
@@ -476,7 +497,8 @@ NEXT_PUBLIC_APP_URL=https://your-frontend-domain
 ```
 
 On this deployment those two values do not come from the template: `.github/workflows/deploy-backend.yml`
-pins both, to `https://designer-repository.vercel.app`, on every deploy (§8.2).
+pins both on every deploy (§8.2): the link origin to `https://designer-repository.vercel.app`, and the
+CORS list to that origin plus `http://localhost:3000`.
 
 Do **not** commit `.env`. Presigned PUTs use SigV4 (already configured in `services/s3.py`), so any
 region works.
@@ -501,9 +523,11 @@ region works.
 
 ---
 
-## 7. (Optional) HTTPS
+## 7. (Optional) HTTPS without CloudFront
 
-Put nginx in front of uvicorn and run certbot:
+This deployment does not use this section: CloudFront terminates TLS in front of nginx and is the only
+thing the security group lets in. A box of your own with no CDN needs 80 and 443 open instead, nginx in
+front of uvicorn, and certbot:
 
 ```bash
 sudo apt install -y nginx certbot python3-certbot-nginx
@@ -522,13 +546,14 @@ Everything below is codified in the repo so the only manual inputs are credentia
 
 ### 8.1 Provision with Terraform (`infra/terraform/`)
 
-Creates the **S3 bucket** (public-read `media/*` + CORS), an **IAM user** with
-`PutObject/GetObject/DeleteObject` and a fresh **access key**, and a **t3.medium**
-(a `t3.micro` until 2026-09-17 and a `t3.small` until the 2026-10-09 rebuild; §1 says why) EC2 box
-on Ubuntu 26.04 with an encrypted root volume, an **Elastic IP**, a 2 GiB swap file, the pinned
-upstream CPython the release venvs are built with, **nginx** (reverse proxy on 80,
-so port 8000 is never exposed) and **ffmpeg** (needed for Whisper long-audio
-chunking), plus the `fieldrepo` systemd unit. It creates **no database** — that stays off the box.
+Creates the **S3 bucket** (private, with CORS, versioning and lifecycle rules, §4), the **CloudFront
+media distribution** that reads it, an **IAM user** scoped to the API's prefixes and a fresh **access
+key**, and a **t3.medium** (a `t3.micro` until 2026-09-17 and a `t3.small` until the 2026-10-09
+rebuild; §1 says why) EC2 box on Ubuntu 26.04 with an encrypted root volume, an **Elastic IP**, a 2
+GiB swap file, the pinned upstream CPython the release venvs are built with, **nginx** (reverse proxy
+on 80, open to CloudFront only, so ports 8000 and 8001 are never exposed) and **ffmpeg** (needed for
+Whisper long-audio chunking), plus the `fieldrepo-api@` template and the `fieldrepo-queue` systemd
+units. It creates **no database** — that stays off the box.
 
 > Terraform/AWS auth needs an **IAM access key pair**, not the console
 > email+password. Create an IAM admin user in the console first, then:
@@ -551,14 +576,18 @@ terraform output media_access_key_id      # -> AWS_ACCESS_KEY_ID
 terraform output -raw media_secret_access_key   # -> AWS_SECRET_ACCESS_KEY (sensitive)
 ```
 
-`terraform.tfstate` and `*.tfvars` are gitignored — they hold the generated
+`terraform.tfstate` and `*.tfvars` are gitignored — they can hold the generated
 secret key; never commit them.
 
-**Rebuilding THIS deployment's box is not an `apply`.** Since 2026-10-09 `aws_instance.api` declares
-the Ubuntu 26.04 `t3.medium` with an encrypted root, and an encrypted root cannot be added to the
-running instance, so every plan proposes replacing it — terminating production and moving the Elastic
-IP onto an empty box. `prevent_destroy` makes that plan an error. The blue/green procedure that
-replaces it (forget the old instance in the state, create the new one with `-target`, wait for its
+For **this deployment** none of those `-var` flags are needed: `designrepo.auto.tfvars` (committed, no
+secrets) names the project, the bucket and the key pair, and the state is in S3 at
+`tfstate/designer-portal.tfstate` in the media bucket, with locking. Leave `ssh_ingress_cidr` empty,
+which keeps port 22 closed. [docs/RELEASE.md](../docs/RELEASE.md) has the order to plan and apply in.
+
+**Rebuilding this deployment's box is not an `apply`.** `aws_instance.api` ignores a newer Ubuntu image
+and an edited `user_data.sh`, so neither proposes a new box, and `prevent_destroy` turns any plan that
+would replace the instance into an error. The blue/green procedure that built the current box on
+2026-10-10 (forget the old instance in the state, create the new one with `-target`, wait for its
 first boot to finish — `cloud-init status --wait` over SSM — deploy to it, move the Elastic IP, stop
 the old one) is written out on the `lifecycle` block of `aws_instance.api` in
 `infra/terraform/main.tf`.
@@ -566,18 +595,22 @@ the old one) is written out on the `lifecycle` block of `aws_instance.api` in
 ### 8.2 GitHub Actions secrets (auto-deploy on push)
 
 `.github/workflows/deploy-backend.yml` waits for the same commit's `Checks` run, rsyncs `backend/`
-into `releases/<sha>-<run_id>.<attempt>`, writes that release's `.env`, ships the release venv it built on the runner from
-`requirements.lock` (the box runs no `pip` and no `prisma generate`), runs `prisma migrate deploy`, **flips the `current` symlink** and restarts the
-units — on every push to `main` that touches `backend/`. Set these repo secrets
-(**Settings → Secrets and variables → Actions**):
+into `releases/<sha>-<run_id>.<attempt>`, writes that release's `.env`, ships the release venv it
+built on the runner from `requirements.lock` (the box runs no `pip` and no `prisma generate`), runs
+`prisma migrate deploy`, starts the release on the idle port, switches nginx to it once it answers
+`/health`, **flips the `current` symlink** and restarts the queue (§3.2) — on every push to `main`
+that touches `backend/`. Set these repo secrets (**Settings → Secrets and variables → Actions**):
 
 | Secret | Value |
 |--------|-------|
 | `EC2_HOST` | the Elastic IP (`terraform output api_public_ip`) |
 | `EC2_SSH_KEY` | the **private** `.pem` contents for the EC2 key pair |
 | `BACKEND_ENV` | the entire `backend/.env` file (template in §5, with the Terraform S3 values) |
-| `DATABASE_URL` | the **session-pooler** DSN, read only by `.github/workflows/backup-db.yml` (2026-09-03). Not the transaction pooler: `pg_dump` holds one connection across the whole dump and sets session state. |
-| `AWS_BACKUP_ACCESS_KEY_ID` / `AWS_BACKUP_SECRET_ACCESS_KEY` | the `designrepo-backup-writer` IAM user's key pair (2026-10-17, `infra/terraform/backups.tf`), so the backup job can add a dump under `backups/designer-portal/` and list it, and nothing else. SSM keeps a copy at `/iit/designer-portal/backup-writer-*`. Until 2026-10-17 the job used the API's own key as `AWS_MEDIA_*`; they now hold a copy of the backup-writer key, so never copy them into the box `.env` as the media key, and delete both once this change is on main. **Deliberately not `AWS_ACCESS_KEY_ID`** — that pair belongs to `designrepo-ci-sg`, whose policy allows exactly two security-group calls and is handed to the step that opens port 22. It must never be widened. |
+| `DATABASE_URL` | the **session-pooler** DSN, read by the scheduled jobs that reach the database from the runner (the nightly `.github/workflows/backup-db.yml`), not by the deploy. Not the transaction pooler: `pg_dump` holds one connection across the whole dump and sets session state. |
+| `AWS_BACKUP_ACCESS_KEY_ID` / `AWS_BACKUP_SECRET_ACCESS_KEY` | the `designrepo-backup-writer` IAM user's key pair (2026-10-17, `infra/terraform/backups.tf`), so the backup job can add a dump under `backups/designer-portal/` and list it, and nothing else. SSM keeps a copy at `/iit/designer-portal/backup-writer-*`. Until 2026-10-17 the job used the API's own key as `AWS_MEDIA_*`; those two secrets are gone. **Deliberately not `AWS_ACCESS_KEY_ID`** — that pair belongs to `designrepo-ci-sg`, whose policy allows exactly two security-group calls and is handed to the step that opens port 22. It must never be widened. |
+
+The deploy pins more keys from secrets of their own; the full list of secrets is
+[docs/CI.md](../docs/CI.md) §2.
 
 The `.env` is piped to the server over the SSH tunnel — it is never written to
 the workflow logs or a command line. Two of its keys are then overwritten in the workflow itself,
@@ -593,8 +626,7 @@ with `aws ssm start-session`. `docs/CI.md` §1.2 is the full runbook, including 
 > troubleshooting — is **[docs/DEPLOYMENT_VERCEL.md](../docs/DEPLOYMENT_VERCEL.md)**. The summary
 > below is what matters from the backend's point of view.
 
-~~The Vercel project is linked to this GitHub repo (same account), so each push to
-`main` auto-deploys.~~ The Vercel project has been **unlinked** from GitHub since 2026-07-27, and
+The Vercel project has been **unlinked** from GitHub since 2026-07-27, and
 `.github/workflows/deploy-frontend.yml` publishes it after this backend deploys, so the site never
 calls an endpoint the box does not have yet ([docs/CI.md](../docs/CI.md) §1). In the Vercel project
 settings:
@@ -615,10 +647,10 @@ settings:
 - **Redeploy after any env change.** `NEXT_PUBLIC_*` values are inlined into the bundle at build
   time, so editing them in the dashboard changes nothing until a fresh build runs (redeploy with
   the build cache disabled).
-- **Mixed content:** an HTTPS Vercel page cannot call an HTTP API — browsers block it. The API is now
+- **Mixed content:** an HTTPS Vercel page cannot call an HTTP API — browsers block it. The API is
   fronted by **CloudFront over HTTPS** (`https://d3ekigkotd1xa2.cloudfront.net`, dual-stack), so use
-  that `https://…` value above and the block is gone. (Hitting the raw EC2 origin over `http://…`
-  would still be blocked.) The Android app talks to the same CloudFront URL.
+  that `https://…` value above and the block is gone. (The raw EC2 origin answers nobody but
+  CloudFront.) The Android app talks to the same CloudFront URL.
 - **Google sign-in:** add the Vercel origin to the Google OAuth web client's *Authorized JavaScript
   origins*, or the GSI button returns 403.
 - Add the resulting Vercel URL to `BACKEND_CORS_ORIGINS` and to the bucket's
@@ -628,10 +660,11 @@ settings:
   + host, no trailing slash, no wildcards — so preview deployments (per-deployment hostnames) are not
   covered by the production entry.
 
-### 8.4 Point the Android app at the box
+### 8.4 Point the Android app at the API
 
-`android/local.properties` → `apiBaseUrl=http://<EC2_HOST>/api/` (port 80 via
-nginx — no `:8000`), then `./gradlew.bat :app:assembleDebug` and reinstall.
+`android/local.properties` → `apiBaseUrl=https://d3ekigkotd1xa2.cloudfront.net/api/`, then
+`./gradlew.bat :app:assembleDebug` and reinstall. It has to be the CloudFront address: the app refuses
+cleartext (§6), and the box answers CloudFront only (§2).
 
 ### 8.5 ffmpeg note
 
