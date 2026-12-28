@@ -411,9 +411,9 @@ diagram.
 ```mermaid
 %%{init: {"theme":"base","fontFamily":"Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif","themeVariables":{"fontSize":"15px","primaryColor":"#F2E9FE","primaryTextColor":"#1E1B2E","primaryBorderColor":"#9148D2","lineColor":"#AA69E9","textColor":"#857F9E","edgeLabelBackground":"#F9F5FF","clusterBkg":"#F9F5FF","clusterBorder":"#D6B6FB","titleColor":"#762CB1"}}}%%
 flowchart LR
-  F[Feature branches] --> R[integration/features]
+  F[Changes in one batch] --> R[Short-lived branch<br/>and its pull request]
   R --> C{Checks, Android build,<br/>emulator, README check}
-  C -->|green| M[main, merged locally]
+  C -->|green| M[main, fast-forwarded]
   M --> DB[deploy-backend<br/>blue/green]
   DB --> DF[deploy-frontend<br/>Vercel]
   M -->|v* tag| PA[publish-android]
@@ -425,7 +425,7 @@ One release per platform at a time: everything is batched, checked once and depl
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme-kit/assets/timeline-dark.svg">
-  <img src="docs/readme-kit/assets/timeline-light.svg" width="100%" alt="Releases since the 9 Nov 2026 version reset: 0.0.1 the new line, 0.0.2 Scribe v3 everywhere, 0.0.5 the take interview redesign, 0.0.8 field voices for KalaVigyan, 0.0.9 the feature programme, 0.0.10 Android uploads that resume">
+  <img src="docs/readme-kit/assets/timeline-light.svg" width="100%" alt="Releases since the 9 Nov 2026 version reset: 0.0.1 the new line, 0.0.2 Scribe v3 everywhere, 0.0.5 the take interview redesign, 0.0.8 field voices for KalaVigyan, 0.0.9 the feature programme, 0.0.10 Android uploads that resume, 0.0.12 traces without surface texture">
 </picture>
 
 | Release | Live | Android code | What shipped |

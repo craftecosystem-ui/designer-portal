@@ -104,8 +104,8 @@ the strict policy. Whether those pages are served *at all* is now a setting — 
 
 ### 1.4 The interactive docs and the OpenAPI schema
 
-FastAPI serves `/docs`, `/redoc` and `/openapi.json` to anyone by default, and **on this deployment
-they are currently reachable unauthenticated.** Verified 2026-07-27:
+**Closed.** On 2026-12-28 all three answer 404 in production and `/health` answers 200. FastAPI serves
+`/docs`, `/redoc` and `/openapi.json` to anyone by default, and this deployment did too on 2026-07-27:
 
 ```
 /docs          200
@@ -119,9 +119,8 @@ nothing to the researchers this app is for, none of whom read an OpenAPI schema.
 
 `BACKEND_EXPOSE_DOCS` now controls all three, and it defaults to **`False`**. The default is closed
 rather than open because the production `.env` lives in a GitHub secret this repository cannot read,
-so a default-on flag would leave the docs exposed exactly where it matters. **The fix is in the tree
-and not yet deployed**; the next backend deploy closes them. Local development opts back in with
-`BACKEND_EXPOSE_DOCS=true`, which `.env.example` ships commented in.
+so a default-on flag would leave the docs exposed exactly where it matters. Local development opts
+back in with `BACKEND_EXPOSE_DOCS=true`, which `.env.example` ships commented in.
 
 **HSTS in production.** The viewer's TLS terminates at CloudFront, and nginx overwrites
 `X-Forwarded-Proto` with its own (plaintext) scheme, so the app usually cannot tell that the viewer
@@ -221,25 +220,27 @@ covers the public media reads as well as the presigned PUTs:
 }
 ```
 
-Keep the existing `PublicReadMedia` allow statement (see `backend/DEPLOY_AWS.md` §4) — an explicit
-`Deny` always wins over an `Allow`, so ordering does not matter.
+Keep the statements already in the policy: an explicit `Deny` always wins over an `Allow`, so ordering
+does not matter.
 
 **Do NOT add** the "deny unencrypted object uploads" statement
 (`s3:x-amz-server-side-encryption` `Null: true`) that hardening guides usually pair with this. It
 would reject exactly the presigned single PUTs described above and break all small-file uploads.
 Default encryption already covers them.
 
-**Media objects under `media/*` are world-readable.** The bucket policy grants `s3:GetObject` to
-`Principal: "*"`, so anyone who learns an object URL can fetch the file without any token — the
-object key (`media/<user-id>/<uuid>/<filename>`) is the only secret. Encryption at rest does not
-change this; SSE-S3 protects the physical disks, not URL holders. See risk P0.
+**Media objects under `media/*` are private.** Read on 2026-12-28, the live bucket has all four public
+access blocks on and no statement that lets an anonymous caller read; the media CloudFront
+distribution reads through origin access control, and people read through signed URLs the API issues.
+Until the 0.0.15 cut-over the policy granted `s3:GetObject` to `Principal: "*"` and the object key
+was the only secret. See risk P0.
 
-**Objects under `backups/` are NOT world-readable, and that is a property of how narrow the policy
-is.** `aws_s3_bucket_policy.media_public_read` grants anonymous `GetObject` on `media/*` and on
-nothing else, so the nightly database dumps ([CI.md](CI.md) §1.5) and the Terraform state under
-`tfstate/` sit in the same bucket and answer nobody. **Widening that policy to `/*` would publish a
-full database dump and a state file containing a live IAM secret access key.** It is the single most
-consequential edit available in `infra/terraform/main.tf`, and the file says so at the resource.
+**Objects under `backups/` and `tfstate/` answer nobody.** The nightly database dumps
+([CI.md](CI.md) §1.5) and the Terraform state sit in the same bucket as media. No statement in
+`aws_s3_bucket_policy.media` admits an anonymous caller, and two deny the API's key
+(`ApiKeyNeverTouchesBackupsOrState`) and the media distribution (`MediaCdnNeverReadsBackupsOrState`)
+both prefixes. **Opening that bucket to the public again would put a full database dump and a state
+file containing a live IAM secret access key one policy edit away**, which makes it the most
+consequential edit available in `infra/terraform/main.tf`.
 
 #### The type an object is stored with is now validated (2026-09-03)
 
@@ -617,17 +618,17 @@ matched on the exact method and path.
 - **The clients.** The web keeps the session on a gated 401, re-reads `/me`, draws **Set a new
   password** and pauses its offline drains until the flag clears. Android draws the same gate screen
   from build 0.0.6, and its handling of the gated 401 itself — keep the session, pause the outbox and
-  the design-workshop and join-card sends — is in the Android source as of 2026-10-09 and reaches
-  handsets with the next published build. **Builds 0.0.2 to 0.0.5 have no gate screen**, so somebody
+  the design-workshop and join-card sends — is in every published build of the current version
+  lines, from 0.0.1 (code 27, 21 Oct 2026) on. **Builds 0.0.2 to 0.0.5 have no gate screen**, so somebody
   flagged while on one of them must choose the password on the web first. That cost was accepted.
   When the change goes through, every other session of the account ends and the answer hands the
   session that made it a fresh token in its `X-Session-Token` header, the body staying exactly
-  `{"ok": true}` (§3.6): the web adopts the token before it re-reads `/me`, the next Android build
-  does the same, and a handset on 0.0.6 to 0.0.15, which never reads the header, reports the change
-  as made and is refused from its next request; it notices only when the app next starts, and its
-  owner then signs in with the new password. When the answer to a change is LOST — no answer, a 5xx, a
-  plain 401 — the Android source's gate asks `GET /me` before it says anything, because the change may
-  have landed and retired the very session it was sent with (§3.6).
+  `{"ok": true}` (§3.6): the web adopts the token before it re-reads `/me`, Android builds from
+  code 27 on do the same, and a handset on the old line's 0.0.6 to 0.0.15, which never reads the
+  header, reports the change as made and is refused from its next request; it notices only when the
+  app next starts, and its owner then signs in with the new password. When the answer to a change is
+  LOST — no answer, a 5xx, a plain 401 — the Android source's gate asks `GET /me` before it says
+  anything, because the change may have landed and retired the very session it was sent with (§3.6).
 
 **A PROMOTION DOES NOT CARRY A LOWER PROVISIONER'S CREDENTIAL UPWARD (2026-10-09).** A temporary
 password and a set-password link are both credentials the provisioner who made them holds, and raising
@@ -799,18 +800,18 @@ no role check, because the link is the whole authority.
   because the shipped handsets read the token only from the query, so opening one still sends the token
   to the web host — in the request for the page and as the `Referer` of the page's own stylesheets,
   scripts and fonts, all requested before its script can rewrite the address. Moving `link_for` to
-  `#token=` needs no web release; it waits for an Android release that reads both forms to replace the
-  builds that read only the query. Neither form keeps the token out of the browser's history: Chromium
-  records the address a link was opened with, `#token=` included, and the page's `replaceState` adds
-  the clean address without removing that visit (measured 2026-10-09). Redeeming the link is what
-  retires the token.
-  The Android source took its half the same day: it asks `POST /api/auth/set-password/check` with the
-  token in a JSON body, uses the GET only when that POST is answered 404 or 405 (a server without the
-  route), and reads a link's token from its fragment as well as its query — in no published build as
-  of 2026-10-09; the next build published after 0.0.15 is the first to carry it. The production API
-  has answered that POST since `main` deployed the route on 2026-10-09 (measured that day: a token
-  that is not one is answered `200` with `"valid": false` and the reason `malformed`), so that build's
-  checks go out in a body, and its GET is left for a server from before the route.
+  `#token=` needs no web release; it waits for the Android builds that read both forms, published since
+  code 27, to have replaced the builds that read only the query. Neither form keeps the token out of
+  the browser's history: Chromium records the address a link was opened with, `#token=` included, and
+  the page's `replaceState` adds the clean address without removing that visit (measured 2026-10-09).
+  Redeeming the link is what retires the token. The Android source took its half the same day: it asks
+  `POST /api/auth/set-password/check` with the token in a JSON body, uses the GET only when that POST
+  is answered 404 or 405 (a server without the route), and reads a link's token from its fragment as
+  well as its query — in every published build from 0.0.1 (code 27, 21 Oct 2026) on, and in none
+  before it. The production API has answered that POST since `main` deployed the route on 2026-10-09
+  (measured that day: a token that is not one is answered `200` with `"valid": false` and the reason
+  `malformed`), so those builds' checks go out in a body, and their GET is left for a server from
+  before the route.
 
 ### 3.6 Sessions are bound to the password they were opened with (2026-10-09)
 
@@ -870,10 +871,10 @@ change it makes.
   and a refusal of a request that was sent with the token it has just replaced no longer signs the tab
   out (`sessionReplacedSince` in `frontend/lib/api.ts`). Both forms say what will happen before the
   change is made: "You stay signed in here, and are signed out everywhere else."
-- **The next Android build** does the same: it reads the header off a successful answer only and
-  stores the token before its next request (`WorkshopRepository.changeOwnPassword`), decodes the body
-  with a type that skips any key it does not know, and its gate carries the same sentence. No build
-  carrying it has been published as of 2026-10-09.
+- **Android, from build 27 (0.0.1, 21 Oct 2026) on,** does the same: it reads the header off a
+  successful answer only and stores the token before its next request
+  (`WorkshopRepository.changeOwnPassword`), decodes the body with a type that skips any key it does
+  not know, and its gate carries the same sentence.
 - **Handsets on builds 0.0.6 to 0.0.15 never read the header**, so to them the answer is what it always
   was and the gate reports the change as made. The session the handset holds was opened with the old
   password, so its next request is refused with the plain 401 above. Those builds read a session's end
@@ -1010,8 +1011,8 @@ without every two-step account enrolling again.
 
 ### 3.8 The web sign-in session is an HttpOnly cookie (2026-10-17)
 
-**State: built on `feature/cookie-session`, ships with the next release.** Until then the web token
-is in `localStorage` (§5 P4).
+**State: live.** It landed on 2026-10-18 and every web release since carries it. Before that the web
+token was in `localStorage` (§5 P4).
 
 The web app no longer holds the session token. The browser calls the API **same-origin**, through
 the web app's own server, and the token lives in a cookie no script can read.
@@ -1529,9 +1530,9 @@ it in full, and no read-only screen on either client prints it.
 ### 4A.2 Everything else about a person
 
 Names, phone numbers, email addresses, stated addresses, GPS coordinates, interview recordings and
-their transcripts are **plaintext columns**, and the recordings themselves are **world-readable
-objects** (§5, P0). The Aadhaar masking is a real control; it is not a general PII control, and it
-should not be read as one.
+their transcripts are **plaintext columns**, and the recordings themselves are
+readable by anyone holding a signed URL until it expires (§5, P0). The Aadhaar masking is a real
+control; it is not a general PII control, and it should not be read as one.
 
 **Location is two things, and conflating them is a privacy question as well as a data-quality one.**
 The provenance group (`latitude`, `longitude`, `accuracy`, …) records **where the device was** — in
@@ -1557,26 +1558,31 @@ repository alone.
 
 ### P0 — Media objects are public to anyone holding a URL
 
-**Closed in code in 0.0.15.** Every reader gets a signed URL from the API, `media/*` is private in terraform (`block_public_policy` and `restrict_public_buckets` on, no `PublicReadMedia`), and the live cut-over is the ordered runbook in [RELEASE.md](RELEASE.md#private-media-storage-dr-0017-fr-0017). The history below explains how it got here.
+**Closed: in code in 0.0.15, and on the live bucket, whose public access blocks were read as on and
+whose policy has no `PublicReadMedia` statement on 2026-12-28.** Every reader gets a signed URL from
+the API, `media/*` is private in terraform (`block_public_policy` and `restrict_public_buckets` on, no
+`PublicReadMedia`), and the live cut-over was the ordered runbook in
+[RELEASE.md](RELEASE.md#private-media-storage-dr-0017-fr-0017). The history below explains how it got
+here.
 
-`media/*` is world-readable, and object URLs are stored in the database, embedded in exports and
-shared in comments. A leaked URL is a permanent, unauthenticated read of an interview recording or a
-photograph of a person.
+Before 0.0.15 `media/*` was world-readable, and object URLs were stored in the database, embedded in
+exports and shared in comments. A leaked URL was a permanent, unauthenticated read of an interview
+recording or a photograph of a person.
 
-**Action (S3 + CloudFront console):** remove the `PublicReadMedia` statement and serve media through
-either (a) presigned GET URLs minted by the API after the same RBAC checks that guard the record, or
-(b) a CloudFront distribution in front of the bucket using Origin Access Control plus signed URLs.
-Option (b) is console-only but needs the key pair managed. Until then, treat every media URL as
-public.
+**The action this entry asked for (S3 + CloudFront console):** remove the `PublicReadMedia` statement
+and serve media through either (a) presigned GET URLs minted by the API after the same RBAC checks
+that guard the record, or (b) a CloudFront distribution in front of the bucket using Origin Access
+Control plus signed URLs. Option (b) is console-only but needs the key pair managed. Until then, treat
+every media URL as public.
 
-**Option (a) is now closer than this document used to say.** `s3.py` already has
+**Option (a) is what shipped.** `s3.py` already had
 `presign_get_url(object_key, *, filename, mime_type, expires_in=900)` — it was added for APK release
-downloads and is used by `app_release.py`. The remaining work is switching `public_url_for_key`'s
-callers on the media paths and deciding the URL lifetime the clients need, not writing the primitive.
+downloads and is used by `app_release.py`. What remained was switching `public_url_for_key`'s
+callers on the media paths and deciding the URL lifetime the clients need.
 
-#### The server half is BUILT and shipped OFF — 2026-09-03
+#### The server half was built and shipped OFF on 2026-09-03 (on by default since 0.0.15)
 
-`MEDIA_PRESIGNED_READS` (default `false`) makes `public_encode` emit a 15-minute signed URL instead of
+`MEDIA_PRESIGNED_READS` (default `false` then) makes `public_encode` emit a 15-minute signed URL instead of
 the permanent CDN one, at `records._sign_media_url` — the one door every read payload leaves by.
 **Off is exactly today's behaviour, byte for byte.** The stored `MediaFile.url` column is never
 rewritten either way, which is what makes the flip reversible.
@@ -1587,7 +1593,7 @@ policy. Doing the bucket first and the flag never is the one ordering that is un
 
 #### THE OPERATOR RUNBOOK FOR THE MEDIA FLIP
 
-`backend/app/core/config.py` and both `.env.example` files point readers here. Six steps; each names
+**Done, and kept as the record.** The version numbers in it are the old line's. Six steps; each names
 its own rollback.
 
 **1 · SHIP THE SERVER AND THE CLIENTS.** Deploy `main` with `MEDIA_PRESIGNED_READS` unset or
@@ -1632,7 +1638,7 @@ and fetch it anonymously: it must now **403**. That is this risk closed. Then re
 tolerance, or a deployment that cannot **sign**. The encoder falls back to the stored URL rather than
 500ing, and that stored URL now 403s, so check the AWS credentials on the API box first.
 
-#### Which surface gets what, and why (`records._sign_media_url`, 2026-09-03)
+#### Which surface got what, and why (`records._sign_media_url`, as of 2026-09-03)
 
 | Surface | What it emits | Why |
 |---|---|---|
@@ -1700,8 +1706,8 @@ credential along with the old code.
 
 ### P4 — Web token in `localStorage`
 
-**State: fixed on `feature/cookie-session` (2026-10-17), closes when that release ships.** See §3.8.
-Until it ships: keep `JWT_EXPIRES_MINUTES` no longer than the field workflow needs, and rotate
+**State: closed.** The cookie session landed on 2026-10-18 and is live. See §3.8.
+Still good practice: keep `JWT_EXPIRES_MINUTES` no longer than the field workflow needs, and rotate
 `JWT_SECRET` on any suspicion of theft (this logs everyone out).
 
 ### P5 — Android local storage and backup
@@ -1823,7 +1829,7 @@ is removed and the entry stays. Both teach the reader to trust the wrong thing. 
 | State | Means |
 |---|---|
 | **open** | nothing mitigates it today |
-| **fixed in tree, not deployed** | the code is right and production is not — §1.4 is here now |
+| **fixed in tree, not deployed** | the code is right and production is not |
 | **mitigated** | a control exists; the row says where, so it can be checked rather than believed |
 | **accepted** | a deliberate trade, with the cost written down |
 
@@ -1834,7 +1840,7 @@ is removed and the entry stays. Both teach the reader to trust the wrong thing. 
 | §1 transport | `infra/terraform/user_data.sh` (nginx), the CloudFront console (**UNVERIFIED from here**), `network_security_config.xml`. |
 | §1.1 database TLS | `Settings._harden_database_url` in `backend/app/core/config.py`. |
 | §1.2 response headers | `SecurityHeadersMiddleware` in `backend/app/main.py`. Check live: `curl -sI https://d3ekigkotd1xa2.cloudfront.net/health`. |
-| §1.4 docs exposure | `curl -s -o /dev/null -w "%{http_code}" https://d3ekigkotd1xa2.cloudfront.net/openapi.json`. **This entry closes when that returns 404**, not when the code changes. |
+| §1.4 docs exposure | `curl -s -o /dev/null -w "%{http_code}" https://d3ekigkotd1xa2.cloudfront.net/openapi.json`. Closed: it returned 404 on 2026-12-28. Anything else reopens it. |
 | §3 tokens | `backend/app/core/security.py`; the startup guard is `verify_jwt_configuration`. |
 | §3.2 the watermark's writers | §3.2 lists them; `deps._user_from_bearer` carries no comment since the comment strip of 4 Nov 2026. Re-check the list against the code with `grep -rn "sessionsValidFrom" backend/app backend/scripts` — a writer found there and not named in §3.2 is the drift. |
 | §3.3–§3.5 Google sign-in, the forced change, password links | `backend/app/core/deps.py` (`PASSWORD_CHANGE_ALLOWED_ROUTES`, `password_change_pending`, `refuse_while_password_change_pending`), `backend/app/services/account_provisioning.py` (`is_master_email`, `is_master_address`, `issuer_still_manages`, `assert_not_escaping_a_bar`, `empanelment_active`, `email_in_use`, `holds_a_temporary_password`), `_lift_existing_account` in `backend/app/api/routes/access.py`, `backend/app/services/credential_links.py` (`purpose_for`, `FIRST_LOGIN_TRACKED_SINCE`, the two TTLs, `revoke_outstanding`), `backend/app/services/access_roster.py` (`follow_email_change`, `accounts_on_the_mailbox_for_sign_in`), `backend/app/services/sanction_orders.py` (`master_mailbox_reason`, `designer_standing_verdict`, `reissue_credential_link`) and `backend/app/api/routes/auth.py` (`_refuse_to_promote_a_password_account`, and `verify_google_token`'s log line), with `AccessLogRedaction` in `backend/app/main.py` for the link check's access line. Pinned by `backend/tests/test_password_change_enforcement.py`, which also asserts that every allow-listed route is one the application publishes, `backend/tests/test_account_provisioning.py` (its sections on a bar staying with the account and on the old address staying barred, one account per mailbox, an ended empanelment carried onto an active one, a promotion — by `PATCH` and by the access screen's approval — and the master admin's mailbox among them), `backend/tests/test_auth_identity_and_password_links.py` (`test_the_masters_google_sign_in_promotes_no_account_somebody_else_holds_a_password_to` among them, and its section on what a credential leaves in a log or on a terminal) and `backend/tests/test_change_password_budget.py`; the sanction register's refusal by `test_no_order_names_any_spelling_of_the_master_admins_mailbox` in `backend/tests/test_sanction_orders.py`, `test_the_master_admins_mailbox_is_refused_by_the_real_verdict_and_never_confirmed` in `backend/tests/test_sanction_import.py` and `test_no_link_is_reissued_for_an_account_on_the_master_admins_mailbox` in `backend/tests/test_sanction_order_designer_eligibility.py`. Added 2026-10-09. |

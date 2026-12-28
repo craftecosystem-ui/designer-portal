@@ -244,18 +244,19 @@ already there.
 Ranked by what a user actually loses. Each row names where the mitigation lives, so "mitigated" can
 be checked rather than believed.
 
-### F1 — Media objects are readable by anyone with the URL · **open**
+### F1 — Media objects are readable by anyone with the URL · **closed**
 
-`media/*` is world-readable in the bucket policy. Object URLs sit in the database, in exports, and in
-comments. A leaked URL is a permanent, unauthenticated read of an interview recording or a
-photograph of a person.
+**Closed by 0.0.15 (Nov 2026) and checked on 2026-12-28:** the live bucket blocks public access and has
+no public statement, and every reader gets a short-lived signed URL (P0 in
+[SECURITY.md](SECURITY.md)). A signed URL that leaks works until it expires.
 
-*Impact:* the most serious data-exposure path in the system. *Mitigation:* none in code today; the
-console actions are P0 in [SECURITY.md](SECURITY.md). Treat every media URL as public.
+As audited, `media/*` was world-readable in the bucket policy, so a leaked URL was a permanent,
+unauthenticated read of an interview recording or a photograph of a person: the most serious
+data-exposure path in the system.
 
-### F2 — `/docs`, `/redoc` and `/openapi.json` are publicly reachable · **fixed in tree, NOT deployed**
+### F2 — `/docs`, `/redoc` and `/openapi.json` were publicly reachable · **closed**
 
-**Verified live, 2026-07-27:**
+**On 2026-12-28 all three answer 404 in production.** As audited, 2026-07-27:
 
 ```
 /health        200
@@ -268,9 +269,8 @@ console actions are P0 in [SECURITY.md](SECURITY.md). Treat every media URL as p
 The schema names every route, every query parameter and every field of every model, including the
 ones behind admin-only roles. It is worth nothing to the researchers this app is for.
 
-*Mitigation:* `BACKEND_EXPOSE_DOCS` now defaults to **false**, so the next backend deploy closes all
-three. Until that deploy lands, they are open. Local development opts back in with
-`BACKEND_EXPOSE_DOCS=true`.
+*Mitigation:* `BACKEND_EXPOSE_DOCS` now defaults to **false**, and that is live. Local development
+opts back in with `BACKEND_EXPOSE_DOCS=true`.
 
 ### F3 — CloudFront → EC2 origin hop is plaintext HTTP · **open**
 
@@ -318,11 +318,11 @@ and the 69-statement questionnaire save is down to 14. **UNVERIFIED:** the post-
 numbers. The improvements were measured on an isolated clone behind a 200 ms proxy, not on
 production, and nobody has re-run the live table since deploying.
 
-### F7 — Web auth token in `localStorage` · **accepted**
+### F7 — Web auth token in `localStorage` · **closed**
 
-Any successful XSS on the frontend origin reads the token and impersonates the user for up to seven
-days. There is no revocation. Risk P4 in [SECURITY.md](SECURITY.md); the fix is `HttpOnly` cookies
-plus CSRF protection on both clients.
+**Closed 2026-10-18:** the token is in an `HttpOnly` cookie behind a same-origin proxy (P4 in
+[SECURITY.md](SECURITY.md)). As audited, any successful XSS on the frontend origin could read the token
+and impersonate the user for up to seven days.
 
 ### F8 — `/api/health` does not exist · **documentation hazard, not a bug**
 
@@ -392,14 +392,14 @@ under the table before treating any of them as closed.**
 | **Android lint** | Advisory by `continue-on-error` alone since 2026-10-09: the one pre-existing error (`PermissionImpliesUnsupportedChromeOsHardware`) and the six AGP 9.4's lint added were fixed, and run 37929056714 measured 0 errors, 99 warnings, 47 hints. Making it a gate is deleting that flag — an owner's decision (CI.md §5). |
 | ~~**Android tests**~~ | ~~None exist.~~ **This row is wrong and is struck rather than removed, because it was quoted onward.** The Android unit suite is a gate (§1.3). What is not gated is the **instrumented** set — it needs an emulator, and the only job that provides one, `android-emulator.yml`, runs on demand and is never a gate. |
 | ~~**The documentation checker**~~ | ~~`node docs/tools/check-docs.mjs` runs in no workflow.~~ **Struck 2026-08-20**: it is the `Docs check` job. |
-| **Anything on `main` after the merge button** | **This is the row the other four turned into, and it is the one to read.** `checks.yml` is a workflow of its own; GitHub cannot `needs:` across workflow files, so `deploy-backend.yml` and `deploy-frontend.yml` — both on `push: branches: [main]` — start alongside a red Checks run rather than behind it. Until the three job names above are added as **required status checks in branch protection**, which is repository configuration and lives nowhere in this repository, a commit that breaks the backend suite still ships. |
+| ~~**Anything on `main` after the merge button**~~ | **Struck 2026-12-28.** Since 2026-09-03 both deploys wait for the three gating jobs to be green on the exact commit ([CI.md](CI.md) §1.1), and `main` requires `Checks gate`, `Design fidelity gate` and `Android gate` (read 2026-12-26 and 2026-12-28). What the row said: `checks.yml` is a workflow of its own; GitHub cannot `needs:` across workflow files, so `deploy-backend.yml` and `deploy-frontend.yml` — both on `push: branches: [main]` — start alongside a red Checks run rather than behind it. Until the three job names above are added as **required status checks in branch protection**, which is repository configuration and lives nowhere in this repository, a commit that breaks the backend suite still ships. |
 
 **The recommendation this section used to make is done, differently, and the difference is the
 point.** It said: add `cd backend && python -m pytest -q` as a job that stage 1 `needs:`. A `needs:`
 inside `deploy-backend.yml` only ever runs on `push: main` — i.e. after the merge — so it would never
 have run on a pull request, which is where the carry-table drift this repository fears actually gets
-introduced. A separate workflow runs on both. The cost is the row directly above: it advises, it does
-not block, until somebody configures branch protection.
+introduced. A separate workflow runs on both. At first it only
+advised; the row directly above says what blocks now.
 
 The old reasoning for why the job is cheap was also wrong and is not to be restated: it said "the
 suite is pure and runs in nine seconds — it needs no database", and later that "a runner with no
@@ -508,14 +508,14 @@ and then stops. Two defences:
    post-fix production numbers, and any Android runtime claim).
 2. **A row leaves §2 only when someone re-runs its check.** "Mitigated" states where the mitigation
    lives so the claim can be checked; "fixed in tree, not deployed" is its own status because the
-   difference matters operationally and is the state F2 is in right now.
+   difference matters operationally. F2 was in that state until it was checked live on 2026-12-28.
 
 | Section | Re-check by |
 |---|---|
 | §1 counts and pass total | `node docs/tools/check-docs.mjs --write` regenerates the counts (on a CLEAN tree — its line counts are read off disk). Re-run pytest and **re-date** the pass total, saying which `DATABASE_URL` it ran with: the same command answers two very different numbers depending on whether the ~28 database-backed modules skip or run, and an undated, unqualified total is what left "294 passed" standing for three weeks. |
 | §1's **structural** claims — "entirely pure", "no test client", "no route test" | **Not a count, and the checker cannot see them, which is exactly how they rotted.** `grep -rl TestClient backend/tests/ \| wc -l` settles the second and third in one command. Treat any absolute of the form "no test in this repository does X" as a claim with a shelf life; the mermaid diagram is the worst place for one, because a reader takes a picture as a summary rather than as a dated measurement. |
 | §1.1 the pytest-asyncio trap | Gone when `grep asyncio_mode backend/pyproject.toml` returns nothing, or `pytest-asyncio` appears in the dev dependencies. |
-| §2 F2, F8 | The `curl` loop in §5. F2 closes on the first backend deploy carrying the `BACKEND_EXPOSE_DOCS` default. |
+| §2 F2, F8 | The `curl` loop in §5. F2 closed on 2026-12-28: all three answered 404. |
 | §2 F5 | `grep -n "workers\|connection_limit" infra/terraform/user_data.sh backend/app/core/db.py`. |
 | §2 F6 | Re-run the latency table in [ARCHITECTURE.md §2.1](ARCHITECTURE.md) and **date it**. |
 | §3 regressions | Historical. Append, never edit — the value is the pattern, not the current state. |

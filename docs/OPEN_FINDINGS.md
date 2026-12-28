@@ -685,29 +685,29 @@ link check with the token off the request line" in
 `backend/tests/test_auth_identity_and_password_links.py` and by
 `frontend/e2e/set-password-link-token-unit.spec.ts`.
 
-**Still open: the handset's check.** Shipped handset builds check a link with
-`GET /api/auth/set-password?token=<the token>` (`WorkshopRepositoryApi.checkPasswordLink`'s
-`@Query("token")`), so the GET stays, and every check a handset makes still writes the token wherever
-something in front of the API logs the request line: the box's own nginx —
-`infra/terraform/user_data.sh` sets no `access_log`, so Ubuntu's default writes every request line,
-query string included, to `/var/log/nginx/access.log` — and CloudFront, if its standard logging is
-ever switched on (not verifiable from this repository). `AccessLogRedaction` keeps it out of uvicorn's
-own line (the entry closed below) and reaches nothing in front of it. Whoever can read those logs can
-set the account's password until the link is used or expires. The fix is the next Android release
-asking the POST; the GET can go once the builds that call it have left the field.
+**Still open: the handset's check on old builds.** Handset builds before code 27 (0.0.1, 21 Oct 2026)
+check a link with `GET /api/auth/set-password?token=<the token>`
+(`WorkshopRepositoryApi.checkPasswordLink`'s `@Query("token")`), so the GET stays, and every check a
+handset makes still writes the token wherever something in front of the API logs the request line: the
+box's own nginx — `infra/terraform/user_data.sh` sets no `access_log`, so Ubuntu's default writes
+every request line, query string included, to `/var/log/nginx/access.log` — and CloudFront, if its
+standard logging is ever switched on (not verifiable from this repository). `AccessLogRedaction` keeps
+it out of uvicorn's own line (the entry closed below) and reaches nothing in front of it. Whoever can
+read those logs can set the account's password until the link is used or expires. Builds from code 27
+on ask the POST; the GET can go once the builds that call it have left the field.
 
 **Still open: the link itself.** `credential_links.link_for` still issues
 `{NEXT_PUBLIC_APP_URL}/set-password?token=…`, because the handset is offered these links too (the
-`/set-password` filter in `android/app/src/main/AndroidManifest.xml`) and the shipped builds read the
-token only from the query. So opening a link still sends the token to the web host: in the request for
-the page, and again as the `Referer` of every stylesheet, script and font the page asks for before its
-script can rewrite the address (measured 2026-10-09 against a production build: 17 such requests, all
-to the web host's own origin; the API saw none, because `Referrer-Policy: strict-origin-when-cross-origin`
-sends another origin only the origin). The web already reads `#token=`, so moving `link_for` to the
-fragment needs no web release: the next Android release must accept both forms, and `link_for` moves
-once the builds that accept only the query have left the field. A fragment is never sent to any server
-and never appears in a `Referer`, so that move closes the web host's leg too (measured the same day: no
-request carried a `#token=` link's token).
+`/set-password` filter in `android/app/src/main/AndroidManifest.xml`) and builds before code 27
+read the token only from the query. So opening a link still sends the token to the web host: in the
+request for the page, and again as the `Referer` of every stylesheet, script and font the page asks
+for before its script can rewrite the address (measured 2026-10-09 against a production build: 17 such
+requests, all to the web host's own origin; the API saw none, because `Referrer-Policy:
+strict-origin-when-cross-origin` sends another origin only the origin). The web already reads
+`#token=`, so moving `link_for` to the fragment needs no web release: Android builds from code 27 on
+accept both forms, and `link_for` moves once the builds that accept only the query have left the
+field. A fragment is never sent to any server and never appears in a `Referer`, so that move closes
+the web host's leg too (measured the same day: no request carried a `#token=` link's token).
 
 **Not closed by either form: the browser's history.** Measured in Chromium on 2026-10-09, a link
 opened either way is recorded in the History database with its token, `?token=` and `#token=` alike;
@@ -716,7 +716,8 @@ the token. So on a shared computer the token stays readable in the history until
 and stays usable until the link is used or expires: 72 hours for an INVITE, 2 for a RESET. Using the
 link is what retires it. Open as of 2026-10-09.
 
-**The handset's half is in the Android source as of 2026-10-09**; no published build carries it yet. It
+**The handset's half is in the Android source as of 2026-10-09**, and in every published build from 0.0.1
+(code 27, 21 Oct 2026) on. It
 checks a link with `POST /api/auth/set-password/check` and the token in a JSON body, falling back to the
 GET only when that POST is answered 404 or 405 — a server from before the route — and on no other
 failure (`WorkshopRepository.checkPasswordLink`, pinned by
@@ -725,8 +726,8 @@ token from either `?token=` or `#token=`, fragment first as the web reads it (`p
 pinned by `PasswordSetupCopyTest`), and its debug request log replaces the fallback's token — OkHttp
 writes its `██` back percent-encoded, so the line reads `token=%E2%96%88%E2%96%88`. The production API
 has answered the POST since `main` deployed the route on 2026-10-09 (measured that day: a token that is
-not one is answered `200` with `"valid": false` and the reason `malformed`), so every check from the
-new build goes out in a body. The entry stays open until that build has replaced the shipped ones,
+not one is answered `200` with `"valid": false` and the reason `malformed`), so every check from
+those builds goes out in a body. The entry stays open until they have replaced the old line's builds,
 0.0.6 to 0.0.15, which still ask with the GET and read only the query; `link_for`'s switch waits on
 the same, and neither form closes the browser's history.
 
@@ -1701,7 +1702,7 @@ takes its timestamp after bcrypt, immediately before the write. Pinned by
 `backend/tests/test_password_change_enforcement.py`. **One residue is open above**: tokens minted
 before the release carry no fingerprint and run to their expiry. The other it left — handsets on
 0.0.6 to 0.0.15 misreading an answer that carried the token in its body — is closed below, and so,
-for the next build, is a handset that noticed a session ended this way only when the app was
+from build 27 on, is a handset that noticed a session ended this way only when the app was
 restarted.
 
 ### [MEDIUM] The master admin's first Google sign-in could land on, and promote, an account a provisioner planted under another spelling of its mailbox (backend) — **CLOSED 2026-10-09**
@@ -1870,7 +1871,7 @@ Closed the same day by taking the token out of the body. The body is exactly `{"
 it was before the binding, and the token minted after the write rides in the response header
 `X-Session-Token` (`SESSION_TOKEN_HEADER` in `backend/app/api/routes/auth.py`), which
 `backend/app/main.py` adds to CORS `expose_headers` so the web may read it. The web
-(`changeOwnPassword` in `frontend/lib/signIn.ts`) and the next Android build
+(`changeOwnPassword` in `frontend/lib/signIn.ts`) and Android from build 27 on
 (`WorkshopRepository.changeOwnPassword`) adopt it before they re-read `/me`, and neither looks for a
 token in the body. Builds 0.0.6 to 0.0.15 decode the answer as they always have and report the change
 as made; the session they hold was opened with the old password, so their next request is a plain

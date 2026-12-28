@@ -89,7 +89,7 @@ Fitting latency against the number of database queries a route issues **one afte
 The three anchor points that make it trustworthy are the ones where the code leaves no room for
 interpretation:
 
-- `GET /health` (`backend/app/main.py:264`) touches no database at all → **101 ms MEASURED**. That
+- `GET /health` (`backend/app/main.py:482`) touches no database at all → **101 ms MEASURED**. That
   is the network, TLS and CloudFront floor.
 - `GET /reference/address` (`backend/app/api/routes/reference.py:6`) has a docstring that says
   *"The payload is a pure constant — no database read"* — and it takes **789 ms MEASURED**. All
@@ -585,13 +585,13 @@ returns rows the list is not showing. Design-workshop sheets are unaffected: the
 does not recover a tab.
 
 `GET /export/dataset` is the same story in JSON: it loads six tables (each ≤ 5,000 rows, with
-relation includes) plus up to `MEDIA_TAKE = 20000` media rows (`export.py:26-28`) and returns one
+relation includes) plus up to `MEDIA_TAKE = 20000` media rows (`export.py:44`) and returns one
 list of every file path. **MEASURED today: 9,105 ms, 476 kB.** At 100× the media it is a ~48 MB JSON
 response assembled entirely in memory (MODELLED, linear in row count).
 
 One genuine relief: **the server never builds a ZIP.** There is no `zipfile` import anywhere in
 `backend/` — the manifest is a list of `{path, url}` and the *client* downloads each object straight
-from S3 and zips it locally (`export.py:39-51`). That is already the right architecture and should
+from S3 and zips it locally (`export.py:316`). That is already the right architecture and should
 be preserved, not replaced with server-side archiving.
 
 **Fix:**
@@ -1012,7 +1012,7 @@ code outside the package invokes it, and the two layers differ in who has to do 
 
 - **The limiter is a single call, and then it is flag-driven.** `install_rate_limit(app)` in
   `create_app` installs middleware when `SCALE_RATE_LIMIT_ENABLED` is on and returns `False` without
-  touching the app when it is off — and that line landed on 2026-08-27 (`backend/app/main.py:364`),
+  touching the app when it is off — and that line landed on 2026-08-27 (`backend/app/main.py:445`),
   so on this deployment the switch really is the variable and nothing else.
   Its docstring pins the position (after `UnhandledErrorMiddleware`, before `CORSMiddleware`) because
   a 429 raised outside the CORS layer reaches the browser without `access-control-allow-origin` and
@@ -1336,7 +1336,7 @@ Worth recording, because the temptation in a scale review is to touch everything
 - **Media bytes never pass through the API.** Uploads are presigned PUTs and presigned multipart
   parts (`s3.py:78, 192, 209`); the browser and the phone talk to S3 directly. Downloads redirect
   (`data_browser.py:2994`). The 6.66 GiB in the bucket has never touched the t3.micro's network
-  budget, and the ZIP is assembled client-side (`export.py:39-51`). This is the single best scaling
+  budget, and the ZIP is assembled client-side (`export.py:316`). This is the single best scaling
   decision in the system.
 - **The index coverage work in the tree** (`migrations/20260726200000_index_coverage/`) adds 15
   indexes matching real query shapes and drops 34 that no query can reach, with EXPLAIN evidence on a
@@ -1345,9 +1345,9 @@ Worth recording, because the temptation in a scale review is to touch everything
 - **`hydrate_relations`** (`backend/app/services/records.py`) is the correct answer to the relation
   cost in §1.3: one batched query per relation, all issued together, three waits per page regardless
   of relation count.
-- **`/health` deliberately does not touch the database** (`main.py:264-267`), so a recovering pooler
+- **`/health` deliberately does not touch the database** (`main.py:482`), so a recovering pooler
   cannot cost the box its CloudFront origin health. Do not "improve" this into a real check.
-- **The `P2024` guard in the watchdog** (`main.py:50-52`) prevents a saturated pool from being
+- **The `P2024` guard in the watchdog** (`main.py:56-58`) prevents a saturated pool from being
   mistaken for a broken connection and torn down. Any pool change must keep it.
 
 ---

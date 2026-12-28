@@ -3,8 +3,9 @@
 Four `worktree-*` branches carry a single "WIP salvage" commit each, together about 6,400 lines of
 real feature work with tests. They look like unmerged value. **They are not. Merging any of them
 regresses `main`.** Checked 2026-08-09, file by file, before nearly merging them. **All four have
-since been deleted:** on 2026-12-26 the repository's only branches are `main` and
-`integration/features`. This page stays as the record of why they were not merged.
+since been deleted:** on 2026-12-26 the repository's only branches were `main` and
+`integration/features`, and on 2026-12-28 only `main` is left. This page stays as the record of why
+they were not merged.
 
 | branch | carried | why it must not be merged |
 |---|---|---|
@@ -67,7 +68,7 @@ re-check. If you are tempted to merge one of these branches, run it; that is the
 | The three-dot / two-dot trap | Permanent. `git diff --stat main...<branch>` measures from the merge base and answers "what did this branch add", not "what does main lack". This is the load-bearing methodological point of the document and it does not expire. |
 | The deleted `Screen.Settings` route | `MainActivity.kt` in `android/app/src/main/java/com/designprototype/workshop/` still has no `data object Settings : Screen`. The claim that merging resurrects it lapsed with the branches. |
 | The line citation `RichTextEditor.kt:366` | Rots silently and probably already has. Grep for `media?.resolve(block.media)` in `android/app/src/main/java/com/designprototype/workshop/ui/designworkshop/RichTextEditor.kt` instead. |
-| That the four branches are gone | The repository's branch list (`gh api repos/<owner>/designer-portal/branches --jq '.[].name'`) held only `main` and `integration/features` on 2026-12-26. Match the four names above, not the `worktree-*` prefix, which short-lived branches from parallel workflows also used. |
+| That the four branches are gone | The repository's branch list (`gh api repos/<owner>/designer-portal/branches --jq '.[].name'`) held only `main` and `integration/features` on 2026-12-26, and only `main` on 2026-12-28. Match the four names above, not the `worktree-*` prefix, which short-lived branches from parallel workflows also used. |
 
 **Review triggers:** somebody proposing to merge a `worktree-*` branch; a new salvage branch
 appearing, which needs the same treatment and its own row rather than an assumption that this verdict

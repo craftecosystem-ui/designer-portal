@@ -125,7 +125,8 @@ Three properties of that wait are worth knowing before you rely on it:
 * **Branch protection is still the only thing that stops a red commit from being MERGED.** These
   waits stop a red commit from being DEPLOYED, which is a different question. Adding the three job
   names as **required status checks** remains repository configuration that exists nowhere in this
-  repository. §5 carries the remaining gap at the point a reader is deciding what to trust.
+  repository; `main` requires `Checks gate`, which needs them (§1.8). §5 carries the remaining gap at
+  the point a reader is deciding what to trust.
 
 | # | Workflow | File | Trigger | What it does |
 |---|---|---|---|---|
@@ -171,7 +172,7 @@ this document learned the hard way (§5); on 2026-12-26 there are **thirty-one f
   2026-12-24 a pull request that leaves the kit and the workflow alone renders through `gh api markdown`
   and opens on github.com only the Markdown files it changed, and skips github.com when none of them
   has a mermaid block; a manual run checks every file. A push no longer runs it, because every push to
-  the integration branch also updates its pull request, which ran the same check on the same tree.
+  a release's branch also updates its pull request, which ran the same check on the same tree.
 * `.github/workflows/design-fidelity.yml` (Design fidelity) — on every pull request and by hand:
   the approved boards beside the web and Android builds at board size (§1.7). Not in `GATING_JOBS`.
 * `.github/workflows/targeted-tests.yml` (Targeted backend tests) — on a push to `hotfix/**` and by
@@ -194,7 +195,8 @@ this document learned the hard way (§5); on 2026-12-26 there are **thirty-one f
   the APK's build or shrink rules: the release APK before and after.
 * `.github/workflows/trace-models-export.yml`, `trace-models-reference.yml`,
   `trace-models-denoise-check.yml`, `trace-ort-web.yml` and `trace-ort-android.yml` — by hand, and on a
-  push to `feature/trace-models` that changes them or their scripts: export, reference outputs and
+  push to `feature/trace-models` that changes them or their scripts (that branch is gone, so by hand
+  only in practice): export, reference outputs and
   checks for the trace models, and the onnxruntime builds they run on (§1.6).
 * `.github/workflows/ops-share-fourth-toolkit.yml` — by hand: shares the 4th Craft Toolkit Workshop
   form with every user through the API ([RELEASE.md](RELEASE.md)).
@@ -349,23 +351,23 @@ Both deploy workflows run the same script, `scripts/ci/wait_for_checks.sh` (2026
 each carried its own copy of the poll inline), and the mechanics matter when you are reading a run
 that is sitting still.
 
-**A pull request run is accepted first.** A release reaches `main` by fast-forwarding
-`integration/features`, so the commit on `main` is the head of a pull request that Checks already ran
-in full. The script accepts that run, and the deploy starts at once instead of waiting about eight
-minutes for the push run, when all of this holds: the run's event is `pull_request`, its `head_sha` is
-the exact commit, it ran in this repository from this repository's branch, it completed `success`,
-and each of the three gating jobs is `success`; a pull request into `main` from that branch has that
-commit as its head; and `compare/<that pull request's base>...<commit>` shows the base is an
-ancestor, so the run's merge ref had the same tree as the commit. Any API or `jq` failure counts as
-no proof, never as a pass. With a proof the script runs `scripts/ci/peer_checkout.sh` against
-`documentation-portal@main`, so a lone push still stops the deploy (the job that ran it on the push
-is skipped, below). Each wait job checks out its own workflow's commit, never the commit it grades, so the
-script it runs has already been reviewed onto that branch (2026-12-24, after CodeQL's
-`actions/cache-poisoning/poisonable-step`). When `main` has moved on while the backend deployed,
-that commit is not the one graded, so the frontend's wait reports the run superseded and publishes
-nothing; the newer commit's own run ships the frontend.
-The same script in `proof` mode runs in the `Changed areas` job of the push run:
-when it finds the proof, `Backend tests` and the web job skip there, because nothing waits for them.
+**A pull request run is accepted first.** A release reaches `main` by
+fast-forwarding it to the release's short-lived branch, so the commit on `main` is the head of a pull
+request that Checks already ran in full. The script accepts that run, and the deploy starts at once
+instead of waiting about eight minutes for the push run, when all of this holds: the run's event is
+`pull_request`, its `head_sha` is the exact commit, it ran in this repository from this repository's
+branch, it completed `success`, and each of the three gating jobs is `success`; a pull request into
+`main` from that branch has that commit as its head; and `compare/<that pull request's
+base>...<commit>` shows the base is an ancestor, so the run's merge ref had the same tree as the
+commit. Any API or `jq` failure counts as no proof, never as a pass. With a proof the script runs
+`scripts/ci/peer_checkout.sh` against `documentation-portal@main`, so a lone push still stops the
+deploy (the job that ran it on the push is skipped, below). Each wait job checks out its own
+workflow's commit, never the commit it grades, so the script it runs has already been reviewed onto
+that branch (2026-12-24, after CodeQL's `actions/cache-poisoning/poisonable-step`). When `main` has
+moved on while the backend deployed, that commit is not the one graded, so the frontend's wait reports
+the run superseded and publishes nothing; the newer commit's own run ships the frontend. The same
+script in `proof` mode runs in the `Changed areas` job of the push run: when it finds the proof,
+`Backend tests` and the web job skip there, because nothing waits for them.
 
 **Otherwise it polls the push run.** It polls
 `repos/<owner>/<repo>/actions/workflows/checks.yml/runs?head_sha=<sha>`, **the workflow by FILENAME,
@@ -969,7 +971,7 @@ output. The tier is `full` when any of these holds:
 | a push to `main` | fast, with every area treated as changed |
 | any other pull request | fast |
 
-No push to an integration branch starts a run: with the release pull request open, every push
+No push to a release's branch starts a run: with the release pull request open, every push
 would otherwise start two full runs. The pull request trigger lists `opened`, `synchronize`,
 `reopened` and `labeled`, so adding `full-ci` starts a full run at once. Adding
 any other label also restarts the pull request's run in its current tier, and cancels the run in
@@ -1152,9 +1154,10 @@ production Android journey to the end of the release gate, and about 45 of those
 each deploy waited for a Checks run on `main` that repeated the pull request's, and the Android
 publish waited for the backend before it started building.
 The pull request times after a change were measured on 2026-12-24, on DR `5fedea94` and FR
-`79494242`, as each run's wall time; the release chain times are projections from the
-measured steps until the next release measures them. On those runs a job waited up to 5.5
-minutes for a hosted runner, because the organisation's 40 hosted slots are shared.
+`79494242`, as each run's wall time; the release chain times in the table are
+projections from the measured steps, and the 0.0.12 table below has the measured ones. On those runs a
+job waited up to 5.5 minutes for a hosted runner, because the organisation's 40 hosted slots are
+shared.
 
 | What | Before | Change |
 |---|---|---|
@@ -1177,6 +1180,18 @@ minutes for a hosted runner, because the organisation's 40 hosted slots are shar
 | Node on the owner's runners | `setup-node`'s npm cache on `iit-fast`: *Set up Node* took 120 s (DR) and 139 s (FR), downloading 189 to 208 MB at about 1.5 MB/s, although each slot keeps a `~/.npm` of about 530 MB | Every `setup-node` step sets `cache:` to `npm` only on GitHub's runners and `package-manager-cache: false`, so `iit-fast` installs from its own `~/.npm` |
 | LibreOffice | `Backend tests` and `Report workbook budget` ran `apt-get update` and installed it on every run, 15 s and 28 to 29 s on GitHub's runners; on `iit-fast-1` a broken package source failed `Backend tests` there (exit 100) | Both skip the install when `soffice` is already on the runner, and the budget job also needs `pdftoppm` and `fonts-noto-core`; GitHub's runners install them as before |
 
+**The release chain as measured on 0.0.12 (2026-12-28)**, each run's wall time in minutes, from
+`gh run list`:
+
+| What | DR | FR |
+|---|---:|---:|
+| `Checks` on the push to `main` | 1.5 | 1.1 |
+| `deploy-backend.yml` | 4.4 | 4.3 |
+| `deploy-frontend.yml` | 2.3 | 2.4 |
+| `Android build` after the deploy | 0.3 | 0.3 |
+| `publish-android.yml` | 10.3 | 11.2 |
+| Release gate | 4.3 | 9.6 |
+
 What stays as it was, on purpose:
 
 - Every deploy still needs green gating jobs for its exact commit: either the pull request run
@@ -1190,9 +1205,9 @@ What stays as it was, on purpose:
 - The Gradle configuration cache stays off: it is kept in the project directory, which a fresh
   runner never has, so it saves nothing on CI.
 
-Registered workflows whose file no longer exists on `main` or `integration/features` were
-disabled on 2026-12-24 (16 here, 15 in the other portal). The `dynamic/` entries, which are
-Dependabot and CodeQL default setup, were left alone.
+Registered workflows whose file no longer existed on `main` or on `integration/features`, the
+release branch of that time, were disabled on 2026-12-24 (16 here, 15 in the other portal). The
+`dynamic/` entries, which are Dependabot and CodeQL default setup, were left alone.
 
 ### 1.12 Every JDK comes from Amazon Corretto (2026-12-24)
 
@@ -1446,8 +1461,8 @@ same value in two places. Change one there and re-run this workflow (or push) to
   already deployed. `--max-warnings=0` is deliberate: this config's warnings are the accessibility
   and hook rules, and a warning nobody fails on is a warning nobody reads. Same correction as the
   backend bullet, and the same date: since 2026-09-03 this job's result **does** hold both deploys
-  back, because it is one of the three names in each `wait-for-checks` (§1.1). It still does not hold
-  a merge back; only branch protection would.
+  back, because it is one of the three names in each `wait-for-checks` (§1.1). Branch
+  protection holds the merge back, through `Checks gate` (§1.8).
 - **Don't chain a fourth stage.** GitHub caps how deep `workflow_run` chains can go (documented at
   three levels); this pipeline already uses two hops. A fourth stage should be a job with `needs:`
   inside an existing workflow, not another `workflow_run` link.
@@ -1680,7 +1695,7 @@ parts that are not are exactly the parts that were wrong before.
 | Claim class | Kept true by |
 |---|---|
 | The workflows, their triggers and their step order | `.github/workflows/*.yml`. `grep -n "^name:\|^on:\|    - name:" .github/workflows/deploy-frontend.yml` renders the shape of a workflow in one command. **This row said "the three workflows"; then five; then TEN at 2026-09-03; on 2026-12-26 there are thirty-one**, named in §1 rather than counted here because the count is precisely what goes stale. Re-derive them with `ls .github/workflows/` rather than from this sentence; `checks.yml` carries no header comment since the comment strip of 4 Nov 2026, so this document is the only place they are named. |
-| **"Runs" versus "gates"** | **Not checkable from a checkout, which is why §1 and §5 say it in words rather than leaving it implied.** A workflow file proves a job RUNS; nothing in `.github/` proves it BLOCKS anything, because required status checks live in the repository's branch-protection settings (`gh api repos/:owner/:repo/branches/main/protection`, or the Settings page). A reader who takes a green Checks tick as protection for `main` is wrong today. **The gap this row used to record is CLOSED and the row is kept for the rule, not the complaint:** `checks.yml` landed on 2026-08-20 with a long header about what it stops and no sentence about what it does not, and it now carries one — the `THIS WORKFLOW RUNS. IT DOES NOT, BY ITSELF, GATE ANYTHING` block, which names the two specific things it does not do (block a merge without the three job names set as required checks, and block a deploy, since `deploy-backend.yml` fires on its own `push: main` trigger and the two RACE). **The second of those two is no longer true, as of 2026-09-03**, and the correction is worth stating precisely rather than crossing the sentence out: both deploy workflows now carry a `wait-for-checks` job that polls the Checks run at the same SHA and refuses to hand over to `deploy` unless the three gating jobs are green (§1.1). **The remaining gap, stated so it is not mistaken for closed:** the backend's wait is scoped to pushes that touched `backend/`, so a frontend-only push is gated by the *frontend's* copy of the wait and by nothing in the backend run — and neither wait touches MERGING at all. A red Checks still merges to `main` until branch protection names the three jobs. Whenever a bullet in §5 moves from "not a gate" to built, say which of the two it became — and say it in the workflow as well as here, because a reader who opens the YAML rarely opens this file. |
+| **"Runs" versus "gates"** | **Not checkable from a checkout, which is why §1 and §5 say it in words rather than leaving it implied.** A workflow file proves a job RUNS; nothing in `.github/` proves it BLOCKS anything, because required status checks live in the repository's branch-protection settings (`gh api repos/:owner/:repo/branches/main/protection`, or the Settings page). Read there on 2026-12-26 and 2026-12-28, `main` requires `Checks gate`, `Design fidelity gate` and `Android gate`. **The gap this row used to record is CLOSED and the row is kept for the rule, not the complaint:** `checks.yml` landed on 2026-08-20 with a long header about what it stops and no sentence about what it does not, and it now carries one — the `THIS WORKFLOW RUNS. IT DOES NOT, BY ITSELF, GATE ANYTHING` block, which names the two specific things it does not do (block a merge without the three job names set as required checks, and block a deploy, since `deploy-backend.yml` fires on its own `push: main` trigger and the two RACE). **The second of those two is no longer true, as of 2026-09-03**, and the correction is worth stating precisely rather than crossing the sentence out: both deploy workflows now carry a `wait-for-checks` job that polls the Checks run at the same SHA and refuses to hand over to `deploy` unless the three gating jobs are green (§1.1). **The remaining gap, stated so it is not mistaken for closed:** the backend's wait is scoped to pushes that touched `backend/`, so a frontend-only push is gated by the *frontend's* copy of the wait and by nothing in the backend run — and neither wait touches MERGING at all. Branch protection does that part: it has required the three gates named above since at least 2026-12-26. Whenever a bullet in §5 moves from "not a gate" to built, say which of the two it became — and say it in the workflow as well as here, because a reader who opens the YAML rarely opens this file. |
 | The deploy wait (§1.1) | `scripts/ci/wait_for_checks.sh`, run by `wait-for-checks` in both deploy workflows and by the `Changed areas` job of a push run, and identical in `documentation-portal` (`peer_checkout.sh` compares it). `GATING_JOBS` in each caller must hold the same three names as `checks.yml`'s jobs. `scripts/ci/test_wait_for_checks.sh` runs it against stubbed runs and pull requests in the Deploy scripts job. |
 | The secrets **table** (names and purposes) | `grep -ho 'secrets\.[A-Z_]*' .github/workflows/*.yml \| sort -u` lists every secret the workflows read. Anything in that output missing from §2 is undocumented. |
 | Which secrets **exist** | **Not checkable from a checkout, and deliberately not stated.** `gh secret list`, or the Actions settings page. A previous version asserted an inventory here and it went stale within days. |
