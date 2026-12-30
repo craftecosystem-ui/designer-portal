@@ -157,6 +157,9 @@ object DwDictationRun {
 private fun dictationScratchDir(context: Context): File =
     File(context.cacheDir, "dictation-scratch").apply { mkdirs() }
 
+fun dwDictationWaveFile(context: Context): File =
+    File(dictationScratchDir(context), "dictation-${UUID.randomUUID()}.wav")
+
 private const val DW_DICTATION_SCRATCH_STALE_MILLIS = 10L * 60L * 1000L
 
 fun dwSweepDictationScratch(context: Context) {

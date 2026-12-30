@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import com.designprototype.workshop.data.ConnectivityObserver
 import com.designprototype.workshop.data.DW_DICTATION_NOTHING_RECORDED
 import com.designprototype.workshop.data.DW_TIER1_CATALOGUE
+import com.designprototype.workshop.data.DwAsrHeard
 import com.designprototype.workshop.data.DwAsrModelFamily
 import com.designprototype.workshop.data.DwAsrModelStatus
 import com.designprototype.workshop.data.DwDictationRung
@@ -69,6 +70,8 @@ import com.designprototype.workshop.ui.designworkshop.DW_DICTATION_LANGUAGES
 import com.designprototype.workshop.ui.designworkshop.DwAsrModelRun
 import com.designprototype.workshop.ui.designworkshop.DwAsrPcmRecorder
 import com.designprototype.workshop.ui.designworkshop.DwAsrSpeechModel
+import com.designprototype.workshop.ui.designworkshop.DwNothingUnderstoodDialog
+import com.designprototype.workshop.ui.designworkshop.dwAsrHeardWhole
 import com.designprototype.workshop.ui.designworkshop.dwAsrLiveDictation
 import com.designprototype.workshop.ui.designworkshop.DwLanguagePackOfferDialog
 import com.designprototype.workshop.ui.designworkshop.RichTextEditor
@@ -141,6 +144,8 @@ private fun RecordDictationButton(
     var localJob by remember { mutableStateOf<Job?>(null) }
 
     var localNote by remember { mutableStateOf<String?>(null) }
+
+    var unheard by remember { mutableStateOf<DwAsrHeard.NothingUnderstood?>(null) }
 
     LaunchedEffect(Unit) { DwAsrModelRun.warm(context, scope) }
 
@@ -301,19 +306,18 @@ private fun RecordDictationButton(
         }
     }
 
-    fun takeOnDeviceOutcome(outcome: DwAsrSpeechModel.Outcome, modelId: String?) {
+    fun takeHeard(heard: DwAsrHeard, modelId: String?) {
         currentPartial("")
         release()
-        when (outcome) {
-            is DwAsrSpeechModel.Outcome.Text -> {
-                val text = outcome.text.trim()
-                if (text.isNotEmpty()) currentCommit(text) else currentError("No words found. Speak closer or type.")
+        when (heard) {
+            is DwAsrHeard.Words -> currentCommit(heard.text)
+
+            is DwAsrHeard.NothingUnderstood -> {
+                if (heard.failure != null) DwAsrModelRun.recordRefusal(modelId, tag)
+                unheard = heard
             }
 
-            is DwAsrSpeechModel.Outcome.Refused -> {
-                DwAsrModelRun.recordRefusal(modelId, tag)
-                currentError("On-phone model couldn't run: ${outcome.detail}. Tap the mic to try another way.")
-            }
+            DwAsrHeard.NothingRecorded -> currentError(DW_DICTATION_NOTHING_RECORDED)
         }
     }
 
@@ -326,7 +330,7 @@ private fun RecordDictationButton(
         }
         state = RecordDictationState.LISTENING
         localJob = scope.launch {
-            val outcome = dwAsrLiveDictation(
+            val heard = dwAsrLiveDictation(
                 context = context,
                 status = installed,
                 languageTag = tag,
@@ -334,7 +338,7 @@ private fun RecordDictationButton(
                 onStopped = { state = RecordDictationState.WORKING },
                 onText = { currentPartial(it) },
             )
-            takeOnDeviceOutcome(outcome, installed.model?.modelId)
+            takeHeard(heard, installed.model?.modelId)
         }
     }
 
@@ -370,7 +374,7 @@ private fun RecordDictationButton(
             val outcome = withContext(Dispatchers.Default) {
                 DwAsrSpeechModel.transcribe(context, installed, samples, tag)
             }
-            takeOnDeviceOutcome(outcome, installed.model?.modelId)
+            takeHeard(dwAsrHeardWhole(samples, outcome), installed.model?.modelId)
         }
     }
 
@@ -495,6 +499,17 @@ private fun RecordDictationButton(
                 }
             )
         }
+    }
+
+    unheard?.let { heard ->
+        DwNothingUnderstoodDialog(
+            heard = heard,
+            onSpeakAgain = {
+                unheard = null
+                beginWalk()
+            },
+            onClose = { unheard = null },
+        )
     }
 
     packOffer?.let { chosen ->

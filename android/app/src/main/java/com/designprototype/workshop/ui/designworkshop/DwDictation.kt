@@ -68,6 +68,7 @@ import com.designprototype.workshop.data.DW_DICTATION_NOT_CONFIGURED
 import com.designprototype.workshop.data.DW_DICTATION_NOT_CONFIGURED_SAY_AGAIN
 import com.designprototype.workshop.data.DW_DICTATION_SERVER_UNREACHABLE
 import com.designprototype.workshop.data.DW_DICTATION_UPLOAD_FAILED
+import com.designprototype.workshop.data.DwAsrHeard
 import com.designprototype.workshop.data.DwAsrModelFamily
 import com.designprototype.workshop.data.DwAsrModelStatus
 import com.designprototype.workshop.data.DwDictateDto
@@ -198,6 +199,8 @@ internal fun DwDictationButton(
     var localJob by remember { mutableStateOf<Job?>(null) }
 
     var localNote by remember { mutableStateOf<String?>(null) }
+
+    var unheard by remember { mutableStateOf<DwAsrHeard.NothingUnderstood?>(null) }
 
     LaunchedEffect(Unit) { DwAsrModelRun.warm(context, scope) }
 
@@ -491,19 +494,18 @@ internal fun DwDictationButton(
         state = DwDictationState.RECORDING
     }
 
-    fun takeOnDeviceOutcome(outcome: DwAsrSpeechModel.Outcome, modelId: String?) {
+    fun takeHeard(heard: DwAsrHeard, modelId: String?) {
         currentPartial("")
         release()
-        when (outcome) {
-            is DwAsrSpeechModel.Outcome.Text -> {
-                val text = outcome.text.trim()
-                if (text.isNotEmpty()) currentCommit(text) else currentError("No words found. Speak closer or type.")
+        when (heard) {
+            is DwAsrHeard.Words -> currentCommit(heard.text)
+
+            is DwAsrHeard.NothingUnderstood -> {
+                if (heard.failure != null) DwAsrModelRun.recordRefusal(modelId, tag)
+                unheard = heard
             }
 
-            is DwAsrSpeechModel.Outcome.Refused -> {
-                DwAsrModelRun.recordRefusal(modelId, tag)
-                currentError("The on-phone model couldn't run. Tap the mic to try another way.")
-            }
+            DwAsrHeard.NothingRecorded -> currentError(DW_DICTATION_NOTHING_RECORDED)
         }
     }
 
@@ -516,7 +518,7 @@ internal fun DwDictationButton(
         }
         state = DwDictationState.LISTENING
         localJob = scope.launch {
-            val outcome = dwAsrLiveDictation(
+            val heard = dwAsrLiveDictation(
                 context = context,
                 status = installed,
                 languageTag = tag,
@@ -524,7 +526,7 @@ internal fun DwDictationButton(
                 onStopped = { state = DwDictationState.WORKING },
                 onText = { currentPartial(it) },
             )
-            takeOnDeviceOutcome(outcome, installed.model?.modelId)
+            takeHeard(heard, installed.model?.modelId)
         }
     }
 
@@ -560,7 +562,7 @@ internal fun DwDictationButton(
             val outcome = withContext(Dispatchers.Default) {
                 DwAsrSpeechModel.transcribe(context, installed, samples, tag)
             }
-            takeOnDeviceOutcome(outcome, installed.model?.modelId)
+            takeHeard(dwAsrHeardWhole(samples, outcome), installed.model?.modelId)
         }
     }
 
@@ -721,6 +723,17 @@ internal fun DwDictationButton(
                 }
             }
         }
+    }
+
+    unheard?.let { heard ->
+        DwNothingUnderstoodDialog(
+            heard = heard,
+            onSpeakAgain = {
+                unheard = null
+                beginWalk()
+            },
+            onClose = { unheard = null },
+        )
     }
 
     packOffer?.let { chosen ->

@@ -5,6 +5,7 @@ on:
     branches: [tinyasr]
     paths:
       - "android/speech-engine/**"
+      - "android/app/src/**"
       - "scripts/ci/*tinyasr*"
       - ".github/workflows/speech-engine-android.yml"
   workflow_dispatch:
