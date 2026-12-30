@@ -233,6 +233,8 @@ dependencies {
 
     implementation(":onnxruntime-android-reduced-1.32.0-build-2@aar")
 
+    implementation(":craft-speech-engine-0.1.0-build-1@aar")
+
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
 
     implementation("com.google.zxing:core:3.6.0")

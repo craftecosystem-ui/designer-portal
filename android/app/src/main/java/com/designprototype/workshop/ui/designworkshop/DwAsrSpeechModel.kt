@@ -223,12 +223,11 @@ internal class DwAsrPcmRecorder {
         }
     }
 
-    fun readUntilStopped(): FloatArray {
-        val device = record ?: return FloatArray(0)
-        val chunk = ShortArray(4096)
-        val out = ArrayList<FloatArray>()
+    fun readBlocks(limitMillis: Long, blockSamples: Int, onBlock: (FloatArray) -> Unit) {
+        val device = record ?: return
+        val chunk = ShortArray(blockSamples)
         var total = 0
-        val maxSamples = (maxMillis * DwAsrSpeechModel.DW_ASR_SAMPLE_RATE / 1000L).toInt()
+        val maxSamples = (limitMillis * DwAsrSpeechModel.DW_ASR_SAMPLE_RATE / 1000L).toInt()
         while (!stopping && total < maxSamples) {
             val read = attempt { device.read(chunk, 0, chunk.size) }.getOrDefault(-1)
             if (read <= 0) break
@@ -237,9 +236,15 @@ internal class DwAsrPcmRecorder {
             for (i in 0 until take) {
                 floats[i] = chunk[i] / 32768.0f
             }
-            out += floats
+            onBlock(floats)
             total += take
         }
+    }
+
+    fun readUntilStopped(): FloatArray {
+        val out = ArrayList<FloatArray>()
+        readBlocks(maxMillis, 4096) { out += it }
+        val total = out.sumOf { it.size }
         val samples = FloatArray(total)
         var offset = 0
         out.forEach { part ->
