@@ -8,13 +8,23 @@ import com.designprototype.workshop.data.attempt
 
 const val SPEECH_SAMPLE_RATE: Int = 16_000
 
-internal class SpeechRecorder {
+internal interface SpeechSource {
+    fun start(): String?
+
+    fun read(limitMillis: Long, blockSamples: Int, onBlock: (FloatArray) -> Unit)
+
+    fun requestStop()
+
+    fun close()
+}
+
+internal class SpeechRecorder : SpeechSource {
     @Volatile private var device: AudioRecord? = null
 
     @Volatile private var stopping = false
 
     @SuppressLint("MissingPermission")
-    fun start(): String? {
+    override fun start(): String? {
         close()
         stopping = false
         val smallest = AudioRecord.getMinBufferSize(
@@ -41,7 +51,7 @@ internal class SpeechRecorder {
         return null
     }
 
-    fun read(limitMillis: Long, blockSamples: Int, onBlock: (FloatArray) -> Unit) {
+    override fun read(limitMillis: Long, blockSamples: Int, onBlock: (FloatArray) -> Unit) {
         val from = device ?: return
         val block = ShortArray(blockSamples)
         var left = limitMillis * SPEECH_SAMPLE_RATE / 1000L
@@ -53,12 +63,12 @@ internal class SpeechRecorder {
         }
     }
 
-    fun requestStop() {
+    override fun requestStop() {
         stopping = true
     }
 
     @Synchronized
-    fun close() {
+    override fun close() {
         stopping = true
         val open = device ?: return
         device = null

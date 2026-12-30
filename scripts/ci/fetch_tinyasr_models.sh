@@ -22,6 +22,7 @@ for name in "$@"; do
   curl -fsSL --retry 4 --retry-delay 3 -o "$packed" "$base/$name.gz"
   test "$(stat -c%s "$packed")" = "$size"
   echo "$sha  $packed" | sha256sum -c --quiet -
-  gunzip -f "$packed"
+  gunzip -kf "$packed"
+  [ "${KEEP_PACKED:-0}" = 1 ] || rm "$packed"
   echo "$name: download $size bytes, on disk $(stat -c%s "$out/$name") bytes, SHA-256 $(sha256sum "$out/$name" | cut -d' ' -f1)"
 done

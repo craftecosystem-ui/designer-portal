@@ -22,7 +22,7 @@ internal fun speechUnheardSentence(unheard: SpeechUnheard): String {
         "Nothing was understood."
     }
     val recording = if (unheard.recording != null) {
-        "Your recording is still here. Speaking again or deleting removes it, so save it first if you need it."
+        "Your recording is kept on this phone. Speaking again or deleting removes it, so save it first if you need it."
     } else {
         "This phone had no room to keep the recording."
     }

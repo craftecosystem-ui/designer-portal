@@ -36,10 +36,14 @@ const val SPEECH_NOTHING_RECORDED: String = "Nothing was recorded. Tap the micro
 data class SpeechUnheard(val recording: File?, val engineStopped: Boolean)
 
 @Stable
-class SpeechSession internal constructor(private val context: Context, private val scope: CoroutineScope) {
-    private val recorder = SpeechRecorder()
-
+class SpeechSession internal constructor(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val recorder: SpeechSource = SpeechRecorder(),
+) {
     private var job: Job? = null
+
+    @Volatile private var unwritten: List<FloatArray> = emptyList()
 
     var unheard by mutableStateOf<SpeechUnheard?>(null)
         private set
@@ -63,6 +67,7 @@ class SpeechSession internal constructor(private val context: Context, private v
         val (language, pack) = installed
         job = scope.launch {
             val heard = listen(language, pack, onPartial, onWriting)
+            unwritten = emptyList()
             onPartial("")
             when (heard) {
                 is SpeechHeard.Words -> {
@@ -90,15 +95,21 @@ class SpeechSession internal constructor(private val context: Context, private v
         job?.cancel()
         job = null
         recorder.close()
+        unwritten = emptyList()
+    }
+
+    internal fun leave() {
+        val left = synchronized(this) { unwritten.toList() }
+        cancel()
+        SpeechKept.keepWhenLeaving(context, left)
     }
 
     suspend fun keep(sound: List<FloatArray>, engineStopped: Boolean) {
-        val recording = withContext(Dispatchers.IO) { keepRecording(context, sound) }
-        unheard = SpeechUnheard(recording, engineStopped)
+        unheard = SpeechUnheard(SpeechKept.keep(context, sound), engineStopped)
     }
 
     fun forgetUnheard() {
-        unheard?.recording?.let { val _ = attempt { it.delete() } }
+        unheard?.recording?.let(SpeechKept::delete)
         unheard = null
     }
 
@@ -110,10 +121,11 @@ class SpeechSession internal constructor(private val context: Context, private v
     ): SpeechHeard = coroutineScope {
         val blocks = Channel<FloatArray>(Channel.UNLIMITED)
         val kept = mutableListOf<FloatArray>()
+        synchronized(this@SpeechSession) { unwritten = kept }
         val capture = launch(Dispatchers.IO) {
             try {
                 recorder.read(LONGEST_DICTATION_MILLIS, BLOCK_SAMPLES) { block ->
-                    kept += block
+                    synchronized(this@SpeechSession) { kept += block }
                     val _ = blocks.trySend(block)
                 }
             } finally {
@@ -191,6 +203,6 @@ fun rememberSpeechSession(): SpeechSession {
     val scope = rememberCoroutineScope()
     val session = remember(context, scope) { SpeechSession(context, scope) }
     LaunchedEffect(Unit) { SpeechShelf.look(context) }
-    DisposableEffect(session) { onDispose { session.cancel() } }
+    DisposableEffect(session) { onDispose { session.leave() } }
     return session
 }

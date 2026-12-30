@@ -1,13 +1,10 @@
 package com.designprototype.workshop.speech
 
-import android.content.Context
 import com.designprototype.workshop.data.Naming
-import com.designprototype.workshop.data.attempt
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.time.Instant
-import java.util.UUID
 
 sealed interface SpeechHeard {
     data class Words(val text: String) : SpeechHeard
@@ -43,20 +40,3 @@ fun writeSpeechWave(sound: List<FloatArray>, target: File) {
 
 fun speechRecordingName(at: Instant): String =
     Naming.fileName(what = "Recording", ext = "wav", date = at, time = true, subject = "Dictation")
-
-private const val KEPT_FOR_MILLIS = 24L * 60L * 60L * 1000L
-
-private fun keptRecordings(context: Context) = File(context.applicationContext.cacheDir, "speech-kept")
-
-internal fun keepRecording(context: Context, sound: List<FloatArray>): File? = attempt {
-    val folder = keptRecordings(context)
-    check(folder.isDirectory || folder.mkdirs())
-    File(folder, "dictation-${UUID.randomUUID()}.wav").also { writeSpeechWave(sound, it) }
-}.getOrNull()
-
-internal fun sweepKeptRecordings(context: Context) {
-    val oldest = System.currentTimeMillis() - KEPT_FOR_MILLIS
-    keptRecordings(context).listFiles().orEmpty()
-        .filter { it.lastModified() < oldest }
-        .forEach { old -> val _ = attempt { old.delete() } }
-}

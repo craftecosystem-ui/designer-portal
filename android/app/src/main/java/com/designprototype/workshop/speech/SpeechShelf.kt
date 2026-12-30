@@ -65,7 +65,7 @@ object SpeechShelf {
         refused[tag] = true
     }
 
-    internal fun store(context: Context) = SpeechPackStore(File(context.applicationContext.filesDir, "speech-packs"))
+    internal fun store(context: Context) = SpeechPackStore(File(context.applicationContext.noBackupFilesDir, "speech-packs"))
 
     internal fun installedFor(tag: String): Pair<SpeechLanguage, SpeechPack>? {
         val language = languages.firstOrNull { it.tag == tag } ?: return null
@@ -79,7 +79,7 @@ object SpeechShelf {
         val store = store(context)
         AppScope.io.launch {
             store.removeAllBut(packs)
-            sweepKeptRecordings(context)
+            SpeechKept.look(context)
             packs.forEach { pack ->
                 val stage = if (store.installed(pack)) SpeechPackStage.READY else SpeechPackStage.ABSENT
                 if (jobs[pack.id]?.isCompleted != false) {
