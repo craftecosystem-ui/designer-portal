@@ -156,7 +156,68 @@ class ImageModelArtifact:
 ModelArtifact = AsrArtifact | ImageModelArtifact
 
 
-SPEECH_PACK_ARTIFACTS: tuple[AsrArtifact, ...] = ()
+def _speech_pack(group: str, languages: tuple[str, ...], sha256: str, size: int) -> AsrArtifact:
+    return AsrArtifact(
+        artifact_id=f"tinyasr-{group}-0b8ad96c",
+        version="0b8ad96c",
+        quantisation="int4",
+        languages=languages,
+        language_note=(
+            "The languages this file can take. Which of them the app offers is decided in the app, "
+            "one by one, from a measured accuracy table (SpeechLanguages.kt)."
+        ),
+        upstream_version=(
+            "TelegramMessenger/TinyASR 0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239, "
+            f"models/{group}.tzf.gz"
+        ),
+        provenance=(
+            "Downloaded 2026-12-31 from the Hugging Face repository TelegramMessenger/TinyASR and "
+            "kept byte for byte. Apache-2.0, trained on YODAS v3 (CC BY 3.0); the voice detector "
+            "is Silero VAD (MIT). Served packed; the phone unpacks it and checks a second digest."
+        ),
+        files=(
+            AsrArtifactFile(file_name=f"{group}.tzf.gz", sha256=sha256, bytes=size),
+            AsrArtifactFile(
+                file_name="silero_vad.onnx.gz",
+                sha256="4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13",
+                bytes=1_936_861,
+            ),
+        ),
+    )
+
+
+SPEECH_PACK_ARTIFACTS: tuple[AsrArtifact, ...] = (
+    _speech_pack(
+        "hi-mr-ur",
+        ("hi-IN", "mr-IN", "ur-IN"),
+        "e3e961db0dfb0fc7508b70015280a1e7aae97d5a458840ca08b7d475e59a94ed",
+        31_845_582,
+    ),
+    _speech_pack(
+        "bn",
+        ("bn-IN",),
+        "acf676cdf33b97072f83224a5af7af105f1a4d86d7e448b6a4afc5d387cba791",
+        35_834_382,
+    ),
+    _speech_pack(
+        "gu-bn-pa-si-or-as",
+        ("gu-IN", "pa-IN", "or-IN", "as-IN"),
+        "5199fb8981ed019731d7baa1b078043607814b9c10ee76f0ef741a4583d9c83d",
+        38_290_793,
+    ),
+    _speech_pack(
+        "ta-te-kn-ml",
+        ("ta-IN", "te-IN", "kn-IN", "ml-IN"),
+        "650a602c38c3472f0edc7aed79419fa059dc1b8887dc2e49e2333503add04853",
+        38_749_394,
+    ),
+    _speech_pack(
+        "en-es-it-pt",
+        ("en-IN",),
+        "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20",
+        32_201_841,
+    ),
+)
 
 
 ASR_MODEL_ARTIFACTS: tuple[AsrArtifact, ...] = (

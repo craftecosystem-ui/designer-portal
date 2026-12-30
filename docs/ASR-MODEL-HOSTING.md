@@ -472,8 +472,14 @@ client offers them. Tests: `backend/tests/test_model_artifact_download.py` and
 TinyASR is a second engine beside sherpa-onnx. Its models come as one pack per group of languages, and
 each pack holds two files: the model (`.tzf`) and the Silero voice detector. The server holds and serves
 the packed `.gz` files. The phone checks the packed file against its own pinned SHA-256, unpacks it, never
-past the pinned size, deletes the packed file, and then checks the unpacked file against a second pin. The
-rows are in `android/app/src/main/java/com/designprototype/workshop/data/DwAsrSpeechPacks.kt`.
+past the pinned size, checks the unpacked file against a second pin, and then deletes the packed file.
+
+The whole feature is one folder, `speech/`, in the app's package: packs, language list, download, live
+dictation, the screen, the wording. Both portals hold the same files. `shared/android-speech.sha256` lists
+them with their digests (the package name left out), the Checks workflow fails when a file differs from it,
+and the peer check fails when the two portals' lists differ. A change is made in designer-portal and carried
+over with `scripts/sync_common.py --manifest shared/android-speech.sha256 --to ../documentation-portal`. Only
+`speech/portal/SpeechPortal.kt` belongs to each app alone.
 
 | artifact | packed model | on the phone | languages the file takes |
 |---|---|---|---|
@@ -488,9 +494,12 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
 - **Source.** Only `TelegramMessenger/TinyASR` on Hugging Face at revision
   `0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239`, byte for byte. The files are in the model bucket under
   `model-artifacts/<artifactId>/` since 2026-12-31.
-- **What is offered.** A pack appears in the app only when `DW_TIER1_CATALOGUE` has a plan for it with
-  measured languages, and in the server's list only when `SPEECH_PACK_ARTIFACTS` has its row. The engine
-  has no Nepali, Sanskrit, Konkani, Manipuri, Kashmiri or Sindhi, so no pack names them.
+- **What is offered.** `SpeechLanguages.kt` is the one list of the 13 languages. A language is offered when
+  its row is `switchedOn`, which the code refuses without a measured score; a pack appears when one of its
+  languages is offered. The engine has no Nepali, Sanskrit, Konkani, Manipuri, Kashmiri or Sindhi, so the list
+  does not name them.
+- **An empty result.** It is not taken for silence: the recording is read once more as a whole. If that is
+  empty too, the app says that nothing was understood and offers to play, save or speak again.
 - **On the server.** `provision_model_artifacts.py` fetches every file of `SPEECH_PACK_ARTIFACTS` during
   the release deploy, like the image models. The sherpa-onnx model is not in that list: a deployment gets
   it only by the operator step in §3.

@@ -30,7 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.designprototype.workshop.BuildConfig
 import com.designprototype.workshop.data.ApiClient
-import com.designprototype.workshop.data.DW_TIER1_CATALOGUE
+import com.designprototype.workshop.data.DW_ASR_MODELS
 import com.designprototype.workshop.data.DW_ASR_MODEL_ARTIFACTS
 import com.designprototype.workshop.data.DW_ASR_MODEL_MISMATCH_SENTENCE
 import com.designprototype.workshop.data.DW_MODEL_FREE_STORAGE_MARGIN_BYTES
@@ -82,9 +82,6 @@ import com.designprototype.workshop.data.dwAsrModelMayInstall
 import com.designprototype.workshop.data.dwAsrModelOffer
 import com.designprototype.workshop.data.dwAsrModelOfferSentence
 import com.designprototype.workshop.data.dwAsrModelStateLabel
-import com.designprototype.workshop.data.dwAsrModelTitle
-import com.designprototype.workshop.data.dwAsrModelUnpack
-import com.designprototype.workshop.data.dwAsrOfferedModels
 import com.designprototype.workshop.data.dwAsrModelWhatItBuysSentence
 import com.designprototype.workshop.data.dwAsrVerify
 import com.designprototype.workshop.data.dwProbeDevice
@@ -141,9 +138,10 @@ internal fun stagedModelFiles(context: Context, model: DwAsrModel): Map<String, 
 
 internal fun dwAsrReadInstalledModel(
     context: Context,
-    model: DwAsrModel,
+    model: DwAsrModel? = DW_ASR_MODELS.firstOrNull(),
     onBytesHashed: ((Long) -> Unit)? = null,
 ): DwAsrModelStatus {
+    if (model == null) return DwAsrModelStatus(DwAsrModelState.NOT_INSTALLED)
     val dir = dwAsrModelDir(context, model.modelId)
     val verified = mutableListOf<String>()
     var hashedInEarlierFiles = 0L
@@ -177,7 +175,7 @@ internal fun dwAsrReadInstalledModel(
 internal class DwAsrModelController(
     private val context: Context,
     private val scope: CoroutineScope,
-    val model: DwAsrModel,
+    private val models: List<DwAsrModel> = DW_ASR_MODELS,
     private val artifacts: List<DwAsrModelArtifact> = DW_ASR_MODEL_ARTIFACTS,
     private val apiBaseUrl: String = BuildConfig.DEFAULT_API_BASE_URL,
 ) {
@@ -249,7 +247,9 @@ internal class DwAsrModelController(
             .build()
     }
 
-    val modelCatalogue: List<DwAsrModel> = listOf(model)
+    private val model: DwAsrModel? get() = models.firstOrNull()
+
+    val modelCatalogue: List<DwAsrModel> get() = models
 
     val artifactCatalogue: List<DwAsrModelArtifact> get() = artifacts
 
@@ -263,7 +263,11 @@ internal class DwAsrModelController(
             val pinned = model
             val next = withContext(Dispatchers.IO) {
                 sweepIncoming()
-                val read = readInstalled(pinned)
+                val read = if (pinned == null) {
+                    DwAsrModelStatus(DwAsrModelState.NOT_INSTALLED)
+                } else {
+                    readInstalled(pinned)
+                }
                 if (read.state == DwAsrModelState.NOT_INSTALLED && partialBytes() > 0L) {
                     DwAsrModelStatus(DwAsrModelState.PAUSED, read.model)
                 } else {
@@ -271,9 +275,9 @@ internal class DwAsrModelController(
                 }
             }
             val staged = withContext(Dispatchers.IO) {
-                stagedModelFiles(context, pinned) != null
+                pinned != null && stagedModelFiles(context, pinned) != null
             }
-            val deployment = if (here == DwConnection.NONE) {
+            val deployment = if (pinned == null || here == DwConnection.NONE) {
                 endpoint
             } else {
                 readManifest(pinned)
@@ -307,10 +311,10 @@ internal class DwAsrModelController(
         File(incomingDir(), dwPartialFileName("model-${model.modelId}${artifact.container.extension}"))
 
     private fun endpointPartFor(model: DwAsrModel, pinned: DwAsrModelFile): File =
-        File(incomingDir(), dwPartialFileName("${model.modelId}-${pinned.servedName}"))
+        File(incomingDir(), dwPartialFileName("${model.modelId}-${pinned.fileName}"))
 
     private fun partialBytesAndSource(): Pair<Long, DwAsrModelSource?> {
-        val pinned = model
+        val pinned = model ?: return 0L to null
         val fromEndpoint = pinned.files.sumOf { file ->
             val part = endpointPartFor(pinned, file)
             if (part.isFile) part.length() else 0L
@@ -358,9 +362,9 @@ internal class DwAsrModelController(
 
     fun install() {
         val reading = measurement ?: return
-        val pinned = model
+        val pinned = model ?: return
         val offer = dwAsrModelOffer(
-            status, reading, connection, stagedFilesPresent, modelCatalogue, artifacts, endpoint,
+            status, reading, connection, stagedFilesPresent, models, artifacts, endpoint,
         )
         if (!dwAsrModelMayInstall(offer)) return
         val source = dwAsrModelSourceFor(offer, endpoint, stagedFilesPresent, pausedSource)
@@ -399,12 +403,12 @@ internal class DwAsrModelController(
         meter = null
         readout = null
         busy = false
-        status = DwAsrModelStatus(DwAsrModelState.PAUSED, model)
+        status = DwAsrModelStatus(DwAsrModelState.PAUSED, status.model ?: model)
         DwAsrModelRun.publish(status)
     }
 
     fun cancel() {
-        val pinned = model
+        val pinned = status.model ?: model
         stopIntent = DwTransferControlState.CANCELLED
         job?.cancel()
         job = null
@@ -414,14 +418,16 @@ internal class DwAsrModelController(
         busy = true
         job = scope.launch {
             withContext(Dispatchers.IO) {
-                dwAsrModelArtifactFor(pinned.modelId, artifacts)?.let {
-                    val _ = attempt { partialFor(pinned, it).delete() }
+                pinned?.let { m ->
+                    dwAsrModelArtifactFor(m.modelId, artifacts)?.let {
+                        val _ = attempt { partialFor(m, it).delete() }
+                    }
+                    m.files.forEach { file -> val _ = attempt { endpointPartFor(m, file).delete() } }
+                    attempt { dwAsrModelDir(context, m.modelId).listFiles()?.forEach { it.delete() } }
                 }
-                pinned.files.forEach { file -> val _ = attempt { endpointPartFor(pinned, file).delete() } }
-                val _ = attempt { dwAsrModelDir(context, pinned.modelId).listFiles()?.forEach { it.delete() } }
             }
             val next = withContext(Dispatchers.IO) {
-                readInstalled(pinned)
+                if (pinned == null) DwAsrModelStatus(DwAsrModelState.NOT_INSTALLED) else readInstalled(pinned)
             }
             status = next
             DwAsrModelRun.publish(next)
@@ -612,18 +618,17 @@ internal class DwAsrModelController(
                 val alreadyHere = parts.sumOf { (_, part) -> if (part.isFile) part.length() else 0L }
                 val refusal = dwTransferSpaceRefusal(
                     measurement?.freeStorageBytes,
-                    (model.downloadBytes - alreadyHere).coerceAtLeast(0L) +
-                        (if (model.unpackingBytes > 0L) model.onDiskBytes else 0L) +
+                    (model.onDiskBytes - alreadyHere).coerceAtLeast(0L) +
                         DW_MODEL_FREE_STORAGE_MARGIN_BYTES,
                 )
                 if (refusal != null) return@withContext failed(model, refusal)
 
                 startMeter(
                     DwTransferPhase.FETCHING,
-                    model.downloadBytes,
+                    model.onDiskBytes,
                     resumedFrom = alreadyHere,
                 )
-                val attemptTotal = (model.downloadBytes - alreadyHere).coerceAtLeast(1L)
+                val attemptTotal = (model.onDiskBytes - alreadyHere).coerceAtLeast(1L)
                 var movedThisAttempt = 0L
                 parts.forEach { (pinned, part) ->
                     movedThisAttempt += fetchEndpointFile(model, pinned, part) { moved ->
@@ -631,31 +636,10 @@ internal class DwAsrModelController(
                     }
                 }
 
-                if (model.unpackingBytes > 0L) {
-                    startMeter(
-                        DwTransferPhase.UNPACKING,
-                        model.onDiskBytes,
-                        resumedFrom = 0L,
-                        fedByTick = true,
-                    )
-                }
-                var unpacked = 0L
                 parts.forEach { (pinned, part) ->
-                    currentCoroutineContext().ensureActive()
                     val out = File(target, pinned.fileName)
                     val _ = attempt { out.delete() }
-                    val packed = pinned.packed
-                    if (packed != null) {
-                        val digest = dwAsrSha256OfFile(part).orEmpty()
-                        if (dwAsrVerify(packed.sha256, digest) != DwAsrVerification.VERIFIED) {
-                            val _ = attempt { part.delete() }
-                            val _ = attempt { target.listFiles()?.forEach { it.delete() } }
-                            return@withContext failed(model, DW_ASR_MODEL_MISMATCH_SENTENCE)
-                        }
-                        dwAsrModelUnpack(part, out, pinned.bytes) { countedBytes = unpacked + it }
-                        unpacked += pinned.bytes
-                        val _ = attempt { part.delete() }
-                    } else if (!part.renameTo(out)) {
+                    if (!part.renameTo(out)) {
                         val _ = attempt { target.listFiles()?.forEach { it.delete() } }
                         return@withContext failed(
                             model,
@@ -711,9 +695,9 @@ internal class DwAsrModelController(
         onMoved: suspend (Long) -> Unit,
     ): Long = dwFetchResumable(
         client = client,
-        url = dwAsrModelFileUrl(apiBaseUrl, model.modelId, pinned.servedName),
+        url = dwAsrModelFileUrl(apiBaseUrl, model.modelId, pinned.fileName),
         part = part,
-        expectedBytes = pinned.servedBytes,
+        expectedBytes = pinned.bytes,
         signedOut = { DwAsrEndpointSignedOut() },
         onMoved = onMoved,
     )
@@ -844,7 +828,7 @@ internal class DwAsrModelController(
     }
 
     fun remove() {
-        val pinned = model
+        val pinned = status.model ?: model ?: return
         job?.cancel()
         busy = true
         job = scope.launch {
@@ -881,17 +865,15 @@ private const val DW_ASR_MODEL_BUFFER = 64 * 1024
 private const val DW_PROGRESS_MIN_INTERVAL_MS = 250L
 
 @Composable
-internal fun rememberDwAsrModels(active: Boolean): List<DwAsrModelController> {
+internal fun rememberDwAsrModel(active: Boolean): DwAsrModelController {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
-    val controllers = remember(context, scope) {
-        dwAsrOfferedModels().map { DwAsrModelController(context, scope, it) }
-    }
+    val controller = remember(context, scope) { DwAsrModelController(context, scope) }
     DisposableEffect(active) {
-        if (active) controllers.forEach { it.refresh() }
-        onDispose { if (active) controllers.forEach { it.release() } }
+        if (active) controller.refresh()
+        onDispose { if (active) controller.release() }
     }
-    return controllers
+    return controller
 }
 
 @Composable
@@ -950,7 +932,7 @@ internal fun DwAsrModelBody(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                dwAsrModelTitle(controller.model, languageLabels),
+                "Speech model",
                 color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f)
@@ -988,11 +970,7 @@ internal fun DwAsrModelBody(
         }
 
         Text(
-            dwAsrModelWhatItBuysSentence(
-                languageLabels,
-                support,
-                DW_TIER1_CATALOGUE.filter { it.modelId == controller.model.modelId },
-            ),
+            dwAsrModelWhatItBuysSentence(languageLabels, support),
             color = MaterialTheme.field.muted,
             style = MaterialTheme.typography.bodySmall
         )

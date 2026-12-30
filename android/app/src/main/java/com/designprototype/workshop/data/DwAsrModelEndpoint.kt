@@ -99,13 +99,13 @@ fun dwAsrManifestVerdict(
 
     val published = manifest.files.associateBy { it.fileName }
     pinned.files.forEach { want ->
-        val got = published[want.servedName] ?: return DwAsrManifestVerdict.FILE_MISSING
+        val got = published[want.fileName] ?: return DwAsrManifestVerdict.FILE_MISSING
         if (!got.available) return DwAsrManifestVerdict.NOT_PUBLISHED
         val bytes = got.bytes ?: return DwAsrManifestVerdict.NOT_PUBLISHED
         val digest = got.sha256?.trim().orEmpty()
         if (digest.isEmpty()) return DwAsrManifestVerdict.NOT_PUBLISHED
-        if (bytes != want.servedBytes) return DwAsrManifestVerdict.DISAGREES_ON_SIZE
-        if (dwAsrVerify(want.servedSha256, digest) != DwAsrVerification.VERIFIED) {
+        if (bytes != want.bytes) return DwAsrManifestVerdict.DISAGREES_ON_SIZE
+        if (dwAsrVerify(want.sha256, digest) != DwAsrVerification.VERIFIED) {
             return DwAsrManifestVerdict.DISAGREES_ON_DIGEST
         }
     }

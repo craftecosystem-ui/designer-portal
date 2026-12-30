@@ -7,7 +7,7 @@ import org.junit.Test
 
 class DwAsrModelEndpointTest {
 
-    private val pinned = DW_ASR_MODELS.single { it.family == DwAsrModelFamily.OMNILINGUAL_ASR_CTC }
+    private val pinned = DW_ASR_MODELS.single()
 
     private fun manifestOf(
         artifactId: String = pinned.modelId,
@@ -53,27 +53,6 @@ class DwAsrModelEndpointTest {
         assertEquals(
             DwAsrEndpointState.PUBLISHES,
             dwAsrEndpointStateOf(dwAsrManifestVerdict(manifestOf(), pinned)),
-        )
-    }
-
-    @Test
-    fun `a pack is compared by the packed files the server holds`() {
-        val pack = DW_ASR_SPEECH_PACKS.first()
-        fun manifest(name: (DwAsrModelFile) -> String, digest: (DwAsrModelFile) -> String, size: (DwAsrModelFile) -> Long) =
-            DwAsrManifestArtifact(
-                artifactId = pack.modelId,
-                available = true,
-                files = pack.files.map {
-                    DwAsrManifestFile(fileName = name(it), bytes = size(it), sha256 = digest(it), available = true)
-                },
-            )
-        assertEquals(
-            DwAsrManifestVerdict.AGREES,
-            dwAsrManifestVerdict(manifest({ it.servedName }, { it.servedSha256 }, { it.servedBytes }), pack),
-        )
-        assertEquals(
-            DwAsrManifestVerdict.FILE_MISSING,
-            dwAsrManifestVerdict(manifest({ it.fileName }, { it.sha256 }, { it.bytes }), pack),
         )
     }
 

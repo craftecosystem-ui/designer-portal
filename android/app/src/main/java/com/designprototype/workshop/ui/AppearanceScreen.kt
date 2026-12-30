@@ -74,6 +74,7 @@ import com.designprototype.workshop.ui.designworkshop.rememberDwLanguagePacks
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import com.designprototype.workshop.data.attempt
+import com.designprototype.workshop.speech.SpeechShelf
 
 const val THEME_SYSTEM: String = "system"
 
@@ -290,13 +291,15 @@ fun AppearanceScreen(
     }
 
     val packs = rememberDwLanguagePacks(active = true)
+    val modelStatus = DwAsrModelRun.status()
+    LaunchedEffect(Unit) { SpeechShelf.look(prefsContext) }
     val speechSummary = dwSpeechSummaryLine(
         packStates = dwPackStates(DW_DICTATION_LANGUAGES.map { it.tag }, packs.support),
-        modelState = DwAsrModelRun.state(),
-        modelServedTags = DwAsrModelRun.installed().flatMap { dwAsrInstalledModelIds(it) }
+        modelState = modelStatus.state,
+        modelServedTags = dwAsrInstalledModelIds(modelStatus)
             .flatMap { id -> DW_TIER1_CATALOGUE.filter { it.modelId == id } }
             .flatMap { plan -> DW_DICTATION_LANGUAGES.map { it.tag }.filter { plan.servesLanguage(it) } }
-            .toSet(),
+            .toSet() + SpeechShelf.readyTags(),
         canAsk = packs.cannotAsk == null,
     )
 

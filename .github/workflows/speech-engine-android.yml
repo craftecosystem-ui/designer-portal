@@ -351,7 +351,7 @@ jobs:
       - name: Build without the production address
         run: |
           set -euo pipefail
-          echo "apiBaseUrl=https://try-out.invalid/api/" >> local.properties
+          printf '%s\n' "apiBaseUrl=http://10.0.2.2:8000/api/" "speechTryOut=true" >> local.properties
           install -D -m 644 "$RUNNER_TEMP/x86_64/libcraft_speech.so" app/src/debug/jniLibs/x86_64/libcraft_speech.so
           chmod +x gradlew
           bash "$GITHUB_WORKSPACE/scripts/ci/gradle_retry.sh" :app:assembleDebug --console=plain --stacktrace
@@ -362,7 +362,7 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/app/design-workshop-try-out.apk"
           cd "$RUNNER_TEMP/app"
           unzip -q design-workshop-try-out.apk '*.dex' -d dex
-          grep -q 'try-out.invalid' dex/*.dex
+          grep -q '10.0.2.2:8000' dex/*.dex
           if grep -l 'd3ekigkotd1xa2' dex/*.dex; then echo "::error::The production address is in the build"; exit 1; fi
           for abi in arm64-v8a armeabi-v7a x86_64; do unzip -l design-workshop-try-out.apk "lib/$abi/libcraft_speech.so" | grep libcraft; done
           rm -r dex

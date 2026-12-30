@@ -6,26 +6,20 @@ enum class DwAsrModelFamily {
     OMNILINGUAL_ASR_CTC,
 
     NEMO_ENC_DEC_CTC,
-
-    TINYASR,
 }
 
 data class DwAsrModelHead(
     val languageTag: String?,
     val graphFileName: String,
-    val tokensFileName: String? = null,
-    val voiceFileName: String? = null,
-    val engineLanguage: String? = null,
+    val tokensFileName: String,
 ) {
-    val fileNames: List<String> get() = listOfNotNull(graphFileName, tokensFileName, voiceFileName)
-
     init {
         require(languageTag == null || languageTag.isNotBlank()) {
             "A head's language tag is a real tag or null. Null means “this one head answers for " +
                 "every language the model serves”; a blank string is neither and would match nothing " +
                 "while looking like an answer."
         }
-        fileNames.forEach { name ->
+        listOf(graphFileName, tokensFileName).forEach { name ->
             require(name.isNotBlank() && '/' !in name && '\\' !in name && ".." !in name) {
                 "A head names files inside this app's own internal storage, so “$name” has to be a " +
                     "bare file name. The check is [DwAsrModelFile]'s and it is here for the same " +
@@ -33,28 +27,9 @@ data class DwAsrModelHead(
                     "../databases/workshop.db."
             }
         }
-        require(fileNames.distinct().size == fileNames.size) {
-            "A head's graph, vocabulary and voice detector are different files. One name for two of " +
-                "them means whichever the loader opened second would be parsed as the wrong format."
-        }
-    }
-}
-
-data class DwAsrPackedFile(
-    val fileName: String,
-    val sha256: String,
-    val bytes: Long,
-) {
-    init {
-        require(fileName.endsWith(".gz") && dwAsrIsBarePathSegment(fileName)) {
-            "A packed file needs the bare name it is served under, and it is a gzip file. " +
-                "“$fileName” is not one."
-        }
-        require(dwAsrIsSha256(sha256)) {
-            "A packed file needs its own 64-character hex SHA-256: it is checked before it is unpacked."
-        }
-        require(bytes > 0L) {
-            "A packed file needs its real size: it is what the download costs the person."
+        require(graphFileName != tokensFileName) {
+            "A head's graph and vocabulary are two different files. One name for both means whichever " +
+                "the loader opened second would be parsed as the wrong format."
         }
     }
 }
@@ -63,14 +38,7 @@ data class DwAsrModelFile(
     val fileName: String,
     val sha256: String,
     val bytes: Long,
-    val packed: DwAsrPackedFile? = null,
 ) {
-    val servedName: String get() = packed?.fileName ?: fileName
-
-    val servedSha256: String get() = packed?.sha256 ?: sha256
-
-    val servedBytes: Long get() = packed?.bytes ?: bytes
-
     init {
         require(fileName.isNotBlank() && '/' !in fileName && '\\' !in fileName && ".." !in fileName) {
             "A model file needs a bare file name: “$fileName” is not one. These names address files " +
@@ -102,10 +70,6 @@ data class DwAsrModel(
     val languageNote: String,
 ) {
     val onDiskBytes: Long get() = files.sumOf { it.bytes }
-
-    val downloadBytes: Long get() = files.sumOf { it.servedBytes }
-
-    val unpackingBytes: Long get() = files.sumOf { it.packed?.bytes ?: 0L }
 
     fun headFor(tag: String): DwAsrModelHead? =
         heads.firstOrNull { it.languageTag != null && dwTagCovers(it.languageTag, tag) }
@@ -168,22 +132,7 @@ data class DwAsrModel(
                     "to `files` with its own digest and size: a file the loader opens and the " +
                     "verifier never hashed is the one hole this whole arrangement exists to close."
             }
-            head.voiceFileName?.let { voice ->
-                require(voice in pinned) {
-                    "The head for ${head.languageTag ?: "every language"} opens the voice detector " +
-                        "“$voice”, which is not one of this model's pinned files."
-                }
-            }
-            if (family == DwAsrModelFamily.TINYASR) {
-                require(head.tokensFileName == null && head.voiceFileName != null) {
-                    "A TinyASR head has a voice detector and no vocabulary file: its vocabulary is " +
-                        "inside the model file."
-                }
-                require(head.languageTag != null && !head.engineLanguage.isNullOrBlank()) {
-                    "A TinyASR head names its language: the engine recognises in exactly one, and " +
-                        "it has to be told which."
-                }
-            } else require(head.tokensFileName in pinned) {
+            require(head.tokensFileName in pinned) {
                 "The head for ${head.languageTag ?: "every language"} reads " +
                     "“${head.tokensFileName}”, which is not one of this model's pinned files. A " +
                     "substituted vocabulary against a correct graph produces a fluent transcript in " +
@@ -194,7 +143,7 @@ data class DwAsrModel(
     }
 }
 
-val DW_ASR_MODELS: List<DwAsrModel> = DW_ASR_SPEECH_PACKS + listOf(
+val DW_ASR_MODELS: List<DwAsrModel> = listOf(
     DwAsrModel(
         modelId = "sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12",
         quantisation = "int8",
@@ -254,9 +203,4 @@ fun dwAsrEngineAbiFor(abis: List<String>): String? {
     return null
 }
 
-fun dwAsrOfferedModels(
-    catalogue: List<DwAsrModel> = DW_ASR_MODELS,
-    plans: List<DwModelPlan> = DW_TIER1_CATALOGUE,
-): List<DwAsrModel> = catalogue.filter { model ->
-    plans.any { it.modelId == model.modelId && !it.languages.isNullOrEmpty() }
-}
+fun dwAsrModel(catalogue: List<DwAsrModel> = DW_ASR_MODELS): DwAsrModel? = catalogue.firstOrNull()

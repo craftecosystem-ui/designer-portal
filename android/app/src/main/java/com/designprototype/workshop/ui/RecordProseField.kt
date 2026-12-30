@@ -55,9 +55,6 @@ import androidx.compose.ui.unit.dp
 import com.designprototype.workshop.data.ConnectivityObserver
 import com.designprototype.workshop.data.DW_DICTATION_NOTHING_RECORDED
 import com.designprototype.workshop.data.DW_TIER1_CATALOGUE
-import com.designprototype.workshop.data.DwAsrHeard
-import com.designprototype.workshop.data.DwAsrModelFamily
-import com.designprototype.workshop.data.DwAsrModelStatus
 import com.designprototype.workshop.data.DwDictationRung
 import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.dwDictationLadder
@@ -65,14 +62,15 @@ import com.designprototype.workshop.data.dwMayAsk
 import com.designprototype.workshop.data.dwModelWaitSentence
 import com.designprototype.workshop.data.dwPackOffer
 import com.designprototype.workshop.data.dwPackState
+import com.designprototype.workshop.speech.SpeechShelf
+import com.designprototype.workshop.speech.SpeechUnheardDialog
+import com.designprototype.workshop.speech.rememberSpeechSession
+import com.designprototype.workshop.ui.designworkshop.DwOnPhoneSpeech
 import com.designprototype.workshop.report.RichDoc
 import com.designprototype.workshop.ui.designworkshop.DW_DICTATION_LANGUAGES
 import com.designprototype.workshop.ui.designworkshop.DwAsrModelRun
 import com.designprototype.workshop.ui.designworkshop.DwAsrPcmRecorder
 import com.designprototype.workshop.ui.designworkshop.DwAsrSpeechModel
-import com.designprototype.workshop.ui.designworkshop.DwNothingUnderstoodDialog
-import com.designprototype.workshop.ui.designworkshop.dwAsrHeardWhole
-import com.designprototype.workshop.ui.designworkshop.dwAsrLiveDictation
 import com.designprototype.workshop.ui.designworkshop.DwLanguagePackOfferDialog
 import com.designprototype.workshop.ui.designworkshop.RichTextEditor
 import com.designprototype.workshop.ui.designworkshop.hasPermission
@@ -101,9 +99,8 @@ private enum class RecordDictationState {
 private fun rememberRecordDictationAvailable(): Boolean {
     val context = LocalContext.current
     val platform = remember(context) { RecordSpeechServices.platformAvailable(context) }
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(platform) { if (!platform) DwAsrModelRun.warm(context, scope) }
-    return platform || DwAsrModelRun.installed().isNotEmpty()
+    if (!platform) LaunchedEffect(Unit) { SpeechShelf.look(context) }
+    return platform || DwAsrModelRun.status().model != null || SpeechShelf.readyTags().isNotEmpty()
 }
 
 private object RecordSpeechServices {
@@ -145,7 +142,7 @@ private fun RecordDictationButton(
 
     var localNote by remember { mutableStateOf<String?>(null) }
 
-    var unheard by remember { mutableStateOf<DwAsrHeard.NothingUnderstood?>(null) }
+    val speech = rememberSpeechSession()
 
     LaunchedEffect(Unit) { DwAsrModelRun.warm(context, scope) }
 
@@ -164,6 +161,7 @@ private fun RecordDictationButton(
         val _ = attempt { recognizer?.stopListening() }
         val _ = attempt { recognizer?.destroy() }
         recognizer = null
+        speech.cancel()
         pcm.stop()
         localJob?.cancel()
         localJob = null
@@ -183,8 +181,8 @@ private fun RecordDictationButton(
             .getOrDefault(false),
         online = ConnectivityObserver.isOnline(context),
         deviceRefusedLanguage = com.designprototype.workshop.data.DwDictationRun.engineHasRefused(tag),
-        appModelServesLanguage = DwAsrModelRun.servesLanguage(tag),
-        appModelRefusedLanguage = DwAsrModelRun.hasRefused(tag),
+        appModelServesLanguage = DwOnPhoneSpeech.serves(tag),
+        appModelRefusedLanguage = DwOnPhoneSpeech.hasRefused(tag),
     )
 
     var beginAt: (DwDictationRung) -> Unit = {}
@@ -306,54 +304,26 @@ private fun RecordDictationButton(
         }
     }
 
-    fun takeHeard(heard: DwAsrHeard, modelId: String?) {
-        currentPartial("")
-        release()
-        when (heard) {
-            is DwAsrHeard.Words -> currentCommit(heard.text)
-
-            is DwAsrHeard.NothingUnderstood -> {
-                if (heard.failure != null) DwAsrModelRun.recordRefusal(modelId, tag)
-                unheard = heard
-            }
-
-            DwAsrHeard.NothingRecorded -> currentError(DW_DICTATION_NOTHING_RECORDED)
-        }
-    }
-
-    fun startLiveModel(installed: DwAsrModelStatus) {
-        val refusal = pcm.start()
-        if (refusal != null) {
-            release()
-            currentError(refusal)
-            return
-        }
+    fun startSpeechPack() {
         state = RecordDictationState.LISTENING
-        localJob = scope.launch {
-            val heard = dwAsrLiveDictation(
-                context = context,
-                status = installed,
-                languageTag = tag,
-                recorder = pcm,
-                onStopped = { state = RecordDictationState.WORKING },
-                onText = { currentPartial(it) },
-            )
-            takeHeard(heard, installed.model?.modelId)
-        }
+        speech.start(
+            tag = tag,
+            onPartial = { currentPartial(it) },
+            onWriting = { state = RecordDictationState.WORKING },
+            onEnd = { release() },
+            onText = { currentCommit(it) },
+            onProblem = { currentError(it) },
+        )
     }
 
     fun startOnDeviceModel() {
         release()
-        val installed = DwAsrModelRun.statusFor(tag)
-        if (installed == null) {
-            advance(DwDictationRung.APP_SPEECH_MODEL)
+        if (DwOnPhoneSpeech.packAnswers(tag)) {
+            startSpeechPack()
             return
         }
-        if (installed.model?.family == DwAsrModelFamily.TINYASR) {
-            startLiveModel(installed)
-            return
-        }
-        val modelPlan = DW_TIER1_CATALOGUE.firstOrNull { it.modelId == installed.model?.modelId }
+        val modelPlan = DW_TIER1_CATALOGUE
+            .firstOrNull { it.modelId == DwAsrModelRun.status().model?.modelId }
         localNote = modelPlan?.let { dwModelWaitSentence(it, pcm.maxMillis) }
         val refusal = pcm.start()
         if (refusal != null) {
@@ -372,9 +342,29 @@ private fun RecordDictationButton(
             }
             state = RecordDictationState.TRANSCRIBING_ON_THIS_PHONE
             val outcome = withContext(Dispatchers.Default) {
-                DwAsrSpeechModel.transcribe(context, installed, samples, tag)
+                DwAsrSpeechModel.transcribe(context, DwAsrModelRun.status(), samples, tag)
             }
-            takeHeard(dwAsrHeardWhole(samples, outcome), installed.model?.modelId)
+            when (outcome) {
+                is DwAsrSpeechModel.Outcome.Text -> {
+                    val text = outcome.text.trim()
+                    if (text.isNotEmpty()) {
+                        currentPartial("")
+                        release()
+                        currentCommit(text)
+                    } else {
+                        speech.keep(listOf(samples), engineStopped = false)
+                        release()
+                    }
+                }
+
+                is DwAsrSpeechModel.Outcome.Refused -> {
+                    DwAsrModelRun.recordRefusal(tag)
+                    release()
+                    currentError(
+                        "On-phone model couldn't run: ${outcome.detail}. Tap the mic to try another way."
+                    )
+                }
+            }
         }
     }
 
@@ -425,7 +415,7 @@ private fun RecordDictationButton(
                 when (state) {
                     RecordDictationState.LISTENING, RecordDictationState.WORKING -> {
                         val _ = attempt { recognizer?.stopListening() }
-                        pcm.requestStop()
+                        speech.stop()
                     }
                     RecordDictationState.RECORDING_FOR_THIS_PHONE -> pcm.requestStop()
                     RecordDictationState.TRANSCRIBING_ON_THIS_PHONE -> Unit
@@ -501,16 +491,7 @@ private fun RecordDictationButton(
         }
     }
 
-    unheard?.let { heard ->
-        DwNothingUnderstoodDialog(
-            heard = heard,
-            onSpeakAgain = {
-                unheard = null
-                beginWalk()
-            },
-            onClose = { unheard = null },
-        )
-    }
+    SpeechUnheardDialog(speech, onSpeakAgain = { beginWalk() })
 
     packOffer?.let { chosen ->
         DwLanguagePackOfferDialog(
