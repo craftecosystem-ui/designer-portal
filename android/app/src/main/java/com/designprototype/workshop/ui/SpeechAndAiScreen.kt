@@ -30,6 +30,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.designprototype.workshop.data.DW_TIER_STALE_SENTENCE
 import com.designprototype.workshop.data.DwAiTier
+import com.designprototype.workshop.data.DW_ASR_SPEECH_PACK_CREDIT
+import com.designprototype.workshop.data.DwAsrModelFamily
 import com.designprototype.workshop.data.DwAsrModelState
 import com.designprototype.workshop.data.DwDeviceMeasurement
 import com.designprototype.workshop.data.DwTier2FailureStore
@@ -89,6 +91,13 @@ fun SpeechAndAiScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             PreferenceCardHeading(Icons.Filled.RecordVoiceOver, "Offline dictation")
             DwLanguagePackSettings(languagePacks)
             asrModels.forEach { DwAsrModelBody(it, languageLabels, languagePacks.support) }
+            if (asrModels.any { it.model.family == DwAsrModelFamily.TINYASR }) {
+                Text(
+                    DW_ASR_SPEECH_PACK_CREDIT,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.field.muted
+                )
+            }
         }
 
         PreferenceCard {

@@ -146,7 +146,7 @@ when a user runs their own key. Speech-to-text keeps its own ranked chain.
 | Writing help: proofread, expand, summarise, translate | stage fields | the text provider, a daily allowance per person | server |
 | Grid measurement, photo captions, identity OCR | product, tool, artisan forms | `GEMINI_MEASUREMENT_MODEL` (`gemini-3.5-flash-lite`) measures, `GEMINI_CAPTION_MODEL` (Gemini 3.8 Flash) captions and reads cards; 3.7 Flash on 404 | server |
 | Photo geometry, identity OCR | Android | on-device geometry and ML Kit text recognition | phone |
-| Dictation | Android | on-device `SpeechRecognizer`, sherpa-onnx omnilingual ASR | phone |
+| Dictation | Android | on-device `SpeechRecognizer`, sherpa-onnx omnilingual ASR, TinyASR speech packs | phone |
 | Stage writing help offline | Android | Gemma 4 E2B / E4B on LiteRT | phone |
 | Voice Isolator | admin switch | ElevenLabs audio isolation, off by default | server |
 
@@ -459,7 +459,7 @@ took are in [RELEASE.md](docs/RELEASE.md).
 |---|---|
 | Web | Next.js 16, React 19, Tailwind 4, framer-motion 15, GSAP 3, TypeScript 7 for checks and 6 for tooling |
 | API | FastAPI on Python 3.15, prisma-client-py 0.15, ReportLab, ffmpeg |
-| Android | Kotlin 2.5, Jetpack Compose, ML Kit, LiteRT, sherpa-onnx |
+| Android | Kotlin 2.5, Jetpack Compose, ML Kit, LiteRT, sherpa-onnx, TinyASR |
 | Data | Postgres 17, S3 with presigned uploads, CloudFront |
 | Delivery | GitHub Actions, Terraform, Vercel, systemd, nginx |
 

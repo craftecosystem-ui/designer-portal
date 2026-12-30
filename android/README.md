@@ -38,7 +38,7 @@ cd backend
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-2. Fetch the offline speech engine, which is on no Maven repository and gitignored: from `android/`, run `../scripts/ci/fetch_sherpa_aar.sh app/libs`. It downloads `sherpa-onnx-static-link-onnxruntime-2.0.4.aar` from the `k2-fsa/sherpa-onnx` GitHub release `v2.0.4` and checks it against the SHA-256 and the size pinned in that script, the one place every workflow reads them from. A checkout that still holds only an older file stops at the first sync with `Could not find :sherpa-onnx-static-link-onnxruntime-2.0.4:`.
+2. Fetch the offline speech engine, which is on no Maven repository and gitignored: from `android/`, run `../scripts/ci/fetch_sherpa_aar.sh app/libs`. It downloads `sherpa-onnx-static-link-onnxruntime-2.0.4.aar` from the `k2-fsa/sherpa-onnx` GitHub release `v2.0.4` and checks it against the SHA-256 and the size pinned in that script, the one place every workflow reads them from. A checkout that still holds only an older file stops at the first sync with `Could not find :sherpa-onnx-static-link-onnxruntime-2.0.4:`. The two libraries this project builds itself, the reduced ONNX Runtime and the TinyASR speech engine, are in the private model bucket: with its reader key in the environment, run `../scripts/ci/fetch_trace_runtime.sh app/libs` from `android/`.
 3. Open `android/` in Android Studio.
 4. Sync Gradle.
 5. Run the `app` configuration on an emulator.

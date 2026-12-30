@@ -15,6 +15,7 @@ data class DwAsrModelHead(
     val graphFileName: String,
     val tokensFileName: String? = null,
     val voiceFileName: String? = null,
+    val engineLanguage: String? = null,
 ) {
     val fileNames: List<String> get() = listOfNotNull(graphFileName, tokensFileName, voiceFileName)
 
@@ -178,7 +179,7 @@ data class DwAsrModel(
                     "A TinyASR head has a voice detector and no vocabulary file: its vocabulary is " +
                         "inside the model file."
                 }
-                require(head.languageTag != null) {
+                require(head.languageTag != null && !head.engineLanguage.isNullOrBlank()) {
                     "A TinyASR head names its language: the engine recognises in exactly one, and " +
                         "it has to be told which."
                 }

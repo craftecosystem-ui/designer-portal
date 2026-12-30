@@ -467,6 +467,43 @@ client offers them. Tests: `backend/tests/test_model_artifact_download.py` and
 
 ---
 
+## 6. SPEECH PACKS: small models that travel packed (added 2026-12-31)
+
+TinyASR is a second engine beside sherpa-onnx. Its models come as one pack per group of languages, and
+each pack holds two files: the model (`.tzf`) and the Silero voice detector. The server holds and serves
+the packed `.gz` files. The phone checks the packed file against its own pinned SHA-256, unpacks it, never
+past the pinned size, deletes the packed file, and then checks the unpacked file against a second pin. The
+rows are in `android/app/src/main/java/com/designprototype/workshop/data/DwAsrSpeechPacks.kt`.
+
+| artifact | packed model | on the phone | languages the file takes |
+|---|---|---|---|
+| `tinyasr-hi-mr-ur-0b8ad96c` | 31,845,582 bytes | 42,916,681 bytes | Hindi, Marathi, Urdu |
+| `tinyasr-bn-0b8ad96c` | 35,834,382 bytes | 40,115,488 bytes | Bengali |
+| `tinyasr-gu-bn-pa-si-or-as-0b8ad96c` | 38,290,793 bytes | 42,788,832 bytes | Gujarati, Punjabi, Odia, Assamese (and Bengali and Sinhala, not used from here) |
+| `tinyasr-ta-te-kn-ml-0b8ad96c` | 38,749,394 bytes | 43,324,246 bytes | Tamil, Telugu, Kannada, Malayalam |
+| `tinyasr-en-es-it-pt-0b8ad96c` | 32,201,841 bytes | 36,923,569 bytes | English (and three languages not used) |
+
+Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103 unpacked.
+
+- **Source.** Only `TelegramMessenger/TinyASR` on Hugging Face at revision
+  `0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239`, byte for byte. The files are in the model bucket under
+  `model-artifacts/<artifactId>/` since 2026-12-31.
+- **What is offered.** A pack appears in the app only when `DW_TIER1_CATALOGUE` has a plan for it with
+  measured languages, and in the server's list only when `SPEECH_PACK_ARTIFACTS` has its row. The engine
+  has no Nepali, Sanskrit, Konkani, Manipuri, Kashmiri or Sindhi, so no pack names them.
+- **On the server.** `provision_model_artifacts.py` fetches every file of `SPEECH_PACK_ARTIFACTS` during
+  the release deploy, like the image models. The sherpa-onnx model is not in that list: a deployment gets
+  it only by the operator step in §3.
+- **The engine.** `android/speech-engine/` builds it from the pinned source in
+  `.github/workflows/speech-engine-android.yml`. The app takes the finished
+  `craft-speech-engine-0.1.0-build-1.aar` from the model bucket through `scripts/ci/fetch_trace_runtime.sh`,
+  which checks its size and SHA-256. The build has no x86_64 library, so on an x86_64 emulator the dictation
+  falls to the next way of writing.
+- **Credits.** TinyASR and its models: Apache License 2.0. Training data YODAS v3: CC BY 3.0. Silero VAD: MIT.
+  The app names all three under Settings, Speech & AI, wherever a pack is offered.
+
+---
+
 ## How this document is kept true
 
 | Claim class | Kept true by |

@@ -67,7 +67,7 @@ internal suspend fun dwAsrLiveDictation(
         val run = attempt {
             withContext(Dispatchers.Default) {
                 SpeechEngine(File(folder, head.graphFileName), File(folder, head.voiceFileName.orEmpty())).use { engine ->
-                    engine.live(SpeechSettings(languageTag.substringBefore('-'))).use { live ->
+                    engine.live(SpeechSettings(head.engineLanguage.orEmpty())).use { live ->
                         for (block in sound) {
                             ensureActive()
                             val text = heard.take(live.push(block))
