@@ -1,0 +1,2 @@
+-keep class com.craftecosystem.speech.SpeechNative { *; }
+-keep class com.craftecosystem.speech.SpeechEngineException { *; }

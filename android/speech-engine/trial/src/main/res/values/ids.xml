@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="trial_model" type="id" />
+    <item name="trial_language" type="id" />
+    <item name="trial_sound" type="id" />
+    <item name="trial_as_spoken" type="id" />
+    <item name="trial_words" type="id" />
+    <item name="trial_live" type="id" />
+    <item name="trial_file" type="id" />
+    <item name="trial_microphone" type="id" />
+    <item name="trial_text" type="id" />
+    <item name="trial_figures" type="id" />
+</resources>

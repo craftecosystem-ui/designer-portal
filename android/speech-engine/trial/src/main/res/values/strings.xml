@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Speech trial</string>
+    <string name="credits">Speech engine and models: TinyASR by Telegram Messenger, Apache-2.0. Trained on YODAS v3, CC BY 3.0. Voice detection: Silero VAD, MIT. Sample sentences: Google FLEURS, CC BY 4.0.</string>
+</resources>

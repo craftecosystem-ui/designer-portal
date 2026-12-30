@@ -1,0 +1,8 @@
+.gradle/
+build/
+native/target/
+native/upstream/
+native/out/
+engine/src/main/jniLibs/
+trial/src/main/jniLibs/
+trial/src/main/assets/
