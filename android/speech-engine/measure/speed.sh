@@ -12,8 +12,8 @@ for kernel in neon dot i8mm; do
 done
 run file-dot-1core-beam1 dot 0 1 --mode file --beam 1
 run file-dot-2cores-beam4 dot 0,1 2 --mode file
-for rate in 1 4 8; do
+for rate in 1 5 14; do
   run "live-dot-1core-clock-x$rate" dot 0 1 --mode live --clock-rate "$rate"
   run "live-dot-2cores-clock-x$rate" dot 0,1 2 --mode live --clock-rate "$rate"
 done
-run live-neon-1core-clock-x4 neon 0 1 --mode live --clock-rate 4
+run live-neon-1core-clock-x14 neon 0 1 --mode live --clock-rate 14

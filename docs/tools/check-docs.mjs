@@ -851,6 +851,7 @@ const PROVIDER_HOMONYM_PREFIXES = [
   "android/core-vector/",
   "android/core-pipeline/",
   "android/core-export/",
+  "android/speech-engine/",
 ];
 
 const isProviderHomonymPath = (rel) => PROVIDER_HOMONYM_PREFIXES.some((p) => rel.startsWith(p));

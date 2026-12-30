@@ -6,8 +6,6 @@ on:
     paths:
       - "android/speech-engine/**"
       - "scripts/ci/*tinyasr*"
-      - "scripts/ci/*speech*"
-      - "scripts/ci/fetch_fleurs_clips.py"
       - ".github/workflows/speech-engine-android.yml"
   workflow_dispatch:
 
@@ -35,7 +33,7 @@ jobs:
           set -euo pipefail
           bash scripts/ci/fetch_tinyasr_models.sh "$RUNNER_TEMP/inputs/models" hi-mr-ur.tzf bn.tzf gu-bn-pa-si-or-as.tzf silero_vad.onnx | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Fetch the public sentences
-        run: python3 scripts/ci/fetch_fleurs_clips.py "$RUNNER_TEMP/inputs/clips" hi_in:3 bn_in:1 or_in:1
+        run: python3 android/speech-engine/measure/fetch_clips.py "$RUNNER_TEMP/inputs/clips" hi_in:3 bn_in:1 or_in:1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: speech-inputs
@@ -53,13 +51,10 @@ jobs:
         include:
           - abi: arm64-v8a
             target: aarch64-linux-android
-            flags: ""
           - abi: armeabi-v7a
             target: armv7-linux-androideabi
-            flags: "-C target-feature=+neon"
           - abi: x86_64
             target: x86_64-linux-android
-            flags: ""
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Fetch the pinned source
@@ -72,8 +67,6 @@ jobs:
           cargo install cargo-ndk --version "$CARGO_NDK_VERSION" --locked
       - name: Build
         working-directory: android/speech-engine/native
-        env:
-          RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384 ${{ matrix.flags }}"
         run: |
           set -euo pipefail
           export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
@@ -178,14 +171,23 @@ jobs:
           retention-days: 30
 
   emulator:
-    name: Trial app on a 2-core emulator with ${{ matrix.memory }} MB
+    name: Trial app on Android API ${{ matrix.api }}, 2 cores, ${{ matrix.memory }} MB
     needs: [inputs, native, package]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        memory: [4096, 3072]
+        include:
+          - api: "33"
+            image: google_apis
+            memory: 3072
+          - api: "33"
+            image: google_apis
+            memory: 4096
+          - api: "37.2"
+            image: google_apis_ps16k
+            memory: 6144
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
@@ -203,16 +205,17 @@ jobs:
           lscpu | grep -E 'Model name|^CPU\(s\)'
       - name: Read the sentences through the screen and in the native program
         env:
-          EMULATOR_API: "37.2"
+          EMULATOR_API: ${{ matrix.api }}
+          EMULATOR_TARGET: ${{ matrix.image }}
           EMULATOR_CORES: "2"
           EMULATOR_RAM: ${{ matrix.memory }}M
           EMULATOR_OUT: ${{ runner.temp }}/emulator
-          EMULATOR_SCRIPT: bash "$GITHUB_WORKSPACE/scripts/ci/speech_trial_device.sh" "$RUNNER_TEMP/in/speech-trial-app" "$RUNNER_TEMP/tools" "$RUNNER_TEMP/emulator"
+          EMULATOR_SCRIPT: bash "$GITHUB_WORKSPACE/android/speech-engine/measure/trial_device.sh" "$RUNNER_TEMP/in/speech-trial-app" "$RUNNER_TEMP/tools" "$RUNNER_TEMP/emulator" ${{ matrix.memory }}
         run: bash scripts/ci/android_emulator.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: ${{ always() }}
         with:
-          name: speech-emulator-${{ matrix.memory }}
+          name: speech-emulator-${{ matrix.api }}-${{ matrix.memory }}
           path: ${{ runner.temp }}/emulator
           if-no-files-found: warn
           retention-days: 14
@@ -237,7 +240,7 @@ jobs:
           cd android/speech-engine/native && cargo build --release --locked
           lscpu | grep -E 'Model name|^CPU\(s\)|op-mode|MHz|Flags'
       - name: The new engine with each kind of processor instruction
-        run: bash scripts/ci/speech_speed.sh android/speech-engine/native/target/release/speech-probe "$RUNNER_TEMP/inputs/models" "$RUNNER_TEMP/inputs/clips" | tee "$RUNNER_TEMP/speed.json"
+        run: bash android/speech-engine/measure/speed.sh android/speech-engine/native/target/release/speech-probe "$RUNNER_TEMP/inputs/models" "$RUNNER_TEMP/inputs/clips" | tee "$RUNNER_TEMP/speed.json"
       - name: The present engine on the same cores
         run: |
           set -euo pipefail
@@ -248,7 +251,7 @@ jobs:
           echo "cdcd0559c7c73efed54209a926e321afc914d046c5fdbf3665f00dc78180e5ed  $RUNNER_TEMP/present.tar.bz2" | sha256sum -c -
           mkdir "$RUNNER_TEMP/present"
           tar xjf "$RUNNER_TEMP/present.tar.bz2" -C "$RUNNER_TEMP/present"
-          taskset -c 0,1 "$RUNNER_TEMP/venv/bin/python" scripts/ci/speech_present_engine.py "$RUNNER_TEMP/present/$id" "$RUNNER_TEMP/inputs/clips" | tee -a "$RUNNER_TEMP/speed.json"
+          taskset -c 0,1 "$RUNNER_TEMP/venv/bin/python" android/speech-engine/measure/present_engine.py "$RUNNER_TEMP/present/$id" "$RUNNER_TEMP/inputs/clips" | tee -a "$RUNNER_TEMP/speed.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: ${{ always() }}
         with:
@@ -277,25 +280,9 @@ jobs:
           rustup default "$RUST_VERSION"
           cd android/speech-engine/native
           cargo build --release --locked
-          CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER=arm-linux-gnueabihf-gcc RUSTFLAGS="-C target-feature=+crt-static,+neon" \
-            cargo build --release --locked --target armv7-unknown-linux-gnueabihf
+          cargo build --release --locked --target armv7-unknown-linux-gnueabihf
       - name: Read one sentence with both, on the processor if it can, else in QEMU
-        run: |
-          set -euo pipefail
-          native=android/speech-engine/native/target
-          arm32="$native/armv7-unknown-linux-gnueabihf/release/speech-probe"
-          arm64="$native/release/speech-probe"
-          models="$RUNNER_TEMP/inputs/models"; clip="$RUNNER_TEMP/inputs/clips/hi_in-1.wav"
-          args=(--model "$models/hi-mr-ur.tzf" --vad "$models/silero_vad.onnx" --language hi --mode file "$clip")
-          export TINYASR_KERNEL=neon
-          if "$arm32" --name arm32-direct "${args[@]}"; then
-            "$arm64" --name arm64-direct "${args[@]}"
-          else
-            echo "This processor does not run 32-bit programs"
-            qemu-arm "$arm32" --name arm32-qemu "${args[@]}" &
-            qemu-aarch64 -L / "$arm64" --name arm64-qemu "${args[@]}" &
-            wait
-          fi
+        run: bash android/speech-engine/measure/arm32.sh android/speech-engine/native "$RUNNER_TEMP/inputs/models" "$RUNNER_TEMP/inputs/clips/hi_in-1.wav"
 
   endurance:
     name: Long and wordless sound
@@ -316,7 +303,7 @@ jobs:
           rustup default "$RUST_VERSION"
           cd android/speech-engine/native && cargo build --release --locked
       - name: Live reading with and without the limits
-        run: bash scripts/ci/speech_endurance.sh android/speech-engine/native/target/release/speech-probe "$RUNNER_TEMP/inputs/models" "$RUNNER_TEMP/inputs/clips" "$RUNNER_TEMP/endurance"
+        run: bash android/speech-engine/measure/endurance.sh android/speech-engine/native/target/release/speech-probe "$RUNNER_TEMP/inputs/models" "$RUNNER_TEMP/inputs/clips" "$RUNNER_TEMP/endurance"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: ${{ always() }}
         with:
