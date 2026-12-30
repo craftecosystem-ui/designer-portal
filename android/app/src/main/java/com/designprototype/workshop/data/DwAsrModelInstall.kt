@@ -1,6 +1,9 @@
 package com.designprototype.workshop.data
 
+import java.io.File
+import java.io.FileOutputStream
 import java.util.Locale
+import java.util.zip.GZIPInputStream
 
 enum class DwAsrContainerFormat(
     val extension: String,
@@ -133,6 +136,31 @@ fun dwAsrModelMayLoad(status: DwAsrModelStatus): Boolean =
     status.state == DwAsrModelState.INSTALLED &&
         dwAsrModelAllVerified(status.model, status.verifiedSha256)
 
+fun dwAsrModelStatusFor(
+    tag: String,
+    statuses: List<DwAsrModelStatus>,
+    refused: Set<Pair<String, String>> = emptySet(),
+    plans: List<DwModelPlan> = DW_TIER1_CATALOGUE,
+): DwAsrModelStatus? = statuses.firstOrNull { status ->
+    val model = status.model
+    model != null &&
+        dwAsrModelMayLoad(status) &&
+        model.headFor(tag) != null &&
+        (model.modelId to tag) !in refused &&
+        plans.any { it.modelId == model.modelId && it.servesLanguage(tag) }
+}
+
+fun dwAsrModelTitle(
+    model: DwAsrModel,
+    labels: Map<String, String>,
+    plans: List<DwModelPlan> = DW_TIER1_CATALOGUE,
+): String {
+    if (model.family != DwAsrModelFamily.TINYASR) return "Speech model"
+    val plan = plans.firstOrNull { it.modelId == model.modelId }
+    val served = labels.filterKeys { plan?.servesLanguage(it) == true }.values
+    return if (served.isEmpty()) "Speech model" else "Speech model: ${served.joinToString(", ")}"
+}
+
 fun dwAsrInstalledModelIds(status: DwAsrModelStatus): Set<String> =
     if (dwAsrModelMayLoad(status)) setOfNotNull(status.model?.modelId) else emptySet()
 
@@ -140,6 +168,36 @@ fun dwAsrModelStorageNeededBytes(
     model: DwAsrModel,
     artifact: DwAsrModelArtifact? = null,
 ): Long = model.onDiskBytes + (artifact?.downloadBytes ?: 0L) + DW_MODEL_FREE_STORAGE_MARGIN_BYTES
+
+fun dwAsrModelServedStorageBytes(model: DwAsrModel): Long =
+    dwAsrModelStorageNeededBytes(model) + model.unpackingBytes
+
+fun dwAsrModelUnpack(
+    packed: File,
+    target: File,
+    expectedBytes: Long,
+    onBytesWritten: (Long) -> Unit = {},
+) {
+    var written = 0L
+    GZIPInputStream(packed.inputStream().buffered()).use { input ->
+        FileOutputStream(target).use { output ->
+            val buffer = ByteArray(DW_ASR_UNPACK_BUFFER)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                written += read
+                check(written <= expectedBytes) { "what arrived was not the expected file" }
+                output.write(buffer, 0, read)
+                onBytesWritten(written)
+            }
+            output.flush()
+            output.fd.sync()
+        }
+    }
+    check(written == expectedBytes) { "what arrived was not the expected file" }
+}
+
+private const val DW_ASR_UNPACK_BUFFER = 64 * 1024
 
 enum class DwAsrModelOffer {
     INSTALL_FROM_STAGED_FILES,
@@ -204,7 +262,7 @@ fun dwAsrModelOffer(
 
     when (endpoint) {
         DwAsrEndpointState.PUBLISHES -> {
-            if (free < dwAsrModelStorageNeededBytes(model)) return DwAsrModelOffer.NOT_ENOUGH_STORAGE
+            if (free < dwAsrModelServedStorageBytes(model)) return DwAsrModelOffer.NOT_ENOUGH_STORAGE
             if (connection == DwConnection.NONE) return DwAsrModelOffer.NO_CONNECTION
             return if (status.state == DwAsrModelState.FAILED) {
                 DwAsrModelOffer.RETRY
@@ -221,7 +279,12 @@ fun dwAsrModelOffer(
     }
 
     val artifact = artifacts.firstOrNull { it.modelId == model.modelId }
-        ?: return dwAsrModelEndpointRefusal(endpoint) ?: DwAsrModelOffer.NOTHING_PINNED
+        ?: return dwAsrModelEndpointRefusal(endpoint)
+            ?: if (connection == DwConnection.NONE) {
+                DwAsrModelOffer.NO_CONNECTION
+            } else {
+                DwAsrModelOffer.NOTHING_PINNED
+            }
     if (!artifact.container.readableInThisBuild) {
         return dwAsrModelEndpointRefusal(endpoint)
             ?: DwAsrModelOffer.CONTAINER_NOT_READABLE_IN_THIS_BUILD
@@ -318,8 +381,10 @@ fun dwAsrModelOfferSentence(
             "Already on this phone — installing uses no data."
 
         DwAsrModelOffer.DOWNLOAD ->
-            if (fromEndpoint) {
-                "${dwBytesLabel(model?.onDiskBytes)} download, same on disk."
+            if (fromEndpoint && model?.unpackingBytes == 0L) {
+                "${dwBytesLabel(model.onDiskBytes)} download, same on disk."
+            } else if (fromEndpoint) {
+                "${dwBytesLabel(model?.downloadBytes)} download, ${dwBytesLabel(model?.onDiskBytes)} on disk."
             } else {
                 "${dwBytesLabel(artifact?.downloadBytes)} download, ${dwBytesLabel(model?.onDiskBytes)} on disk."
             }
@@ -358,10 +423,10 @@ fun dwAsrModelOfferSentence(
             "Couldn't read free storage. Tap “Check again”."
 
         DwAsrModelOffer.NOT_ENOUGH_STORAGE -> {
-            val staging = if (source == DwAsrModelSource.PINNED_CONTAINER) {
-                artifact?.downloadBytes ?: 0L
-            } else {
-                0L
+            val staging = when (source) {
+                DwAsrModelSource.PINNED_CONTAINER -> artifact?.downloadBytes ?: 0L
+                DwAsrModelSource.DEPLOYMENT_ENDPOINT -> model?.unpackingBytes ?: 0L
+                DwAsrModelSource.STAGED_FILES, null -> 0L
             }
             "Not enough room: needs ${dwBytesLabel((model?.onDiskBytes ?: 0L) + staging)} plus " +
                 "${dwBytesLabel(DW_MODEL_FREE_STORAGE_MARGIN_BYTES)} kept back, and this phone has " +

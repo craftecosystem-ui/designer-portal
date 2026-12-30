@@ -156,7 +156,11 @@ class ImageModelArtifact:
 ModelArtifact = AsrArtifact | ImageModelArtifact
 
 
+SPEECH_PACK_ARTIFACTS: tuple[AsrArtifact, ...] = ()
+
+
 ASR_MODEL_ARTIFACTS: tuple[AsrArtifact, ...] = (
+    *SPEECH_PACK_ARTIFACTS,
     AsrArtifact(
         artifact_id="sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12",
         version="2025-11-12",

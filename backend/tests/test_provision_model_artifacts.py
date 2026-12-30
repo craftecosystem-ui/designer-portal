@@ -8,8 +8,10 @@ from app.scripts.provision_model_artifacts import (
     PlannedFile,
     ProvisioningRefused,
     install_file,
+    planned_files,
     provision,
 )
+from app.services.asr_artifacts import AsrArtifact, AsrArtifactFile
 
 GOOD = b"learned model bytes" * 64
 OTHER = b"runtime binary bytes" * 32
@@ -66,6 +68,21 @@ def test_fetched_bytes_that_do_not_match_the_pin_are_refused_and_never_go_live(
         install_file(tmp_path, PLAN[0], URLS[PLAN[0].key], Store({PLAN[0].key: body}).fetch)
     assert live.read_bytes() == b"what was there before"
     assert [p.name for p in live.parent.iterdir()] == ["model.fp32.onnx"]
+
+
+def test_a_speech_pack_is_planned_under_the_packed_name_the_phone_asks_for():
+    pack = AsrArtifact(
+        artifact_id="speech-test",
+        version="1",
+        quantisation="int4",
+        languages=("hi-IN",),
+        language_note="test",
+        upstream_version="test",
+        provenance="test",
+        files=(AsrArtifactFile("hi.tzf.gz", hashlib.sha256(GOOD).hexdigest(), len(GOOD)),),
+    )
+    assert planned_files((pack,)) == (_planned("speech-test", "hi.tzf.gz", GOOD),)
+    assert planned_files((pack,))[0].key == "model-artifacts/speech-test/hi.tzf.gz"
 
 
 def test_a_refused_file_stops_the_run_before_the_next_one(tmp_path: Path):

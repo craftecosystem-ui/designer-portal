@@ -48,7 +48,7 @@ import com.designprototype.workshop.ui.designworkshop.DwLanguagePackSettings
 import com.designprototype.workshop.ui.designworkshop.DwModelChoiceList
 import com.designprototype.workshop.ui.designworkshop.DwTier2ModelList
 import com.designprototype.workshop.ui.designworkshop.dwConnection
-import com.designprototype.workshop.ui.designworkshop.rememberDwAsrModel
+import com.designprototype.workshop.ui.designworkshop.rememberDwAsrModels
 import com.designprototype.workshop.ui.designworkshop.rememberDwAsrRuntime
 import com.designprototype.workshop.ui.designworkshop.rememberDwLanguagePacks
 import com.designprototype.workshop.ui.designworkshop.rememberDwTier2Models
@@ -58,7 +58,7 @@ import kotlinx.coroutines.delay
 fun SpeechAndAiScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val languagePacks = rememberDwLanguagePacks(active = true)
     val asrRuntime = rememberDwAsrRuntime(active = true)
-    val asrModel = rememberDwAsrModel(active = true)
+    val asrModels = rememberDwAsrModels(active = true)
     val tier2Models = rememberDwTier2Models()
     val languageLabels = remember { DW_DICTATION_LANGUAGES.associate { it.tag to it.label } }
 
@@ -88,12 +88,12 @@ fun SpeechAndAiScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         PreferenceCard {
             PreferenceCardHeading(Icons.Filled.RecordVoiceOver, "Offline dictation")
             DwLanguagePackSettings(languagePacks)
-            DwAsrModelBody(asrModel, languageLabels, languagePacks.support)
+            asrModels.forEach { DwAsrModelBody(it, languageLabels, languagePacks.support) }
         }
 
         PreferenceCard {
             PreferenceCardHeading(Icons.Filled.Memory, "AI on this phone")
-            DwDeviceTierBody(asrRuntime.status, asrModel, tier2Models)
+            DwDeviceTierBody(asrRuntime.status, asrModels, tier2Models)
         }
     }
 }
@@ -101,7 +101,7 @@ fun SpeechAndAiScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 private fun DwDeviceTierBody(
     runtime: com.designprototype.workshop.data.DwAsrRuntimeStatus,
-    models: com.designprototype.workshop.ui.designworkshop.DwAsrModelController,
+    models: List<com.designprototype.workshop.ui.designworkshop.DwAsrModelController>,
     tier2Models: com.designprototype.workshop.ui.designworkshop.DwTier2ModelController,
 ) {
     val context = LocalContext.current.applicationContext
@@ -174,7 +174,7 @@ private fun DwDeviceTierBody(
             connection = connection,
             languageLabels = labels,
             heading = "Speech models",
-            onInstall = { models.install() },
+            onInstall = { choice -> models.firstOrNull { it.model.modelId == choice.plan.modelId }?.install() },
         )
         DwTier2ModelList(
             choices = recommendation.tier2Choices,

@@ -7,10 +7,14 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.SystemClock
 import android.util.Log
+import androidx.compose.runtime.mutableStateMapOf
 import com.designprototype.workshop.data.DwAsrModelFamily
+import com.designprototype.workshop.data.DwAsrModelState
 import com.designprototype.workshop.data.DwAsrModelStatus
 import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.dwAsrModelMayLoad
+import com.designprototype.workshop.data.dwAsrModelStatusFor
+import com.designprototype.workshop.data.dwAsrOfferedModels
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig
@@ -55,9 +59,12 @@ internal object DwAsrSpeechModel {
             ?: return Outcome.Refused(
                 "the speech model on this phone does not write this language"
             )
+        if (model.family == DwAsrModelFamily.TINYASR) {
+            return Outcome.Refused("the engine for this speech model is not in this build")
+        }
         val dir = dwAsrModelDir(context, model.modelId)
         val graph = File(dir, head.graphFileName)
-        val tokens = File(dir, head.tokensFileName)
+        val tokens = File(dir, head.tokensFileName.orEmpty())
         if (!graph.isFile || !tokens.isFile) {
             return Outcome.Refused(
                 "the speech model's files are missing from this phone"
@@ -88,6 +95,8 @@ internal object DwAsrSpeechModel {
                             numThreads = DW_ASR_NUM_THREADS,
                             debug = false,
                         )
+
+                        DwAsrModelFamily.TINYASR -> error("TinyASR is not read by this engine")
                     },
                 ),
             ).also { recognizer = it }
@@ -124,42 +133,51 @@ internal object DwAsrSpeechModel {
 
 internal object DwAsrModelRun {
 
-    @Volatile private var cached: DwAsrModelStatus = DwAsrModelStatus()
+    private val statuses = mutableStateMapOf<String, DwAsrModelStatus>()
 
     @Volatile private var warming: Boolean = false
 
-    private val refused = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+    private val refused = java.util.Collections.synchronizedSet(mutableSetOf<Pair<String, String>>())
 
-    fun status(): DwAsrModelStatus = cached
+    fun installed(): List<DwAsrModelStatus> =
+        dwAsrOfferedModels().mapNotNull { statuses[it.modelId] }.filter { dwAsrModelMayLoad(it) }
+
+    fun state(): DwAsrModelState = listOf(
+        DwAsrModelState.INSTALLED,
+        DwAsrModelState.INSTALLING,
+        DwAsrModelState.PAUSED,
+    ).firstOrNull { wanted -> statuses.values.any { it.state == wanted } } ?: DwAsrModelState.NOT_INSTALLED
+
+    fun statusFor(tag: String): DwAsrModelStatus? =
+        dwAsrModelStatusFor(tag, installed(), synchronized(refused) { refused.toSet() })
 
     fun publish(status: DwAsrModelStatus) {
-        cached = status
+        val model = status.model ?: return
+        statuses[model.modelId] = status
     }
 
     fun warm(context: Context, scope: kotlinx.coroutines.CoroutineScope) {
-        if (warming || dwAsrModelMayLoad(cached)) return
+        val unread = dwAsrOfferedModels().filterNot { model ->
+            statuses[model.modelId]?.let { dwAsrModelMayLoad(it) } == true
+        }
+        if (warming || unread.isEmpty()) return
         warming = true
         val app = context.applicationContext
         scope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
-                cached = dwAsrReadInstalledModel(app)
+                unread.forEach { publish(dwAsrReadInstalledModel(app, it)) }
             } finally {
                 warming = false
             }
         }
     }
 
-    fun servesLanguage(tag: String): Boolean {
-        if (!dwAsrModelMayLoad(cached)) return false
-        val id = cached.model?.modelId ?: return false
-        return com.designprototype.workshop.data.DW_TIER1_CATALOGUE
-            .any { it.modelId == id && it.servesLanguage(tag) }
-    }
+    fun servesLanguage(tag: String): Boolean = dwAsrModelStatusFor(tag, installed()) != null
 
-    fun hasRefused(tag: String): Boolean = tag in refused
+    fun hasRefused(tag: String): Boolean = servesLanguage(tag) && statusFor(tag) == null
 
-    fun recordRefusal(tag: String) {
-        refused += tag
+    fun recordRefusal(modelId: String?, tag: String) {
+        if (modelId != null) refused += modelId to tag
     }
 }
 

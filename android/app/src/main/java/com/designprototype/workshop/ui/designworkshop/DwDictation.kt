@@ -491,7 +491,12 @@ internal fun DwDictationButton(
 
     fun startOnDeviceModel() {
         release()
-        val plan = DW_TIER1_CATALOGUE.firstOrNull { it.modelId == DwAsrModelRun.status().model?.modelId }
+        val installed = DwAsrModelRun.statusFor(tag)
+        if (installed == null) {
+            advance(DwDictationRung.APP_SPEECH_MODEL)
+            return
+        }
+        val plan = DW_TIER1_CATALOGUE.firstOrNull { it.modelId == installed.model?.modelId }
         localNote = plan?.let { dwModelWaitSentence(it, pcm.maxMillis) }
         val refusal = pcm.start()
         if (refusal != null) {
@@ -510,7 +515,7 @@ internal fun DwDictationButton(
             }
             state = DwDictationState.TRANSCRIBING_ON_THIS_PHONE
             val outcome = withContext(Dispatchers.Default) {
-                DwAsrSpeechModel.transcribe(context, DwAsrModelRun.status(), samples, tag)
+                DwAsrSpeechModel.transcribe(context, installed, samples, tag)
             }
             when (outcome) {
                 is DwAsrSpeechModel.Outcome.Text -> {
@@ -528,7 +533,7 @@ internal fun DwDictationButton(
                 }
 
                 is DwAsrSpeechModel.Outcome.Refused -> {
-                    DwAsrModelRun.recordRefusal(tag)
+                    DwAsrModelRun.recordRefusal(installed.model?.modelId, tag)
                     release()
                     currentError(
                         "The on-phone model couldn't run. Tap the mic to try another way."

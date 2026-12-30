@@ -290,11 +290,10 @@ fun AppearanceScreen(
     }
 
     val packs = rememberDwLanguagePacks(active = true)
-    val modelStatus = DwAsrModelRun.status()
     val speechSummary = dwSpeechSummaryLine(
         packStates = dwPackStates(DW_DICTATION_LANGUAGES.map { it.tag }, packs.support),
-        modelState = modelStatus.state,
-        modelServedTags = dwAsrInstalledModelIds(modelStatus)
+        modelState = DwAsrModelRun.state(),
+        modelServedTags = DwAsrModelRun.installed().flatMap { dwAsrInstalledModelIds(it) }
             .flatMap { id -> DW_TIER1_CATALOGUE.filter { it.modelId == id } }
             .flatMap { plan -> DW_DICTATION_LANGUAGES.map { it.tag }.filter { plan.servesLanguage(it) } }
             .toSet(),

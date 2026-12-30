@@ -95,7 +95,9 @@ private enum class RecordDictationState {
 private fun rememberRecordDictationAvailable(): Boolean {
     val context = LocalContext.current
     val platform = remember(context) { RecordSpeechServices.platformAvailable(context) }
-    return platform || DwAsrModelRun.status().model != null
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(platform) { if (!platform) DwAsrModelRun.warm(context, scope) }
+    return platform || DwAsrModelRun.installed().isNotEmpty()
 }
 
 private object RecordSpeechServices {
@@ -298,8 +300,12 @@ private fun RecordDictationButton(
 
     fun startOnDeviceModel() {
         release()
-        val modelPlan = DW_TIER1_CATALOGUE
-            .firstOrNull { it.modelId == DwAsrModelRun.status().model?.modelId }
+        val installed = DwAsrModelRun.statusFor(tag)
+        if (installed == null) {
+            advance(DwDictationRung.APP_SPEECH_MODEL)
+            return
+        }
+        val modelPlan = DW_TIER1_CATALOGUE.firstOrNull { it.modelId == installed.model?.modelId }
         localNote = modelPlan?.let { dwModelWaitSentence(it, pcm.maxMillis) }
         val refusal = pcm.start()
         if (refusal != null) {
@@ -318,7 +324,7 @@ private fun RecordDictationButton(
             }
             state = RecordDictationState.TRANSCRIBING_ON_THIS_PHONE
             val outcome = withContext(Dispatchers.Default) {
-                DwAsrSpeechModel.transcribe(context, DwAsrModelRun.status(), samples, tag)
+                DwAsrSpeechModel.transcribe(context, installed, samples, tag)
             }
             when (outcome) {
                 is DwAsrSpeechModel.Outcome.Text -> {
@@ -336,7 +342,7 @@ private fun RecordDictationButton(
                 }
 
                 is DwAsrSpeechModel.Outcome.Refused -> {
-                    DwAsrModelRun.recordRefusal(tag)
+                    DwAsrModelRun.recordRefusal(installed.model?.modelId, tag)
                     release()
                     currentError(
                         "On-phone model couldn't run: ${outcome.detail}. Tap the mic to try another way."
