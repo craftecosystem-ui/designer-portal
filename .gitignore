@@ -158,3 +158,5 @@ android/app/src/androidTest/assets/trace-models/
 
 # The transcription working directory (app/transcription/workdir.py, D37).
 backend/var/
+
+/speech-packs/

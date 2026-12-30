@@ -32,7 +32,7 @@
       { "icon": "search", "tag": "Ask", "title": "Ask this interview", "body": "Answers come only from the transcript, with the moments they came from. Otherwise it says so." },
       { "icon": "pen-tool", "tag": "Draft", "title": "Autodraft and refine", "body": "Draft questionnaire answers from a recording, or refine a transcript, and approve before anything is saved." },
       { "icon": "camera", "tag": "Vision", "title": "Measure and read", "body": "Grid measurement, photo captions and identity-card OCR, with on-device text recognition on Android." },
-      { "icon": "cpu", "tag": "On device", "title": "Models on the phone", "body": "On-device dictation, sherpa-onnx speech and Gemma 4 on LiteRT, so help works with the radio off." }
+      { "icon": "cpu", "tag": "On device", "title": "Models on the phone", "body": "On-device dictation, sherpa-onnx, TinyASR speech packs and Gemma 4 on LiteRT, so help works with the radio off." }
     ]
   },
   "pipeline": {

@@ -66,6 +66,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import com.designprototype.workshop.analytics.sendQueued
+import com.designprototype.workshop.speech.SpeechKept
 
 private const val MULTIPART_THRESHOLD = 16L * 1024 * 1024
 
@@ -2310,6 +2311,7 @@ class WorkshopRepository(
     suspend fun logout(context: Context) {
         val signedOut = tokenStore.getUser()?.id
         tokenStore.clear()
+        SpeechKept.signingOut(context, signedOut)
         val _ = attempt { DwQuestionnaireFormCache.forgetAll(context) }
         val _ = attempt { NotificationSync.signOut(context, signedOut) }
         val _ = attempt { ReadCache.evictAll(context) }

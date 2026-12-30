@@ -541,7 +541,7 @@ internal fun DwDictationButton(
                         release()
                         currentCommit(text)
                     } else {
-                        speech.keep(listOf(samples), engineStopped = false)
+                        speech.keep(samples, engineStopped = false)
                         release()
                     }
                 }

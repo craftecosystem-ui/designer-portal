@@ -94,6 +94,9 @@ Both portals sync in the same `JobScheduler` job service. New sync work joins th
   `android/app/build/outputs/mapping/release/`.
 - Release ships `arm64-v8a` and `armeabi-v7a` only.
 - Measurements and their history: `docs/R8-MEASUREMENT.md`.
+- The TinyASR engine brings its own keep rules in its AAR.
+- The folder `speech/` is shared with documentation-portal: edit it in designer-portal and carry it over with
+  `scripts/sync_common.py --manifest shared/android-speech.sha256`.
 - Vendored binaries are fetched by `scripts/ci/fetch_sherpa_aar.sh` and
   `scripts/ci/fetch_trace_runtime.sh` into `android/app/libs`.
 

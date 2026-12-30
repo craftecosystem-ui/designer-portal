@@ -63,6 +63,6 @@
 <g transform="translate(847.3 276) scale(1)" fill="none" stroke="#D6B6FB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/></g>
 <text x="1170" y="286" class="m" fill="#9E98B2" font-size="11" font-weight="600" letter-spacing="1.2" text-anchor="end">ON DEVICE</text>
 <text x="835.3" y="350" class="d" fill="#F2F0F9" font-size="20" font-weight="700" letter-spacing="-.3">Models on the phone</text>
-<text x="835.3" y="380" class="s" fill="#9E98B2" font-size="15">On-device dictation, sherpa-onnx speech</text><text x="835.3" y="403" class="s" fill="#9E98B2" font-size="15">and Gemma 4 on LiteRT, so help works</text><text x="835.3" y="426" class="s" fill="#9E98B2" font-size="15">with the radio off.</text>
+<text x="835.3" y="380" class="s" fill="#9E98B2" font-size="15">On-device dictation, sherpa-onnx,</text><text x="835.3" y="403" class="s" fill="#9E98B2" font-size="15">TinyASR speech packs and Gemma 4 on</text><text x="835.3" y="426" class="s" fill="#9E98B2" font-size="15">LiteRT, so help works with the radio…</text>
 </g>
 </svg>

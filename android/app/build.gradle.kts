@@ -66,7 +66,9 @@ android {
             "https://d3ekigkotd1xa2.cloudfront.net/api/"
         )
         buildConfigField("String", "DEFAULT_API_BASE_URL", "\"$apiBaseUrl\"")
-        buildConfigField("boolean", "SPEECH_TRY_OUT", "false")
+        val speechTryOut = localProperties.getProperty("speechTryOut", "false").toBoolean()
+        require(!speechTryOut || !hasReleaseSigningKey) { "speechTryOut offers languages without a score; it is never built beside the release key." }
+        buildConfigField("boolean", "SPEECH_TRY_OUT", "$speechTryOut")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"614092441670-t718gqk8d00iihh3732t39ppm4tram5e.apps.googleusercontent.com\"")
         buildConfigField("String", "GOOGLE_ANDROID_CLIENT_ID", "\"614092441670-p6kfpnqqitg4n8dtc3klj815jcaa2h94.apps.googleusercontent.com\"")
         buildConfigField("String", "MAPTILER_API_KEY", "\"OJJYFRqCD2HD2k3BbXGF\"")
@@ -138,8 +140,6 @@ android {
         }
         debug {
             isMinifyEnabled = false
-            val speechTryOut = localProperties.getProperty("speechTryOut", "false").toBoolean()
-            buildConfigField("boolean", "SPEECH_TRY_OUT", "$speechTryOut")
         }
     }
 

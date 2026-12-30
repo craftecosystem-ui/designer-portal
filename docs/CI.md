@@ -194,6 +194,13 @@ this document learned the hard way (§5); on 2026-12-26 there are **thirty-one f
   by hand. `.github/workflows/trace-models-conformance.yml` — on a pull request that changes the
   trace engine or its learned models: TEED and NAFNet on the JVM and onnxruntime-web against PyTorch. `.github/workflows/trace-runtime-apk-size.yml` — on a pull request that changes
   the APK's build or shrink rules: the release APK before and after.
+* `.github/workflows/speech-engine-android.yml` builds the TinyASR engine for Android from its pinned source,
+  with a small trial app, and measures it on ARM runners and small emulators.
+  `.github/workflows/speech-try-out.yml` builds the whole app with every speech pack offered, an x86_64 engine
+  beside ARM and an emulator's address instead of the production one, then fetches three packs in it and
+  dictates from public sentences on Android 13 with 3 and 4 GB. It also builds the app shrunk by R8, and
+  starts `scripts/speech_local_backend.sh` and fetches every pack from it in two parts. Both run on the branch `tinyasr` and by hand;
+  neither publishes anything.
 * `.github/workflows/trace-models-export.yml`, `trace-models-reference.yml`,
   `trace-models-denoise-check.yml`, `trace-ort-web.yml` and `trace-ort-android.yml` — by hand: export,
   reference outputs and checks for the trace models, and the onnxruntime builds they run on (§1.6).

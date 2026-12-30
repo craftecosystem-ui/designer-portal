@@ -7,6 +7,8 @@ on:
       - "android/app/src/**"
       - "android/app/build.gradle.kts"
       - "scripts/ci/speech_device.sh"
+      - "scripts/speech_local_backend.sh"
+      - "backend/app/services/asr_artifacts.py"
       - ".github/workflows/speech-try-out.yml"
   workflow_dispatch:
 
@@ -23,9 +25,19 @@ env:
 
 jobs:
   app:
-    name: Design Workshop with the speech packs, for trying out
+    name: Design Workshop with the speech packs, ${{ matrix.build }}, for trying out
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - build: debug
+            tasks: ":app:assembleDebug :app:assembleDebugAndroidTest"
+            name: design-workshop-try-out
+          - build: release
+            tasks: ":app:assembleRelease"
+            name: design-workshop-try-out-shrunk
     defaults:
       run:
         working-directory: android
@@ -74,27 +86,37 @@ jobs:
       - name: Build without the production address
         run: |
           set -euo pipefail
-          printf '%s\n' "apiBaseUrl=http://10.0.2.2:8000/api/" "speechTryOut=true" >> local.properties
-          install -D -m 644 "$RUNNER_TEMP/x86_64/libcraft_speech.so" app/src/debug/jniLibs/x86_64/libcraft_speech.so
+          printf '%s\n' "apiBaseUrl=http://10.0.2.2:8000/api/" "speechTryOut=true" "debugSignRelease=true" "releaseAllAbis=true" >> local.properties
+          install -D -m 644 app/src/debug/res/xml/network_security_config.xml app/src/release/res/xml/network_security_config.xml
+          install -D -m 644 "$RUNNER_TEMP/x86_64/libcraft_speech.so" app/src/${{ matrix.build }}/jniLibs/x86_64/libcraft_speech.so
           chmod +x gradlew
-          bash "$GITHUB_WORKSPACE/scripts/ci/gradle_retry.sh" :app:assembleDebug :app:assembleDebugAndroidTest --console=plain --stacktrace
+          bash "$GITHUB_WORKSPACE/scripts/ci/gradle_retry.sh" ${{ matrix.tasks }} --console=plain --stacktrace
       - name: Check the address and the processors
+        env:
+          NAME: ${{ matrix.name }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/app/dex"
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/app/design-workshop-try-out.apk"
-          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$RUNNER_TEMP/app/design-workshop-try-out-test.apk"
+          cp "app/build/outputs/apk/${{ matrix.build }}/app-${{ matrix.build }}.apk" "$RUNNER_TEMP/app/$NAME.apk"
+          if [ "${{ matrix.build }}" = debug ]; then
+            cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$RUNNER_TEMP/app/$NAME-test.apk"
+          else
+            mapping=app/build/outputs/mapping/release/mapping.txt
+            for class in SpeechNative SpeechEngineException; do
+              grep -q "^com.craftecosystem.speech.$class -> com.craftecosystem.speech.$class:" "$mapping"
+            done
+          fi
           cd "$RUNNER_TEMP/app"
-          unzip -q design-workshop-try-out.apk '*.dex' -d dex
+          unzip -q "$NAME.apk" '*.dex' -d dex
           grep -q '10.0.2.2:8000' dex/*.dex
           if grep -l 'd3ekigkotd1xa2' dex/*.dex; then echo "::error::The production address is in the build"; exit 1; fi
-          for abi in arm64-v8a armeabi-v7a x86_64; do unzip -l design-workshop-try-out.apk "lib/$abi/libcraft_speech.so" | grep libcraft; done
+          for abi in arm64-v8a armeabi-v7a x86_64; do unzip -l "$NAME.apk" "lib/$abi/libcraft_speech.so" | grep libcraft; done
           rm -r dex
-          sha256sum design-workshop-try-out.apk | tee -a "$GITHUB_STEP_SUMMARY"
-          stat -c '%s bytes' design-workshop-try-out.apk | tee -a "$GITHUB_STEP_SUMMARY"
+          sha256sum "$NAME.apk" | tee -a "$GITHUB_STEP_SUMMARY"
+          stat -c '%s bytes' "$NAME.apk" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: design-workshop-try-out
+          name: ${{ matrix.name }}
           path: ${{ runner.temp }}/app
           if-no-files-found: error
           retention-days: 14
@@ -102,6 +124,7 @@ jobs:
   device:
     name: Packs fetched, unpacked and read on Android 13, 2 cores, ${{ matrix.memory }} MB
     needs: app
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -136,3 +159,35 @@ jobs:
           path: ${{ runner.temp }}/emulator
           if-no-files-found: warn
           retention-days: 14
+
+  backend:
+    name: Local backend with the five packs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Start it the way the letter to the other computer says
+        run: bash scripts/speech_local_backend.sh
+      - name: Sign in and fetch a pack that was cut off
+        run: |
+          set -euo pipefail
+          docker exec -i design-workshop-api python - <<'PY'
+          import hashlib, json, sys, urllib.request
+          sys.path.insert(0, "/app")
+          from scripts.seed_test_accounts import DESIGNER_EMAIL, PASSWORD
+          from app.services.asr_artifacts import SPEECH_PACK_ARTIFACTS
+          api = "http://127.0.0.1:8000/api"
+          def call(path, data=None, headers={}):
+              return urllib.request.urlopen(urllib.request.Request(api + path, data, headers))
+          answer = json.load(call("/auth/login", json.dumps({"email": DESIGNER_EMAIL, "password": PASSWORD}).encode(), {"content-type": "application/json"}))
+          signed = {"authorization": "Bearer " + answer["accessToken"]}
+          for pack in SPEECH_PACK_ARTIFACTS:
+              for file in pack.files:
+                  path = f"/model-artifacts/{pack.artifact_id}/files/{file.file_name}"
+                  half = file.bytes // 2
+                  first = call(path, headers={**signed, "range": f"bytes=0-{half - 1}"})
+                  rest = call(path, headers={**signed, "range": f"bytes={half}-"})
+                  assert (first.status, rest.status) == (206, 206), (first.status, rest.status)
+                  assert hashlib.sha256(first.read() + rest.read()).hexdigest() == file.sha256, path
+                  print(path, "in two parts, digest right")
+          PY

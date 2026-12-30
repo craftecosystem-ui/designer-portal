@@ -498,8 +498,17 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
   its row is `switchedOn`, which the code refuses without a measured score; a pack appears when one of its
   languages is offered. The engine has no Nepali, Sanskrit, Konkani, Manipuri, Kashmiri or Sindhi, so the list
   does not name them.
-- **An empty result.** It is not taken for silence: the recording is read once more as a whole. If that is
-  empty too, the app says that nothing was understood and offers to play, save or speak again.
+- **An empty result.** It is not taken for silence: the recording is read once more as a whole. Words from
+  that second reading are put in and shown with "Please check this against the recording" and a player. If
+  it is empty too, the app says that nothing was understood and offers to play, save or speak again.
+- **The recording.** While someone speaks, the sound goes into a file in the app's private folder, so it
+  outlives a page that is left and an app that is stopped. It is deleted once the words are written at the
+  first reading; otherwise it stays, with no age limit, under Settings, Speech & AI, until the person
+  deletes it. Each account has its own folder: another account on the same phone sees and plays none of them,
+  signing out deletes none and says how many stay.
+- **Trying it out.** `scripts/speech_local_backend.sh` starts the API on port 8000 in Docker with the seeded
+  test accounts and the five packs from Hugging Face. `.github/workflows/speech-try-out.yml` builds the app
+  for it, once as a debug build and once shrunk by R8, both signed with a debug key.
 - **On the server.** `provision_model_artifacts.py` fetches every file of `SPEECH_PACK_ARTIFACTS` during
   the release deploy, like the image models. The sherpa-onnx model is not in that list: a deployment gets
   it only by the operator step in §3.
