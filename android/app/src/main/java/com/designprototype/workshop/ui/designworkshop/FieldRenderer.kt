@@ -295,6 +295,7 @@ fun FieldRenderer(
 
             DwFieldType.GEO -> if (services != null) {
                 DwGeoField(
+                    name = "$resetKey:${field.key}",
                     label = fieldLabel(field),
                     help = field.help,
                     helpRow = { FieldCaption(field) },

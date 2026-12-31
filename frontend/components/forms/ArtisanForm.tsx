@@ -77,6 +77,7 @@ import {
   linkToFieldRepository,
   PEHCHAN_FROM_FIELD_REPOSITORY,
   prefillFromMatch,
+  takenFromMatch,
   prefillFromRefreshedArtisan,
   type ArtisanPrefill,
   type CrossPortalMatch
@@ -448,16 +449,21 @@ export function ArtisanForm({
   }
 
   function fillFromFieldRepository(match: CrossPortalMatch) {
-    const values = keepTypedPehchan(prefillFromMatch(match), typedIdentityNumbers().pehchanCardNumber);
-    if (values.name) setName(values.name);
-    if (values.localName) setLocalName(values.localName);
-    if (values.place) setPlace(values.place);
-    if (values.dateOfBirth) setDateOfBirth(values.dateOfBirth);
-    if (values.craftStartDate) setCraftStartDate(values.craftStartDate);
-    if (values.craftId) setCraftId(values.craftId);
+    const before: ArtisanPrefill = crossMatch ? prefillFromMatch(crossMatch) : {};
+    const typedPehchan = typedIdentityNumbers().pehchanCardNumber;
+    const values = keepTypedPehchan(
+      prefillFromMatch(match),
+      typedPehchan === before.pehchanCardNumber ? null : typedPehchan
+    );
+    setName((held) => takenFromMatch(held, before.name, values.name, ""));
+    setLocalName((held) => takenFromMatch(held, before.localName, values.localName, ""));
+    setPlace((held) => takenFromMatch(held, before.place, values.place, ""));
+    setDateOfBirth((held) => takenFromMatch(held, before.dateOfBirth, values.dateOfBirth, ""));
+    setCraftStartDate((held) => takenFromMatch(held, before.craftStartDate, values.craftStartDate, ""));
+    setCraftId((held) => takenFromMatch(held, before.craftId, values.craftId, ""));
     setPrefill(values);
     setPrefillKey((key) => key + 1);
-    if (match.statedAddress) {
+    if (match.statedAddress || statedPrefill) {
       setStatedPrefill((current) => ({
         key: (current?.key ?? 0) + 1,
         state: match.statedAddress?.state,

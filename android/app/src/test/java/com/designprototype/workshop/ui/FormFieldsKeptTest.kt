@@ -10,9 +10,11 @@ import org.junit.Test
 import java.io.File
 
 class FormFieldsKeptTest {
+    private lateinit var designWorkshop: File
+
     private val main = listOf("src/main/java", "app/src/main/java", "android/app/src/main/java")
         .map { File(it, "com/designprototype/workshop/MainActivity.kt") }.first { it.isFile }
-        .readText().replace("\r\n", "\n")
+        .let { designWorkshop = File(it.parentFile, "ui/designworkshop"); it.readText().replace("\r\n", "\n") }
 
     @Test
     fun everyFieldOfTheCraftFormIsKeptAndCounts() =
@@ -79,6 +81,10 @@ class FormFieldsKeptTest {
         assertEquals("the draft's own place wins", listOf("Assam", "Kamrup"), listOf(saved.state, saved.district))
         val editors = main.split("        LocationAddressEditor(\n").drop(1).map { it.substringBefore("\n        )") }
         assertTrue("A form keeps no place: $editors", editors.size >= 2 && editors.all { "kept = " in it })
+        val sections = listOf("DwLocationField", "DesignerProfileScreen").flatMap { screen ->
+            File(designWorkshop, "$screen.kt").readText().replace("\r\n", "\n").split(Regex("""\n +LocationFieldsSection\(\n""")).drop(1)
+        }.map { it.substringBefore("onMessage = ") }
+        assertTrue("A stage or the profile keeps no place: $sections", sections.size == 3 && sections.all { "kept = " in it })
         listOf("CraftForm", "ArtisanForm", "WorkshopForm", "ProductForm", "ToolForm").forEach {
             assertTrue("$it: a chosen place does not count", "!media.place.isEmpty" in form(it).substringBefore("RegisterUnsavedGuard("))
         }

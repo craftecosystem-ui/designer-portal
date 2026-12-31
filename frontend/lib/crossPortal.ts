@@ -203,6 +203,11 @@ export function prefillFromRefreshedArtisan(artisan: Artisan, changed: string[])
   return out;
 }
 
+export function takenFromMatch<T>(held: T, before: T | undefined, now: T | undefined, empty: T): T {
+  if (now !== undefined) return now;
+  return before !== undefined && held === before ? empty : held;
+}
+
 export function keepTypedPehchan(values: ArtisanPrefill, typed: string | null | undefined): ArtisanPrefill {
   const number = typed?.trim();
   if (values.pehchanCardNumber || !number) return values;

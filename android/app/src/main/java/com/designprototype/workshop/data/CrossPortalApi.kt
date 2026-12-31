@@ -212,22 +212,37 @@ data class CrossPortalPrefill(
             return values.copy(pehchanCardAvailable = true, pehchanCardNumber = number)
         }
 
-        fun withStatedAddress(location: LocationRequest, stated: CrossPortalAddressDto): LocationRequest {
+        fun <T> taken(held: T, before: T?, now: T?, empty: T): T =
+            now ?: if (before != null && held == before) empty else held
+
+        fun withStatedAddress(location: LocationRequest, stated: CrossPortalAddressDto?, before: CrossPortalAddressDto? = null): LocationRequest {
             val place = withStatedAddress(
-                StatedPlace(state = location.state.orEmpty(), district = location.district.orEmpty(), village = location.village.orEmpty()), stated,
+                StatedPlace(state = location.state.orEmpty(), district = location.district.orEmpty(), village = location.village.orEmpty()), stated, before,
             )
             return location.copy(
                 state = place.state.ifBlank { null }, district = place.district.ifBlank { null }, village = place.village.ifBlank { null },
             )
         }
 
-        fun withStatedAddress(chosen: StatedPlace, stated: CrossPortalAddressDto): StatedPlace {
+        private fun withoutStatedAddress(held: StatedPlace, before: CrossPortalAddressDto?): StatedPlace {
+            val state = before?.state?.trim().orEmpty()
+            val village = before?.village?.trim().orEmpty()
+            val theirs = state.isNotEmpty() && held.state == state && held.district == before?.district?.trim().orEmpty()
+            return held.copy(
+                state = if (theirs) "" else held.state,
+                district = if (theirs) "" else held.district,
+                village = if (village.isNotEmpty() && held.village == village) "" else held.village,
+            )
+        }
+
+        fun withStatedAddress(held: StatedPlace, stated: CrossPortalAddressDto?, before: CrossPortalAddressDto? = null): StatedPlace {
+            val chosen = withoutStatedAddress(held, before)
             val nothingChosen = chosen.state.isBlank() && chosen.district.isBlank()
-            val state = stated.state?.trim().orEmpty()
+            val state = stated?.state?.trim().orEmpty()
             return chosen.copy(
                 state = if (nothingChosen) state else chosen.state,
-                district = if (nothingChosen && state.isNotEmpty()) stated.district?.trim().orEmpty() else chosen.district,
-                village = chosen.village.ifBlank { stated.village?.trim().orEmpty() },
+                district = if (nothingChosen && state.isNotEmpty()) stated?.district?.trim().orEmpty() else chosen.district,
+                village = chosen.village.ifBlank { stated?.village?.trim().orEmpty() },
             )
         }
 

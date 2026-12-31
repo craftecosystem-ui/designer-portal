@@ -8039,24 +8039,28 @@ internal fun ArtisanForm(
                 cardInput = fromCard,
                 onOpenArtisan = onOpenArtisan,
             ) { match ->
-                val values = CrossPortalPrefill.keepTypedPehchan(CrossPortalPrefill.from(match), pehchanNumber)
-                values.name?.let { name = it }
-                values.localName?.let { localName = it }
-                values.gender?.let { gender = it }
-                values.phone?.let { phone = it }
-                values.place?.let { place = it }
-                values.pehchanCardAvailable?.let { pehchanAvailable = it }
-                values.pehchanCardNumber?.let { pehchanNumber = it }
-                values.dateOfBirth?.let { parseFieldDate(it) }?.let { dateOfBirth = it }
-                values.craftStartDate?.let { parseFieldDate(it) }?.let { craftStartDate = it }
-                values.experienceYears?.let { experienceYears = it.toString() }
-                values.experienceMonths?.let { experienceMonths = it.toString() }
-                values.craftId?.let { craftId = it }
-                match.statedAddress?.let { stated ->
-                    val here = media.location
-                    if (here != null) media.location = CrossPortalPrefill.withStatedAddress(here, stated)
-                    else media.place = CrossPortalPrefill.withStatedAddress(media.place, stated)
-                }
+                val before = crossMatch?.let(CrossPortalPrefill::from) ?: CrossPortalPrefill()
+                val typedPehchan = pehchanNumber.takeUnless { it == before.pehchanCardNumber }
+                val values = CrossPortalPrefill.keepTypedPehchan(CrossPortalPrefill.from(match), typedPehchan)
+                name = CrossPortalPrefill.taken(name, before.name, values.name, "")
+                localName = CrossPortalPrefill.taken(localName, before.localName, values.localName, "")
+                gender = CrossPortalPrefill.taken(gender, before.gender, values.gender, "")
+                phone = CrossPortalPrefill.taken(phone, before.phone, values.phone, "")
+                place = CrossPortalPrefill.taken(place, before.place, values.place, "")
+                pehchanAvailable = CrossPortalPrefill.taken(pehchanAvailable, before.pehchanCardAvailable, values.pehchanCardAvailable, null)
+                pehchanNumber = CrossPortalPrefill.taken(pehchanNumber, before.pehchanCardNumber, values.pehchanCardNumber, "")
+                dateOfBirth = CrossPortalPrefill.taken(
+                    dateOfBirth, before.dateOfBirth?.let { parseFieldDate(it) }, values.dateOfBirth?.let { parseFieldDate(it) }, null,
+                )
+                craftStartDate = CrossPortalPrefill.taken(
+                    craftStartDate, before.craftStartDate?.let { parseFieldDate(it) }, values.craftStartDate?.let { parseFieldDate(it) }, null,
+                )
+                experienceYears = CrossPortalPrefill.taken(experienceYears, before.experienceYears?.toString(), values.experienceYears?.toString(), "")
+                experienceMonths = CrossPortalPrefill.taken(experienceMonths, before.experienceMonths?.toString(), values.experienceMonths?.toString(), "")
+                craftId = CrossPortalPrefill.taken(craftId, before.craftId, values.craftId, "")
+                val here = media.location
+                if (here != null) media.location = CrossPortalPrefill.withStatedAddress(here, match.statedAddress, crossMatch?.statedAddress)
+                else media.place = CrossPortalPrefill.withStatedAddress(media.place, match.statedAddress, crossMatch?.statedAddress)
                 crossMatch = match
             }
         }

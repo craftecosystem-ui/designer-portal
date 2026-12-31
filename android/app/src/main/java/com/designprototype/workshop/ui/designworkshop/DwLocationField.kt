@@ -18,14 +18,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.designprototype.workshop.data.LocationRequest
 import com.designprototype.workshop.data.WorkshopRepository
+import com.designprototype.workshop.draftPlace
+import com.designprototype.workshop.toDraft
 import com.designprototype.workshop.ui.LocationFieldsSection
+import com.designprototype.workshop.ui.StatedPlaceHolder
 import com.designprototype.workshop.ui.Text
+import com.designprototype.workshop.ui.rememberFormDraft
 import com.designprototype.workshop.ui.requiredMarked
 import com.designprototype.workshop.ui.field
 import kotlinx.serialization.json.JsonElement
@@ -67,8 +72,23 @@ internal fun dwLocationToValue(location: LocationRequest?): JsonElement? {
     )
 }
 
+internal val LocalDwPlaceDraft = staticCompositionLocalOf<String?> { null }
+
+@Composable
+private fun rememberKeptPlace(name: String, hasPoint: Boolean): StatedPlaceHolder {
+    val stage = LocalDwPlaceDraft.current
+    val kept = remember(stage, name) { StatedPlaceHolder() }
+    val _ = rememberFormDraft(
+        key = stage?.let { "$it:$name" },
+        snapshot = { mapOf("place" to kept.place.takeUnless { hasPoint }.toDraft()) },
+        restore = { values -> values["place"]?.let { kept.place = draftPlace(it) } },
+    )
+    return kept
+}
+
 @Composable
 internal fun DwGeoField(
+    name: String,
     label: String,
     help: String,
     required: Boolean,
@@ -81,6 +101,7 @@ internal fun DwGeoField(
     helpRow: (@Composable () -> Unit)? = null,
 ) {
     val current = remember(value) { dwLocationFromValue(value) }
+    val kept = rememberKeptPlace(name, hasPoint = current != null)
 
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(requiredMarked(label), color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
@@ -102,6 +123,7 @@ internal fun DwGeoField(
                 required = required,
                 isEdit = current != null,
                 onChange = { next -> onChange(dwLocationToValue(next)) },
+                kept = kept::place,
                 onMessage = onMessage,
             )
         }
@@ -124,6 +146,7 @@ internal fun DwRecordingPlaceCard(
     onMessage: (String) -> Unit,
 ) {
     val current = remember(value) { dwLocationFromValue(value) }
+    val kept = rememberKeptPlace(DW_RECORDING_PLACE_KEY, hasPoint = current != null)
     var expanded by remember { mutableStateOf(false) }
 
     Column(
@@ -146,6 +169,7 @@ internal fun DwRecordingPlaceCard(
                 )
                 Text(
                     current?.let { describePlace(it) }
+                        ?: kept.place.takeUnless { it.isEmpty }?.let { "No point yet. Open to add one." }
                         ?: "Not recorded yet",
                     color = MaterialTheme.field.muted,
                     style = MaterialTheme.typography.bodySmall
@@ -171,6 +195,7 @@ internal fun DwRecordingPlaceCard(
                     required = false,
                     isEdit = current != null,
                     onChange = { next -> onChange(dwLocationToValue(next)) },
+                    kept = kept::place,
                     onMessage = onMessage,
                 )
             }

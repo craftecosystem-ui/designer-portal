@@ -6,6 +6,20 @@ export type StatedPrefill = {
   source: string;
 };
 
+export type FilledPlace = { state: string; district: string; village: string };
+
+export function placeAfterPrefill(held: FilledPlace, before: StatedPrefill | null, next: StatedPrefill): FilledPlace {
+  const theirs = before ? statedPrefillValues(before) : {};
+  const values = statedPrefillValues(next);
+  const sameState = Boolean(theirs.state) && held.state === theirs.state && held.district === (theirs.district ?? "");
+  const sameVillage = Boolean(theirs.village) && held.village === theirs.village;
+  return {
+    state: values.state ?? (sameState ? "" : held.state),
+    district: values.state ? (values.district ?? "") : sameState ? "" : held.district,
+    village: values.village ?? (sameVillage ? "" : held.village)
+  };
+}
+
 export function statedPrefillValues(prefill: StatedPrefill): { state?: string; district?: string; village?: string } {
   const out: { state?: string; district?: string; village?: string } = {};
   const state = prefill.state?.trim();

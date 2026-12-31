@@ -247,7 +247,10 @@ fun StageScreen(
     inlineRecords: DwInlineRecordHost? = null,
     onOpenConsent: (() -> Unit)? = null,
 ) {
-    CompositionLocalProvider(LocalDwOpenConsent provides onOpenConsent) {
+    CompositionLocalProvider(
+        LocalDwOpenConsent provides onOpenConsent,
+        LocalDwPlaceDraft provides "stage-place:$workshopId:$stageKey",
+    ) {
         StageScreenBody(
             repository = repository,
             workshopId = workshopId,

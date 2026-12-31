@@ -64,12 +64,15 @@ import com.designprototype.workshop.data.UserDto
 import com.designprototype.workshop.data.WorkshopRepository
 import com.designprototype.workshop.data.apiErrorMessage
 import com.designprototype.workshop.data.toLocationRequest
+import com.designprototype.workshop.draftPlace
+import com.designprototype.workshop.toDraft
 import com.designprototype.workshop.ui.ArtisanPhoneField
 import com.designprototype.workshop.ui.DESIGNER_LOCATION_SUBJECT
 import com.designprototype.workshop.ui.FieldDateField
 import com.designprototype.workshop.ui.ExperienceFields
 import com.designprototype.workshop.ui.FieldPermissions
 import com.designprototype.workshop.ui.LocationFieldsSection
+import com.designprototype.workshop.ui.StatedPlaceHolder
 import com.designprototype.workshop.ui.RecordProseField
 import com.designprototype.workshop.ui.SearchableSelectField
 import com.designprototype.workshop.ui.SelectOption
@@ -323,6 +326,7 @@ fun DesignerProfileScreen(
         remotePreview = resolved
     }
 
+    val stated = remember(targetUserId) { StatedPlaceHolder() }
     val profileDraft = rememberFormDraft(
         key = if (!loading && !loadFailed && canEdit) "designer-profile:$targetUserId" else null,
         snapshot = {
@@ -335,9 +339,11 @@ fun DesignerProfileScreen(
                 "phone" to form.phone, "email" to form.email, "website" to form.website,
                 "addressLine" to form.addressLine, "city" to form.city, "state" to form.state,
                 "pincode" to form.pincode, "empanelmentNo" to form.empanelmentNo,
+                "place" to stated.place.takeIf { form.location == null }.toDraft(),
             )
         },
         restore = { v ->
+            v["place"]?.let { stated.place = draftPlace(it) }
             form = form.copy(
                 displayName = v["displayName"] ?: form.displayName,
                 localName = v["localName"] ?: form.localName,
@@ -767,6 +773,7 @@ fun DesignerProfileScreen(
                             subject = DESIGNER_LOCATION_SUBJECT,
                             referenceState = referenceState,
                             onStatedAddressNeedsCoordinate = { addressNeedsCoordinate = it },
+                            kept = stated::place,
                             onMessage = onMessage
                         )
                     } else {

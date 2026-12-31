@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
 
+import { placeAfterPrefill } from "@/components/forms/statedPrefill";
 import {
   consentLabel,
   keepTypedPehchan,
   prefillFromMatch,
   SHARED_FIELDS_FALLBACK,
+  takenFromMatch,
   type CrossPortalMatch
 } from "@/lib/crossPortal";
 
@@ -50,4 +52,21 @@ test("a typed Pehchan number survives a match that has none", () => {
   expect(keepTypedPehchan(aadhaarOnly, "PEH777")).toMatchObject({ pehchanCardAvailable: true, pehchanCardNumber: "PEH777" });
   expect(keepTypedPehchan(prefillFromMatch(MATCH), "PEH777").pehchanCardNumber).toBe("PEH12345");
   expect(keepTypedPehchan(aadhaarOnly, null)).toEqual(aadhaarOnly);
+});
+
+test("another match leaves nothing of the one before and keeps what was typed", () => {
+  expect(takenFromMatch("98250", "98250", undefined, "")).toBe("");
+  expect(takenFromMatch("typed", "98250", undefined, "")).toBe("typed");
+  expect(takenFromMatch("98250", undefined, undefined, "")).toBe("98250");
+  expect(takenFromMatch("98250", "98250", "94140", "")).toBe("94140");
+
+  const source = "Field Repository";
+  const first = { key: 1, state: "Gujarat", district: "Kachchh", village: "Nirona", source };
+  const none = { key: 2, source };
+  const empty = { state: "", district: "", village: "" };
+  const filled = placeAfterPrefill(empty, null, first);
+  expect(filled).toEqual({ state: "Gujarat", district: "Kachchh", village: "Nirona" });
+  expect(placeAfterPrefill(filled, first, none)).toEqual(empty);
+  expect(placeAfterPrefill({ ...filled, state: "Assam", district: "Kamrup" }, first, none)).toEqual({ state: "Assam", district: "Kamrup", village: "" });
+  expect(placeAfterPrefill(filled, first, { ...none, state: "Assam" })).toEqual({ state: "Assam", district: "", village: "" });
 });

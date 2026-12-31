@@ -86,6 +86,23 @@ class CrossPortalPrefillTest {
         assertEquals("without a fix it waits in the form", StatedPlace("Gujarat", "Kachchh"), CrossPortalPrefill.withStatedAddress(StatedPlace(), CrossPortalAddressDto("Gujarat", "Kachchh", null)))
     }
 
+    @Test
+    fun anotherArtisanLeavesNothingOfTheOneBefore() {
+        val first = CrossPortalAddressDto("Gujarat", "Kachchh", "Nirona")
+        val filled = CrossPortalPrefill.withStatedAddress(StatedPlace(), first)
+        assertEquals("no address on record", StatedPlace(), CrossPortalPrefill.withStatedAddress(filled, null, first))
+        assertEquals(StatedPlace("Assam", "Kamrup"), CrossPortalPrefill.withStatedAddress(filled, CrossPortalAddressDto("Assam", "Kamrup", null), first))
+        val typed = filled.copy(state = "Rajasthan", district = "Jaipur", pincode = "302001")
+        assertEquals("what was typed stays", typed.copy(village = ""), CrossPortalPrefill.withStatedAddress(typed, null, first))
+        val fix = CrossPortalPrefill.withStatedAddress(LocationRequest(latitude = 23.2, longitude = 69.6), first)
+        assertEquals(LocationRequest(latitude = 23.2, longitude = 69.6), CrossPortalPrefill.withStatedAddress(fix, null, first))
+
+        assertEquals("", CrossPortalPrefill.taken("98250", "98250", null, ""))
+        assertEquals("typed", CrossPortalPrefill.taken("typed", "98250", null, ""))
+        assertEquals("theirs", CrossPortalPrefill.taken("98250", "98250", "theirs", ""))
+        assertEquals("nothing was filled before", "98250", CrossPortalPrefill.taken("98250", null, null, ""))
+    }
+
     private class FakeCrossPortalApi(private val reply: ResolveCardDto) : CrossPortalApi {
         var sent: ResolveCardRequest? = null
         override suspend fun status() = CrossPortalStatusDto(enabled = true)

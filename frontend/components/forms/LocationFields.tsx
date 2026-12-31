@@ -24,7 +24,7 @@ import type { AddressReference } from "@/lib/types";
 import { RequiredMark } from "@/components/ui/RequiredMark";
 import { cachedListLine } from "@/lib/workshopOptions";
 import { ActionGroup } from "@/components/ui/ActionGroup";
-import { statedPrefillValues, type StatedPrefill } from "@/components/forms/statedPrefill";
+import { placeAfterPrefill, statedPrefillValues, type StatedPrefill } from "@/components/forms/statedPrefill";
 
 const maptilerKey = process.env.NEXT_PUBLIC_MAPTILER_API_KEY;
 
@@ -367,16 +367,15 @@ export function LocationFields({
   const [village, setVillage] = useState(initial?.village ?? "");
   const [pincode, setPincode] = useState(initialPincode);
   const [subjectLatitude, setSubjectLatitude] = useState(asText(initial?.subjectLatitude));
-  const [appliedPrefillKey, setAppliedPrefillKey] = useState(0);
+  const [appliedPrefill, setAppliedPrefill] = useState<StatedPrefill | null>(null);
   const [prefillNote, setPrefillNote] = useState<string | null>(null);
-  if (statedPrefill && statedPrefill.key !== appliedPrefillKey) {
-    setAppliedPrefillKey(statedPrefill.key);
+  if (statedPrefill && statedPrefill.key !== (appliedPrefill?.key ?? 0)) {
+    setAppliedPrefill(statedPrefill);
     const values = statedPrefillValues(statedPrefill);
-    if (values.state) {
-      setStateName(values.state);
-      setDistrict(values.district ?? "");
-    }
-    if (values.village) setVillage(values.village);
+    const next = placeAfterPrefill({ state: stateName, district, village }, appliedPrefill, statedPrefill);
+    setStateName(next.state);
+    setDistrict(next.district);
+    setVillage(next.village);
     setPrefillNote(values.state || values.village ? `From the ${statedPrefill.source}. Check it.` : null);
   }
   const [subjectLongitude, setSubjectLongitude] = useState(asText(initial?.subjectLongitude));
