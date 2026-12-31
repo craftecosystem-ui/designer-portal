@@ -26,6 +26,7 @@ data class DwDictationConditions(
     val online: Boolean,
     val serverRouteUnavailable: Boolean,
     val deviceRefusedLanguage: Boolean = false,
+    val speechPackReady: Boolean = false,
     val appModelServesLanguage: Boolean = false,
     val appModelRefusedLanguage: Boolean = false,
     val tier3Consent: DwTier3Consent,
@@ -73,8 +74,9 @@ fun dwDictationLadder(conditions: DwDictationConditions): DwDictationPlan {
         !conditions.onDeviceEngine &&
         !conditions.deviceRefusedLanguage
 
+    if (conditions.speechPackReady) rungs += DwDictationRung.APP_SPEECH_MODEL
     if (deviceRung) rungs += DwDictationRung.ON_DEVICE_PACK
-    if (appModelRung) rungs += DwDictationRung.APP_SPEECH_MODEL
+    if (appModelRung && !conditions.speechPackReady) rungs += DwDictationRung.APP_SPEECH_MODEL
     if (phoneNotYetAsked && networkRung) rungs += DwDictationRung.NETWORK_RECOGNISER
     if (serverRung) rungs += DwDictationRung.SERVER_DICTATE
     if (!phoneNotYetAsked && networkRung) rungs += DwDictationRung.NETWORK_RECOGNISER

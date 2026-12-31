@@ -336,6 +336,7 @@ internal fun DwDictationButton(
             deviceRefusedLanguage = DwDictationRun.engineHasRefused(tag),
             appModelServesLanguage = DwOnPhoneSpeech.serves(tag),
             appModelRefusedLanguage = DwOnPhoneSpeech.hasRefused(tag),
+            speechPackReady = DwOnPhoneSpeech.packAnswers(tag),
             tier3Consent = workshop.consent,
             dailyCapSpent = cap.spent,
             dailyCapLimit = cap.limit,

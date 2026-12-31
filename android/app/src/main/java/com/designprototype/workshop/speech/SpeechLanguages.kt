@@ -29,7 +29,7 @@ val SPEECH_LANGUAGES: List<SpeechLanguage> = listOf(
         "hi-IN", "Hindi", "hi-Deva", "tinyasr-hi-mr-ur-0b8ad96c",
         switchedOn = true, score = SpeechScore(11.1, 4.1, "FLEURS test, read live", 265, 6_684),
     ),
-    SpeechLanguage("mr-IN", "Marathi", "mr", "tinyasr-hi-mr-ur-0b8ad96c"),
+    SpeechLanguage("mr-IN", "Marathi", "mr-Deva", "tinyasr-hi-mr-ur-0b8ad96c"),
     SpeechLanguage(
         "ur-IN", "Urdu", "ur", "tinyasr-hi-mr-ur-0b8ad96c",
         switchedOn = true, score = SpeechScore(13.9, 4.9, "FLEURS test, read live", 230, 6_585),

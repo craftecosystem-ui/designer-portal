@@ -44,6 +44,16 @@ class DwDictationLadderTest {
         val plan = dwDictationLadder(conditions(DwPackState.INSTALLED, online = false))
         assertEquals(listOf(DwDictationRung.ON_DEVICE_PACK), plan.rungs)
         assertNull(plan.exhausted)
+
+        val withSpeechPack = conditions(DwPackState.INSTALLED, appModelServesLanguage = true).copy(speechPackReady = true)
+        assertEquals(
+            "A speech pack the person downloaded goes first, as in the sister app.",
+            listOf(
+                DwDictationRung.APP_SPEECH_MODEL, DwDictationRung.ON_DEVICE_PACK,
+                DwDictationRung.SERVER_DICTATE, DwDictationRung.NETWORK_RECOGNISER,
+            ),
+            dwDictationLadder(withSpeechPack).rungs,
+        )
     }
 
     @Test

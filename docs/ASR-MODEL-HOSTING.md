@@ -500,6 +500,9 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
   FLEURS sentences) and Urdu (13.9 %, 230 sentences; sherpa-onnx writes most Urdu in Devanagari). Hindi is
   asked for as `hi-Deva`, which keeps English words in Devanagari. The engine has no Nepali, Sanskrit, Konkani, Manipuri, Kashmiri or Sindhi, so the list
   does not name them.
+- **Its place.** Where a pack is on the phone, it writes before every other way, in both portals: the person
+  chose to download it, and the voice stays on the phone. It was measured against sherpa-onnx, not against
+  the phone's own recogniser or the server's transcription.
 - **The first sound.** The search can end empty when speech begins at once: 13 of 200 short Hindi pieces read
   live came back empty, and none with 0.3 s of very soft noise in front. The app can
   put that noise in front of every live reading (`LEAD_IN_SAMPLES` in `SpeechHeard.kt`, 4,800 for 0.3 s). It

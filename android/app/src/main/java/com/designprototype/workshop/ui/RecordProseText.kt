@@ -31,6 +31,7 @@ fun recordDictationConditions(
     deviceRefusedLanguage: Boolean,
     appModelServesLanguage: Boolean,
     appModelRefusedLanguage: Boolean,
+    speechPackReady: Boolean = false,
 ): DwDictationConditions = DwDictationConditions(
     languageLabel = languageLabel,
     packState = packState,
@@ -41,6 +42,7 @@ fun recordDictationConditions(
     deviceRefusedLanguage = deviceRefusedLanguage,
     appModelServesLanguage = appModelServesLanguage,
     appModelRefusedLanguage = appModelRefusedLanguage,
+    speechPackReady = speechPackReady,
     tier3Consent = com.designprototype.workshop.data.DwTier3Consent.NOT_RECORDED,
     dailyCapSpent = false,
     dailyCapLimit = null,
