@@ -4869,6 +4869,7 @@ private fun MediaCaptureState.draftFields(slot: String): Map<String, String> = m
     "${com.designprototype.workshop.data.URI_FIELD_PREFIX}$slot" to uris.joinToString("\n"),
     "purposes:$slot" to purposes.entries.joinToString("\n") { "${it.key}\t${it.value}" },
     "transcribe:$slot" to uris.filter { TranscribeChoices.isOn(it.toString()) }.joinToString("\n"),
+    "language:$slot" to uris.joinToString("\n") { "$it\t${SpokenLanguageChoices.forKey(it.toString()).orEmpty()}" },
     "location:$slot" to (location?.let { offlineFormJson.encodeToString(it) } ?: ""),
 )
 
@@ -4885,6 +4886,11 @@ private fun MediaCaptureState.restoreDraft(slot: String, values: Map<String, Str
     values["transcribe:$slot"]?.let { text ->
         val ticked = text.split('\n').filter { it.isNotBlank() }.toSet()
         uris.forEach { uri -> if (uri.toString() in ticked) TranscribeChoices.set(uri.toString(), true) }
+    }
+    values["language:$slot"]?.lines()?.forEach { line ->
+        val uri = line.substringBefore('\t')
+        val language = line.substringAfter('\t', "")
+        if (language.isNotBlank() && uris.any { it.toString() == uri }) SpokenLanguageChoices.set(uri, language)
     }
     values["location:$slot"]?.let { text ->
         location = text.takeIf { it.isNotBlank() }?.let {

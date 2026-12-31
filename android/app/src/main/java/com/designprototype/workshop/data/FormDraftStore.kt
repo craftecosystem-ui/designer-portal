@@ -27,7 +27,7 @@ const val FORM_DRAFT_SCHEMA = 1
 
 const val URI_FIELD_PREFIX = "uris:"
 
-private val URI_NOTE_PREFIXES = listOf("purposes:", "transcribe:")
+private val URI_NOTE_PREFIXES = listOf("purposes:", "transcribe:", "language:")
 
 object FormDraftStore {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
