@@ -167,7 +167,7 @@ no key is skipped wherever it sits.
 |---|---|---|---|
 | Backend unit (`backend/tests/`) | 453 | 2298 `def test_` | `python -m pytest -rf --durations=15` from `backend/` |
 | Web end-to-end (`frontend/e2e/`) | 231 | 833 `test(` | Playwright, `frontend/playwright.config.ts` |
-| Android unit (`android/app/src/test/`) | 310 | 1064 `@Test` | `./gradlew :app:testDebugUnitTest` from `android/` |
+| Android unit (`android/app/src/test/`) | 310 | 1066 `@Test` | `./gradlew :app:testDebugUnitTest` from `android/` |
 | Android instrumented (`android/app/src/androidTest/`) | 31 | 108 `@Test` | needs a device; on demand only (`.github/workflows/android-emulator.yml`), never a gate |
 
 The backend case count is `def test_` occurrences; pytest reports a larger number because
@@ -198,7 +198,7 @@ and this one asserted an absence it had never looked for.
 | `frontend/app` | 150 | 37,290 | 150 | 37,290 |
 | `frontend/components` | 584 | 124,658 | 584 | 124,658 |
 | `frontend/lib` | 328 | 75,788 | 328 | 75,788 |
-| `android/app/src/main/java` | 661 | 203,194 | 661 | 203,194 |
+| `android/app/src/main/java` | 661 | 203,257 | 661 | 203,257 |
 
 Two columns because the two numbers get quoted interchangeably and disagree by however much work is
 uncommitted. **Tracked** is `git ls-files`, which is the figure to use in a write-up — it is

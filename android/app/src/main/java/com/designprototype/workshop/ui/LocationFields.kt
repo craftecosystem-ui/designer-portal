@@ -493,6 +493,7 @@ fun LocationFieldsSection(
     required: Boolean = true,
     isEdit: Boolean = false,
     showRequirementError: Boolean = false,
+    withoutLocation: String = "Add a location below (GPS, pin or coordinates) — the address saves with it.",
     subject: LocationSubject = ARTISAN_LOCATION_SUBJECT,
     referenceState: AddressReferenceState = rememberAddressReference(repository),
     onStatedAddressNeedsCoordinate: (Boolean) -> Unit = {},
@@ -944,7 +945,7 @@ fun LocationFieldsSection(
         if (statedAddressNeedsCoordinate) {
             GroupNotice(
                 warn = true,
-                text = "Add a location below (GPS, pin or coordinates) — the address saves with it."
+                text = withoutLocation
             )
         }
 
