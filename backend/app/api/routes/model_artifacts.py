@@ -13,7 +13,9 @@ _FILE_ROUTE = "model_artifact_file"
 
 
 def _visible_to(user: Any, artifact: ModelArtifact) -> bool:
-    return artifact.kind != "speech" or can_run_design_workshops(user)
+    if artifact.kind != "speech" or artifact in asr_artifacts.SPEECH_PACK_ARTIFACTS:
+        return True
+    return can_run_design_workshops(user)
 
 
 def _offered(user: Any) -> list[ModelArtifact]:

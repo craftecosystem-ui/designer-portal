@@ -24,6 +24,7 @@ IMAGE_ID = "test-edge-model-opset17"
 IMAGE_FILE = "model.fp32.onnx"
 SPEECH_ID = "test-speech-model-2026-01-01"
 SPEECH_FILE = "model.int8.onnx"
+PACK_ID = "test-speech-pack"
 
 
 def _image_artifact(**overrides: Any) -> ImageModelArtifact:
@@ -47,9 +48,9 @@ def _image_artifact(**overrides: Any) -> ImageModelArtifact:
     return ImageModelArtifact(**fields)
 
 
-def _speech_artifact() -> AsrArtifact:
+def _speech_artifact(artifact_id: str = SPEECH_ID) -> AsrArtifact:
     return AsrArtifact(
-        artifact_id=SPEECH_ID,
+        artifact_id=artifact_id,
         version="2026-01-01",
         quantisation="int8",
         languages=("hi-IN",),
@@ -95,12 +96,16 @@ def store(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, switch: dict[str, boo
     root.mkdir()
     monkeypatch.setattr(asr_artifacts, "store_root", lambda: root)
     monkeypatch.setattr(asr_artifacts, "IMAGE_MODEL_ARTIFACTS", (_image_artifact(),))
-    monkeypatch.setattr(asr_artifacts, "ASR_MODEL_ARTIFACTS", (_speech_artifact(),))
+    speech_pack = _speech_artifact(PACK_ID)
+    monkeypatch.setattr(asr_artifacts, "SPEECH_PACK_ARTIFACTS", (speech_pack,))
+    monkeypatch.setattr(asr_artifacts, "ASR_MODEL_ARTIFACTS", (speech_pack, _speech_artifact()))
     asr_artifacts.clear_digest_cache()
     (root / IMAGE_ID).mkdir()
     (root / IMAGE_ID / IMAGE_FILE).write_bytes(IMAGE_BYTES)
     (root / SPEECH_ID).mkdir()
     (root / SPEECH_ID / SPEECH_FILE).write_bytes(SPEECH_BYTES)
+    (root / PACK_ID).mkdir()
+    (root / PACK_ID / SPEECH_FILE).write_bytes(SPEECH_BYTES)
     yield root
     asr_artifacts.clear_digest_cache()
 
@@ -129,8 +134,8 @@ async def test_while_dark_an_image_model_answers_exactly_like_an_unknown_id(
     assert IMAGE_BYTES[:32] not in dark_file.content
 
 
-@pytest.mark.parametrize("role", ["PROFESSOR"])
-async def test_an_account_outside_workshops_sees_image_models_and_not_speech(
+@pytest.mark.parametrize("role", sorted(deps.ROLE_RANK))
+async def test_every_role_gets_a_speech_pack_and_only_workshop_roles_the_large_model(
     client: httpx.AsyncClient,
     store: Path,
     switch: dict[str, bool],
@@ -143,10 +148,13 @@ async def test_an_account_outside_workshops_sees_image_models_and_not_speech(
         listing = await c.get("/api/model-artifacts")
         image = await c.get(_url())
         speech = await c.get(_url(SPEECH_ID, SPEECH_FILE))
-    assert _ids(listing.json()) == [IMAGE_ID]
+        speech_pack = await c.get(_url(PACK_ID, SPEECH_FILE))
+    runs_workshops = role in deps.DESIGN_WORKSHOP_ROLES
+    assert _ids(listing.json()) == [PACK_ID, *([SPEECH_ID] if runs_workshops else []), IMAGE_ID]
     assert image.status_code == 200 and image.content == IMAGE_BYTES
-    assert speech.status_code == 403
-    assert SPEECH_BYTES not in speech.content
+    assert speech.status_code == (200 if runs_workshops else 403)
+    assert (SPEECH_BYTES in speech.content) is runs_workshops
+    assert speech_pack.status_code == 200 and speech_pack.content == SPEECH_BYTES
 
 
 @pytest.mark.parametrize(

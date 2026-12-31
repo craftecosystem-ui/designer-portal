@@ -222,11 +222,17 @@ no deployment; 503 means it asked correctly and this deployment has not been giv
 
 ### 2.6 Entitlement
 
+**Speech packs: every signed-in account.** Every role can dictate, into records as well as into workshops, and a
+pack works on the phone and costs the server nothing but the download. A test asks for one as every role.
+
+The older 365 MB model keeps the narrower rule below. A phone that is refused for its account (403) says so and
+offers no "Try again".
+
 **`can_run_design_workshops` — Designer, Admin, Master Admin.** The same set that may run a design
 workshop, reused rather than a new predicate. Worth being explicit that this is a **set and not a rank
 threshold**, so a **Professor is refused despite outranking a designer** — that is the existing rule
 (`deps.can_run_design_workshops` argues it at length) and inventing a laxer one for a file download
-would make the offline half of dictation reachable by accounts the online half is not.
+would make that model reachable by accounts the online half is not.
 
 Fails closed. Unauthenticated is **401** before any of this runs; the refusal covers the manifest as
 well as the bytes.
