@@ -8,6 +8,9 @@ export const DW_IDENTITY_RETENTION_PATH = "/design-workshops/ocr/identity/retent
 
 export const DW_IDENTITY_READ_PATH = "/design-workshops/ocr/identity/read";
 
+export const CARD_READ_ONLINE =
+  "Reading online sends the photo to our server, which may pass it to Google or OpenAI to read it.";
+
 export function markIdentityPhotographRead(mediaId: string): Promise<{ mediaId?: string | null }> {
   return apiFetch<{ mediaId?: string | null }>(DW_IDENTITY_READ_PATH, {
     method: "POST",

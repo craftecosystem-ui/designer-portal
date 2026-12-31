@@ -2,10 +2,13 @@ package com.designprototype.workshop.data
 
 import com.designprototype.workshop.ui.designworkshop.DwIdentityKind
 import com.designprototype.workshop.ui.designworkshop.DwIdentitySource
+import com.designprototype.workshop.ui.designworkshop.cardPhotoHint
 import com.designprototype.workshop.ui.designworkshop.identityChoices
 import com.designprototype.workshop.ui.designworkshop.nothingFoundOffline
+import com.designprototype.workshop.ui.designworkshop.nothingFoundOnline
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DwIdentityLocalReadTest {
@@ -64,6 +67,19 @@ class DwIdentityLocalReadTest {
         )
         messages.forEach { message ->
             assertFalse(message, Regex("[0-9]{4,}").containsMatchIn(message))
+        }
+    }
+
+    @Test
+    fun `where a card's photo may go is said before it is taken, and an online reading never blames the connection`() {
+        listOf(true, false).forEach { readableOnDevice ->
+            val hint = cardPhotoHint(readableOnDevice, online = true, canKeep = false)
+            assertTrue(hint, "goes to our server, which may pass it to Google or OpenAI" in hint)
+            assertTrue(hint, hint.endsWith("The photograph is not kept."))
+        }
+        assertFalse("Google" in cardPhotoHint(readableOnDevice = true, online = false, canKeep = false))
+        listOf(0, 2).forEach { rejected ->
+            assertFalse(nothingFoundOnline(rejected), "connection" in nothingFoundOnline(rejected))
         }
     }
 }

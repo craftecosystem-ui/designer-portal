@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
 import { photographWasNotStored, type DwIdentityOcrResult } from "@/lib/designWorkshops";
-import { DW_IDENTITY_RETENTION_PATH, DW_PHOTO_RETENTION_DEFAULT } from "@/lib/identityPhotoRetention";
+import { CARD_READ_ONLINE, DW_IDENTITY_RETENTION_PATH, DW_PHOTO_RETENTION_DEFAULT } from "@/lib/identityPhotoRetention";
 
 const BACKEND = join(__dirname, "..", "..", "backend");
 const IDENTITY_OCR_PY = readFileSync(join(BACKEND, "app", "services", "identity_ocr.py"), "utf8");
@@ -23,6 +23,16 @@ test("the route that deletes the photograph is the route the server declares", (
   expect(DESIGN_WORKSHOP_ROUTES_PY).toContain('@router.post("/ocr/identity/retention")');
   expect(DESIGN_WORKSHOP_ROUTES_PY).toContain('router = APIRouter(prefix="/design-workshops"');
   expect(DW_IDENTITY_RETENTION_PATH).toBe("/design-workshops/ocr/identity/retention");
+});
+
+test("both card readers say where the photograph may go before it is read", () => {
+  expect(CARD_READ_ONLINE).toContain("our server, which may pass it to Google or OpenAI");
+  for (const [file, button] of [["forms/IdentityCardCapture.tsx", "Photograph the card\n"], ["designworkshop/IdentityCardReader.tsx", "readable.map("]]) {
+    const source = readFileSync(join(__dirname, "..", "components", file), "utf8").replace(/\r\n/g, "\n");
+    const said = source.indexOf("{CARD_READ_ONLINE}");
+    expect(said, file).toBeGreaterThan(0);
+    expect(source.indexOf(button), file).toBeGreaterThan(said);
+  }
 });
 
 test("only an explicit false means the photograph was not stored", () => {

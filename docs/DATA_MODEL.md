@@ -497,7 +497,8 @@ Recordings refused before this rule changed carry the old "Nobody has recorded y
   (`POST /api/design-workshops/ocr/identity`, a photo of an artisan's Aadhaar or Pehchan card to
   Gemini or OpenAI through `identity_ocr.read_identity_card`). It names no artisan, usually because
   the artisan is being registered from that card, so there is no record to ask; it is designer-only,
-  stores nothing and keeps the photo only as `retention` says. Also outside the store: search-query
+  stores nothing and keeps the photo only as `retention` says. The app and the website say before the
+  photo is taken that it may go there. Also outside the store: search-query
   embeddings (the searcher's own words), grid measurement photos, background removal and
   vectorising, shopping lookups, sign-in (OIDC) and Aadhaar online verification (behind flags).
 

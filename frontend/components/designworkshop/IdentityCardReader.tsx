@@ -9,6 +9,7 @@ import { DW_OCR_IDENTITY_PATH, identityChoices, readIdentityCard, serverOffersRo
 import { browserCanReadCards, readCardTextInBrowser } from "@/lib/identityCardLocal";
 import { identityCandidatesFromText } from "@/lib/identityCardText";
 import {
+  CARD_READ_ONLINE,
   DW_PHOTO_UNDECIDED,
   decideIdentityPhotograph,
   markIdentityPhotographRead,
@@ -225,6 +226,8 @@ export function IdentityCardReader({
           </span>
         </p>
       ) : null}
+
+      {offered === true ? <p className="text-xs leading-5 text-ink-500">{CARD_READ_ONLINE}</p> : null}
 
       <div className="flex flex-wrap gap-2">
         {readable.map((media) => (

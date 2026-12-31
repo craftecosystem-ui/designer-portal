@@ -271,13 +271,7 @@ internal fun DwIdentityCardControl(
                     if (offered.isEmpty()) {
                         discardPhoto()
                         onError(
-                            (localRejected + result.rejectedAadhaarCount).let { rejected ->
-                                if (rejected > 0) {
-                                    "${plural(rejected, "number")} read but none valid, and there's no connection to try online. Retake in better light, or type it."
-                                } else {
-                                    "No number found, and there's no connection to try online. Fill the frame, hold flat and retry — or type it."
-                                }
-                            }
+                            nothingFoundOnline(localRejected + result.rejectedAadhaarCount)
                         )
                     } else {
                         choices = offered
@@ -401,16 +395,7 @@ internal fun DwIdentityCardControl(
             }
         }
         Text(
-            when {
-                !readableOnDevice && !online ->
-                    "Reading Pehchan needs a connection. Type the number instead."
-                !readableOnDevice ->
-                    "Photograph or pick the card. It's read online; you confirm it first." + notKeptSuffix(canKeep)
-                online ->
-                    "Photograph or pick the card. You confirm the number before it's filled in." + notKeptSuffix(canKeep)
-                else ->
-                    "Works offline. You confirm the number before it's filled in." + notKeptSuffix(canKeep)
-            },
+            cardPhotoHint(readableOnDevice, online, canKeep),
             color = MaterialTheme.field.muted,
             style = MaterialTheme.typography.bodySmall
         )
@@ -511,6 +496,24 @@ internal fun nothingFoundOffline(
         "No Aadhaar number found, and you're offline. Retry or type it (Pehchan needs a connection)."
     else ->
         "No number found, and there's no connection to try online. Fill the frame, hold flat and retry — or type it."
+}
+
+internal fun nothingFoundOnline(rejected: Int): String =
+    if (rejected > 0) {
+        "${plural(rejected, "number")} read but none valid. Retake in better light, or type it."
+    } else {
+        "No number found. Fill the frame, hold flat and retry — or type it."
+    }
+
+internal fun cardPhotoHint(readableOnDevice: Boolean, online: Boolean, canKeep: Boolean): String = when {
+    !readableOnDevice && !online ->
+        "Reading Pehchan needs a connection. Type the number instead."
+    !readableOnDevice ->
+        "The photo goes to our server, which may pass it to Google or OpenAI to read it. You confirm the number first." + notKeptSuffix(canKeep)
+    online ->
+        "If this phone can't read the card, the photo goes to our server, which may pass it to Google or OpenAI to read it. You confirm the number before it's filled in." + notKeptSuffix(canKeep)
+    else ->
+        "Works offline. You confirm the number before it's filled in." + notKeptSuffix(canKeep)
 }
 
 internal fun notKeptSuffix(canKeep: Boolean): String =

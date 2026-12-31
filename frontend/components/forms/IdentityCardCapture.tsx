@@ -15,6 +15,7 @@ import {
 } from "@/lib/designWorkshops";
 import { browserCanReadCards, readCardTextInBrowser } from "@/lib/identityCardLocal";
 import { identityCandidatesFromText } from "@/lib/identityCardText";
+import { CARD_READ_ONLINE } from "@/lib/identityPhotoRetention";
 import { canRunDesignWorkshops } from "@/lib/permissions";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 
@@ -201,6 +202,8 @@ export function IdentityCardCapture({
           testId="identity-keep-photograph"
         />
       ) : null}
+
+      {offered === true ? <p className="text-xs leading-5 text-ink-500">{CARD_READ_ONLINE}</p> : null}
 
       <ActionGroup>
         <button type="button" className="field-button-secondary" disabled={disabled || reading} onClick={() => open(cameraRef)}>
