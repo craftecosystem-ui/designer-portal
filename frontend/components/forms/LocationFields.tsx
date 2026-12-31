@@ -336,7 +336,8 @@ export function LocationFields({
   required,
   subjectLabel = "this record",
   statedPlace,
-  statedPrefill
+  statedPrefill,
+  addressNote
 }: {
   initial?: LocationInitialValues | null;
   onDirty?: () => void;
@@ -344,6 +345,7 @@ export function LocationFields({
   subjectLabel?: string;
   statedPlace?: string | null;
   statedPrefill?: StatedPrefill | null;
+  addressNote?: (here: { state: string; district: string }, take: (address: { state: string; district: string }) => void) => React.ReactNode;
 }) {
   const mapRef = useRef<HTMLDivElement | null>(null);
   const mapInstance = useRef<maplibregl.Map | null>(null);
@@ -422,6 +424,23 @@ export function LocationFields({
     autofillRef.current = autofill;
   }, [autofill]);
 
+  function takeAddress(address: { state: string; district: string }) {
+    setStateName(address.state);
+    setDistrict(address.district);
+    setVillage("");
+    setPincode("");
+    setSubjectLatitude("");
+    setSubjectLongitude("");
+    setAutofill(null);
+    setSuggestion(null);
+    setReview(null);
+    setAddressProblemShown(false);
+    setPincodeProblemShown(false);
+    onDirty?.();
+  }
+
+  const prefilledState = appliedPrefill?.state?.trim();
+  const prefillStands = !prefilledState || prefilledState === stateName;
   const pincodeProblem = pincodeValidationError(pincode);
   const zoneProblem = postalZoneMismatch(stateName, pincode);
 
@@ -905,7 +924,7 @@ export function LocationFields({
           <p className="mt-1 text-sm text-ink-500">
             Where {subjectLabel} is. A map pin fills in the address; GPS only suggests it.
           </p>
-          {prefillNote ? (
+          {prefillNote && prefillStands ? (
             <p className="mt-1 text-sm font-medium text-purple-800 dark:text-purple-200">{prefillNote}</p>
           ) : null}
         </div>
@@ -1073,6 +1092,8 @@ export function LocationFields({
             {pincodeProblemShown && pincodeProblem ? <p className="text-xs text-error-600">{pincodeProblem}</p> : null}
           </Field>
         </div>
+
+        {addressNote?.({ state: stateName, district }, takeAddress)}
 
         {zoneProblem ? (
           <CardNotice tone="warn" icon={<TriangleAlert className="h-4 w-4" aria-hidden />}>
