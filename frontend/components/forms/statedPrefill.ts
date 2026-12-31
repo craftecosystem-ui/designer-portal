@@ -4,6 +4,7 @@ export type StatedPrefill = {
   district?: string | null;
   village?: string | null;
   source: string;
+  keepsChosen?: boolean;
 };
 
 export type FilledPlace = { state: string; district: string; village: string };
@@ -13,6 +14,7 @@ export function placeAfterPrefill(held: FilledPlace, before: StatedPrefill | nul
   const values = statedPrefillValues(next);
   const sameState = Boolean(theirs.state) && held.state === theirs.state && held.district === (theirs.district ?? "");
   const sameVillage = Boolean(theirs.village) && held.village === theirs.village;
+  if (next.keepsChosen && held.state && !sameState) return { ...held, village: sameVillage ? "" : held.village };
   return {
     state: values.state ?? (sameState ? "" : held.state),
     district: values.state ? (values.district ?? "") : sameState ? "" : held.district,

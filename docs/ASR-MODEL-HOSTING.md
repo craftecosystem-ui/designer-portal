@@ -531,8 +531,8 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
   The engine has no Nepali, Sanskrit, Konkani, Manipuri, Kashmiri or Sindhi, so the list does not name them.
 - **Its place.** Each language has a switch, "write on the phone first", in both portals. On: the pack writes
   before every other way. Off: only without internet, or when every other way has failed. The switch starts
-  as the table says. The card says beside Download that dictation then stays on the phone, without the craft
-  words the server knows. Nobody here has measured the server or the phone's own recogniser on the same
+  as the table says. The card says beside Download that the voice stays on the phone when the pack writes, and
+  that the pack does not know the craft words the server knows. Nobody here has measured the server or the phone's own recogniser on the same
   sentences.
 - **The first sound.** The search can end empty when speech begins at once, so every live reading begins with
   0.3 s of very soft noise (`LEAD_IN_SAMPLES` in `SpeechHeard.kt`). Measured in Hindi,

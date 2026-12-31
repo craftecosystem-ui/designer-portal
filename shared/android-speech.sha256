@@ -5,7 +5,7 @@ b4d6f12ab556e631824bf8a3ff28c06ba20ed1f4ef225acf2bf70a503eb42ffe  android/app/sr
 493813c4cbcdc360a294fae08e32f54a881a6f05dc35becea9a64af060ad15ee  android/app/src/main/java/<pkg>/speech/SpeechKept.kt
 8da0e8a65ae4299d8c4372524fad677155ea4514075adf49c28e96dd68b65d3b  android/app/src/main/java/<pkg>/speech/SpeechLanguages.kt
 a20f62c432eedf47f660e03d56e0a991374141c788df1d7c3dc9d7523be07bf2  android/app/src/main/java/<pkg>/speech/SpeechPackFetch.kt
-4e17b4313396e79c25c4c6fc04ac0fe9c1400f0779e3b3685e1cca3473d8d342  android/app/src/main/java/<pkg>/speech/SpeechPackList.kt
+f6c723b404922eff5c723bd1a9ca07b5018d3b7321b934717021a9d60f0f9896  android/app/src/main/java/<pkg>/speech/SpeechPackList.kt
 68a8a5cfbe35c79fa2cef347c80f1ecd11b21f10f061654f98aba4de6ea179ff  android/app/src/main/java/<pkg>/speech/SpeechPackStore.kt
 e1e554c04a5f6665547002516bd2e961f48d504152bf8d93140a888fc43240cd  android/app/src/main/java/<pkg>/speech/SpeechPacks.kt
 07d3a659942a3162a67516db10c2904719ac32bec65215cd4f4e0c0d91926207  android/app/src/main/java/<pkg>/speech/SpeechRecorder.kt

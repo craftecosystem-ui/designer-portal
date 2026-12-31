@@ -1,4 +1,5 @@
 import { apiFetch, buildQuery } from "@/lib/api";
+import type { StatedPrefill } from "@/components/forms/statedPrefill";
 import type { CoverageScope } from "@/lib/questionnaire/api";
 import type { PageResult } from "@/lib/types";
 import type { TitleWorkshop } from "@/lib/naming";
@@ -78,6 +79,12 @@ export function mostRecentWorkshop(workshops: PortalWorkshop[]): PortalWorkshop 
 export function titleWorkshop(w: PortalWorkshop | null | undefined): TitleWorkshop | null {
   if (!w) return null;
   return { locality: w.locality, district: w.district, state: w.state, craft: w.craft };
+}
+
+export function workshopAddress(w: PortalWorkshop | null | undefined): { statedPrefill: StatedPrefill } {
+  let key = 0;
+  for (const letter of w?.id ?? "") key = (key * 31 + letter.charCodeAt(0)) % 2147483647;
+  return { statedPrefill: { key, state: w?.state, district: w?.district, source: "workshop", keepsChosen: true } };
 }
 
 export function workshopScope(id: string | null | undefined): { workshopId: null; designWorkshopId: string | null } {

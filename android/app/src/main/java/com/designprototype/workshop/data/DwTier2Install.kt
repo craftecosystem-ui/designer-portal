@@ -184,7 +184,7 @@ const val DW_TIER2_MISMATCH_SENTENCE: String =
 const val DW_TIER2_WORKING_SENTENCE: String = "Working on the passage on this phone…"
 
 fun dwTier2VerbNote(model: DwModelPlan): String =
-    "Runs on this phone with ${model.modelId}. Nothing leaves the phone; no allowance used."
+    "Runs on this phone with ${model.modelId}. The text stays on the phone; no allowance used."
 
 fun dwTier2TierLine(offer: DwTierOffer, installed: Set<String>, catalogue: List<DwModelPlan> = DW_TIER2_PLANS): String? {
     val running = catalogue.filter { it.modelId in installed }.minByOrNull { it.peakRssBytes }

@@ -732,6 +732,8 @@ import com.designprototype.workshop.data.WorkshopDetailDto
 import com.designprototype.workshop.data.PageResponse
 import com.designprototype.workshop.data.joinNotes
 import com.designprototype.workshop.data.noteRowsFor
+import com.designprototype.workshop.recording.RecordingBar
+import com.designprototype.workshop.recording.recordingBarShown
 import com.designprototype.workshop.speech.CutOffDictationNote
 import com.designprototype.workshop.speech.LeftOnThisPhoneNote
 import com.designprototype.workshop.speech.rememberCutOffDictations
@@ -1476,7 +1478,8 @@ private fun RepositoryApp(
     val dictationAccount = if (bannersHeld) null else user?.id
     val cutOffDictations = rememberCutOffDictations(dictationAccount)
     val rootImeOpen by rememberIslandImeVisible()
-    val bannersShown = !rootImeOpen && (banner != null || connectionLine != null || signInLine || cutOffDictations.isNotEmpty())
+    val recordingShown = user != null && recordingBarShown()
+    val bannersShown = recordingShown || !rootImeOpen && (banner != null || connectionLine != null || signInLine || cutOffDictations.isNotEmpty())
     bannerReserve.value = bannerClearance(bannerStackHeight, bannersShown)
     val rootDensity = LocalDensity.current
 
@@ -1691,10 +1694,13 @@ private fun RepositoryApp(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    .imePadding()
                     .padding(bottom = BANNER_STACK_GAP + islandClearance.value)
                     .onSizeChanged { bannerStackHeight = with(rootDensity) { it.height.toDp() } },
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                if (recordingShown) RecordingBar()
+                if (rootImeOpen) return@Column
                 CutOffDictationNote(dictationAccount, cutOffDictations, Modifier.fillMaxWidth())
                 connectionLine?.let { OfflineNotice(text = it, modifier = Modifier.fillMaxWidth()) }
                 if (signInLine) MemoryOnlySignInNotice(modifier = Modifier.fillMaxWidth())
@@ -2305,6 +2311,25 @@ private fun HomeScreen(
         when {
             linkAsked !== link -> { linkAsked = link; attemptExit { message = null; screen = Screen.DataBrowser } }
             pendingExit == null -> com.designprototype.workshop.explorer.ui.ExplorerViewLinks.consume(link)
+        }
+    }
+
+    val openRecording by QuestionnaireV2Nav.openRecording.collectAsState()
+    var recordingAsked by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(openRecording, pendingExit) {
+        val key = openRecording
+        when {
+            key == null -> recordingAsked = null
+            recordingAsked != key -> {
+                recordingAsked = key
+                attemptExit {
+                    message = null
+                    QuestionnaireV2Nav.openRecording.value = null
+                    QuestionnaireV2Nav.openSession.value = key
+                    screen = screenFor(EntryMode.QUESTIONNAIRE)
+                }
+            }
+            pendingExit == null -> QuestionnaireV2Nav.openRecording.value = null
         }
     }
 

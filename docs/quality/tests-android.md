@@ -426,6 +426,8 @@ Paths are under `android/app/src/test/java/com/designprototype/workshop/`.
 - `questionnaire/ui/UploadFeedbackModelsTest.kt` (10 to 1, K1): Kept who may change a take's sections (server flag, uploader, admin); dropped upload feedback UI and the older-server role variant
 - `recording/MicLockTest.kt` (3 to 1, K5): Kept one recorder holding the microphone; dropped failure-cause wording
 - `recording/RecordingRulesTest.kt` (5 to 4, K2): Kept take target/roster, PRESENT-not-removed, phone hash equals server hash, admin-only replace; recovery duplicate of RecoveryScannerTest
+- `recording/RecordingBarTest.kt` (4): a recording that runs or waits is shown on every page, the right to notify is asked once, the leaving sentence is true with and without it, and closing the app ends a recording nothing else would show
+- `questionnaire/RecordingBarUiTest.kt` (1, emulator, by `scripts/ci/speech_device.sh`): without the right to notify a session is recorded, the bar shows it and its Stop ends and keeps it
 - `recording/RecoveryScannerTest.kt` (2 to 1, K2): Kept cut-short takes offered back, running/queued never offered; dropped the minutes estimate
 - `RecordRegisterCacheTest.kt` (9 to 3, K2): Dropped plain mapping round trips; kept null craftId (no empty foreign key), blank-id refusal and register cache-key isolation
 - `report/ChartLabelSizeTest.kt` (6 to 2, K5): Dropped glyph size tests; kept every chart kind and the empty chart rendering, the only cover of the raster path PDF export uses
