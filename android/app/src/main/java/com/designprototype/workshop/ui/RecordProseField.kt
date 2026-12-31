@@ -352,7 +352,7 @@ private fun RecordDictationButton(
                         release()
                         currentCommit(text)
                     } else {
-                        speech.keep(samples, engineStopped = false)
+                        speech.keep(samples, engineStopped = false, tag = tag)
                         release()
                     }
                 }

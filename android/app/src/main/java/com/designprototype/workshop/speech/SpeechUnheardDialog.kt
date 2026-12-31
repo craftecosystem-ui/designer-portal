@@ -13,7 +13,6 @@ import com.designprototype.workshop.speech.portal.SaveRecording
 import com.designprototype.workshop.ui.AudioPlayer
 import com.designprototype.workshop.ui.Text
 import com.designprototype.workshop.ui.field
-import java.time.Instant
 
 internal fun speechUnheardSentence(unheard: SpeechUnheard): String {
     val why = when {
@@ -47,7 +46,7 @@ fun SpeechUnheardDialog(session: SpeechSession, onSpeakAgain: () -> Unit) {
                 unheard.toCheck?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
                 unheard.recording?.let { recording ->
                     AudioPlayer(Uri.fromFile(recording), Modifier)
-                    SaveRecording(recording, speechRecordingName(Instant.ofEpochMilli(recording.lastModified())))
+                    SaveRecording(recording, speechRecordingName(speechKeptFacts(recording).spokenAt))
                     TextButton(onClick = { session.deleteUnheard() }) {
                         Text("Delete recording", color = MaterialTheme.colorScheme.error)
                     }

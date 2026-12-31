@@ -725,6 +725,8 @@ import com.designprototype.workshop.data.WorkshopDetailDto
 import com.designprototype.workshop.data.PageResponse
 import com.designprototype.workshop.data.joinNotes
 import com.designprototype.workshop.data.noteRowsFor
+import com.designprototype.workshop.speech.CutOffDictationNote
+import com.designprototype.workshop.speech.rememberCutOffDictations
 import androidx.compose.runtime.mutableStateListOf
 import com.designprototype.workshop.ui.ArtisanQuestionnairePanel
 import com.designprototype.workshop.ui.LocationFieldsSection
@@ -1460,8 +1462,10 @@ private fun RepositoryApp(
     }
     val connectionLine = if (!bannersHeld) connectionNotice(online, serverUnreachable) else null
     val signInLine = !bannersHeld && signInInMemory
+    val dictationAccount = if (bannersHeld) null else user?.id
+    val cutOffDictations = rememberCutOffDictations(dictationAccount)
     val rootImeOpen by rememberIslandImeVisible()
-    val bannersShown = !rootImeOpen && (banner != null || connectionLine != null || signInLine)
+    val bannersShown = !rootImeOpen && (banner != null || connectionLine != null || signInLine || cutOffDictations.isNotEmpty())
     bannerReserve.value = bannerClearance(bannerStackHeight, bannersShown)
     val rootDensity = LocalDensity.current
 
@@ -1680,6 +1684,7 @@ private fun RepositoryApp(
                     .onSizeChanged { bannerStackHeight = with(rootDensity) { it.height.toDp() } },
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                CutOffDictationNote(dictationAccount, cutOffDictations, Modifier.fillMaxWidth())
                 connectionLine?.let { OfflineNotice(text = it, modifier = Modifier.fillMaxWidth()) }
                 if (signInLine) MemoryOnlySignInNotice(modifier = Modifier.fillMaxWidth())
                 banner?.let {

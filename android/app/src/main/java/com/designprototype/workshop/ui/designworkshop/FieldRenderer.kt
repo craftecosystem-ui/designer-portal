@@ -883,7 +883,7 @@ private fun DwNumberedPointsInput(
                 DwDictationButton(
                     enabled = enabled && (spokenRow < 0 || spokenRow == index),
                     onPartial = { partial ->
-                        spokenRow = index
+                        spokenRow = if (partial.isBlank()) -1 else index
                         spoken = partial
                     },
                     onCommit = { finalText ->

@@ -520,10 +520,20 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
   as the table says. The card says beside Download that dictation then stays on the phone, without the craft
   words the server knows. Nobody here has measured the server or the phone's own recogniser on the same
   sentences.
-- **The first sound.** The search can end empty when speech begins at once: 13 of 200 short Hindi pieces read
-  live came back empty, and none with 0.3 s of very soft noise in front. The app can
-  put that noise in front of every live reading (`LEAD_IN_SAMPLES` in `SpeechHeard.kt`, 4,800 for 0.3 s). It
-  is 0, so off, until it is measured that the noise spoils no good piece and brings no words in silence.
+- **The first sound.** The search can end empty when speech begins at once, so every live reading begins with
+  0.3 s of very soft noise (`LEAD_IN_SAMPLES` in `SpeechHeard.kt`). Measured in Hindi, Bengali, Tamil, Urdu
+  and Odia: of 376 pieces cut short, 11 were empty without it and 2 with it; it brought no words into silence,
+  and nothing that gave text became empty. Its cost over 200 whole sentences is 0.5 points more word errors
+  (17.6 to 18.0 %). A reading of a finished file gets no noise: there it emptied good pieces.
+- **Words while one speaks.** Words that no longer change go into the field every 2 seconds or so, and the
+  form's draft keeps them, so an app that is killed loses at most the last ones. This holds for the speech
+  packs; the phone's own recogniser hands its words over at the end.
+- **A dictation cut off.** When the app was killed while someone spoke, a line on every screen says "A dictation
+  of 31 seconds was not finished." with "Write it down now" and "Keep for later", for the account it belongs
+  to only. The text is offered to copy and never put into a field by itself, because its first part may already
+  be there. Every kept recording in Settings has the same "Write it down now". A recording carries its
+  language and the time it was spoken in its file name.
+- **A download that stands still.** After 15 seconds without a byte the card says "Waiting for the connection".
 - **An empty result.** It is not taken for silence: the recording is read once more as a whole. Words from
   that second reading are put in and shown with "Please check this against the recording" and a player. If
   it is empty too, the app says that nothing was understood and offers to play, save or speak again.
