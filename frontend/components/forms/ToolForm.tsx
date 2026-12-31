@@ -43,6 +43,7 @@ import { RichTextField } from "@/components/richtext/RichTextField";
 import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog";
 import { useLeaveGuard } from "@/components/UnsavedChangesGuard";
 import { ApiError } from "@/lib/api";
+import { takenFromMatch } from "@/lib/crossPortal";
 import { locationFromForm, recordedAtFromForm, recordedTimezoneFromForm, useFocusField, useUnsavedChanges } from "@/lib/forms";
 import { handleFormEnter } from "@/lib/formNav";
 import { collectExifMetadata, exifMetadataToRemark, inferMediaType, mediaKindWord, uploadMediaBatch, uploadMediaFile, type BatchProgress } from "@/lib/media";
@@ -352,7 +353,11 @@ export function ToolForm({
     });
     if (dropped.length) {
       const remaining = artisanIds.filter((id) => !dropped.includes(id));
-      applyFirstArtisan(remaining);
+      const left = artisans.find((artisan) => artisan.id === artisanId && dropped.includes(artisan.id));
+      if (!applyFirstArtisan(remaining)) {
+        setArtisanName(takenFromMatch(artisanName, left?.name, undefined, ""));
+        setPlace(takenFromMatch(place, left?.place, undefined, ""));
+      }
       setArtisanIds(remaining);
     }
     setCraftIds(next);

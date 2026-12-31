@@ -30,11 +30,14 @@ import com.designprototype.workshop.data.ArtisanDetailDto
 import com.designprototype.workshop.data.ArtisanDto
 import com.designprototype.workshop.data.CarryContext
 import com.designprototype.workshop.data.CarryContextStore
+import com.designprototype.workshop.data.CraftCatalogueCache
 import com.designprototype.workshop.data.CraftDto
 import com.designprototype.workshop.data.FormDraftStore
 import com.designprototype.workshop.data.TokenStore
 import com.designprototype.workshop.data.UserDto
 import com.designprototype.workshop.data.WorkshopRepository
+import java.io.File
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -72,6 +75,8 @@ class LateNoteUiTest {
     @After
     fun forgetTheDrafts() {
         listOf(FORM, EDITED).forEach { FormDraftStore.clear(context, owner, it) }
+        CraftCatalogueCache.forget()
+        catalogue.delete()
         signedIn?.let { user ->
             listOf(PRODUCT, TOOL).forEach { FormDraftStore.clear(context, user, it) }
             CarryContextStore(context).clear(user)
@@ -80,6 +85,8 @@ class LateNoteUiTest {
     }
 
     private val before = TokenStore(context).getUser()
+
+    private val catalogue = File(context.cacheDir, "late-note-crafts.json")
 
     private var signedIn: String? = null
 
@@ -152,6 +159,49 @@ class LateNoteUiTest {
         val next = CarryContextStore(context).read(signedIn)?.context
         assertEquals(listOf("dev", "weaving", "Bhujodi Weaving"), listOf(next?.artisanId, next?.craftId, next?.craftName))
     }
+
+    private fun changeCraft(form: String, old: String, new: String) {
+        val label = if (form == PRODUCT) "Craft, " else "Linked crafts, "
+        compose.onNode(hasContentDescription(label, substring = true)).performScrollTo().performClick()
+        (if (form == PRODUCT) listOf(new) else listOf(old, new)).forEach { name ->
+            val craft = hasContentDescription(name) and hasClickAction()
+            compose.waitUntil(10_000) { compose.onAllNodes(craft).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(craft).performClick()
+        }
+        if (form == TOOL) tap("Done")
+    }
+
+    private fun anotherCraftTakesTheArtisanAlong(user: String, form: String) {
+        val crafts = CRAFTS.joinToString { """{"id":"${it.id}","name":"${it.name}"}""" }
+        runBlocking {
+            val _ = CraftCatalogueCache.refresh(catalogue) { CraftCatalogueCache.Fetch.Fresh("""{"crafts":[$crafts]}""", null) }
+        }
+        startWithAsha(user, form, listOf("embroidery"))
+        show(form)
+        val (craft, artisan) = if (form == PRODUCT) "craftId" to "artisanId" else "craftIds" to "artisanIds"
+        fun unlinkedFrom(id: String) = compose.waitUntil(10_000) {
+            kept(form)[craft] == id && kept(form)[artisan].isNullOrEmpty()
+        }
+        changeCraft(form, "Kutch Embroidery", "Bhujodi Weaving")
+        unlinkedFrom("weaving")
+        assertEquals(listOf("", ""), listOf("artisanName", "place").map(kept(form)::get))
+        openArtisans()
+        tap("Dev Lal")
+        if (form == TOOL) tap("Done")
+        waitForField("Dev Lal")
+        compose.onNode(hasSetTextAction() and hasText("Bhujodi")).performScrollTo().performTextInput("Upper ")
+        compose.waitUntil(10_000) { "Upper" in kept(form)["place"].orEmpty() }
+        val typed = kept(form)["place"]
+        changeCraft(form, "Bhujodi Weaving", "Kutch Embroidery")
+        unlinkedFrom("embroidery")
+        assertEquals(listOf("", typed), listOf("artisanName", "place").map(kept(form)::get))
+    }
+
+    @Test
+    fun anotherCraftOnAProductTakesTheArtisansNameAndPlaceButNothingTyped() = anotherCraftTakesTheArtisanAlong("craft-product", PRODUCT)
+
+    @Test
+    fun anotherCraftOnAToolTakesTheArtisansNameAndPlaceButNothingTyped() = anotherCraftTakesTheArtisanAlong("craft-tool", TOOL)
 
     private fun aKeptFormIsNotMixed(user: String, form: String) {
         startWithAsha(user, form, listOf("embroidery"))

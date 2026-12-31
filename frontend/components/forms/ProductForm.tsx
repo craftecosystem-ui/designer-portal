@@ -22,6 +22,7 @@ import { craftChangeClearsArtisan, useCraftAndArtisanOptions } from "@/component
 import { CraftAddDraftBoundary } from "@/components/forms/CraftAddDraftBoundary";
 import { CraftSelect } from "@/components/forms/CraftSelect";
 import { CRAFT_NOT_IN_LIST } from "@/lib/craftCatalogue";
+import { takenFromMatch } from "@/lib/crossPortal";
 import { canManageCrafts } from "@/lib/permissions";
 import { FieldBlock } from "@/components/tasks/TaskPrimitives";
 import { useWorkshopPicker, WorkshopPicker } from "@/components/forms/WorkshopPicker";
@@ -481,6 +482,9 @@ export function ProductForm({
                   setCraftId(next);
                   setCraftName(craft?.name ?? "");
                   if (craftChangeClearsArtisan({ nextCraftId: next, artisanId, artisans })) {
+                    const left = artisans.find((artisan) => artisan.id === artisanId && artisan.craftId);
+                    setArtisanName(takenFromMatch(artisanName, left?.name, undefined, ""));
+                    setPlace(takenFromMatch(place, left?.place, undefined, ""));
                     setArtisanId("");
                   }
                 }}

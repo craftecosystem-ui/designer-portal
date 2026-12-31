@@ -87,6 +87,34 @@ for (const [form, path, name] of [
   ["product", "/products/new", "productName"],
   ["tool", "/tools/new", "toolkitName"]
 ] as const) {
+  test(`another craft on a new ${form} takes the artisan's name and place, but nothing typed`, async ({ page }) => {
+    const chooseCraft = async (next: string, gone?: string) => {
+      if (form === "tool" && gone) await page.getByRole("button", { name: `Remove ${gone}`, exact: true }).click();
+      const crafts = page.getByRole("combobox", { name: form === "tool" ? "Linked crafts" : "Craft", exact: true });
+      await crafts.click();
+      await page.locator("[data-anchored-popover]").last().getByRole("option", { name: next }).click();
+      if (form === "tool") await crafts.press("Escape");
+    };
+    const chooseArtisan = async (person: string) => {
+      const panel = await openPicker(page, "Linked artisan");
+      await panel.getByRole("option", { name: person }).click();
+      if (form === "tool") await panel.getByRole("button", { name: /^Confirm/ }).click();
+    };
+    await open(page, path);
+    await chooseCraft(EMBROIDERY.name);
+    await chooseArtisan(ASHA.name);
+    await expect.poll(() => sent(page)).toMatchObject({ artisanName: ASHA.name, place: ASHA.place });
+    await chooseCraft(WEAVING.name, EMBROIDERY.name);
+    await expect.poll(() => sent(page)).toMatchObject({ artisanName: "", place: "" });
+    expect(JSON.stringify(await sent(page))).not.toMatch(OF_ASHA);
+
+    await chooseArtisan(DEV.name);
+    await expect.poll(() => sent(page)).toMatchObject({ artisanName: DEV.name, place: DEV.place });
+    await page.locator('[name="place"]').fill("Near Bhujodi");
+    await chooseCraft(EMBROIDERY.name, WEAVING.name);
+    await expect.poll(() => sent(page)).toMatchObject({ artisanName: "", place: "Near Bhujodi" });
+  });
+
   test(`another artisan leaves nothing of the first on a new ${form}`, async ({ page }) => {
     await open(page, `${path}?${HANDOFF}`);
     await expect.poll(() => sent(page)).toMatchObject({ artisanName: ASHA.name, place: ASHA.place });

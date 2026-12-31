@@ -8716,6 +8716,9 @@ internal fun ProductForm(
             craftName = CraftCatalogueCache.catalogue.value?.craft(id)?.name.orEmpty()
             craftNameError = null
             if (id.isNotBlank() && artisanId.isNotBlank() && artisans.none { it.id == artisanId && it.craftId == id }) {
+                val left = artisans.firstOrNull { it.id == artisanId && !it.craftId.isNullOrBlank() }
+                artisanName = artisanName.exceptCarried(left?.name)
+                place = place.exceptCarried(left?.place)
                 artisanId = ""
             }
         }
@@ -8938,6 +8941,9 @@ internal fun ToolForm(
         val dropped = craftsChangeClearsArtisans(next, removed, artisanIds, knownArtisans).toSet()
         if (dropped.isNotEmpty()) {
             val previousFirst = artisanIds.firstOrNull()
+            val left = knownArtisans.firstOrNull { it.id == previousFirst && it.id in dropped }
+            artisanName = artisanName.exceptCarried(left?.name)
+            place = place.exceptCarried(left?.place)
             artisanIds = artisanIds.filterNot { it in dropped }
             adoptFirstArtisan(previousFirst)
         }
