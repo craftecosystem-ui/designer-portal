@@ -295,6 +295,14 @@ test("an address without coordinates typed in Edit details is kept in the place,
   expect(await saved(2)).toMatchObject({ place: whole });
 
   await edit();
+  await typed.fill("N".repeat(190));
+  await address();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog.getByText("The place is too long with this address. Shorten the place.")).toBeInViewport();
+  await expect(typed).toHaveValue("N".repeat(190));
+  expect(fake.calledWith("PATCH", "/questionnaire/sessions/s-1")).toHaveLength(2);
+
+  await edit();
   await typed.fill("Nirona");
   await address();
   await openCapturedAt(page);

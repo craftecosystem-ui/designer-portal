@@ -671,7 +671,6 @@ function EditSession({
             }}
           >
             <SessionPlaceField id={placeId} place={place} onPlace={setTypedPlace} saved={session.location ?? null} editing disabled={busy} onDirty={() => setTouched(true)} onAddress={setAddressHere} />
-            {tooLong && placeWithAddress(place, addressHere).length > PLACE_MAX ? <p role="alert" className="text-sm text-error-600">{qs("addressTooLong")}</p> : null}
           </form>
           <div className="grid gap-1 text-sm" data-session-crafts-field>
             <span className="field-label">{qs("fieldCrafts")}</span>
@@ -688,6 +687,7 @@ function EditSession({
           </label>
           {error ? <p className="text-sm text-error-600">{error}</p> : null}
         </div>
+        {tooLong && placeWithAddress(place, addressHere).length > PLACE_MAX ? <p role="alert" className="mt-3 text-sm text-error-600">{qs("addressTooLong")}</p> : null}
         <ButtonRow className="mt-4">
           <button type="button" className="field-button-secondary" onClick={leave}>
             {qs("cancel")}

@@ -18,12 +18,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -130,6 +132,15 @@ class SessionPlaceFieldUiTest {
             assertEquals("Bhuj, Nirona, Kachchh, Gujarat", row.place)
             compose.onNodeWithTag("q-place-text").assertTextContains("Bhuj, Nirona, Kachchh, Gujarat")
         }
+        val long = "B".repeat(190)
+        compose.onNodeWithTag("q-place-text").performTextReplacement(long)
+        compose.onNodeWithText("Type the address").performClick()
+        compose.onNodeWithTag("q-place-text").performScrollTo()
+        compose.onNodeWithText("Save").performClick()
+        compose.waitForIdle()
+        assertEquals("A place that is too long was saved.", 2, round)
+        compose.onNodeWithText("The place is too long with this address. Shorten the place.").assertIsDisplayed()
+        compose.onNodeWithTag("q-place-text").assertIsDisplayed().assertTextContains(long)
     }
 
     @Test fun aTouchBesideTheEditOrBackNeverLosesWhatWasTyped() {
