@@ -505,11 +505,13 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
   | Marathi | 19.8 % | 41.3 % | 349 | 5 to 10 % | only without internet |
   | Urdu | 13.9 % | mostly in Devanagari, never offered | 230 | 25 to 50 % | on the phone |
   | Gujarati | 17.7 % | 29.5 % | 349 | 5 to 10 % | only without internet |
-  | Punjabi | 17.2 % | 36.8 % | 279 | 10 to 20 % | on the phone |
-  | Odia | 20.0 % | 54.2 % | 334 | 5 to 10 % | only without internet |
-  | Assamese | 19.4 % | 45.4 % | 349 | 10 to 20 % | on the phone |
+  | Punjabi | 17.8 % | 36.8 % | 279 | 10 to 20 % | on the phone |
+  | Odia | 20.8 % | 54.2 % | 334 | 5 to 10 % | only without internet |
+  | Assamese | 20.4 % | 45.4 % | 349 | 10 to 20 % | on the phone |
   | Tamil | 27.4 % | 54.1 % | 336 | 5 to 10 % | only without internet |
   | Telugu | 22.3 % | 44.4 % | 302 | 5 to 10 % | only without internet |
+  | Kannada | 18.3 % | 29.5 % | 344 | at most 5 % | only without internet |
+  | Malayalam | 20.7 % | 36.8 % | 344 | at most 5 % | only without internet |
   | English | 17.9 % | 33.7 % | 344 | at most 5 % | only without internet |
 
   The sentences are from the FLEURS test set; the English ones are from Common Voice 17, by speakers who
@@ -532,9 +534,12 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
   (17.6 to 18.0 %). A reading of a finished file gets no noise: there it emptied good pieces.
   It is not measured in Assamese, Kannada, Malayalam and Punjabi, where it is on by analogy.
 - **Nobody speaks.** Read live with the usual width of search (beam 4), Gujarati wrote "હા" ("yes") into 40 of 40
-  sounds without speech, and Odia a word into 4 of 40. Such a language is read live with beam 1 (`liveBeam` in
-  `SpeechLanguages.kt`), which wrote nothing there. A device test gives every language that is on silence and two
-  levels of room sound, and wants an empty field.
+  sounds without speech and into 37 of 40 pauses after speech, Odia a word into 4 and 13,
+  Malayalam one into 0 and 1. Gujarati, Odia, Punjabi and Assamese, which share a pack, and Malayalam are
+  therefore read live with beam 1 (`liveBeam` in `SpeechLanguages.kt`); it wrote nothing in either place and costs up to one point of word errors. So read, every language that is on wrote
+  nothing into the 40 sounds, neither live nor from the file. The pauses are not measured in Hindi, Marathi, Urdu,
+  Tamil and English. A language goes on only after the 40 sounds, and a
+  device test gives each one that is on silence and two levels of room sound and wants an empty field.
 - **Words while one speaks.** Words that no longer change go into the field every 2 seconds or so, and the
   form's draft keeps them, so an app that is killed loses at most the last ones. This holds for the speech
   packs; the phone's own recogniser hands its words over at the end.
