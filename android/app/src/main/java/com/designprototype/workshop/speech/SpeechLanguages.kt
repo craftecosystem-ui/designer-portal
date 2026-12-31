@@ -49,7 +49,11 @@ val SPEECH_LANGUAGES: List<SpeechLanguage> = listOf(
         "pa-IN", "Punjabi", "pa", "tinyasr-gu-bn-pa-si-or-as-0b8ad96c",
         switchedOn = true, score = SpeechScore(17.2, 6.9, "FLEURS test, read live", 279, 6_980),
     ),
-    SpeechLanguage("or-IN", "Odia", "or", "tinyasr-gu-bn-pa-si-or-as-0b8ad96c"),
+    SpeechLanguage(
+        "or-IN", "Odia", "or", "tinyasr-gu-bn-pa-si-or-as-0b8ad96c",
+        switchedOn = true, score = SpeechScore(20.0, 4.9, "FLEURS test, read live", 334, 6_588),
+        phoneFirst = false,
+    ),
     SpeechLanguage("as-IN", "Assamese", "as", "tinyasr-gu-bn-pa-si-or-as-0b8ad96c"),
     SpeechLanguage("ta-IN", "Tamil", "ta", "tinyasr-ta-te-kn-ml-0b8ad96c"),
     SpeechLanguage(

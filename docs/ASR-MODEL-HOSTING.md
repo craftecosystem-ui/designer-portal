@@ -506,6 +506,7 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
   | Urdu | 13.9 % | mostly in Devanagari, never offered | 230 | 25 to 50 % | on the phone |
   | Gujarati | 17.1 % | 29.5 % | 349 | 5 to 10 % | only without internet |
   | Punjabi | 17.2 % | 36.8 % | 279 | 10 to 20 % | on the phone |
+  | Odia | 20.0 % | 54.2 % | 334 | 5 to 10 % | only without internet |
   | Telugu | 22.3 % | 44.4 % | 302 | 5 to 10 % | only without internet |
   | English | 17.9 % | 33.7 % | 344 | at most 5 % | only without internet |
 
@@ -521,9 +522,9 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
   words the server knows. Nobody here has measured the server or the phone's own recogniser on the same
   sentences.
 - **The first sound.** The search can end empty when speech begins at once, so every live reading begins with
-  0.3 s of very soft noise (`LEAD_IN_SAMPLES` in `SpeechHeard.kt`). Measured in Hindi, Bengali, Tamil, Urdu
-  and Odia: of 376 pieces cut short, 11 were empty without it and 2 with it; it brought no words into silence,
-  and nothing that gave text became empty. Its cost over 200 whole sentences is 0.5 points more word errors
+  0.3 s of very soft noise (`LEAD_IN_SAMPLES` in `SpeechHeard.kt`). Measured in seven
+  languages on 529 pieces cut short: 15 that were empty gave text, and 2 good ones (one Marathi, one English)
+  became empty. It brought no words into silence, and no whole sentence became empty. Its cost over 200 whole sentences is 0.5 points more word errors
   (17.6 to 18.0 %). A reading of a finished file gets no noise: there it emptied good pieces.
 - **Words while one speaks.** Words that no longer change go into the field every 2 seconds or so, and the
   form's draft keeps them, so an app that is killed loses at most the last ones. This holds for the speech
