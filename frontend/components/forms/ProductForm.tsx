@@ -10,6 +10,7 @@ import { Field, Select, TextInput } from "@/components/FormControls";
 import { CarryContextBanner, carryScope, useCarryContext } from "@/components/forms/CarryContextBanner";
 import type { CarryNode } from "@/lib/carryContext";
 import { LocationFields, type LocationInitialValues } from "@/components/forms/LocationFields";
+import { UnlinkedArtisanNote, type LeftArtisan } from "@/components/forms/UnlinkedArtisanNote";
 import {
   forgetAcceptance,
   NO_ACCEPTED_MEASUREMENTS,
@@ -138,6 +139,7 @@ export function ProductForm({
   const [artisanName, setArtisanName] = useState(
     initial?.artisanName ?? seed?.artisanName ?? searchParams.get("artisanName") ?? ""
   );
+  const [leftArtisan, setLeftArtisan] = useState<LeftArtisan | null>(null);
   const [place, setPlace] = useState(initial?.place ?? searchParams.get("place") ?? "");
   const [productName, setProductName] = useState(initial?.productName ?? "");
   const [localName, setLocalName] = useState(initial?.localName ?? "");
@@ -223,12 +225,28 @@ export function ProductForm({
   });
 
   function clearCarriedContext() {
+    const carried = carry.applied?.context;
+    const without = (value: string | null | undefined) => (held: string) => takenFromMatch(held, value ?? undefined, undefined, "");
     carry.change();
-    setCraftId("");
-    setCraftName("");
-    setArtisanId("");
-    setArtisanName("");
-    setPlace("");
+    setCraftId(without(carried?.craftId));
+    setCraftName(without(carried?.craftName));
+    setArtisanId(without(carried?.artisanId));
+    setArtisanName(without(carried?.artisanName));
+    setPlace(without(carried?.place));
+  }
+
+  function typeArtisanName(next: string) {
+    const carried = carry.applied?.context;
+    const linked =
+      artisans.find((artisan) => artisan.id === artisanId) ??
+      (carried?.artisanId === artisanId ? { name: carried.artisanName, place: carried.place } : undefined);
+    if (artisanId && next !== artisanName && next !== linked?.name) {
+      setLeftArtisan({ ids: [artisanId], names: [linked?.name ?? artisanName], place: linked?.place ?? "" });
+      setPlace((held) => takenFromMatch(held, linked?.place ?? undefined, undefined, ""));
+      setArtisanId((held) => (held === artisanId ? "" : held));
+    }
+    setArtisanName(next);
+    markDirty();
   }
 
   function leave() {
@@ -421,7 +439,10 @@ export function ProductForm({
         ) : fillsOnly(initial) ? (
           <p className="rounded-md border border-line-200 bg-surface-50 px-3 py-2 text-sm text-ink-700">{FILL_EMPTY_NOTE}</p>
         ) : null}
-        <CarryContextBanner offer={carry.applied} onChange={clearCarriedContext} />
+        <CarryContextBanner
+          offer={carry.applied}
+          held={{ craft: [craftId, craftName], artisan: [artisanId, artisanName] }}
+          onChange={clearCarriedContext} />
         <LiveCompleteness
           kind="product"
           formRef={formRef}
@@ -481,6 +502,7 @@ export function ProductForm({
                 onChange={(next, craft) => {
                   setCraftId(next);
                   setCraftName(craft?.name ?? "");
+                  setLeftArtisan(null);
                   if (craftChangeClearsArtisan({ nextCraftId: next, artisanId, artisans })) {
                     const left = artisans.find((artisan) => artisan.id === artisanId && artisan.craftId);
                     setArtisanName(takenFromMatch(artisanName, left?.name, undefined, ""));
@@ -500,6 +522,7 @@ export function ProductForm({
               onChange={(event) => {
                 const next = event.target.value;
                 setArtisanId(next);
+                setLeftArtisan(null);
                 const artisan = artisans.find((a) => a.id === next);
                 if (artisan) {
                   setArtisanName(artisan.name);
@@ -533,10 +556,19 @@ export function ProductForm({
             titleCased
             explainWhenUnavailable={false}
             value={artisanName}
-            onChange={(next) => {
-              setArtisanName(next);
-              markDirty();
-            }}
+            onChange={typeArtisanName}
+            note={
+              <UnlinkedArtisanNote
+                left={artisanId ? null : leftArtisan}
+                onLinkAgain={(left) => {
+                  setArtisanId(left.ids[0]);
+                  setArtisanName(left.names[0]);
+                  setPlace((held) => held || left.place);
+                  setLeftArtisan(null);
+                  markDirty();
+                }}
+              />
+            }
           />
           <DictatedTextInput
             name="place"

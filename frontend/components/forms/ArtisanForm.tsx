@@ -431,8 +431,9 @@ export function ArtisanForm({
     }
   });
   function clearCarriedContext() {
+    const carried = carry.applied?.context;
+    setCraftId((held) => takenFromMatch(held, carried?.craftId ?? undefined, undefined, ""));
     carry.change();
-    setCraftId("");
   }
 
   function leave() {
@@ -786,7 +787,7 @@ export function ArtisanForm({
         ) : fillsOnly(initial) ? (
           <p className="rounded-md border border-line-200 bg-surface-50 px-3 py-2 text-sm text-ink-700">{FILL_EMPTY_NOTE}</p>
         ) : null}
-        <CarryContextBanner offer={carry.applied} onChange={clearCarriedContext} />
+        <CarryContextBanner offer={carry.applied} held={{ craft: [craftId] }} onChange={clearCarriedContext} />
         <LiveCompleteness
           kind="artisan"
           formRef={formRef}

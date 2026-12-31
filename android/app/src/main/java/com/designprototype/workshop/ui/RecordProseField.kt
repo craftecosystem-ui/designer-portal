@@ -65,6 +65,7 @@ import com.designprototype.workshop.data.dwPackState
 import com.designprototype.workshop.speech.SpeechShelf
 import com.designprototype.workshop.speech.SpeechChoice
 import com.designprototype.workshop.speech.SpeechUnheardDialog
+import com.designprototype.workshop.speech.SpeechListeningHint
 import com.designprototype.workshop.speech.rememberSpeechSession
 import com.designprototype.workshop.ui.designworkshop.DwOnPhoneSpeech
 import com.designprototype.workshop.report.RichDoc
@@ -691,9 +692,7 @@ fun RecordProseField(
             help?.let { Text(it, color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall) }
         }
 
-        if (spoken.isNotBlank()) {
-            Text("Listening — speak now.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        }
+        SpeechListeningHint(listening = spoken.isNotBlank())
         dictationError?.let {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }

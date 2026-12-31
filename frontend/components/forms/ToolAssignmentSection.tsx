@@ -19,6 +19,7 @@ import {
 import { CraftSelect } from "@/components/forms/CraftSelect";
 import { FieldBlock } from "@/components/tasks/TaskPrimitives";
 import { apiFetch } from "@/lib/api";
+import { takenFromMatch } from "@/lib/crossPortal";
 import { listAllPages } from "@/lib/listAllPages";
 import { countNoun, formatDate } from "@/lib/format";
 import { loadCachedRegister } from "@/lib/referenceCache";
@@ -170,10 +171,11 @@ export function ToolAssignmentSection() {
   });
   const pruneCarried = carry.prune;
   function clearCarriedContext() {
+    const carried = carry.applied?.context;
     carry.change();
-    setToolId("");
-    setCraftIds([]);
-    setArtisanIds([]);
+    setToolId((held) => takenFromMatch(held, carried?.toolId ?? undefined, undefined, ""));
+    setCraftIds((held) => held.filter((id) => id !== carried?.craftId));
+    setArtisanIds((held) => held.filter((id) => id !== carried?.artisanId));
   }
 
   const artisansForCrafts = useMemo(
@@ -240,7 +242,10 @@ export function ToolAssignmentSection() {
 
       {error ? <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div> : null}
       {message ? <div className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">{message}</div> : null}
-      <CarryContextBanner offer={carry.applied} onChange={clearCarriedContext} />
+      <CarryContextBanner
+        offer={carry.applied}
+        held={{ craft: craftIds, artisan: artisanIds, tool: [toolId] }}
+        onChange={clearCarriedContext} />
 
       <div className="grid gap-3 md:grid-cols-3">
         <Field label="Tool">

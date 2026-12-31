@@ -375,7 +375,7 @@ export function craftChangeClearsArtisan({
 }): boolean {
   if (!nextCraftId || !artisanId) return false;
   const known = artisans.find((artisan) => artisan.id === artisanId);
-  return Boolean(known) && known?.craftId !== nextCraftId;
+  return Boolean(known?.craftId) && known?.craftId !== nextCraftId;
 }
 
 export function craftsChangeClearsArtisans({

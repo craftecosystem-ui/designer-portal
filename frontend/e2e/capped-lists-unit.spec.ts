@@ -19,6 +19,10 @@ test("an artisan merely absent from the loaded page does not count as the wrong 
     craftChangeClearsArtisan({ nextCraftId: "c1", artisanId: "a", artisans: [artisan("a", "c1")] })
   ).toBe(false);
 
+  expect(
+    craftChangeClearsArtisan({ nextCraftId: "c2", artisanId: "a", artisans: [artisan("a", null)] })
+  ).toBe(false);
+
   expect(craftChangeClearsArtisan({ nextCraftId: "c2", artisanId: "", artisans: [] })).toBe(false);
   expect(
     craftChangeClearsArtisan({ nextCraftId: "", artisanId: "a", artisans: [artisan("a", "c1")] })

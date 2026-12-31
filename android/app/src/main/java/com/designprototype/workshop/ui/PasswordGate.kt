@@ -205,6 +205,7 @@ fun SetPasswordLinkScreen(
     onCancel: () -> Unit,
     initialLink: String = "",
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pasted by remember(initialLink) { mutableStateOf(initialLink) }
     var next by remember { mutableStateOf("") }
@@ -358,7 +359,7 @@ fun SetPasswordLinkScreen(
                             scope.launch {
                                 saving = true
                                 error = null
-                                attempt { repository.setPasswordWithLink(token, next) }
+                                attempt { repository.setPasswordWithLink(context, token, next) }
                                     .onSuccess { done = true }
                                     .onFailure { failure ->
                                         error = failure.apiErrorMessage(

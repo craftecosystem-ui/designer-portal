@@ -26,6 +26,7 @@ class FormDraftStoreTest {
         assertEquals(fields, back?.fields)
         assertEquals("user-1", back?.ownerUserId)
         assertTrue(back!!.savedAt.isNotBlank())
+        assertEquals(listOf(1, 0), listOf("user-1", "user-2").map { FormDraftStore.count(root, it) })
     }
 
     @Test

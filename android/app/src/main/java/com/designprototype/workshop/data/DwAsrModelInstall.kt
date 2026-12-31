@@ -402,3 +402,10 @@ internal fun dwPluralVerb(count: Int, singular: String, plural: String): String 
 
 internal fun dwPluralNoun(count: Int, singular: String, plural: String): String =
     if (count == 1) singular else plural
+
+internal fun dwRemoveModelSentence(bytes: Long?, offered: Boolean?): String =
+    "This frees ${dwBytesLabel(bytes)} on this phone. " + when (offered) {
+        true -> "To use it again you have to download it again."
+        false -> "It cannot be downloaded again: the server does not offer it any more."
+        null -> "Whether it can be downloaded again could not be checked just now."
+    }

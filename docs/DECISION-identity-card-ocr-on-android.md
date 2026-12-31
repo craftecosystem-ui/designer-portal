@@ -487,6 +487,10 @@ telemetry — **not** the card, not the recognised text, and it does not block o
 completes with no network at all. But "the card image stops leaving the phone" is the correct claim
 and "nothing leaves the phone" is not, and this document should not be read as making the second one.
 
+**Changed in 0.0.13 (2026-12-31).** The manifest removes `TransportBackendDiscovery`, the service through which
+that library finds the way to `firebaselogging.googleapis.com`. Without it an event finds no destination and is
+dropped on the phone; the card is read as before. `SpeechOnDeviceTest` checks that the installed app has no such service.
+
 ## What is STILL not verified on hardware
 
 - **A genuinely radio-off read.** This phone is reached over wireless adb, and Samsung refuses

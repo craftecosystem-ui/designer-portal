@@ -13,6 +13,7 @@ import { CarryContextBanner, carryScope, useCarryContext } from "@/components/fo
 import type { CarryNode } from "@/lib/carryContext";
 import { cmTextFromInches, inchesTextFromCm, propagate } from "@/components/forms/dimensionUnits";
 import { LocationFields, type LocationInitialValues } from "@/components/forms/LocationFields";
+import { UnlinkedArtisanNote, type LeftArtisan } from "@/components/forms/UnlinkedArtisanNote";
 import {
   forgetAcceptance,
   NO_ACCEPTED_MEASUREMENTS,
@@ -170,6 +171,7 @@ export function ToolForm({
   const [artisanName, setArtisanName] = useState(
     initial?.artisanName ?? seed?.artisanName ?? searchParams.get("artisanName") ?? ""
   );
+  const [leftArtisan, setLeftArtisan] = useState<LeftArtisan | null>(null);
   const [place, setPlace] = useState(initial?.place ?? searchParams.get("place") ?? "");
   const [toolkitName, setToolkitName] = useState(initial?.toolkitName ?? "");
   const [localName, setLocalName] = useState(initial?.localName ?? "");
@@ -308,13 +310,36 @@ export function ToolForm({
   });
 
   function clearCarriedContext() {
+    const carried = carry.applied?.context;
+    const otherCrafts = craftIds.filter((id) => id !== carried?.craftId);
+    const otherArtisans = artisanIds.filter((id) => id !== carried?.artisanId);
+    const next = artisans.find((artisan) => artisan.id === otherArtisans[0]);
     carry.change();
-    setCraftIds([]);
+    setCraftIds(otherCrafts);
     setCraftLimitNotice("");
-    setCraftName("");
-    setArtisanIds([]);
-    setArtisanName("");
-    setPlace("");
+    setCraftName((held) =>
+      otherCrafts.length === craftIds.length
+        ? takenFromMatch(held, carried?.craftName ?? undefined, undefined, "")
+        : joinCraftNames(otherCrafts, craftOptions)
+    );
+    setArtisanIds(otherArtisans);
+    setArtisanName((held) => takenFromMatch(held, carried?.artisanName ?? undefined, undefined, next?.name ?? ""));
+    setPlace((held) => takenFromMatch(held, carried?.place ?? undefined, undefined, next?.place ?? ""));
+  }
+
+  function typeArtisanName(next: string) {
+    const carried = carry.applied?.context;
+    const linked =
+      artisans.find((artisan) => artisan.id === artisanId) ??
+      (carried?.artisanId === artisanId ? { name: carried.artisanName, place: carried.place } : undefined);
+    if (artisanId && next !== artisanName && next !== linked?.name) {
+      const others = artisanIds.slice(1).map((id) => artisans.find((artisan) => artisan.id === id)?.name ?? "");
+      setLeftArtisan({ ids: artisanIds, names: [linked?.name ?? artisanName, ...others], place: linked?.place ?? "" });
+      setPlace((held) => takenFromMatch(held, linked?.place ?? undefined, undefined, ""));
+      setArtisanIds((held) => (held[0] === artisanId ? [] : held));
+    }
+    setArtisanName(next);
+    markDirty();
   }
 
   const artisansForCraft = craftIds.length
@@ -344,6 +369,7 @@ export function ToolForm({
     const verdict = craftSelectionVerdict({ nextCraftIds: next, currentCraftIds: craftIds, crafts: craftOptions });
     setCraftLimitNotice(verdict.notice);
     if (verdict.refuse) return;
+    setLeftArtisan(null);
     const removed = craftIds.filter((id) => !next.includes(id));
     const dropped = craftsChangeClearsArtisans({
       nextCraftIds: next,
@@ -380,6 +406,7 @@ export function ToolForm({
       );
     }
     setArtisanIds(next);
+    setLeftArtisan(null);
     markDirty();
   }
 
@@ -602,7 +629,10 @@ export function ToolForm({
         ) : fillsOnly(initial) ? (
           <p className="rounded-md border border-line-200 bg-surface-50 px-3 py-2 text-sm text-ink-700">{FILL_EMPTY_NOTE}</p>
         ) : null}
-        <CarryContextBanner offer={carry.applied} onChange={clearCarriedContext} />
+        <CarryContextBanner
+          offer={carry.applied}
+          held={{ craft: [...craftIds, craftName], artisan: [...artisanIds, artisanName] }}
+          onChange={clearCarriedContext} />
         <LiveCompleteness
           kind="tool"
           formRef={formRef}
@@ -698,10 +728,19 @@ export function ToolForm({
             titleCased
             explainWhenUnavailable={false}
             value={artisanName}
-            onChange={(next) => {
-              setArtisanName(next);
-              markDirty();
-            }}
+            onChange={typeArtisanName}
+            note={
+              <UnlinkedArtisanNote
+                left={artisanId ? null : leftArtisan}
+                onLinkAgain={(left) => {
+                  setArtisanIds(left.ids);
+                  setArtisanName(left.names[0]);
+                  setPlace((held) => held || left.place);
+                  setLeftArtisan(null);
+                  markDirty();
+                }}
+              />
+            }
           />
           <DictatedTextInput
             name="place"

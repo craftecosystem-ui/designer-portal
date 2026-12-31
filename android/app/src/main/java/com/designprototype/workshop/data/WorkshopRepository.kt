@@ -66,6 +66,8 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import com.designprototype.workshop.analytics.sendQueued
+import com.designprototype.workshop.questionnaire.data.QuestionnaireV2
+import com.designprototype.workshop.speech.LeftOnThisPhone
 import com.designprototype.workshop.speech.SpeechKept
 
 private const val MULTIPART_THRESHOLD = 16L * 1024 * 1024
@@ -2312,7 +2314,15 @@ class WorkshopRepository(
         val signedOut = tokenStore.getUser()?.id
         val _ = attempt { com.designprototype.workshop.recording.RecordingService.stop(context, "leave") }
         tokenStore.clear()
-        SpeechKept.signingOut(context, signedOut)
+        SpeechKept.signingOut(context, signedOut) {
+            val entries = OfflineOutbox.counts(context, signedOut)
+            val sessions = QuestionnaireV2.get(context).outbox.unitsOf(signedOut).count { it.hasUnsent }
+            listOf(
+                LeftOnThisPhone(entries.waiting + entries.refused, "entry not sent", "entries not sent"),
+                LeftOnThisPhone(sessions, "interview session not sent", "interview sessions not sent"),
+                LeftOnThisPhone(FormDraftStore.count(context, signedOut), "unfinished form", "unfinished forms"),
+            )
+        }
         val _ = attempt { DwQuestionnaireFormCache.forgetAll(context) }
         val _ = attempt { NotificationSync.signOut(context, signedOut) }
         val _ = attempt { ReadCache.evictAll(context) }
@@ -2360,8 +2370,9 @@ class WorkshopRepository(
             api.checkPasswordLink(token)
         }
 
-    suspend fun setPasswordWithLink(token: String, password: String) {
+    suspend fun setPasswordWithLink(context: Context, token: String, password: String) {
         api.setPasswordWithLink(SetPasswordRequest(token = token, password = password))
+        val _ = attempt { com.designprototype.workshop.recording.RecordingService.stop(context, "leave") }
         tokenStore.clear()
     }
 
@@ -4249,8 +4260,15 @@ class WorkshopRepository(
     suspend fun pendingUploads(context: Context): Int =
         OfflineOutbox.count(context, cachedUser()?.id)
 
-    suspend fun outboxCounts(context: Context): OutboxCounts =
-        OfflineOutbox.counts(context, cachedUser()?.id)
+    suspend fun outboxCounts(context: Context): OutboxCounts {
+        val me = cachedUser()?.id
+        val entries = OfflineOutbox.counts(context, me)
+        val questionnaires = QuestionnaireV2.get(context)
+        return entries.copy(
+            sessions = questionnaires.outbox.unitsOf(me).count { it.hasUnsent },
+            otherAccount = entries.otherAccount + questionnaires.heldForAnotherAccount(),
+        )
+    }
 
     suspend fun resolvePossibleDuplicate(
         context: Context,
@@ -5547,7 +5565,9 @@ private data class QuestionnaireClip(
     val clip: Int?
 )
 
-private fun mediaFilename(
+private val WORKING_NAME = Regex("""(?:field-(?:photo|video|audio)|picked|upload)-\d+""")
+
+internal fun mediaFilename(
     recordType: String?,
     recordName: String?,
     mediaType: String,
@@ -5574,7 +5594,7 @@ private fun mediaFilename(
         ?: captionRecordName(caption)
         ?: clip?.name
         ?: base
-        ?: splitCamel(originalName.substringBeforeLast('.'))
+        ?: splitCamel(originalName.substringBeforeLast('.').takeUnless(WORKING_NAME::matches))
     val subject = trimRedundantTail(supplied, what)
     val isInterview = clip != null || tag == "questionnaire" || tag == "questionnaireinterview"
     return Naming.recordingFilename(
@@ -5582,7 +5602,7 @@ private fun mediaFilename(
         ext = extension,
         capturedAt = clip?.let { stampInstant(it.stamp) } ?: java.time.Instant.now(),
         craft = if (tag == "craft") subject else null,
-        subject = if (tag == "craft") null else subject,
+        subject = if (tag == "craft") null else subject.ifBlank { null },
         what = what,
         sequence = sequence,
     )

@@ -37,6 +37,7 @@ import { Dropdown } from "@/components/ui/Dropdown";
 import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog";
 import { useLeaveGuard } from "@/components/UnsavedChangesGuard";
 import { ApiError, apiFetch, listResource } from "@/lib/api";
+import { takenFromMatch } from "@/lib/crossPortal";
 import { listAllPages } from "@/lib/listAllPages";
 import { countNoun, formatDate } from "@/lib/format";
 import { handleFormEnter } from "@/lib/formNav";
@@ -409,10 +410,12 @@ export function ProcessForm({
   });
   const pruneCarried = carry.prune;
   function clearCarriedContext() {
+    const carried = carry.applied?.context;
+    const keptArtisan = takenFromMatch(artisanId, carried?.artisanId ?? undefined, undefined, "");
     carry.change();
     carriedProductRef.current = null;
-    setArtisanId("");
-    setProductId("");
+    setArtisanId(keptArtisan);
+    setProductId((held) => (keptArtisan ? takenFromMatch(held, carried?.productId ?? undefined, undefined, "") : ""));
   }
 
   useEffect(() => {
@@ -779,7 +782,10 @@ export function ProcessForm({
       ) : fillsOnly(initial) ? (
         <p className="rounded-md border border-line-200 bg-surface-50 px-3 py-2 text-sm text-ink-700">{FILL_EMPTY_NOTE}</p>
       ) : null}
-      <CarryContextBanner offer={carry.applied} onChange={clearCarriedContext} />
+      <CarryContextBanner
+        offer={carry.applied}
+        held={productId ? { artisan: [artisanId], product: [productId] } : { artisan: [artisanId] }}
+        onChange={clearCarriedContext} />
 
       <DictationUnavailableNotice />
 

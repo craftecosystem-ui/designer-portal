@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 
 import { OnDeviceDictationButton } from "@/components/dictation/OnDeviceDictationButton";
 import { TextInput } from "@/components/FormControls";
@@ -20,6 +20,7 @@ export function DictatedTextInput({
   maxLength,
   className,
   explainWhenUnavailable,
+  note,
   id,
   titleCased,
   "aria-invalid": ariaInvalid,
@@ -36,6 +37,7 @@ export function DictatedTextInput({
   maxLength?: number;
   className?: string;
   explainWhenUnavailable?: boolean;
+  note?: ReactNode;
   id?: string;
   titleCased?: boolean;
   "aria-invalid"?: boolean;
@@ -93,6 +95,7 @@ export function DictatedTextInput({
           {columnFullSentence(maxLength)}
         </p>
       ) : null}
+      {note}
     </div>
   );
 }

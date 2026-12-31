@@ -491,7 +491,7 @@ over with `scripts/sync_common.py --manifest shared/android-speech.sha256 --to .
 |---|---|---|---|
 | `tinyasr-hi-mr-ur-0b8ad96c` | 31,845,582 bytes | 42,916,681 bytes | Hindi, Marathi, Urdu |
 | `tinyasr-bn-0b8ad96c` | 35,834,382 bytes | 40,115,488 bytes | Bengali |
-| `tinyasr-gu-bn-pa-si-or-as-0b8ad96c` | 38,290,793 bytes | 42,788,832 bytes | Gujarati, Punjabi, Odia, Assamese (and Bengali and Sinhala, not used from here) |
+| `tinyasr-gu-bn-pa-si-or-as-0b8ad96c` | 38,290,793 bytes | 42,788,832 bytes | Gujarati, Punjabi, Odia, Assamese (and Bengali and Sinhala, not used from here: Bengali has its own pack) |
 | `tinyasr-ta-te-kn-ml-0b8ad96c` | 38,749,394 bytes | 43,324,246 bytes | Tamil, Telugu, Kannada, Malayalam |
 | `tinyasr-en-es-it-pt-0b8ad96c` | 32,201,841 bytes | 36,923,569 bytes | English (and three languages not used) |
 
@@ -515,6 +515,7 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
   | Odia | 20.8 % | 54.2 % | 334 | 5 to 10 % | only without internet |
   | Assamese | 20.4 % | 45.4 % | 349 | 10 to 20 % | on the phone |
   | Tamil | 27.4 % | 54.1 % | 336 | 5 to 10 % | only without internet |
+  | Bengali | 13.9 % | 33.9 % | 349 | 5 to 10 % | only without internet |
   | Telugu | 22.3 % | 44.4 % | 302 | 5 to 10 % | only without internet |
   | Kannada | 18.3 % | 29.5 % | 344 | at most 5 % | only without internet |
   | Malayalam | 20.7 % | 36.8 % | 344 | at most 5 % | only without internet |
@@ -567,19 +568,24 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
   outlives a page that is left and an app that is stopped. It is deleted only when the engine came to the end
   without a fault, no sound was lost and the words were written at the first reading; otherwise it stays, with no
   age limit, under Settings, Speech & AI, until the person deletes it. Each account has its own folder: another account on the same phone sees and plays none of them,
-  signing out deletes none and says how many stay.
+  signing out deletes none and says how many stay, in one dialog with the entries, interview sessions and
+  unfinished forms that were not sent.
 - **A dictation in doubt.** The words go into the field, the recording is kept, and "Please check this against the
   recording" gives the reason (`SpeechDoubt` in `SpeechHeard.kt`), a player and "Write it down now". The reasons:
   the engine stopped halfway; sound was lost (more than 0.4 s plus 0.2 % missing against the clock); a call or
   another app held the microphone (Android 10 and later); the microphone stopped by itself; it gave ten seconds
-  of nothing but zeros; fewer than five words stand in 15 seconds of sound as loud as half the speech.
+  of nothing but zeros; it gave three or more holes of pure zeros in the middle of loud sound (short gaps that a phone's
+  own noise gate cuts out of quiet are not counted); fewer than five words stand in 15 seconds of sound as loud as half the speech.
   The microphone's buffer holds five seconds, it is read at the priority of sound, and what still
   waits in it when Stop is tapped is read out.
 - **A slow phone loses no words.** Measured on 31 December 2026 on 246 s of Hindi and 280 s of Marathi, read live
   while the engine was told that its work took 1, 3, 8 and 40 times as long: 9.1 to 10.0 % and 18.4 to 20.3 % wrong
   words, never more than two missing in a row. Holes in the sound do lose words: with 60 % of the blocks of
   0.1 s left out 90 % were missing, and "धन्यवाद" was written where nobody said it when they were silent instead.
-- **The longest dictation.** One dictation ends after 4 minutes. Its words are written, and the app says so
+- **A held microphone.** While a call or another app holds the microphone the field says so instead of
+  "Listening — speak now."
+- **The longest dictation.** One dictation ends after 4 minutes. For the last 30 seconds the field counts down and
+  the phone gives one short vibration at their start. Its words are written, and the app says so
   and asks to tap the microphone to go on.
 - **Trying it out.** `scripts/speech_local_backend.sh` starts the API on port 8000 in Docker with the seeded
   test accounts and the five packs from Hugging Face. `.github/workflows/speech-try-out.yml` builds the app
@@ -592,6 +598,10 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
   `craft-speech-engine-0.1.0-build-1.aar` from the model bucket through `scripts/ci/fetch_trace_runtime.sh`,
   which checks its size and SHA-256. The build has no x86_64 library, so on an x86_64 emulator the dictation
   falls to the next way of writing.
+- **No reports.** The ONNX Runtime library (1.32) in the app is built with Microsoft's telemetry, and it adds a
+  provider that starts it. Read from its source and from the finished app: it stops at a missing function before a
+  client exists, so it never sent anything. The app's manifest removes the provider all the same, so nothing of it
+  starts, and removes the sending part of ML Kit's usage reports. A device test reads the installed app for both.
 - **Credits.** TinyASR and its models: Apache License 2.0. Training data YODAS v3: CC BY 3.0. Silero VAD: MIT.
   The app names all three under Settings, Speech & AI, wherever a pack is offered.
 

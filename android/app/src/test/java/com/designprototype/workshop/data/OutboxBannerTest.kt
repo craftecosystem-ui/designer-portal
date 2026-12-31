@@ -30,6 +30,16 @@ class OutboxBannerTest {
     )
 
     @Test
+    fun `interview sessions are counted while nothing can be sent, beside the entries of another account`() {
+        val counts = OutboxCounts(waiting = 0, refused = 0, otherAccount = 1, sessions = 2)
+        val lines = outboxDeviceBanner(counts, online = false)?.lines.orEmpty().map { it.text }
+        assertEquals("2 interview sessions saved on this phone — will be sent when you have a signal.", lines.first())
+        assertEquals(2, lines.size)
+        assertEquals(1, outboxDeviceBanner(counts, online = true)?.lines?.size)
+        assertEquals(null, outboxDeviceBanner(OutboxCounts(waiting = 0, refused = 0, sessions = 1), online = true))
+    }
+
+    @Test
     fun `the tray lists only refusals, newest first, and never the payload`() {
         val rows = outboxFailureRows(
             listOf(

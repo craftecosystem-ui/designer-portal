@@ -146,17 +146,28 @@ export function useCarryContext({
   return { applied, change, retire, prune, remember };
 }
 
+export type CarryHeld = Partial<Record<CarryNode, readonly string[]>>;
+
+export function carryIsHeld(context: CarryContext, held: CarryHeld): boolean {
+  return (Object.keys(held) as CarryNode[]).every((node) => {
+    const carried = context[`${node}Id` as keyof CarryContext] ?? context[`${node}Name` as keyof CarryContext];
+    return !carried || Boolean(held[node]?.includes(carried));
+  });
+}
+
 export function CarryContextBanner({
   offer,
+  held,
   onChange,
   changeLabel = "Change"
 }: {
   offer: CarryOffer | null;
+  held?: CarryHeld;
   onChange: () => void;
   changeLabel?: string;
 }) {
   const chain = useMemo(() => (offer ? carryChainItems(offer.context) : []), [offer]);
-  if (!offer) return null;
+  if (!offer || (held && !carryIsHeld(offer.context, held))) return null;
   const headline =
     offer.context.artisanName ??
     offer.context.productName ??

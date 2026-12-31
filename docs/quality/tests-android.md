@@ -42,7 +42,7 @@ These guards still read source text and stay, because each is the only guard of 
 - `ui/RecordEditHistoryRedactionTest.kt`: `SERVER_MASKED_FIELDS` matches the backend's identity keys (Aadhaar in edit history).
 - `ui/questionnaires/QuestionnaireDeleteRuleTest.kt`: `questionRemovalRetires`, the only guard against losing notes-only answers.
 - `ui/FormFieldsKeptTest.kt`: reads the source of the six record forms; every remembered field must stand in the draft, come back from it and count as a change. A new field that is none of these must be named in the test.
-- `speech/SpeechOnDeviceTest.kt` and `ui/LateNoteUiTest.kt` (emulator, by `scripts/ci/speech_device.sh`): dictation with real packs; one task with one activity after a link or the recorder's notification; a draft put back over a saved record shows its words in every field, and typing adds to them; another artisan chosen on a product or tool leaves nothing of the first, another craft takes the name and place of an artisan it unlinks but nothing typed, the next form is offered that artisan's own craft, and a kept form is not mixed with the artisan last chosen elsewhere.
+- `speech/SpeechOnDeviceTest.kt` and `ui/LateNoteUiTest.kt` (emulator, by `scripts/ci/speech_device.sh`): dictation with real packs; no library's own reporter in the installed app; one task with one activity after a link or the recorder's notification; a draft put back over a saved record shows its words in every field, and typing adds to them; another artisan chosen on a product or tool leaves nothing of the first, another craft takes the name and place of an artisan it unlinks but nothing typed, the next form is offered that artisan's own craft, a kept form is not mixed with the artisan last chosen elsewhere and does not name them, and another name typed over the linked artisan's undoes the link, also in a kept form, until one links again.
 - `explorer/SharedExplorerTreeTest.kt` and `transcript/SharedTranscriptTreeTest.kt`: the shared-tree manifests and the copy in documentation-portal (CI does not run `explorer_android.py --check` or `transcript_android.py --check`).
 - `data/StandardValuesParityTest.kt` and `transcript/SpokenLanguagesTest.kt`: the Kotlin lists equal the server's and the web's files.
 
@@ -333,7 +333,7 @@ Paths are under `android/app/src/test/java/com/designprototype/workshop/`.
 - `data/OfflineExportRecordTest.kt` (6 to 2, K2): Kept queued export record survives outbox and truncated flag decode; dropped framework decode failure, constant and data-class default checks
 - `data/OfflineQueueMessageTest.kt` (6 to 1, K2): Kept the warning that names unreadable captures (silent media loss); dropped wording and length checks
 - `data/OidcSignInTest.kt` (9 to 4, K1): Kept https redirect gate, nonce digest, random state and login body; dropped config constants, tenant UX, copy and manifest source-text
-- `data/OutboxBannerTest.kt` (19 to 1, K1): Kept tray lists refusals and never shows the payload; dropped banner/tray/retry wording, plurals, icon and label checks
+- `data/OutboxBannerTest.kt` (19 to 2, K1): Kept tray lists refusals and never shows the payload, and unsent interview sessions are counted only while nothing can be sent; dropped banner/tray/retry wording, plurals, icon and label checks
 - `data/OutboxClientKeyTest.kt` (14 to 4, K2): Kept key minting on guarded creates, none on corrections, key persisted, key on wire; dropped map variants, framework, retrofit and copy checks
 - `data/OutboxConflictTest.kt` (20 to 4, K2): Kept 409 clash classifier both ways, clash parks not skew, conflict flag and media persist; dropped sentence/dialog copy, data-class copy and legacy decode
 - `data/OutboxDanglingReferenceTest.kt` (24 to 5, K2): Kept missing-reference classifier, field naming, candidates, 422 value guard, queue round trip; dropped backend .py source-text, copy, UI rows, legacy decode
@@ -536,7 +536,7 @@ Paths are under `android/app/src/test/java/com/designprototype/workshop/`.
 - `data/BackgroundSyncRetryTest.kt` (1, K2): A take queued mid-pass gets its own sync pass, offline included; no other guard
 - `data/DwAnalysisParityTest.kt` (2, K3): Kotlin analysis payloads match the Python golden (dw-analysis-expected.json); cost heads match the shipped registry asset
 - `data/GatewayRetryTest.kt` (2, K2): Lost connections retried and counted; app-cancelled calls neither retried nor reported offline
-- `data/NamingTest.kt` (13, K7): Owner naming guard against shared/naming-golden.json and session-title.json
+- `data/NamingTest.kt` (14, K7): Owner naming guard against shared/naming-golden.json and session-title.json
 - `data/OutboxReplayEndToEndTest.kt` (3, K2): Lost create answer replays into one record with its photo, key-reuse recovery, keys minted on fresh queue entries
 - `data/RequestContractFixturesTest.kt` (1, K3): Protected. Writes every request body the app sends for the backend contract check
 - `data/TokenStoreSealingTest.kt` (6, K1): Token never stored plain, legacy token sealed, unreadable dropped, unavailable keystore keeps it, real sealer never throws

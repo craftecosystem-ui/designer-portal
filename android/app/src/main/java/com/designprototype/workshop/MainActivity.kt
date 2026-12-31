@@ -564,6 +564,8 @@ import com.designprototype.workshop.ui.SearchableSelectField
 import com.designprototype.workshop.ui.SelectOption
 import com.designprototype.workshop.ui.asSelectOptions
 import com.designprototype.workshop.ui.cmTextFromInches
+import com.designprototype.workshop.ui.LeftArtisan
+import com.designprototype.workshop.ui.UnlinkedArtisanNote
 import com.designprototype.workshop.ui.craftsChangeClearsArtisans
 import com.designprototype.workshop.ui.englishNameMirrorArmed
 import com.designprototype.workshop.ui.inchesTextFromCm
@@ -731,6 +733,7 @@ import com.designprototype.workshop.data.PageResponse
 import com.designprototype.workshop.data.joinNotes
 import com.designprototype.workshop.data.noteRowsFor
 import com.designprototype.workshop.speech.CutOffDictationNote
+import com.designprototype.workshop.speech.LeftOnThisPhoneNote
 import com.designprototype.workshop.speech.rememberCutOffDictations
 import androidx.compose.runtime.mutableStateListOf
 import com.designprototype.workshop.ui.ArtisanQuestionnairePanel
@@ -1738,6 +1741,7 @@ private fun LoginScreen(
     onForgotPassword: (String) -> Unit = {}
 ) {
     ReportDrawn()
+    LeftOnThisPhoneNote()
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
@@ -2071,11 +2075,6 @@ private fun HomeScreen(
     fun workshopIndex(workshopId: String, focusConsent: Boolean = false): Screen =
         Screen.DesignWorkshopStages(workshopId, focusConsent = focusConsent, from = workshopOrigins.of(workshopId))
 
-    LaunchedEffect(incomingQuestionnaire) {
-        if (incomingQuestionnaire != null && screen !is Screen.Questionnaires) {
-            screen = Screen.Questionnaires
-        }
-    }
     val notificationOpenRequest by NotificationState.openRequests.collectAsState()
     LaunchedEffect(notificationOpenRequest) {
         if (notificationOpenRequest > 0L) screen = Screen.Notifications
@@ -2282,6 +2281,19 @@ private fun HomeScreen(
             pendingExit = leave
         } else {
             leave()
+        }
+    }
+
+    var fileAsked by remember { mutableStateOf<Uri?>(null) }
+    LaunchedEffect(incomingQuestionnaire, pendingExit) {
+        when {
+            incomingQuestionnaire == null -> fileAsked = null
+            screen is Screen.Questionnaires -> Unit
+            fileAsked != incomingQuestionnaire -> {
+                fileAsked = incomingQuestionnaire
+                attemptExit { message = null; screen = Screen.Questionnaires }
+            }
+            pendingExit == null -> onIncomingQuestionnaireConsumed()
         }
     }
 
@@ -7506,8 +7518,8 @@ internal fun ArtisanForm(
         carried.workshopId?.let { link.applyCarriedWorkshop(it) }
     }
     fun clearCarriedContext() {
+        craftId = craftId.exceptCarried(carry.offer?.context?.craftId)
         carry.change()
-        craftId = ""
     }
     val canSetStatus = remember { canSetRecordStatus(repository.cachedUser()?.role) }
     var status by remember(editing) { mutableStateOf(editing?.status ?: defaultCreateStatus(repository.cachedUser()?.role)) }
@@ -7845,7 +7857,7 @@ internal fun ArtisanForm(
         if (adminView && editing != null) {
             ProvenanceSection(meta = editing.extraMetadata, createdByName = editing.createdBy?.name)
         }
-        CarryPrefillBanner(state = carry, onChange = { clearCarriedContext() })
+        CarryPrefillBanner(state = carry, onChange = { clearCarriedContext() }, held = mapOf(CarryNode.CRAFT to listOf(craftId)))
         EditAccessNote(access)
         RecordWorkshopField(link = link, saving = saving)
         if (fieldLocked(access, editing?.name)) LockedField("Name", name)
@@ -8442,6 +8454,23 @@ internal fun ProductForm(
     var place by remember(editing) { mutableStateOf(editing?.place ?: prefill?.place ?: "") }
     var craftId by remember(editing) { mutableStateOf(editing?.craftId ?: prefill?.craftId ?: "") }
     var artisanId by remember(editing) { mutableStateOf(editing?.artisanId ?: prefill?.artisanId ?: "") }
+    var takenName by remember(editing) { mutableStateOf(if (artisanId.isBlank()) "" else artisanName) }
+    var takenPlace by remember(editing) { mutableStateOf(if (artisanId.isBlank()) "" else place) }
+    var leftArtisan by remember(editing) { mutableStateOf<LeftArtisan?>(null) }
+    var linkToCheck by remember(editing) { mutableStateOf(false) }
+    fun unlinkArtisan() {
+        val linked = artisans.firstOrNull { it.id == artisanId }
+        leftArtisan = LeftArtisan(listOf(artisanId), listOf(linked?.name ?: takenName), linked?.place ?: takenPlace)
+        place = place.exceptCarried(linked?.place ?: takenPlace)
+        artisanId = ""
+        takenName = ""
+        takenPlace = ""
+    }
+    fun artisanNameTyped(next: String) {
+        val theirs = artisans.firstOrNull { it.id == artisanId }?.name ?: takenName
+        if (artisanId.isNotBlank() && next != artisanName && next != theirs) unlinkArtisan()
+        artisanName = next
+    }
     var productType by remember(editing) { mutableStateOf(editing?.productType ?: "OTHER") }
     var marketDemand by remember(editing) { mutableStateOf(editing?.marketDemand ?: "UNKNOWN") }
     var timeTaken by remember(editing) { mutableStateOf(editing?.timeTakenToCompleteProduct ?: "") }
@@ -8478,18 +8507,23 @@ internal fun ProductForm(
     ) { carried ->
         carried.craftId?.let { craftId = it }
         carried.craftName?.let { craftName = it }
-        carried.artisanId?.let { artisanId = it }
+        carried.artisanId?.let {
+            artisanId = it
+            takenName = carried.artisanName.orEmpty()
+            takenPlace = carried.place.orEmpty()
+        }
         carried.artisanName?.let { artisanName = it }
         carried.place?.let { place = it }
         carried.workshopId?.let { link.applyCarriedWorkshop(it) }
     }
     fun clearCarriedContext() {
+        val carried = carry.offer?.context
+        craftId = craftId.exceptCarried(carried?.craftId)
+        craftName = craftName.exceptCarried(carried?.craftName)
+        artisanId = artisanId.exceptCarried(carried?.artisanId)
+        artisanName = artisanName.exceptCarried(carried?.artisanName)
+        place = place.exceptCarried(carried?.place)
         carry.change()
-        craftId = ""
-        craftName = ""
-        artisanId = ""
-        artisanName = ""
-        place = ""
     }
     var saving by remember { mutableStateOf(false) }
     var productNameError by remember { mutableStateOf<String?>(null) }
@@ -8511,6 +8545,7 @@ internal fun ProductForm(
                 "height" to height, "costOfMaking" to costOfMaking, "sellingPrice" to sellingPrice,
                 "rawMaterials" to rawMaterials, "mainTools" to mainTools, "functionUse" to functionUse,
                 "remarks" to remarks, "status" to status, "markers" to markers.toDraft(),
+                "takenName" to takenName, "takenPlace" to takenPlace,
             ) + link.draftFields() + media.draftFields("media")
         },
         restore = { v ->
@@ -8521,6 +8556,10 @@ internal fun ProductForm(
             place = v["place"] ?: place
             craftId = v["craftId"] ?: craftId
             artisanId = v["artisanId"] ?: artisanId
+            takenName = v["takenName"].orEmpty()
+            takenPlace = v["takenPlace"].orEmpty()
+            leftArtisan = null
+            linkToCheck = artisanId.isNotBlank() && artisanName != takenName
             productType = v["productType"] ?: productType
             marketDemand = v["marketDemand"] ?: marketDemand
             timeTaken = v["timeTaken"] ?: timeTaken
@@ -8540,6 +8579,21 @@ internal fun ProductForm(
             media.restoreDraft("media", v)
         },
     )
+
+    LaunchedEffect(linkToCheck, artisans, lookupState) {
+        if (!linkToCheck || lookupState == CarryScopeState.PENDING) return@LaunchedEffect
+        val checked = artisanId
+        val listed = artisans.firstOrNull { it.id == checked }
+        val asked = if (listed == null && checked.isNotBlank()) attempt { repository.artisan(checked) }.getOrNull() else null
+        if (checked != artisanId) return@LaunchedEffect
+        val name = listed?.name ?: asked?.name
+        takenName = name ?: artisanName
+        takenPlace = listed?.place ?: asked?.place ?: place
+        if (name != null) {
+            linkToCheck = false
+            if (name != artisanName) unlinkArtisan()
+        }
+    }
 
     LaunchedEffect(editing) {
         val existing = editing?.location
@@ -8693,7 +8747,11 @@ internal fun ProductForm(
         if (adminView && editing != null) {
             ProvenanceSection(meta = editing.extraMetadata, createdByName = editing.createdBy?.name)
         }
-        CarryPrefillBanner(state = carry, onChange = { clearCarriedContext() })
+        CarryPrefillBanner(
+            state = carry,
+            onChange = { clearCarriedContext() },
+            held = mapOf(CarryNode.CRAFT to listOf(craftId, craftName), CarryNode.ARTISAN to listOf(artisanId, artisanName)),
+        )
         EditAccessNote(access)
         RecordWorkshopField(link = link, saving = saving)
         if (fieldLocked(access, editing?.productName)) LockedField("Product name", productName)
@@ -8715,12 +8773,15 @@ internal fun ProductForm(
             craftId = id
             craftName = CraftCatalogueCache.catalogue.value?.craft(id)?.name.orEmpty()
             craftNameError = null
-            if (id.isNotBlank() && artisanId.isNotBlank() && artisans.none { it.id == artisanId && it.craftId == id }) {
-                val left = artisans.firstOrNull { it.id == artisanId && !it.craftId.isNullOrBlank() }
-                artisanName = artisanName.exceptCarried(left?.name)
-                place = place.exceptCarried(left?.place)
+            val linked = artisans.firstOrNull { it.id == artisanId }
+            if (id.isNotBlank() && artisanId.isNotBlank() && (linked == null || !linked.craftId.isNullOrBlank() && linked.craftId != id)) {
+                artisanName = artisanName.exceptCarried(linked?.name ?: takenName)
+                place = place.exceptCarried(linked?.place ?: takenPlace)
                 artisanId = ""
+                takenName = ""
+                takenPlace = ""
             }
+            leftArtisan = null
         }
         val artisanOptionsForCraft = if (craftId.isNotBlank()) {
             artisans.filter { it.craftId == craftId || it.id == artisanId }
@@ -8736,7 +8797,10 @@ internal fun ProductForm(
                 enabled = craftId.isNotBlank()
             ) { id ->
                 artisanId = id
+                leftArtisan = null
                 artisans.firstOrNull { it.id == id }?.let {
+                    takenName = it.name
+                    takenPlace = it.place
                     artisanName = it.name
                     place = it.place
                     carry.remember(
@@ -8755,7 +8819,15 @@ internal fun ProductForm(
         if (craftId.isNotBlank() && artisanOptionsForCraft.isEmpty()) {
             Text("No artisans are linked to this craft yet.", color = Muted, style = MaterialTheme.typography.bodySmall)
         }
-        RequiredInput("Artisan name", artisanName, artisanNameError, artisanNameFocus, titleCased = true) { artisanName = it }
+        RequiredInput("Artisan name", artisanName, artisanNameError, artisanNameFocus, titleCased = true) { artisanNameTyped(it) }
+        UnlinkedArtisanNote(leftArtisan) { left ->
+            artisanId = left.ids.first()
+            artisanName = left.names.first()
+            place = place.ifBlank { left.place }
+            takenName = left.names.first()
+            takenPlace = left.place
+            leftArtisan = null
+        }
         RequiredInput("Place", place, placeError, placeFocus, titleCased = true) { place = it }
         CompletenessAnchor("timeTaken") {
             TextInput("Time taken to complete", timeTaken) { timeTaken = it }
@@ -8858,6 +8930,10 @@ internal fun ToolForm(
         mutableStateOf(initialLinkIds(editing?.artisanLinks?.map { it.artisanId }, editing?.artisanId ?: prefill?.artisanId))
     }
     val artisanId = artisanIds.firstOrNull().orEmpty()
+    var takenName by remember(editing) { mutableStateOf(if (artisanId.isBlank()) "" else artisanName) }
+    var takenPlace by remember(editing) { mutableStateOf(if (artisanId.isBlank()) "" else place) }
+    var leftArtisan by remember(editing) { mutableStateOf<LeftArtisan?>(null) }
+    var linkToCheck by remember(editing) { mutableStateOf(false) }
     var processUsedIn by remember(editing) { mutableStateOf(editing?.processUsedIn ?: "") }
     var material by remember(editing) { mutableStateOf(editing?.material ?: "") }
     var materialFamily by remember(editing) { mutableStateOf(editing?.materialFamily.orEmpty()) }
@@ -8896,18 +8972,27 @@ internal fun ToolForm(
     ) { carried ->
         carried.craftId?.let { id -> craftIds = craftIds.ifEmpty { listOf(id) } }
         carried.craftName?.let { craftName = it }
-        carried.artisanId?.let { id -> artisanIds = artisanIds.ifEmpty { listOf(id) } }
+        carried.artisanId?.let { id ->
+            artisanIds = artisanIds.ifEmpty { listOf(id) }
+            takenName = carried.artisanName.orEmpty()
+            takenPlace = carried.place.orEmpty()
+        }
         carried.artisanName?.let { artisanName = it }
         carried.place?.let { place = it }
         carried.workshopId?.let { link.applyCarriedWorkshop(it) }
     }
     fun clearCarriedContext() {
+        val carried = carry.offer?.context
+        val otherCrafts = craftIds - listOfNotNull(carried?.craftId).toSet()
+        if (otherCrafts != craftIds) {
+            craftIds = otherCrafts
+            craftName = crafts.filter { it.id in otherCrafts }.joinToString(", ") { it.name }
+        }
+        artisanIds = artisanIds - listOfNotNull(carried?.artisanId).toSet()
+        val next = artisans.firstOrNull { it.id == artisanIds.firstOrNull() }
+        artisanName = artisanName.exceptCarried(carried?.artisanName).ifEmpty { next?.name.orEmpty() }
+        place = place.exceptCarried(carried?.place).ifEmpty { next?.place.orEmpty() }
         carry.change()
-        craftIds = emptyList()
-        craftName = ""
-        artisanIds = emptyList()
-        artisanName = ""
-        place = ""
     }
     fun applyToolkitName(next: String) {
         toolkitName = next
@@ -8935,6 +9020,37 @@ internal fun ToolForm(
         val known = knownArtisans.firstOrNull { it.id == first } ?: return
         artisanName = known.name
         place = known.place
+        takenName = known.name
+        takenPlace = known.place
+        leftArtisan = null
+    }
+    fun unlinkArtisans() {
+        val linked = knownArtisans.firstOrNull { it.id == artisanIds.firstOrNull() }
+        val others = artisanIds.drop(1).map { id -> knownArtisans.firstOrNull { it.id == id }?.name.orEmpty() }
+        leftArtisan = LeftArtisan(artisanIds, listOf(linked?.name ?: takenName) + others, linked?.place ?: takenPlace)
+        place = place.exceptCarried(linked?.place ?: takenPlace)
+        artisanIds = emptyList()
+        takenName = ""
+        takenPlace = ""
+    }
+    fun artisanNameTyped(next: String) {
+        val theirs = knownArtisans.firstOrNull { it.id == artisanIds.firstOrNull() }?.name ?: takenName
+        if (artisanIds.isNotEmpty() && next != artisanName && next != theirs) unlinkArtisans()
+        artisanName = next
+    }
+    LaunchedEffect(linkToCheck, knownArtisans, lookupState) {
+        if (!linkToCheck || lookupState == CarryScopeState.PENDING) return@LaunchedEffect
+        val checked = artisanIds.firstOrNull().orEmpty()
+        val listed = knownArtisans.firstOrNull { it.id == checked }
+        val asked = if (listed == null && checked.isNotBlank()) attempt { repository.artisan(checked) }.getOrNull() else null
+        if (checked != artisanIds.firstOrNull().orEmpty()) return@LaunchedEffect
+        val name = listed?.name ?: asked?.name
+        takenName = name ?: artisanName
+        takenPlace = listed?.place ?: asked?.place ?: place
+        if (name != null) {
+            linkToCheck = false
+            if (name != artisanName) unlinkArtisans()
+        }
     }
     fun onCraftsChanged(next: List<String>) {
         val removed = craftIds.filterNot { it in next }
@@ -8945,9 +9061,14 @@ internal fun ToolForm(
             artisanName = artisanName.exceptCarried(left?.name)
             place = place.exceptCarried(left?.place)
             artisanIds = artisanIds.filterNot { it in dropped }
+            if (artisanIds.firstOrNull() != previousFirst) {
+                takenName = ""
+                takenPlace = ""
+            }
             adoptFirstArtisan(previousFirst)
         }
         craftIds = next
+        leftArtisan = null
         if (next.all { knownCraftNames[it]?.isNotBlank() == true }) craftName = joinCraftNames(next)
     }
     fun craftToCarry(): List<String> {
@@ -8961,6 +9082,7 @@ internal fun ToolForm(
     fun onArtisansChanged(next: List<String>) {
         val previousFirst = artisanIds.firstOrNull()
         artisanIds = next
+        leftArtisan = null
         adoptFirstArtisan(previousFirst)
         val first = next.firstOrNull()?.let { id -> knownArtisans.firstOrNull { it.id == id } }
         if (first != null) {
@@ -9000,7 +9122,7 @@ internal fun ToolForm(
                 "thickness" to thickness, "weight" to weight, "radius" to radius, "maker" to maker,
                 "traditionType" to traditionType, "replacementCost" to replacementCost,
                 "suggestions" to suggestions, "remarks" to remarks, "status" to status,
-                "markers" to markers.toDraft(),
+                "markers" to markers.toDraft(), "takenName" to takenName, "takenPlace" to takenPlace,
             ) + link.draftFields() + media.draftFields("media") + stages.draftFields("stages")
         },
         restore = { v ->
@@ -9013,6 +9135,10 @@ internal fun ToolForm(
             mirrorArmed = v["mirrorArmed"]?.toBooleanStrictOrNull() ?: mirrorArmed
             v["craftIds"]?.let { craftIds = parseDraftList(it) }
             v["artisanIds"]?.let { artisanIds = parseDraftList(it) }
+            takenName = v["takenName"].orEmpty()
+            takenPlace = v["takenPlace"].orEmpty()
+            leftArtisan = null
+            linkToCheck = artisanIds.isNotEmpty() && artisanName != takenName
             processUsedIn = v["processUsedIn"] ?: processUsedIn
             material = v["material"] ?: material
             materialFamily = v["materialFamily"] ?: materialFamily
@@ -9221,7 +9347,11 @@ internal fun ToolForm(
         if (adminView && editing != null) {
             ProvenanceSection(meta = editing.extraMetadata, createdByName = editing.createdBy?.name)
         }
-        CarryPrefillBanner(state = carry, onChange = { clearCarriedContext() })
+        CarryPrefillBanner(
+            state = carry,
+            onChange = { clearCarriedContext() },
+            held = mapOf(CarryNode.CRAFT to craftIds + craftName, CarryNode.ARTISAN to artisanIds + artisanName),
+        )
         EditAccessNote(access)
         RecordWorkshopField(link = link, saving = saving)
         if (fieldLocked(access, editing?.toolkitName)) LockedField("Toolkit name", toolkitName)
@@ -9270,7 +9400,15 @@ internal fun ToolForm(
                 chipOrder = artisanIds,
             ) { next -> onArtisansChanged(mergeSelection(artisanIds, next, artisanOptions.map { it.value })) }
         }
-        RequiredInput("Artisan name", artisanName, artisanNameError, artisanNameFocus, titleCased = true) { artisanName = it }
+        RequiredInput("Artisan name", artisanName, artisanNameError, artisanNameFocus, titleCased = true) { artisanNameTyped(it) }
+        UnlinkedArtisanNote(leftArtisan) { left ->
+            artisanIds = left.ids
+            artisanName = left.names.first()
+            place = place.ifBlank { left.place }
+            takenName = left.names.first()
+            takenPlace = left.place
+            leftArtisan = null
+        }
         RequiredInput("Place", place, placeError, placeFocus, titleCased = true) { place = it }
         TextInput("Process used in", processUsedIn) { processUsedIn = it }
         CompletenessAnchor("material") {
@@ -9626,10 +9764,11 @@ private fun ProcessForm(
         carried.workshopId?.let { link.applyCarriedWorkshop(it) }
     }
     fun clearCarriedContext() {
-        carry.change()
+        val carried = carry.offer?.context
         carriedProduct.value = null
-        artisanId = ""
-        productId = ""
+        artisanId = artisanId.exceptCarried(carried?.artisanId)
+        productId = if (artisanId.isBlank()) "" else productId.exceptCarried(carried?.productId)
+        carry.change()
     }
 
     var artisanProducts by remember { mutableStateOf<List<ProductDetailDto>>(emptyList()) }
@@ -9869,7 +10008,14 @@ private fun ProcessForm(
             color = Muted,
             style = MaterialTheme.typography.bodySmall
         )
-        CarryPrefillBanner(state = carry, onChange = { clearCarriedContext() })
+        CarryPrefillBanner(
+            state = carry,
+            onChange = { clearCarriedContext() },
+            held = mapOf(
+                CarryNode.ARTISAN to listOf(artisanId),
+                CarryNode.PRODUCT to listOf(productId, carriedProduct.value.orEmpty()),
+            ),
+        )
         EditAccessNote(access)
         RecordWorkshopField(link = link, saving = saving)
         if (fieldLocked(access, editing?.name)) LockedField("Name of the process", name)
@@ -13784,13 +13930,13 @@ private fun AndroidUriPreview(
             verticalAlignment = Alignment.Top
         ) {
             if (failed && onRetry != null) {
-                MediaRetryButton(fileName = uri.lastPathSegment, onRetry = onRetry)
+                MediaRetryButton(fileName = displayName, onRetry = onRetry)
             }
             if (downloadable) {
                 MediaDownloadButton(
-                    fileName = uri.lastPathSegment.orEmpty(),
+                    fileName = displayName,
                     onDownload = {
-                        downloader.save(uri, mediaDisplayNameOf(context, uri), mimeType)
+                        downloader.save(uri, displayName, mimeType)
                     },
                     onTile = onTile
                 )

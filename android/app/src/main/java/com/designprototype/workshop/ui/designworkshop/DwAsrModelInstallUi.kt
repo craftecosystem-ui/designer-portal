@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import com.designprototype.workshop.ui.FieldCircularProgressIndicator
 import com.designprototype.workshop.ui.FieldLinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -69,6 +71,7 @@ import com.designprototype.workshop.data.dwPauseLabel
 import com.designprototype.workshop.data.dwParseContentRangeStart
 import com.designprototype.workshop.data.dwPartialFileName
 import com.designprototype.workshop.data.dwPausedSentence
+import com.designprototype.workshop.data.dwRemoveModelSentence
 import com.designprototype.workshop.data.dwRangeHonoured
 import com.designprototype.workshop.data.dwResumePlan
 import com.designprototype.workshop.data.dwStalledSentence
@@ -1029,8 +1032,29 @@ internal fun DwAsrModelBody(
                 }
             }
             if (offer == DwAsrModelOffer.ALREADY_INSTALLED) {
-                OutlinedButton(onClick = { controller.remove() }, enabled = !controller.busy, modifier = Modifier.destructiveAction()) {
+                var asking by remember { mutableStateOf(false) }
+                OutlinedButton(onClick = { asking = true }, enabled = !controller.busy, modifier = Modifier.destructiveAction()) {
                     Text("Remove it")
+                }
+                if (asking) {
+                    AlertDialog(
+                        onDismissRequest = { asking = false },
+                        title = { Text("Remove the speech model?") },
+                        text = {
+                            Text(
+                                dwRemoveModelSentence(
+                                    controller.modelCatalogue.firstOrNull()?.onDiskBytes,
+                                    offered = controller.manifestVerdict?.let { it == DwAsrManifestVerdict.AGREES },
+                                ),
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { asking = false; controller.remove() }) {
+                                Text("Remove", color = MaterialTheme.colorScheme.error)
+                            }
+                        },
+                        dismissButton = { TextButton(onClick = { asking = false }) { Text("Keep it") } },
+                    )
                 }
             }
             OutlinedButton(

@@ -89,6 +89,7 @@ import com.designprototype.workshop.data.dwPackState
 import com.designprototype.workshop.speech.SpeechChoice
 import com.designprototype.workshop.speech.SpeechShelf
 import com.designprototype.workshop.speech.SpeechUnheardDialog
+import com.designprototype.workshop.speech.SpeechListeningHint
 import com.designprototype.workshop.speech.rememberSpeechSession
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -895,12 +896,7 @@ internal fun dwDictationKeptMediaId(dto: DwDictateDto): String? =
     dto.mediaId?.takeIf { it.isNotBlank() && dto.text.isNotBlank() }
 
 @Composable
-internal fun DwDictationHint(listening: Boolean) {
-    if (!listening) return
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Text("Listening — speak now.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-    }
-}
+internal fun DwDictationHint(listening: Boolean) = SpeechListeningHint(listening)
 
 internal fun dictatable(type: com.designprototype.workshop.data.DwFieldType): Boolean =
     type == com.designprototype.workshop.data.DwFieldType.TEXT ||

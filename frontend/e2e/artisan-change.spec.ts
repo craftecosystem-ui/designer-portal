@@ -115,6 +115,27 @@ for (const [form, path, name] of [
     await expect.poll(() => sent(page)).toMatchObject({ artisanName: "", place: "Near Bhujodi" });
   });
 
+  test(`another name typed on a new ${form} undoes the link and can be taken back`, async ({ page }) => {
+    const linked = async () => {
+      if (form === "product") return (await sent(page)).artisanId;
+      return page.locator("form span.field-label", { hasText: "Linked artisans" }).locator("xpath=..").innerText();
+    };
+    await open(page, `${path}?${HANDOFF}`);
+    await expect(page.getByText("Continuing with")).toBeVisible();
+    await expect.poll(linked).toContain(form === "product" ? ASHA.id : ASHA.name);
+    await page.locator('[name="artisanName"]').fill("Nita Typed");
+    await expect(page.getByText("No longer linked to Asha Ben.")).toBeVisible();
+    await expect.poll(() => sent(page)).toMatchObject({ artisanName: "Nita Typed", place: "" });
+    await expect.poll(linked).not.toContain(form === "product" ? ASHA.id : ASHA.name);
+    await expect(page.getByText("Continuing with")).toHaveCount(0);
+    await page.getByRole("button", { name: "Link again" }).click();
+    await expect.poll(() => sent(page)).toMatchObject({ artisanName: ASHA.name, place: ASHA.place });
+    await expect.poll(linked).toContain(form === "product" ? ASHA.id : ASHA.name);
+    await page.locator('[name="place"]').fill("Near Nirona");
+    await page.getByRole("button", { name: "Change", exact: true }).click();
+    await expect.poll(() => sent(page)).toMatchObject({ artisanName: "", place: "Near Nirona" });
+  });
+
   test(`another artisan leaves nothing of the first on a new ${form}`, async ({ page }) => {
     await open(page, `${path}?${HANDOFF}`);
     await expect.poll(() => sent(page)).toMatchObject({ artisanName: ASHA.name, place: ASHA.place });

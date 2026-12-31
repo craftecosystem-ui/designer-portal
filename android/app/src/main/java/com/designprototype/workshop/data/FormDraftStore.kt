@@ -103,6 +103,12 @@ object FormDraftStore {
         }
     }
 
+    fun count(context: Context, ownerUserId: String?): Int = count(root(context), ownerUserId)
+
+    internal fun count(root: File, ownerUserId: String?): Int = synchronized(lock) {
+        File(root, ownerSegment(ownerUserId)).listFiles { file -> file.isFile && file.name.endsWith(".json") }?.size ?: 0
+    }
+
     fun clear(context: Context, ownerUserId: String?, formKey: String) = clear(root(context), ownerUserId, formKey)
 
     internal fun clear(root: File, ownerUserId: String?, formKey: String) {

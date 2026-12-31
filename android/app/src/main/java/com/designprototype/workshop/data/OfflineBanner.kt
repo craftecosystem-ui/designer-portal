@@ -4,8 +4,9 @@ data class OutboxCounts(
     val waiting: Int,
     val refused: Int,
     val otherAccount: Int = 0,
+    val sessions: Int = 0,
 ) {
-    val isEmpty: Boolean get() = waiting == 0 && refused == 0 && otherAccount == 0
+    val isEmpty: Boolean get() = waiting == 0 && refused == 0 && otherAccount == 0 && sessions == 0
 }
 
 internal fun outboxCountsOf(entries: List<PendingEntry>, signedInUserId: String?): OutboxCounts {
@@ -57,6 +58,12 @@ fun outboxDeviceBanner(counts: OutboxCounts, online: Boolean, serverReachable: B
             )
         )
     }
+    val sessionsHeld = counts.sessions > 0 && !(online && serverReachable)
+    if (sessionsHeld) {
+        val sessions = if (counts.sessions == 1) "1 interview session" else "${counts.sessions} interview sessions"
+        val until = if (online) "the server is reachable" else "you have a signal"
+        lines.add(OutboxBannerLine("$sessions saved on this phone — will be sent when $until.", warn = false))
+    }
     if (counts.refused > 0) {
         lines.add(
             OutboxBannerLine(
@@ -73,8 +80,9 @@ fun outboxDeviceBanner(counts: OutboxCounts, online: Boolean, serverReachable: B
             )
         )
     }
+    if (lines.isEmpty()) return null
     return OutboxBanner(
-        showCloudOff = counts.waiting > 0,
+        showCloudOff = counts.waiting > 0 || sessionsHeld,
         actionable = counts.waiting > 0 || counts.refused > 0,
         lines = lines,
     )

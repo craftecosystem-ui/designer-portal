@@ -92,19 +92,19 @@ class LateNoteUiTest {
 
     private var lists by mutableStateOf(CarryScopeState.LOADED)
 
-    private fun startWithAsha(user: String, form: String, crafts: List<String>) {
+    private fun startWithAsha(user: String, form: String, crafts: List<String>, name: String = "Asha Ben", id: String = "asha") {
         signedIn = user
         TokenStore(context).setUser(UserDto(id = user, email = "$user@example.org", name = user, role = "DESIGNER"))
         CarryContextStore(context).clear(user)
-        val hers = mapOf("artisanName" to "Asha Ben", "place" to "Nirona", "craftName" to "Kutch Embroidery")
+        val hers = mapOf("artisanName" to name, "place" to "Nirona", "craftName" to "Kutch Embroidery")
         FormDraftStore.save(
             context, user, form,
-            hers + if (form == PRODUCT) mapOf("productName" to "Toran", "craftId" to "embroidery", "artisanId" to "asha")
-            else mapOf("toolkitName" to "Toran", "craftIds" to draftList(crafts), "artisanIds" to draftList(listOf("asha"))),
+            hers + if (form == PRODUCT) mapOf("productName" to "Toran", "craftId" to "embroidery", "artisanId" to id)
+            else mapOf("toolkitName" to "Toran", "craftIds" to draftList(crafts), "artisanIds" to draftList(listOf(id))),
         )
     }
 
-    private fun show(form: String) {
+    private fun show(form: String, name: String = "Asha Ben") {
         val tokens = TokenStore(context)
         val repository = WorkshopRepository(ApiClient.create(tokens), tokens)
         compose.setContent {
@@ -115,7 +115,7 @@ class LateNoteUiTest {
                 }
             }
         }
-        waitForField("Asha Ben")
+        waitForField(name)
     }
 
     private fun kept(form: String) = FormDraftStore.load(context, signedIn, form)?.fields.orEmpty()
@@ -171,11 +171,15 @@ class LateNoteUiTest {
         if (form == TOOL) tap("Done")
     }
 
-    private fun anotherCraftTakesTheArtisanAlong(user: String, form: String) {
+    private fun serveTheCrafts() {
         val crafts = CRAFTS.joinToString { """{"id":"${it.id}","name":"${it.name}"}""" }
         runBlocking {
             val _ = CraftCatalogueCache.refresh(catalogue) { CraftCatalogueCache.Fetch.Fresh("""{"crafts":[$crafts]}""", null) }
         }
+    }
+
+    private fun anotherCraftTakesTheArtisanAlong(user: String, form: String) {
+        serveTheCrafts()
         startWithAsha(user, form, listOf("embroidery"))
         show(form)
         val (craft, artisan) = if (form == PRODUCT) "craftId" to "artisanId" else "craftIds" to "artisanIds"
@@ -213,6 +217,7 @@ class LateNoteUiTest {
         field("Dev Lal").assertCountEquals(0)
         field("Bhujodi").assertCountEquals(0)
         waitForField("Nirona")
+        compose.onAllNodes(hasText("Continuing with", substring = true)).assertCountEquals(0)
     }
 
     @Test
@@ -220,6 +225,55 @@ class LateNoteUiTest {
 
     @Test
     fun aKeptToolIsNotMixedWithTheArtisanLastChosenElsewhere() = aKeptFormIsNotMixed("mixed-tool", TOOL)
+
+    private val noLongerHers = hasText("No longer linked to Asha Ben.")
+
+    private fun linked(form: String) = kept(form)[if (form == PRODUCT) "artisanId" else "artisanIds"].orEmpty()
+
+    private fun anotherNameUndoesTheLink(user: String, form: String) {
+        startWithAsha(user, form, listOf("embroidery"))
+        show(form)
+        compose.waitForIdle()
+        compose.onAllNodes(noLongerHers).assertCountEquals(0)
+        compose.onNode(hasSetTextAction() and hasText("Asha Ben")).performScrollTo().performTextInput("Nita ")
+        compose.waitUntil(10_000) { "Nita" in kept(form)["artisanName"].orEmpty() && linked(form).isEmpty() }
+        assertEquals("", kept(form)["place"])
+        compose.onNode(noLongerHers).assertExists()
+        compose.onNodeWithText("Link again").performScrollTo().performClick()
+        compose.waitUntil(10_000) { linked(form) == "asha" }
+        assertEquals(listOf("Asha Ben", "Nirona"), listOf("artisanName", "place").map(kept(form)::get))
+        compose.onAllNodes(noLongerHers).assertCountEquals(0)
+    }
+
+    @Test
+    fun anotherNameTypedOnAProductUndoesTheLink() = anotherNameUndoesTheLink("typed-product", PRODUCT)
+
+    @Test
+    fun anotherNameTypedOnAToolUndoesTheLink() = anotherNameUndoesTheLink("typed-tool", TOOL)
+
+    private fun aMixedDraftIsUnlinked(user: String, form: String) {
+        startWithAsha(user, form, listOf("embroidery"), name = "Nita Typed")
+        show(form, "Nita Typed")
+        compose.waitUntil(10_000) { linked(form).isEmpty() && kept(form)["place"] == "" }
+        assertEquals("Nita Typed", kept(form)["artisanName"])
+        compose.onNode(noLongerHers).assertExists()
+    }
+
+    @Test
+    fun aKeptProductWithAnotherNameThanTheLinkedPersonsIsUnlinked() = aMixedDraftIsUnlinked("mixed-name-product", PRODUCT)
+
+    @Test
+    fun aKeptToolWithAnotherNameThanTheLinkedPersonsIsUnlinked() = aMixedDraftIsUnlinked("mixed-name-tool", TOOL)
+
+    @Test
+    fun anotherCraftTakesAnArtisanWhoIsNotInTheListAlong() {
+        serveTheCrafts()
+        startWithAsha("unlisted", PRODUCT, listOf("embroidery"), id = "asha-of-page-two")
+        show(PRODUCT)
+        changeCraft(PRODUCT, "Kutch Embroidery", "Bhujodi Weaving")
+        compose.waitUntil(10_000) { kept(PRODUCT)["craftId"] == "weaving" && linked(PRODUCT).isEmpty() }
+        assertEquals(listOf("", ""), listOf("artisanName", "place").map(kept(PRODUCT)::get))
+    }
 
     private fun keptNote(form: String = FORM): String = FormDraftStore.load(context, owner, form)?.fields?.get("notes").orEmpty()
 
