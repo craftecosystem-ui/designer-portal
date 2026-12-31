@@ -1147,7 +1147,7 @@ internal sealed interface Screen {
     data class WorkshopReport(val workshopId: String, val from: Screen? = null) : Screen
 }
 
-private typealias OnRecordCreated = (id: String, label: String, hint: String) -> Unit
+internal typealias OnRecordCreated = (id: String, label: String, hint: String) -> Unit
 
 private data class InlineRecordRequest(
     val model: String,
@@ -1179,8 +1179,10 @@ private fun rememberFormCarry(
     applies: Set<CarryNode>,
     scopes: List<CarryScope>,
     handoff: Prefill? = null,
+    filled: () -> List<String>,
     onApply: (CarryContext) -> Unit
 ): CarryPrefillState {
+    val asOpened = remember { filled() }
     val appContext = LocalContext.current.applicationContext
     val store = remember(appContext) { CarryContextStore(appContext) }
     val userId = remember(repository) { repository.cachedUser()?.id }
@@ -1191,6 +1193,7 @@ private fun rememberFormCarry(
         handoff = handoff?.toCarryContext(),
         applies = applies,
         scopes = scopes,
+        mayApply = { filled() == asOpened },
         onApply = onApply
     )
 }
@@ -7496,7 +7499,8 @@ internal fun ArtisanForm(
         enabled = !isEdit,
         applies = CarryPrefillDefaults.ARTISAN_FORM,
         scopes = listOf(carryScope(CarryNode.CRAFT, lookupState, crafts) { it.id }),
-        handoff = prefill
+        handoff = prefill,
+        filled = { listOf(craftId) }
     ) { carried ->
         carried.craftId?.let { craftId = it }
         carried.workshopId?.let { link.applyCarriedWorkshop(it) }
@@ -8413,7 +8417,7 @@ private fun WorkshopForm(
 }
 
 @Composable
-private fun ProductForm(
+internal fun ProductForm(
     repository: WorkshopRepository,
     crafts: List<CraftDto>,
     artisans: List<ArtisanDto>,
@@ -8469,7 +8473,8 @@ private fun ProductForm(
             carryScope(CarryNode.ARTISAN, lookupState, artisans) { it.id },
             carryScope(CarryNode.CRAFT, lookupState, crafts) { it.id }
         ),
-        handoff = prefill
+        handoff = prefill,
+        filled = { listOf(craftId, craftName, artisanId, artisanName, place) }
     ) { carried ->
         carried.craftId?.let { craftId = it }
         carried.craftName?.let { craftName = it }
@@ -8817,7 +8822,7 @@ private fun ProductForm(
 }
 
 @Composable
-private fun ToolForm(
+internal fun ToolForm(
     repository: WorkshopRepository,
     crafts: List<CraftDto>,
     artisans: List<ArtisanDto>,
@@ -8849,7 +8854,6 @@ private fun ToolForm(
     var artisanIds by remember(editing) {
         mutableStateOf(initialLinkIds(editing?.artisanLinks?.map { it.artisanId }, editing?.artisanId ?: prefill?.artisanId))
     }
-    val craftId = craftIds.firstOrNull().orEmpty()
     val artisanId = artisanIds.firstOrNull().orEmpty()
     var processUsedIn by remember(editing) { mutableStateOf(editing?.processUsedIn ?: "") }
     var material by remember(editing) { mutableStateOf(editing?.material ?: "") }
@@ -8884,7 +8888,8 @@ private fun ToolForm(
             carryScope(CarryNode.ARTISAN, lookupState, artisans) { it.id },
             carryScope(CarryNode.CRAFT, lookupState, crafts) { it.id }
         ),
-        handoff = prefill
+        handoff = prefill,
+        filled = { craftIds + artisanIds + listOf(craftName, artisanName, place) }
     ) { carried ->
         carried.craftId?.let { id -> craftIds = craftIds.ifEmpty { listOf(id) } }
         carried.craftName?.let { craftName = it }
@@ -8939,6 +8944,14 @@ private fun ToolForm(
         craftIds = next
         if (next.all { knownCraftNames[it]?.isNotBlank() == true }) craftName = joinCraftNames(next)
     }
+    fun craftToCarry(): List<String> {
+        val known = knownArtisans.firstOrNull { it.id == artisanIds.firstOrNull() } ?: return craftIds.take(1)
+        return listOfNotNull(known.craftId?.takeIf { it in craftIds })
+    }
+    fun craftNameToCarry(): String? {
+        val theirs = craftToCarry()
+        return linkedCraftName(theirs, craftName.takeIf { theirs.size == craftIds.size }, toolCraftOptions(), knownArtisans)
+    }
     fun onArtisansChanged(next: List<String>) {
         val previousFirst = artisanIds.firstOrNull()
         artisanIds = next
@@ -8950,8 +8963,8 @@ private fun ToolForm(
                     artisanId = first.id,
                     artisanName = first.name,
                     place = first.place,
-                    craftId = craftIds.firstOrNull(),
-                    craftName = linkedCraftName(craftIds, craftName, toolCraftOptions(), knownArtisans)
+                    craftId = craftToCarry().firstOrNull(),
+                    craftName = craftNameToCarry()
                 ),
                 explicit = true
             )
@@ -9079,8 +9092,8 @@ private fun ToolForm(
                 artisanId = artisanId.ifBlank { null },
                 artisanName = body.artisanName,
                 place = body.place,
-                craftId = craftId.ifBlank { null },
-                craftName = linkedCraftName(craftIds, craftName, toolCraftOptions(), knownArtisans),
+                craftId = craftToCarry().firstOrNull(),
+                craftName = craftNameToCarry(),
                 workshopId = link.workshopId(),
                 workshopName = link.field.workshops.firstOrNull { it.id == link.workshopId() }?.title
             )
@@ -9599,7 +9612,8 @@ private fun ProcessForm(
         repository = repository,
         enabled = !isEdit,
         applies = CarryPrefillDefaults.PROCESS_FORM,
-        scopes = listOf(carryScope(CarryNode.ARTISAN, artisanListState, artisans) { it.id })
+        scopes = listOf(carryScope(CarryNode.ARTISAN, artisanListState, artisans) { it.id }),
+        filled = { listOf(artisanId, productId, carriedProduct.value.orEmpty()) }
     ) { carried ->
         carried.artisanId?.let { artisanId = it }
         carried.productId?.let { carriedProduct.value = it }

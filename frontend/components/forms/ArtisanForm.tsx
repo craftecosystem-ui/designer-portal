@@ -77,10 +77,13 @@ import {
   linkToFieldRepository,
   PEHCHAN_FROM_FIELD_REPOSITORY,
   prefillFromMatch,
-  takenFromMatch,
   prefillFromRefreshedArtisan,
+  REFILLED_FIELDS,
+  refilledFields,
+  takenFromMatch,
   type ArtisanPrefill,
-  type CrossPortalMatch
+  type CrossPortalMatch,
+  type RefilledField
 } from "@/lib/crossPortal";
 import type { StatedPrefill } from "@/components/forms/statedPrefill";
 import { LiveCompleteness } from "@/components/records/LiveCompleteness";
@@ -385,6 +388,7 @@ export function ArtisanForm({
   const [crossMatch, setCrossMatch] = useState<CrossPortalMatch | null>(null);
   const [prefill, setPrefill] = useState<ArtisanPrefill>({});
   const [prefillKey, setPrefillKey] = useState(0);
+  const [refilled, setRefilled] = useState<Partial<Record<RefilledField, number>>>({});
   const [statedPrefill, setStatedPrefill] = useState<StatedPrefill | null>(null);
   const { dirty: typedSinceMount, markDirty, resetDirty } = useUnsavedChanges();
   const [backPromptOpen, setBackPromptOpen] = useState(false);
@@ -448,6 +452,13 @@ export function ArtisanForm({
     } else leave();
   }
 
+  function refill(before: ArtisanPrefill, values: ArtisanPrefill) {
+    const form = formRef.current ? new FormData(formRef.current) : null;
+    const held = Object.fromEntries(REFILLED_FIELDS.map((field) => [field, String(form?.get(field) ?? "").trim()]));
+    const fields = refilledFields(held, before, values);
+    setRefilled((current) => ({ ...current, ...Object.fromEntries(fields.map((field) => [field, (current[field] ?? 0) + 1])) }));
+  }
+
   function fillFromFieldRepository(match: CrossPortalMatch) {
     const before: ArtisanPrefill = crossMatch ? prefillFromMatch(crossMatch) : {};
     const typedPehchan = typedIdentityNumbers().pehchanCardNumber;
@@ -461,6 +472,7 @@ export function ArtisanForm({
     setDateOfBirth((held) => takenFromMatch(held, before.dateOfBirth, values.dateOfBirth, ""));
     setCraftStartDate((held) => takenFromMatch(held, before.craftStartDate, values.craftStartDate, ""));
     setCraftId((held) => takenFromMatch(held, before.craftId, values.craftId, ""));
+    refill(before, values);
     setPrefill(values);
     setPrefillKey((key) => key + 1);
     if (match.statedAddress || statedPrefill) {
@@ -482,8 +494,9 @@ export function ArtisanForm({
     if (values.name) setName(values.name);
     if (values.localName) setLocalName(values.localName);
     if (values.dateOfBirth) setDateOfBirth(values.dateOfBirth);
+    refill({}, values);
     setPrefill((current) => ({ ...current, ...values }));
-    setPrefillKey((key) => key + 1);
+    if (values.pehchanCardAvailable !== undefined || values.pehchanCardNumber !== undefined) setPrefillKey((key) => key + 1);
   }
 
   function typedIdentityNumbers() {
@@ -880,7 +893,7 @@ export function ArtisanForm({
           />
           <Field label="Gender">
             <Select
-              key={`gender-${prefillKey}`}
+              key={`gender-${refilled.gender ?? 0}`}
               name="gender"
               defaultValue={prefill.gender ?? (initial?.gender?.trim() ? initial.gender : "")}
               onChange={markDirty}
@@ -921,7 +934,7 @@ export function ArtisanForm({
           </div>
           <Field label="Experience (years)">
             <TextInput
-              key={`experience-years-${prefillKey}`}
+              key={`experience-years-${refilled.experienceYears ?? 0}`}
               name="experienceYears"
               type="number"
               inputMode="numeric"
@@ -934,7 +947,7 @@ export function ArtisanForm({
           </Field>
           <FieldBlock label="Experience (months)">
             <Select
-              key={`experience-months-${prefillKey}`}
+              key={`experience-months-${refilled.experienceMonths ?? 0}`}
               name="experienceMonths"
               defaultValue={
                 prefill.experienceMonths != null
@@ -955,7 +968,7 @@ export function ArtisanForm({
           </FieldBlock>
           <FieldBlock label="Phone">
             <PhoneField
-              key={`phone-${prefillKey}`}
+              key={`phone-${refilled.phone ?? 0}`}
               name="phone"
               countryCodeName="phoneCountryCode"
               countryCode={prefill.phone ? null : initial?.phoneCountryCode}

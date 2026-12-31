@@ -502,7 +502,7 @@ jobs:
           set -uo pipefail
           mkdir -p "$E2E_SHOT_DIR"
           status=0
-          npx playwright test e2e/list-back-nav.spec.ts e2e/page-width.spec.ts e2e/record-edit-refusal.spec.ts e2e/outbox-part-resume.spec.ts || status=$?
+          npx playwright test e2e/list-back-nav.spec.ts e2e/page-width.spec.ts e2e/record-edit-refusal.spec.ts e2e/artisan-change.spec.ts e2e/outbox-part-resume.spec.ts || status=$?
           mkdir -p "$RUNNER_TEMP/browser-results"
           if [ -d test-results ]; then mv test-results "$RUNNER_TEMP/browser-results/list-back-nav"; fi
           exit "$status"

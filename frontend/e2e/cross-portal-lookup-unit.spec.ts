@@ -5,6 +5,7 @@ import {
   consentLabel,
   keepTypedPehchan,
   prefillFromMatch,
+  refilledFields,
   SHARED_FIELDS_FALLBACK,
   takenFromMatch,
   type CrossPortalMatch
@@ -59,6 +60,11 @@ test("another match leaves nothing of the one before and keeps what was typed", 
   expect(takenFromMatch("typed", "98250", undefined, "")).toBe("typed");
   expect(takenFromMatch("98250", undefined, undefined, "")).toBe("98250");
   expect(takenFromMatch("98250", "98250", "94140", "")).toBe("94140");
+
+  const typed = { gender: "Female", experienceYears: "0", experienceMonths: "", phone: "9825012345" };
+  expect(refilledFields(typed, {}, {})).toEqual([]);
+  expect(refilledFields(typed, {}, { phone: "+91 9414012345" })).toEqual(["phone"]);
+  expect(refilledFields(typed, { phone: "+91 98250 12345", experienceYears: 0, gender: "Male" }, {})).toEqual(["experienceYears", "phone"]);
 
   const source = "Field Repository";
   const first = { key: 1, state: "Gujarat", district: "Kachchh", village: "Nirona", source };

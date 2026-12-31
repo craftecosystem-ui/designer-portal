@@ -10,6 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -21,10 +23,17 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.designprototype.workshop.ArtisanForm
 import com.designprototype.workshop.MultiNoteInput
+import com.designprototype.workshop.ProductForm
+import com.designprototype.workshop.ToolForm
 import com.designprototype.workshop.data.ApiClient
 import com.designprototype.workshop.data.ArtisanDetailDto
+import com.designprototype.workshop.data.ArtisanDto
+import com.designprototype.workshop.data.CarryContext
+import com.designprototype.workshop.data.CarryContextStore
+import com.designprototype.workshop.data.CraftDto
 import com.designprototype.workshop.data.FormDraftStore
 import com.designprototype.workshop.data.TokenStore
+import com.designprototype.workshop.data.UserDto
 import com.designprototype.workshop.data.WorkshopRepository
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -39,6 +48,19 @@ private const val EDITED = "artisan:edit:late-note"
 
 private const val SPOKEN = "a minute of speech"
 
+private const val PRODUCT = "product:new:"
+
+private const val TOOL = "tool:new:"
+
+private val CRAFTS = listOf(CraftDto(id = "embroidery", name = "Kutch Embroidery"), CraftDto(id = "weaving", name = "Bhujodi Weaving"))
+
+private val PEOPLE = listOf(
+    ArtisanDto(id = "asha", name = "Asha Ben", place = "Nirona", status = "APPROVED", craftId = "embroidery"),
+    ArtisanDto(id = "bina", name = "Bina Ben", place = "", status = "APPROVED", craftId = "embroidery"),
+    ArtisanDto(id = "chand", name = "Chand Bibi", place = "Bagru", status = "APPROVED"),
+    ArtisanDto(id = "dev", name = "Dev Lal", place = "Bhujodi", status = "APPROVED", craftId = "weaving"),
+)
+
 @RunWith(AndroidJUnit4::class)
 class LateNoteUiTest {
     @get:Rule
@@ -48,7 +70,106 @@ class LateNoteUiTest {
     private val owner = TokenStore(context).getUser()?.id
 
     @After
-    fun forgetTheDrafts() = listOf(FORM, EDITED).forEach { FormDraftStore.clear(context, owner, it) }
+    fun forgetTheDrafts() {
+        listOf(FORM, EDITED).forEach { FormDraftStore.clear(context, owner, it) }
+        signedIn?.let { user ->
+            listOf(PRODUCT, TOOL).forEach { FormDraftStore.clear(context, user, it) }
+            CarryContextStore(context).clear(user)
+            TokenStore(context).setUser(before)
+        }
+    }
+
+    private val before = TokenStore(context).getUser()
+
+    private var signedIn: String? = null
+
+    private var lists by mutableStateOf(CarryScopeState.LOADED)
+
+    private fun startWithAsha(user: String, form: String, crafts: List<String>) {
+        signedIn = user
+        TokenStore(context).setUser(UserDto(id = user, email = "$user@example.org", name = user, role = "DESIGNER"))
+        CarryContextStore(context).clear(user)
+        val hers = mapOf("artisanName" to "Asha Ben", "place" to "Nirona", "craftName" to "Kutch Embroidery")
+        FormDraftStore.save(
+            context, user, form,
+            hers + if (form == PRODUCT) mapOf("productName" to "Toran", "craftId" to "embroidery", "artisanId" to "asha")
+            else mapOf("toolkitName" to "Toran", "craftIds" to draftList(crafts), "artisanIds" to draftList(listOf("asha"))),
+        )
+    }
+
+    private fun show(form: String) {
+        val tokens = TokenStore(context)
+        val repository = WorkshopRepository(ApiClient.create(tokens), tokens)
+        compose.setContent {
+            DesignWorkshopTheme(darkTheme = false) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    if (form == PRODUCT) ProductForm(repository, CRAFTS, PEOPLE, lists, onDone = {}, onError = {})
+                    else ToolForm(repository, CRAFTS, PEOPLE, lists, onDone = {}, onError = {})
+                }
+            }
+        }
+        waitForField("Asha Ben")
+    }
+
+    private fun kept(form: String) = FormDraftStore.load(context, signedIn, form)?.fields.orEmpty()
+
+    private fun openArtisans() =
+        compose.onNode(hasContentDescription("(fills artisan + place)", substring = true)).performScrollTo().performClick()
+
+    private fun row(name: String) = hasText(name, substring = true) and hasClickAction() and hasSetTextAction().not()
+
+    private fun tap(name: String) {
+        compose.waitUntil(10_000) { compose.onAllNodes(row(name)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(row(name)).performClick()
+    }
+
+    @Test
+    fun anotherArtisanLeavesNothingOfTheFirstOnAProduct() {
+        startWithAsha("change-product", PRODUCT, listOf("embroidery"))
+        show(PRODUCT)
+        openArtisans()
+        compose.waitUntil(10_000) { compose.onAllNodes(row("Bina Ben")).fetchSemanticsNodes().isNotEmpty() }
+        listOf("Chand Bibi", "Dev Lal").forEach { compose.onAllNodes(row(it)).assertCountEquals(0) }
+        tap("Bina Ben")
+        compose.waitUntil(10_000) { kept(PRODUCT)["artisanId"] == "bina" }
+        val now = kept(PRODUCT)
+        assertEquals(listOf("Bina Ben", "", "embroidery", "Toran"), listOf("artisanName", "place", "craftId", "productName").map(now::get))
+        assertTrue("Something of Asha stayed: $now", now.values.none { "asha" in it.lowercase() || "Nirona" in it })
+    }
+
+    @Test
+    fun anotherArtisanLeavesNothingOfTheFirstOnAToolAndCarriesTheirOwnCraft() {
+        startWithAsha("change-tool", TOOL, listOf("embroidery", "weaving"))
+        show(TOOL)
+        openArtisans()
+        tap("Asha Ben")
+        tap("Dev Lal")
+        tap("Done")
+        compose.waitUntil(10_000) { parseDraftList(kept(TOOL)["artisanIds"].orEmpty()) == listOf("dev") }
+        val now = kept(TOOL)
+        assertEquals(listOf("Dev Lal", "Bhujodi", "Toran"), listOf("artisanName", "place", "toolkitName").map(now::get))
+        assertTrue("Something of Asha stayed: $now", now.values.none { "asha" in it.lowercase() || "Nirona" in it })
+        val next = CarryContextStore(context).read(signedIn)?.context
+        assertEquals(listOf("dev", "weaving", "Bhujodi Weaving"), listOf(next?.artisanId, next?.craftId, next?.craftName))
+    }
+
+    private fun aKeptFormIsNotMixed(user: String, form: String) {
+        startWithAsha(user, form, listOf("embroidery"))
+        CarryContextStore(context).remember(user, CarryContext(artisanId = "dev", artisanName = "Dev Lal", place = "Bhujodi"))
+        lists = CarryScopeState.PENDING
+        show(form)
+        lists = CarryScopeState.LOADED
+        compose.waitForIdle()
+        field("Dev Lal").assertCountEquals(0)
+        field("Bhujodi").assertCountEquals(0)
+        waitForField("Nirona")
+    }
+
+    @Test
+    fun aKeptProductIsNotMixedWithTheArtisanLastChosenElsewhere() = aKeptFormIsNotMixed("mixed-product", PRODUCT)
+
+    @Test
+    fun aKeptToolIsNotMixedWithTheArtisanLastChosenElsewhere() = aKeptFormIsNotMixed("mixed-tool", TOOL)
 
     private fun keptNote(form: String = FORM): String = FormDraftStore.load(context, owner, form)?.fields?.get("notes").orEmpty()
 

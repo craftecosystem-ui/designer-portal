@@ -167,7 +167,7 @@ The browser jobs lose far more. Estimated from the share of listed tests that we
 | Job | Step before | Tests listed before → after | Estimated saving |
 | --- | --- | --- | --- |
 | Data explorer in a browser | 240 s | 152 → 12 | about 221 s |
-| Back to the list in a browser (list-back-nav, page-width, record-edit-refusal) | 153 s | 94 → 39 | about 90 s |
+| Back to the list in a browser (list-back-nav, page-width, record-edit-refusal, artisan-change) | 153 s | 94 → 39 | about 90 s |
 | Transcript viewer in a browser | 85 s | 62 → 8 | about 74 s |
 | Questionnaire screens in a browser | 84 s | 74 → 40 | about 39 s |
 
@@ -516,6 +516,7 @@ removed only source-text tests say how many went; the second pass's reason follo
 | `record-danger-zone-unit.spec.ts` | trimmed | 5 → 2 | 1 | 1 source-text tests removed; kept who may see the delete card: every content admin and MINISTRY_ADMIN, no other role, nobody signed out |
 | `record-derivations-unit.spec.ts` | trimmed | 4 → 1 | 3 | kept the age and experience derivation against the backend golden |
 | `record-edit-diff-unit.spec.ts` | trimmed | 12 → 9 | 1,2 | 1 source-text tests removed; kept the edit diff (only changed and filled fields, clears, exif, create sends all), the edit-level mode, interview and measurement-method diffs and fill-only refresh |
+| `artisan-change.spec.ts` | new (31 Dec 2026) | 0 → 4 | 2,5 | CI (checks.yml): another artisan on a product or tool leaves no name, place, craft, phone or card number of the first, the next record is offered that artisan's own craft, and a typed phone number survives a Field Repository match without one |
 | `record-edit-refusal.spec.ts` | kept | 1 → 1 | 2,5 | CI (checks.yml): the edit-a-record failure path; a refused save keeps the staged photo, deletes no media and sends only the changed fields with formContract |
 | `record-form-dictation-unit.spec.ts` | trimmed | 24 → 6 | 2,3 | 7 source-text tests removed; kept how rich text is stored (prose byte for byte, formatted as JSON round trip, encoded block kinds, prose decoding, the multi-note join and the EXIF append) |
 | `record-number-bounds-unit.spec.ts` | deleted | 3 → 0 | - | source text of min={0}, the alert banner and noValidate; the server refuses negatives |

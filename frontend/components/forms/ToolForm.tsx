@@ -332,10 +332,11 @@ export function ToolForm({
     return artisan;
   }
 
-  function sittingCraftName(fallback: string): string {
-    const named = craftId ? craftOptions.find((craft) => craft.id === craftId)?.name : null;
-    if (named) return named;
-    return craftIds.length > 1 ? "" : fallback;
+  function craftToCarry(artisan: Artisan | undefined, typed: string): { craftId: string; craftName: string } {
+    const own = artisan?.craftId && craftIds.includes(artisan.craftId) ? artisan.craftId : "";
+    const carried = artisan ? own : craftId;
+    const named = craftOptions.find((craft) => craft.id === carried)?.name;
+    return { craftId: carried, craftName: named ?? (craftIds.length === (carried ? 1 : 0) ? typed : "") };
   }
 
   function onCraftsChanged(next: string[]) {
@@ -368,8 +369,7 @@ export function ToolForm({
           artisanId: artisan.id,
           artisanName: artisan.name,
           place: artisan.place,
-          craftId,
-          craftName: sittingCraftName(craftName)
+          ...craftToCarry(artisan, craftName)
         },
         { explicit: true }
       );
@@ -474,8 +474,7 @@ export function ToolForm({
         artisanId,
         artisanName: payload.artisanName,
         place: payload.place,
-        craftId,
-        craftName: sittingCraftName(payload.craftName),
+        ...craftToCarry(artisans.find((artisan) => artisan.id === artisanId), payload.craftName),
         workshopId: workshop.workshopId,
         workshopName: workshop.workshops.find((w) => w.id === workshop.workshopId)?.title ?? null
       };

@@ -42,7 +42,7 @@ These guards still read source text and stay, because each is the only guard of 
 - `ui/RecordEditHistoryRedactionTest.kt`: `SERVER_MASKED_FIELDS` matches the backend's identity keys (Aadhaar in edit history).
 - `ui/questionnaires/QuestionnaireDeleteRuleTest.kt`: `questionRemovalRetires`, the only guard against losing notes-only answers.
 - `ui/FormFieldsKeptTest.kt`: reads the source of the six record forms; every remembered field must stand in the draft, come back from it and count as a change. A new field that is none of these must be named in the test.
-- `speech/SpeechOnDeviceTest.kt` and `ui/LateNoteUiTest.kt` (emulator, by `scripts/ci/speech_device.sh`): dictation with real packs; one task with one activity after a link or the recorder's notification; a draft put back over a saved record shows its words in every field, and typing adds to them.
+- `speech/SpeechOnDeviceTest.kt` and `ui/LateNoteUiTest.kt` (emulator, by `scripts/ci/speech_device.sh`): dictation with real packs; one task with one activity after a link or the recorder's notification; a draft put back over a saved record shows its words in every field, and typing adds to them; another artisan chosen on a product or tool leaves nothing of the first, the next form is offered that artisan's own craft, and a kept form is not mixed with the artisan last chosen elsewhere.
 - `explorer/SharedExplorerTreeTest.kt` and `transcript/SharedTranscriptTreeTest.kt`: the shared-tree manifests and the copy in documentation-portal (CI does not run `explorer_android.py --check` or `transcript_android.py --check`).
 - `data/StandardValuesParityTest.kt` and `transcript/SpokenLanguagesTest.kt`: the Kotlin lists equal the server's and the web's files.
 

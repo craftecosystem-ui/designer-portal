@@ -1,6 +1,7 @@
 import { apiFetch } from "@/lib/api";
 import { isMaskedIdentityNumber } from "@/lib/forms";
 import type { ConsentBasis } from "@/lib/questionnaire/enums";
+import { splitStoredPhone } from "@/lib/textFormats";
 import type { Artisan } from "@/lib/types";
 
 export const SHARED_FIELDS_FALLBACK = "name, local name, gender, date of birth, Pehchan card, phone number, address, place, craft and craft experience";
@@ -206,6 +207,23 @@ export function prefillFromRefreshedArtisan(artisan: Artisan, changed: string[])
 export function takenFromMatch<T>(held: T, before: T | undefined, now: T | undefined, empty: T): T {
   if (now !== undefined) return now;
   return before !== undefined && held === before ? empty : held;
+}
+
+export const REFILLED_FIELDS = ["gender", "experienceYears", "experienceMonths", "phone"] as const;
+
+export type RefilledField = (typeof REFILLED_FIELDS)[number];
+
+export function refilledFields(
+  held: Partial<Record<RefilledField, string>>,
+  before: ArtisanPrefill,
+  values: ArtisanPrefill
+): RefilledField[] {
+  return REFILLED_FIELDS.filter((field) => {
+    if (values[field] !== undefined) return true;
+    if (before[field] === undefined) return false;
+    const filled = field === "phone" ? splitStoredPhone(before.phone).digits : String(before[field]);
+    return (held[field] ?? "") === filled;
+  });
 }
 
 export function keepTypedPehchan(values: ArtisanPrefill, typed: string | null | undefined): ArtisanPrefill {
