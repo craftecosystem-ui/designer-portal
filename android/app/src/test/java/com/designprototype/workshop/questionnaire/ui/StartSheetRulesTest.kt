@@ -229,6 +229,38 @@ class StartSheetRulesTest {
         assertEquals("what was saved so is not changed by another edit", "Alphapur", placeAfterEdit(saved.copy(location = rajasthan), rajasthan, alphaVisit))
     }
 
+    @Test
+    fun anAddressTypedInAnEditIsSavedWithThePlaceWhenThereAreNoCoordinates() {
+        val typed = StatedPlace(state = "Gujarat", district = "Kachchh", village = "Nirona", pincode = "370001")
+        val whole = "Bhuj, Nirona, Kachchh, Gujarat, 370001"
+        fun sitting(place: String?, location: QSessionLocation? = null) = SessionEdit.of("2026-12-31", null, place, null, null, null, location)
+        fun saved(opened: SessionEdit, address: StatedPlace, location: QSessionLocation? = opened.location, workshop: QWorkshopOption? = null) =
+            opened.copy(place = editedPlace(opened, placeAfterEdit(opened, location, workshop, address), false, location, address), location = location)
+
+        val opened = sitting("Bhuj")
+        val once = saved(opened, typed)
+        assertEquals(whole, once.place)
+        assertEquals(whole, once.patch(4, opened).place)
+        val waiting = StartForm(workshopId = "w1", questionnaireId = "f1", artisanIds = listOf("a1")).toCreate("c1", null, Instant.EPOCH)
+        assertEquals(whole, once.applyTo(waiting).place)
+
+        val again = sitting(once.place)
+        assertNull("nothing typed, nothing sent", saved(again, StatedPlace()).patch(5, again).place)
+        assertNull("the same address is not added twice", saved(again, typed).patch(5, again).place)
+        assertEquals("Nirona, Kachchh, Gujarat, 370001", saved(sitting(null), typed).place)
+        assertEquals("a village with a comma is not added twice", "Near the temple, Nirona", placeWithAddress("Near the temple, Nirona", StatedPlace(village = "Near the temple, nirona")))
+        assertEquals("a place emptied by hand keeps the address", "Nirona, Kachchh, Gujarat, 370001", editedPlace(opened, "", true, null, typed))
+
+        val point = QSessionLocation(latitude = 23.2, longitude = 69.6, state = "Gujarat", district = "Kachchh", village = "Nirona", pincode = "370001")
+        val withPoint = saved(opened, StatedPlace(), point)
+        assertEquals("with coordinates the place stays as it is", "Bhuj", withPoint.place)
+        assertEquals(point, withPoint.patch(4, opened).location)
+
+        val elsewhere = StatedPlace(state = "Rajasthan", district = "Jaipur")
+        assertEquals("the town of the workshop never stands beside another address", "Jaipur, Rajasthan", saved(sitting("Alphapur"), elsewhere, workshop = alphaVisit).place)
+        assertTrue("nothing is cut off", editedPlace(opened, "b".repeat(SESSION_PLACE_MAX), true, null, typed).endsWith("370001"))
+    }
+
     private val byHandHere = QSessionLocation(latitude = 26.8, longitude = 75.7, capturedAt = "2026-12-31T07:59:00Z")
     private val measuredHere = byHandHere.copy(accuracy = 9.0, placeName = "GPS")
 

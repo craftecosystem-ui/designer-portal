@@ -249,3 +249,62 @@ test("a point the device measured stays beside the workshop's address, and the p
   await expect(place.locator('input[name="accuracy"]')).toHaveValue("5.00");
   await expect(place.locator("[data-address-and-point]")).toHaveText("The address is from the workshop. The point was measured here by this device.");
 });
+
+test("an address without coordinates typed in Edit details is kept in the place, once, and coordinates save it as before", async ({ page }) => {
+  const fake = new QuestionnaireFake();
+  Object.assign(fake.sessions[0], { place: "Nirona", location: null });
+  await fake.install(page);
+  await serveAddressReference(page);
+  const dialog = page.getByRole("dialog").first();
+  const typed = dialog.getByLabel("Place", { exact: true });
+  const edit = async () => {
+    await page.goto("/questionnaire/sessions/s-1");
+    await page.getByRole("button", { name: "Session options" }).click();
+    await page.locator("[data-session-actions]").getByRole("menuitem", { name: "Edit details" }).click();
+  };
+  const choose = async (label: string, value: string) => {
+    await fieldSelect(page, label).click();
+    const open = page.locator("[data-anchored-popover]").last();
+    await open.getByRole("combobox").fill(value);
+    await open.getByRole("option", { name: value, exact: true }).first().click();
+    await expect(fieldSelect(page, label)).toContainText(value);
+  };
+  const address = async () => {
+    await choose("State", "Rajasthan");
+    await choose("District", "Jaipur");
+    await dialog.locator('input[name="village"]').fill("Sanganer");
+    await dialog.locator('input[name="pincode"]').fill("302029");
+  };
+  const saved = async (count: number) => {
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.poll(() => fake.calledWith("PATCH", "/questionnaire/sessions/s-1").length).toBe(count);
+    return fake.calledWith("PATCH", "/questionnaire/sessions/s-1")[count - 1].body;
+  };
+  const whole = "Nirona, Sanganer, Jaipur, Rajasthan, 302029";
+
+  await edit();
+  await address();
+  await expect(dialog.getByText("Without a location below, this address is saved with the place. A pin needs a location.")).toBeVisible();
+  const first = await saved(1);
+  expect(first).toMatchObject({ place: whole });
+  expect(first).not.toHaveProperty("location");
+
+  await edit();
+  await expect(typed).toHaveValue(whole);
+  await address();
+  expect(await saved(2)).toMatchObject({ place: whole });
+
+  await edit();
+  await typed.fill("Nirona");
+  await address();
+  await openCapturedAt(page);
+  await dialog.locator('input[name="latitude"]').fill("26.8");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(typed).toBeVisible();
+  expect(fake.calledWith("PATCH", "/questionnaire/sessions/s-1")).toHaveLength(2);
+  await dialog.locator('input[name="longitude"]').fill("75.7");
+  expect(await saved(3)).toMatchObject({
+    place: "Nirona",
+    location: { latitude: 26.8, longitude: 75.7, state: "Rajasthan", district: "Jaipur", village: "Sanganer", pincode: "302029" }
+  });
+});

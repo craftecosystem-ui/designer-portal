@@ -346,7 +346,8 @@ export function LocationFields({
   statedPlace,
   statedPrefill,
   addressNote,
-  holdAddress = false
+  holdAddress = false,
+  withoutCoordinates
 }: {
   initial?: LocationInitialValues | null;
   onDirty?: () => void;
@@ -356,6 +357,7 @@ export function LocationFields({
   statedPrefill?: StatedPrefill | null;
   addressNote?: AddressNote;
   holdAddress?: boolean;
+  withoutCoordinates?: string;
 }) {
   const mapRef = useRef<HTMLDivElement | null>(null);
   const mapInstance = useRef<maplibregl.Map | null>(null);
@@ -480,7 +482,9 @@ export function LocationFields({
   const hasCoordinate = latitude.trim() !== "" && longitude.trim() !== "";
   const onlyFilledIn = required === false && !pincode && !subjectLatitude && stillAsFilled({ state: stateName, district, village }, appliedPrefill);
   const hasStatedAddress = !onlyFilledIn && Boolean(stateName || district || village || pincode || subjectLatitude);
-  const coordinateRequired = mandatory || hasStatedAddress;
+  const oneCoordinate = !hasCoordinate && (latitude.trim() !== "" || longitude.trim() !== "");
+  const savedWithoutCoordinates = Boolean(withoutCoordinates) && !hasCoordinate && !oneCoordinate && hasStatedAddress;
+  const coordinateRequired = mandatory || (withoutCoordinates ? oneCoordinate : hasStatedAddress);
 
   const districtOptions = useMemo(() => {
     const served = (stateName && reference?.districts?.byState?.[stateName]) || [];
@@ -1141,6 +1145,12 @@ export function LocationFields({
           />
         ) : null}
 
+        {savedWithoutCoordinates ? (
+          <CardNotice tone="warn" icon={<TriangleAlert className="h-4 w-4" aria-hidden />}>
+            {withoutCoordinates}
+          </CardNotice>
+        ) : null}
+
         {zoneProblem ? (
           <CardNotice tone="warn" icon={<TriangleAlert className="h-4 w-4" aria-hidden />}>
             {zoneProblem}
@@ -1290,6 +1300,7 @@ export function LocationFields({
                 <input
                   ref={latitudeRef}
                   name="latitude"
+                  onInvalid={() => setProvenanceOpen(true)}
                   className="field-input"
                   type="number"
                   step="any"
@@ -1303,6 +1314,7 @@ export function LocationFields({
                 <input
                   ref={longitudeRef}
                   name="longitude"
+                  onInvalid={() => setProvenanceOpen(true)}
                   className="field-input"
                   type="number"
                   step="any"
@@ -1348,7 +1360,7 @@ export function LocationFields({
                 Optional for this older record. Only use GPS if you&apos;re at the place now.
               </CardNotice>
             ) : null}
-            {!mandatory && !hasCoordinate && hasStatedAddress ? (
+            {!mandatory && !hasCoordinate && hasStatedAddress && !savedWithoutCoordinates ? (
               <CardNotice tone="warn" icon={<TriangleAlert className="h-4 w-4" aria-hidden />}>
                 {ADDRESS_NEEDS_COORDINATE_MESSAGE}
               </CardNotice>
