@@ -7,6 +7,8 @@ import com.designprototype.workshop.ui.MediaDownloadNotice
 import com.designprototype.workshop.ui.rememberMediaDownloader
 import java.io.File
 
+const val SPEECH_SETTINGS: String = "Settings under Speech & AI, Offline dictation"
+
 @Composable
 fun SaveRecording(recording: File, name: String) {
     val downloader = rememberMediaDownloader()

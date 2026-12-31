@@ -61,7 +61,8 @@ export const WEB_ONLY_STRINGS = {
   deleteSendFirst: "Send this session's takes and answers first, then delete.",
   addressDiffers: "The address here is {here}, but the workshop {workshop} is in {there}.",
   addressTake: "Take the workshop's address",
-  addressKeep: "Keep mine"
+  addressKeep: "Keep mine",
+  addressAndPoint: "The address is from the workshop. The point was measured here by this device."
 } as const;
 
 type SharedKey = keyof typeof questionnaireStrings;

@@ -500,6 +500,7 @@ fun LocationFieldsSection(
     village: String? = null,
     onVillageChange: ((String) -> Unit)? = null,
     kept: KMutableProperty0<StatedPlace>? = null,
+    byPhone: (() -> Unit) -> Unit = { it() },
     onMessage: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -517,6 +518,7 @@ fun LocationFieldsSection(
     var offerPoint by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     var appliedNowStale by remember { mutableStateOf(false) }
     val latest = rememberUpdatedState(value)
+    val fromPhone = rememberUpdatedState(byPhone)
     val lookup = remember { mutableStateOf<Job?>(null) }
     var lookupIntent by remember { mutableStateOf(PlaceIntent.Passive) }
     var coordinateState by remember { mutableStateOf("") }
@@ -623,7 +625,7 @@ fun LocationFieldsSection(
         if (touched.isEmpty()) return write
         applied = applied.crediting(touched, next.geocodable())
         pincodeProblemShown = false
-        setPlace(next)
+        if (intent == PlaceIntent.Passive) fromPhone.value { setPlace(next) } else setPlace(next)
         autofill = write
         return write
     }
@@ -1040,7 +1042,8 @@ fun LocationFieldsSection(
             description = "A GPS fix, pin or typed coordinates.",
             collapsed = !expanded,
             onNeedsAttention = { if (it) expanded = true },
-            onMessage = onMessage
+            onMessage = onMessage,
+            byPhone = byPhone
         )
     }
 

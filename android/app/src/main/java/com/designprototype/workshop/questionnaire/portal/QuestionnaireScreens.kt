@@ -160,8 +160,8 @@ fun LocationRequest.session(): QSessionLocation = QSessionLocation(
     subjectLatitude = subjectLatitude, subjectLongitude = subjectLongitude, capturedAt = capturedAt
 )
 
-fun sessionLocationCard(repository: WorkshopRepository): SessionLocationCard = { value, editing, kept, onChange ->
-    LocationFieldsSection(repository = repository, value = value?.request(), onChange = { onChange(it?.session()) }, required = false, isEdit = editing, withoutLocation = QuestionnaireCopy.s(if (editing) "session.addressNeedsLocation" else "start.addressWithoutLocation"), subject = SESSION_LOCATION_SUBJECT, kept = kept::value)
+fun sessionLocationCard(repository: WorkshopRepository): SessionLocationCard = { value, editing, kept, byPhone, onChange ->
+    LocationFieldsSection(repository = repository, value = value?.request(), onChange = { onChange(it?.session()) }, required = false, isEdit = editing, withoutLocation = QuestionnaireCopy.s(if (editing) "session.addressNeedsLocation" else "start.addressWithoutLocation"), subject = SESSION_LOCATION_SUBJECT, kept = kept::value, byPhone = byPhone)
 }
 
 val SESSION_LOCATION_SUBJECT: LocationSubject = LocationSubject(

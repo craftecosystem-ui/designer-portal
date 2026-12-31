@@ -7,6 +7,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
 import java.time.Instant
+import java.util.TimeZone
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -270,6 +271,24 @@ class SpeechHeardTest {
         folder.settle(cut)
         assertEquals(listOf(false, false), folder.recordings("asha").map { speechKeptFacts(it).cutOff })
         assertEquals(listOf(5L, 31L), folder.recordings("asha").map { speechKeptFacts(it).seconds })
+    }
+
+    @Test
+    fun theQuestionBeforeDeletingNamesTheRecordingInIndianTimeWhateverThePhoneIsSetTo() {
+        val recording = SpeechKeptFacts("mr-IN", Instant.parse("2026-12-30T23:52:00Z"), 31L, cutOff = false)
+        val phone = TimeZone.getDefault()
+        try {
+            listOf("UTC", "Asia/Kolkata", "America/New_York").forEach { zone ->
+                TimeZone.setDefault(TimeZone.getTimeZone(zone))
+                assertEquals(
+                    "The dictation of 31 Dec 2026, 05:22, 31 seconds long, goes from this phone. It cannot be brought back.",
+                    speechDeleteQuestion(recording),
+                )
+                assertTrue(zone, "2026-12-31_0522" in speechRecordingName(recording.spokenAt))
+            }
+        } finally {
+            TimeZone.setDefault(phone)
+        }
     }
 
     @Test

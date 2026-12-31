@@ -259,6 +259,7 @@ class SpeechOnDeviceTest {
             limited.start("hi-IN", {}, {}, {}, { beforeTheLimit += it }, { val _ = longest.complete(it) })
         }
         assertEquals(SPEECH_LONGEST_REACHED, withTimeout(60_000) { longest.await() })
+        assertEquals("An ending nobody asked for is felt once.", 1, limited.endedUnasked)
         assertTrue("The words before the limit were not written.", beforeTheLimit.isNotEmpty())
 
         val sentences = listOf("hi_in-1", "hi_in-2", "hi_in-3").map { clip(it) }

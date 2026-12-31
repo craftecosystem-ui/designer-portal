@@ -567,7 +567,9 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
 - **The recording.** While someone speaks, the sound goes into a file in the app's private folder, so it
   outlives a page that is left and an app that is stopped. It is deleted only when the engine came to the end
   without a fault, no sound was lost and the words were written at the first reading; otherwise it stays, with no
-  age limit, under Settings, Speech & AI, until the person deletes it. Each account has its own folder: another account on the same phone sees and plays none of them,
+  age limit, under Settings, Speech & AI, until the person deletes it. Deleting asks first, wherever it is offered, and names the
+  recording by its time and length; the answer can be given only after 0.7 s, so a second tap answers nothing, and it deletes
+  that file and no other. Each account has its own folder: another account on the same phone sees and plays none of them,
   signing out deletes none and says how many stay, in one dialog with the entries, interview sessions and
   unfinished forms that were not sent.
 - **A dictation in doubt.** The words go into the field, the recording is kept, and "Please check this against the

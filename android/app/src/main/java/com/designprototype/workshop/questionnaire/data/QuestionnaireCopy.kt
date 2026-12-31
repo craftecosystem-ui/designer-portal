@@ -654,6 +654,7 @@ object QuestionnaireCopy {
         "start.addressDiffers" to "The address here is {here}, but the workshop {workshop} is in {there}.",
         "start.addressTake" to "Take the workshop's address",
         "start.addressKeep" to "Keep mine",
+        "start.addressAndPoint" to "The address is from the workshop. The point was measured here by this device.",
         "start.leaveTitle" to "Unsaved changes",
         "start.leaveBody" to "Keep this draft to finish later, or discard it?",
         "start.keepDraft" to "Keep draft",

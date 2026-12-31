@@ -62,7 +62,9 @@ export function SessionPlaceField({
   onDirty,
   provenance = null,
   workshop = null,
-  onAddress
+  onAddress,
+  onTaken,
+  placeByHand = false
 }: {
   id: string;
   place: string;
@@ -74,6 +76,8 @@ export function SessionPlaceField({
   provenance?: string | null;
   workshop?: PortalWorkshop | null;
   onAddress?: (here: AddressHere) => void;
+  onTaken?: () => void;
+  placeByHand?: boolean;
 }) {
   return (
     <div className="grid min-w-0 gap-3" data-session-place>
@@ -103,10 +107,25 @@ export function SessionPlaceField({
         required={false}
         subjectLabel="this session"
         onDirty={onDirty}
+        holdAddress={placeByHand}
         addressNote={(here, take) => (
           <>
             {onAddress ? <AddressWatch here={here} onAddress={onAddress} /> : null}
-            {workshop ? <AddressMismatch here={here} workshop={workshop} onTake={take} /> : null}
+            {workshop ? (
+              <AddressMismatch
+                here={here}
+                workshop={workshop}
+                onTake={(theirs) => {
+                  take(theirs);
+                  onTaken?.();
+                }}
+              />
+            ) : null}
+            {workshop && here.fromWorkshop && here.measured ? (
+              <p className="text-sm text-ink-700" data-address-and-point>
+                {qs("addressAndPoint")}
+              </p>
+            ) : null}
           </>
         )}
         {...workshopAddress(workshop)}

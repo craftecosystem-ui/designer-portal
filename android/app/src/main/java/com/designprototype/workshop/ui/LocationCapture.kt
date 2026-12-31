@@ -173,7 +173,8 @@ fun LocationCaptureCard(
     description: String? = null,
     collapsed: Boolean = false,
     onNeedsAttention: (Boolean) -> Unit = {},
-    onMessage: (String) -> Unit = {}
+    onMessage: (String) -> Unit = {},
+    byPhone: (() -> Unit) -> Unit = { it() }
 ) {
     val context = LocalContext.current
     val manager = remember(context) {
@@ -189,6 +190,7 @@ fun LocationCaptureCard(
     var bestMetres by remember { mutableStateOf<Double?>(null) }
     var promptShown by remember { mutableStateOf(false) }
     val latest = rememberUpdatedState(onChange)
+    val fromPhone = rememberUpdatedState(byPhone)
     val currentValue = rememberUpdatedState(value)
     var emitted by remember { mutableStateOf<Pair<Double, Double>?>(null) }
 
@@ -209,13 +211,15 @@ fun LocationCaptureCard(
         lngText = trimCoordinate(location.longitude)
         status = CaptureStatus.Fixed
         emitted = location.latitude to location.longitude
-        latest.value(
-            location.toRequest().copy(
-                state = currentValue.value?.state,
-                district = currentValue.value?.district,
-                pincode = currentValue.value?.pincode
+        fromPhone.value {
+            latest.value(
+                location.toRequest().copy(
+                    state = currentValue.value?.state,
+                    district = currentValue.value?.district,
+                    pincode = currentValue.value?.pincode
+                )
             )
-        )
+        }
     }
 
     fun diagnose(): CaptureStatus {
@@ -279,9 +283,10 @@ fun LocationCaptureCard(
     }
 
     LaunchedEffect(value?.latitude, value?.longitude) {
-        val incoming = value?.let { it.latitude to it.longitude } ?: return@LaunchedEffect
+        val incoming = value?.let { it.latitude to it.longitude }
         if (incoming == emitted) return@LaunchedEffect
         listening = false
+        if (incoming == null) emitted = null
         capturedMetres = null
         status = CaptureStatus.Idle
     }

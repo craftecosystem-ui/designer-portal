@@ -330,6 +330,14 @@ function CardNotice({
 
 type MapTarget = "subject" | "capture";
 
+type AddressHere = { state: string; district: string; village: string; pincode: string; fromWorkshop: boolean; measured: boolean };
+type TakeAddress = (address: { state: string; district: string }) => void;
+type AddressNote = (here: AddressHere, take: TakeAddress) => React.ReactNode;
+
+function AddressNoteShown({ note, here, take }: { note: AddressNote; here: AddressHere; take: TakeAddress }) {
+  return <>{note(here, take)}</>;
+}
+
 export function LocationFields({
   initial,
   onDirty,
@@ -337,7 +345,8 @@ export function LocationFields({
   subjectLabel = "this record",
   statedPlace,
   statedPrefill,
-  addressNote
+  addressNote,
+  holdAddress = false
 }: {
   initial?: LocationInitialValues | null;
   onDirty?: () => void;
@@ -345,7 +354,8 @@ export function LocationFields({
   subjectLabel?: string;
   statedPlace?: string | null;
   statedPrefill?: StatedPrefill | null;
-  addressNote?: (here: { state: string; district: string; village: string }, take: (address: { state: string; district: string }) => void) => React.ReactNode;
+  addressNote?: AddressNote;
+  holdAddress?: boolean;
 }) {
   const mapRef = useRef<HTMLDivElement | null>(null);
   const mapInstance = useRef<maplibregl.Map | null>(null);
@@ -371,14 +381,20 @@ export function LocationFields({
   const [subjectLatitude, setSubjectLatitude] = useState(asText(initial?.subjectLatitude));
   const [appliedPrefill, setAppliedPrefill] = useState<StatedPrefill | null>(null);
   const [prefillNote, setPrefillNote] = useState<string | null>(null);
+  const [addressByHand, setAddressByHand] = useState(initial !== undefined);
+  const [pointByHand, setPointByHand] = useState(initial !== undefined);
+  const byHand =
+    (holdAddress && Boolean(stateName || district)) ||
+    (addressByHand && Boolean(stateName || district || village || pincode || subjectLatitude)) ||
+    (pointByHand && Boolean(latitude || longitude));
   if (statedPrefill && statedPrefill.key !== (appliedPrefill?.key ?? 0)) {
     setAppliedPrefill(statedPrefill);
     const values = statedPrefillValues(statedPrefill);
-    const next = placeAfterPrefill({ state: stateName, district, village }, appliedPrefill, statedPrefill);
+    const next = placeAfterPrefill({ state: stateName, district, village }, appliedPrefill, statedPrefill, byHand);
     setStateName(next.state);
     setDistrict(next.district);
     setVillage(next.village);
-    setPrefillNote(values.state || values.village ? `From the ${statedPrefill.source}. Check it.` : null);
+    setPrefillNote(!(statedPrefill.keepsChosen && byHand) && (values.state || values.village) ? `From the ${statedPrefill.source}. Check it.` : null);
   }
   const [subjectLongitude, setSubjectLongitude] = useState(asText(initial?.subjectLongitude));
 
@@ -425,6 +441,20 @@ export function LocationFields({
   }, [autofill]);
 
   function takeAddress(address: { state: string; district: string }) {
+    lookup.current?.abort();
+    explicitPending.current = false;
+    pendingLookup.current = null;
+    if (pointByHand) {
+      setLatitude("");
+      setLongitude("");
+      setAltitude("");
+      setAccuracy("");
+      setCapturedAt("");
+      setPlaceName("");
+      setAddress("");
+    }
+    setAddressByHand(false);
+    setPointByHand(false);
     setStateName(address.state);
     setDistrict(address.district);
     setVillage("");
@@ -531,6 +561,7 @@ export function LocationFields({
 
   function undoAutofill() {
     if (!autofill) return;
+    setAddressByHand(true);
     setStateName(autofill.previous.state);
     setDistrict(autofill.previous.district);
     setPincode(autofill.previous.pincode);
@@ -672,6 +703,7 @@ export function LocationFields({
   }
 
   function placeSubjectPin(lat: string, lng: string) {
+    setAddressByHand(true);
     setSubjectLatitude(lat);
     setSubjectLongitude(lng);
     offerSuggestion(lat, lng, null, { autoApply: true });
@@ -682,6 +714,7 @@ export function LocationFields({
     stopWatching();
     setCaptureStatus("idle");
     setCapturedMetres(null);
+    setPointByHand(true);
     setLatitude(lat);
     setLongitude(lng);
     setAccuracy("");
@@ -760,6 +793,7 @@ export function LocationFields({
     const lng = position.coords.longitude.toFixed(7);
     const metres = position.coords.accuracy;
     bestMetres.current = metres;
+    setPointByHand(false);
     setLatitude(lat);
     setLongitude(lng);
     setAltitude(position.coords.altitude == null ? "" : position.coords.altitude.toFixed(2));
@@ -868,6 +902,7 @@ export function LocationFields({
   }, [coordinateRequired, hasCoordinate, captureRefused, hasStatedAddress]);
 
   function editCoordinate(setter: (next: string) => void, next: string) {
+    setPointByHand(true);
     stopWatching();
     if (captureStatus === "locating") setCaptureStatus("idle");
     setter(next);
@@ -875,6 +910,7 @@ export function LocationFields({
 
   function acceptSuggestion() {
     if (!suggestion) return;
+    setAddressByHand(true);
     setStateName(suggestion.state);
     setDistrict(suggestion.district);
     setPincode(suggestion.pincode);
@@ -1001,6 +1037,7 @@ export function LocationFields({
               required={stateRequired}
               onInvalid={() => setAddressProblemShown(true)}
               onChange={(event) => {
+                setAddressByHand(true);
                 setStateName(event.target.value);
                 setPrefillNote(null);
                 setDistrict("");
@@ -1028,6 +1065,7 @@ export function LocationFields({
               disabled={!stateName}
               onInvalid={() => setAddressProblemShown(true)}
               onChange={(event) => {
+                setAddressByHand(true);
                 setDistrict(event.target.value);
                 setPrefillNote(null);
                 setAddressProblemShown(false);
@@ -1066,6 +1104,7 @@ export function LocationFields({
             placeholder="Bagru"
             explainWhenUnavailable={false}
             onChange={(next) => {
+              setAddressByHand(true);
               setVillage(next);
               setPrefillNote(null);
             }}
@@ -1084,6 +1123,7 @@ export function LocationFields({
               onInvalid={() => setPincodeProblemShown(true)}
               onChange={(event) => {
                 const next = event.target.value.replace(/\D/g, "").slice(0, PINCODE_LENGTH);
+                setAddressByHand(true);
                 setPincode(next);
                 setPincodeProblemShown(false);
                 claimField("pincode", next);
@@ -1093,7 +1133,13 @@ export function LocationFields({
           </Field>
         </div>
 
-        {addressNote?.({ state: stateName, district, village }, takeAddress)}
+        {addressNote ? (
+          <AddressNoteShown
+            note={addressNote}
+            here={{ state: stateName, district, village, pincode, fromWorkshop: Boolean(prefilledState) && onlyFilledIn, measured: hasCoordinate && !pointByHand }}
+            take={takeAddress}
+          />
+        ) : null}
 
         {zoneProblem ? (
           <CardNotice tone="warn" icon={<TriangleAlert className="h-4 w-4" aria-hidden />}>
@@ -1135,6 +1181,7 @@ export function LocationFields({
                   type="button"
                   className="text-sm font-medium text-purple-700 dark:text-purple-300 underline underline-offset-2"
                   onClick={() => {
+                    setAddressByHand(true);
                     setSubjectLatitude("");
                     setSubjectLongitude("");
                     onDirty?.();

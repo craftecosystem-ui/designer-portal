@@ -78,6 +78,10 @@ test("another match leaves nothing of the one before and keeps what was typed", 
   const kept = { ...first, key: 9, keepsChosen: true };
   expect(placeAfterPrefill({ state: "Assam", district: "Kamrup", village: "" }, null, kept)).toMatchObject({ state: "Assam", district: "Kamrup" });
   expect(placeAfterPrefill(empty, null, kept).state).toBe(filled.state);
+  const elsewhere = { key: 10, state: "Karnataka", district: "Dharwad", source, keepsChosen: true };
+  expect(placeAfterPrefill(filled, kept, elsewhere, true), "a typed village keeps the whole address").toEqual(filled);
+  expect(placeAfterPrefill(filled, kept, { key: 0, source, keepsChosen: true }, true)).toEqual(filled);
+  expect(placeAfterPrefill(filled, kept, elsewhere)).toEqual({ state: "Karnataka", district: "Dharwad", village: "" });
   expect(stillAsFilled(filled, kept)).toBe(true);
   expect(stillAsFilled({ ...filled, district: "Bhuj" }, kept)).toBe(false);
   expect(stillAsFilled(filled, null)).toBe(false);

@@ -457,7 +457,7 @@ fun QuestionnaireHome(
     }
 
     suspend fun openServerId(sessionId: String) {
-        attempt { v2.api.sessionSummary(sessionId) }
+        attempt { v2.reads.sessionRow(sessionId) }
             .onSuccess { openServer(it) }
             .onFailure { if (it !is CancellationException) onError(QuestionnaireCopy.s("record.error")) }
     }
