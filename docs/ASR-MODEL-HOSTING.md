@@ -501,8 +501,9 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
   asked for as `hi-Deva`, which keeps English words in Devanagari. The engine has no Nepali, Sanskrit, Konkani, Manipuri, Kashmiri or Sindhi, so the list
   does not name them.
 - **The first sound.** The search can end empty when speech begins at once: 13 of 200 short Hindi pieces read
-  live came back empty, and none with 0.3 s of very soft noise in front. So the app puts that noise in front
-  of every live reading. It is not in the kept recording.
+  live came back empty, and none with 0.3 s of very soft noise in front. The app can
+  put that noise in front of every live reading (`LEAD_IN_SAMPLES` in `SpeechHeard.kt`, 4,800 for 0.3 s). It
+  is 0, so off, until it is measured that the noise spoils no good piece and brings no words in silence.
 - **An empty result.** It is not taken for silence: the recording is read once more as a whole. Words from
   that second reading are put in and shown with "Please check this against the recording" and a player. If
   it is empty too, the app says that nothing was understood and offers to play, save or speak again.

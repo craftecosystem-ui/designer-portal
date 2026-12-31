@@ -26,7 +26,7 @@ fun speechHeard(
     return SpeechHeard.NothingUnderstood(sound, again.exceptionOrNull() ?: first.exceptionOrNull())
 }
 
-private const val LEAD_IN_SAMPLES = SPEECH_SAMPLE_RATE * 3 / 10
+private const val LEAD_IN_SAMPLES = 0
 
 private const val LEAD_IN_LEVEL = 0.001
 
