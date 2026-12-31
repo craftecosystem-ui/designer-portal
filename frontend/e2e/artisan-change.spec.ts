@@ -74,7 +74,7 @@ const sent = (page: Page) =>
 const carried = (page: Page) =>
   page.evaluate(() => {
     const key = Object.keys(window.localStorage).find((k) => k.startsWith("field_repo_carry_context:"));
-    return key ? (JSON.parse(window.localStorage.getItem(key) as string).context as Record<string, string | null>) : null;
+    return key ? (JSON.parse(window.localStorage.getItem(key) as string) as Record<string, string | null>) : null;
   });
 
 const OF_ASHA = /Asha|Nirona|9825012345|PEH-ASHA|Gujarat|Kachchh/;
