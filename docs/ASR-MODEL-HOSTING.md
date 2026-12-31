@@ -496,19 +496,30 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
   `model-artifacts/<artifactId>/` since 2026-12-31.
 - **What is offered.** `SpeechLanguages.kt` is the one list of the 13 languages. A language is offered when
   its row is `switchedOn`, which the code refuses without a measured score; a pack appears when one of its
-  languages is offered. The word errors of those that are on, read
-  live, beside sherpa-onnx on the same FLEURS sentences: Hindi 11.1 % against 31.9 % (265 sentences),
-  Marathi 19.8 % against 41.3 % (349), Urdu 13.9 % (230; sherpa-onnx writes most Urdu in Devanagari, and
-  the app never offered it for Urdu). Hindi and Marathi are asked for as `hi-Deva` and `mr-Deva`, which
-  keeps English words in Devanagari. English 17.9 % against 33.7 % on Common Voice 17, 344 short read
-  sentences by speakers who chose the label "India and South Asia (India, Pakistan, Sri Lanka)".
+  languages is offered. The table gives the word errors of those that are on, read live, beside sherpa-onnx
+  on the same recordings.
+
+  | Language | Speech pack | sherpa-onnx | Sentences | ElevenLabs' class | Writes first |
+  |---|---|---|---|---|---|
+  | Hindi | 11.1 % | 31.9 % | 265 | 5 to 10 % | on the phone |
+  | Marathi | 19.8 % | 41.3 % | 349 | 5 to 10 % | only without internet |
+  | Urdu | 13.9 % | mostly in Devanagari, never offered | 230 | 25 to 50 % | on the phone |
+  | Gujarati | 17.1 % | 29.5 % | 349 | 5 to 10 % | only without internet |
+  | Punjabi | 17.2 % | 36.8 % | 279 | 10 to 20 % | on the phone |
+  | Telugu | 22.3 % | 44.4 % | 302 | 5 to 10 % | only without internet |
+  | English | 17.9 % | 33.7 % | 344 | at most 5 % | only without internet |
+
+  The sentences are from the FLEURS test set; the English ones are from Common Voice 17, by speakers who
+  chose the label "India and South Asia (India, Pakistan, Sri Lanka)". ElevenLabs' class is its own
+  statement for Scribe v2 and names no test set, so it is a hint for the starting position of the switch and
+  not a comparison. Hindi and Marathi are asked for as `hi-Deva` and `mr-Deva`, which keeps English words
+  in Devanagari.
   The engine has no Nepali, Sanskrit, Konkani, Manipuri, Kashmiri or Sindhi, so the list does not name them.
-- **Its place.** Where a pack is on the phone, it writes before every other way, in both portals, and the
-  card says beside Download that dictation then stays on the phone, without the craft words the server knows.
-  A switch for each language, "write on the phone first", can limit it to times without internet; with
-  internet the pack is then the last way. The switch starts off for Marathi and English: ElevenLabs states 5 to
-  10 % and at most 5 % word errors (Scribe v2, test set not named), and the packs make 19.8 % and 17.9 %. Nobody here has measured the server or
-  the phone's own recogniser on the same sentences.
+- **Its place.** Each language has a switch, "write on the phone first", in both portals. On: the pack writes
+  before every other way. Off: only without internet, or when every other way has failed. The switch starts
+  as the table says. The card says beside Download that dictation then stays on the phone, without the craft
+  words the server knows. Nobody here has measured the server or the phone's own recogniser on the same
+  sentences.
 - **The first sound.** The search can end empty when speech begins at once: 13 of 200 short Hindi pieces read
   live came back empty, and none with 0.3 s of very soft noise in front. The app can
   put that noise in front of every live reading (`LEAD_IN_SAMPLES` in `SpeechHeard.kt`, 4,800 for 0.3 s). It
@@ -521,6 +532,8 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
   first reading; otherwise it stays, with no age limit, under Settings, Speech & AI, until the person
   deletes it. Each account has its own folder: another account on the same phone sees and plays none of them,
   signing out deletes none and says how many stay.
+- **The longest dictation.** One dictation ends after 4 minutes. Its words are written, and the app says so
+  and asks to tap the microphone to go on.
 - **Trying it out.** `scripts/speech_local_backend.sh` starts the API on port 8000 in Docker with the seeded
   test accounts and the five packs from Hugging Face. `.github/workflows/speech-try-out.yml` builds the app
   for it, once as a debug build and once shrunk by R8, both signed with a debug key.

@@ -723,6 +723,8 @@ import com.designprototype.workshop.data.ProcessStepRequest
 import com.designprototype.workshop.data.ToolDetailDto
 import com.designprototype.workshop.data.WorkshopDetailDto
 import com.designprototype.workshop.data.PageResponse
+import com.designprototype.workshop.data.joinNotes
+import com.designprototype.workshop.data.noteRowsFor
 import androidx.compose.runtime.mutableStateListOf
 import com.designprototype.workshop.ui.ArtisanQuestionnairePanel
 import com.designprototype.workshop.ui.LocationFieldsSection
@@ -15702,23 +15704,17 @@ private fun TextInput(
     )
 }
 
-private const val NOTE_SEPARATOR = "\n\n"
-
-private fun splitNotes(value: String?): List<String> =
-    value?.split(Regex("\\n\\s*\\n"))?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
-
-private fun joinNotes(items: List<String>): String =
-    items.map { it.trim() }.filter { it.isNotEmpty() }.joinToString(NOTE_SEPARATOR)
-
 @Composable
-private fun MultiNoteInput(
+internal fun MultiNoteInput(
     label: String = "Notes",
     value: String,
     resetKey: Any? = null,
     dictate: Boolean = true,
     onValueChange: (String) -> Unit,
 ) {
-    var rows by remember(resetKey) { mutableStateOf(splitNotes(value).ifEmpty { listOf("") }) }
+    var rows by remember(resetKey) { mutableStateOf(noteRowsFor(emptyList(), value)) }
+    val current = noteRowsFor(rows, value)
+    if (current != rows) rows = current
     fun emit(updated: List<String>) {
         val next = updated.ifEmpty { listOf("") }
         rows = next
