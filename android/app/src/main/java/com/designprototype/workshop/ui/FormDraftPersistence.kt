@@ -29,6 +29,7 @@ import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.formDraftIsWorthKeeping
 import com.designprototype.workshop.data.formDraftLeftovers
 import com.designprototype.workshop.data.formDraftUriList
+import com.designprototype.workshop.data.formDraftWithCopies
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
@@ -177,14 +178,11 @@ private suspend fun persist(
             FormDraftStore.clear(context, owner, key)
             return@attempt
         }
-        val durable = values.mapValues { (field, value) ->
-            if (!field.startsWith(URI_FIELD_PREFIX)) value
-            else formDraftUriList(value).joinToString("\n") { original ->
-                durableCopies[original] ?: run {
-                    val copy = FormDraftStore.durableCopy(context, Uri.parse(original))?.toString() ?: original
-                    durableCopies[original] = copy
-                    copy
-                }
+        val durable = formDraftWithCopies(values) { original ->
+            durableCopies[original] ?: run {
+                val copy = FormDraftStore.durableCopy(context, Uri.parse(original))?.toString() ?: original
+                durableCopies[original] = copy
+                copy
             }
         }
         if (handle.gate.isClosed) return@attempt

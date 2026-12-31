@@ -49,6 +49,18 @@ class FormFieldsKeptTest {
         assertEquals("Fields of a step missing from the draft", emptyList<String>(), fields.filterNot { "step.$it" in kept })
     }
 
+    @Test
+    fun everythingChosenAboutAPhotographIsKept() {
+        val media = main.substringAfter("internal class MediaCaptureState {").substringBefore("\n}\n")
+        val chosen = Regex("""^    va[rl] (\w+)""", RegexOption.MULTILINE).findAll(media).map { it.groupValues[1] }
+            .filterNot { it.startsWith("staged") }.toList()
+        assertTrue("The choices were not found: $chosen", chosen.size >= 3)
+        val kept = main.substringAfter("fun MediaCaptureState.draftFields(").substringBefore("\n)\n")
+        val restored = main.substringAfter("fun MediaCaptureState.restoreDraft(").substringBefore("\n}\n")
+        assertEquals("Not in the draft", emptyList<String>(), chosen.filterNot { Regex("""to \(?$it\b""").containsMatchIn(kept) })
+        assertEquals("Not put back", emptyList<String>(), chosen.filterNot { "$it = " in restored })
+    }
+
     private fun everyFieldIsKeptAndCounts(
         form: String,
         atLeast: Int,

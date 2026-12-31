@@ -89,6 +89,24 @@ class FormDraftStoreTest {
     }
 
     @Test
+    fun what_was_said_about_a_photograph_follows_it_to_its_kept_copy() {
+        val kept = formDraftWithCopies(
+            mapOf(
+                "uris:media" to "content://gallery/1\ncontent://gallery/12",
+                "purposes:media" to "content://gallery/1\tMEASUREMENT_GRID",
+                "transcribe:media" to "content://gallery/12",
+                "purposes:stages" to "",
+                "notes" to "content://gallery/1",
+            ),
+        ) { it.replace("gallery", "kept") }
+        assertEquals("content://kept/1\ncontent://kept/12", kept["uris:media"])
+        assertEquals("content://kept/1\tMEASUREMENT_GRID", kept["purposes:media"])
+        assertEquals("content://kept/12", kept["transcribe:media"])
+        assertEquals("", kept["purposes:stages"])
+        assertEquals("content://gallery/1", kept["notes"])
+    }
+
+    @Test
     fun the_uris_any_draft_points_at_are_found_across_accounts() {
         val root = root()
         FormDraftStore.save(root, "u1", "craft:new", mapOf("${URI_FIELD_PREFIX}media" to "content://x/1\ncontent://x/2", "name" to "a"))

@@ -27,6 +27,8 @@ const val FORM_DRAFT_SCHEMA = 1
 
 const val URI_FIELD_PREFIX = "uris:"
 
+private val URI_NOTE_PREFIXES = listOf("purposes:", "transcribe:")
+
 object FormDraftStore {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val lock = Any()
@@ -202,6 +204,21 @@ internal fun formDraftIsWorthKeeping(current: Map<String, String>, baseline: Map
 
 internal fun formDraftLeftovers(restored: Map<String, String>, formKeys: Set<String>): Map<String, String> =
     restored.filterKeys { it !in formKeys }
+
+internal fun formDraftWithCopies(values: Map<String, String>, copyOf: (String) -> String): Map<String, String> {
+    val copies = values.filterKeys { it.startsWith(URI_FIELD_PREFIX) }.values
+        .flatMap { formDraftUriList(it) }.distinct().associateWith(copyOf)
+    return values.mapValues { (field, value) ->
+        when {
+            field.startsWith(URI_FIELD_PREFIX) -> formDraftUriList(value).joinToString("\n") { copies.getValue(it) }
+            URI_NOTE_PREFIXES.any { field.startsWith(it) } -> value.lines().joinToString("\n") { line ->
+                val uri = line.substringBefore('\t')
+                (copies[uri] ?: uri) + line.removePrefix(uri)
+            }
+            else -> value
+        }
+    }
+}
 
 internal fun formDraftUriList(value: String?): List<String> =
     value?.split('\n')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
