@@ -72,6 +72,9 @@ class SpeechHeardTest {
         assertTrue("A minute was spoken and only its first half written.", littleWritten(talk, words(0, 30)))
         assertTrue("Two invented words hid the gap.", littleWritten(talk, words(0, 30) + words(40, 41)))
         assertFalse("A long pause is no gap.", littleWritten(seconds(30, 0.1f) + seconds(30, 0.01f), words(0, 30)))
+        assertFalse("A quiet room is not a dead microphone.", microphoneWasSilent(seconds(30, 0.0001f)))
+        assertFalse(microphoneWasSilent(seconds(9, 0f) + seconds(1, 0.1f) + seconds(9, 0f)))
+        assertTrue(microphoneWasSilent(talk + seconds(11, 0f)))
         assertFalse("A slow speaker is no gap.", littleWritten(talk, words(0, 60).filterIndexed { at, _ -> at % 4 == 0 }))
     }
 

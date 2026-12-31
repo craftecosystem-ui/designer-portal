@@ -2,6 +2,7 @@ package com.designprototype.workshop.workshopsetup.portal
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import com.designprototype.workshop.data.ApiClient
 import com.designprototype.workshop.data.LocationRequest
 import com.designprototype.workshop.data.TokenStore
@@ -10,6 +11,7 @@ import com.designprototype.workshop.data.WorkshopRepository
 import com.designprototype.workshop.ui.FieldPermissions
 import com.designprototype.workshop.ui.LocationFieldsSection
 import com.designprototype.workshop.ui.LocationSubject
+import com.designprototype.workshop.ui.StatedPlace
 import com.designprototype.workshop.workshopsetup.data.WorkshopSetupApi
 
 private val VISIT_LOCATION_SUBJECT: LocationSubject = LocationSubject(
@@ -41,6 +43,7 @@ object WorkshopSetupPortal {
 fun WorkshopSetupPlaceStep(
     repository: WorkshopRepository,
     location: LocationRequest?,
+    kept: MutableState<StatedPlace>,
     onChange: (LocationRequest?) -> Unit,
     showError: Boolean,
     onMessage: (String) -> Unit,
@@ -53,6 +56,7 @@ fun WorkshopSetupPlaceStep(
         isEdit = true,
         showRequirementError = showError,
         subject = VISIT_LOCATION_SUBJECT,
+        kept = kept::value,
         onMessage = onMessage,
     )
 }

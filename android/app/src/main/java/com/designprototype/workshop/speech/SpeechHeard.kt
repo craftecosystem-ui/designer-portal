@@ -14,6 +14,7 @@ enum class SpeechDoubt(val sentence: String) {
     SOUND_LOST("The phone was too busy and lost part of the sound. Some words may be wrong or missing."),
     MICROPHONE_HELD("A call or another app held the microphone for a while. What you said then was not recorded."),
     MICROPHONE_STOPPED("The microphone stopped before you did. What you said after that was not recorded."),
+    MICROPHONE_SILENT("For a while the microphone gave no sound at all. If you spoke then, it was not recorded."),
     LITTLE_WRITTEN("For part of this dictation the phone heard sound but wrote hardly any words. Some may be missing."),
 }
 
@@ -37,6 +38,7 @@ fun speechHeard(
         val doubt = when {
             atTheMicrophone != null -> atTheMicrophone
             first.failure != null -> SpeechDoubt.ENGINE_STOPPED
+            microphoneWasSilent(sound) -> SpeechDoubt.MICROPHONE_SILENT
             littleWritten(sound, first.words) -> SpeechDoubt.LITTLE_WRITTEN
             else -> null
         }
@@ -46,6 +48,16 @@ fun speechHeard(
     val again = readAgain()
     again.text.trim().takeIf { it.isNotEmpty() }?.let { return SpeechHeard.Words(it, SpeechDoubt.SECOND_READING) }
     return SpeechHeard.NothingUnderstood(sound, again.failure ?: first.failure)
+}
+
+private const val SILENT_SECONDS = 10
+
+internal fun microphoneWasSilent(sound: List<FloatArray>): Boolean {
+    var silent = 0
+    return sound.any { block ->
+        silent = if (block.all { it == 0f }) silent + block.size else 0
+        silent >= SILENT_SECONDS * SPEECH_SAMPLE_RATE
+    }
 }
 
 private const val WATCHED_SECONDS = 15.0

@@ -23,7 +23,8 @@ class FormFieldsKeptTest {
     @Test
     fun everyFieldOfTheArtisanFormIsKeptAndCounts() = everyFieldIsKeptAndCounts(
         "ArtisanForm", atLeast = 22,
-        notFields = setOf("canReadIdentityCards", "crossMatch", "aadhaarDuplicate", "duplicateShown", "duplicateAcked"),
+        notFields = setOf("canReadIdentityCards", "aadhaarDuplicate", "duplicateShown", "duplicateAcked"),
+        keptOnly = setOf("crossMatch", "crossCard"),
     )
 
     @Test

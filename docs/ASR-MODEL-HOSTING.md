@@ -564,10 +564,21 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
   that second reading are put in and shown with "Please check this against the recording" and a player. If
   it is empty too, the app says that nothing was understood and offers to play, save or speak again.
 - **The recording.** While someone speaks, the sound goes into a file in the app's private folder, so it
-  outlives a page that is left and an app that is stopped. It is deleted once the words are written at the
-  first reading; otherwise it stays, with no age limit, under Settings, Speech & AI, until the person
-  deletes it. Each account has its own folder: another account on the same phone sees and plays none of them,
+  outlives a page that is left and an app that is stopped. It is deleted only when the engine came to the end
+  without a fault, no sound was lost and the words were written at the first reading; otherwise it stays, with no
+  age limit, under Settings, Speech & AI, until the person deletes it. Each account has its own folder: another account on the same phone sees and plays none of them,
   signing out deletes none and says how many stay.
+- **A dictation in doubt.** The words go into the field, the recording is kept, and "Please check this against the
+  recording" gives the reason (`SpeechDoubt` in `SpeechHeard.kt`), a player and "Write it down now". The reasons:
+  the engine stopped halfway; sound was lost (more than 0.4 s plus 0.2 % missing against the clock); a call or
+  another app held the microphone (Android 10 and later); the microphone stopped by itself; it gave ten seconds
+  of nothing but zeros; fewer than five words stand in 15 seconds of sound as loud as half the speech.
+  The microphone's buffer holds five seconds, it is read at the priority of sound, and what still
+  waits in it when Stop is tapped is read out.
+- **A slow phone loses no words.** Measured on 31 December 2026 on 246 s of Hindi and 280 s of Marathi, read live
+  while the engine was told that its work took 1, 3, 8 and 40 times as long: 9.1 to 10.0 % and 18.4 to 20.3 % wrong
+  words, never more than two missing in a row. Holes in the sound do lose words: with 60 % of the blocks of
+  0.1 s left out 90 % were missing, and "धन्यवाद" was written where nobody said it when they were silent instead.
 - **The longest dictation.** One dictation ends after 4 minutes. Its words are written, and the app says so
   and asks to tap the microphone to go on.
 - **Trying it out.** `scripts/speech_local_backend.sh` starts the API on port 8000 in Docker with the seeded

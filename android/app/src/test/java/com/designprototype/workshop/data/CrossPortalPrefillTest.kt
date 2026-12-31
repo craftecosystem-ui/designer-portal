@@ -6,6 +6,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.designprototype.workshop.draftMatch
+import com.designprototype.workshop.toDraft
 
 class CrossPortalPrefillTest {
     private val json = Json { ignoreUnknownKeys = true }
@@ -96,6 +98,10 @@ class CrossPortalPrefillTest {
         assertEquals("what was typed stays", typed.copy(village = ""), CrossPortalPrefill.withStatedAddress(typed, null, first))
         val fix = CrossPortalPrefill.withStatedAddress(LocationRequest(latitude = 23.2, longitude = 69.6), first)
         assertEquals(LocationRequest(latitude = 23.2, longitude = 69.6), CrossPortalPrefill.withStatedAddress(fix, null, first))
+
+        val match = CrossPortalMatchDto("fr1", "CARD", CrossPortalFieldsDto(name = "Meena", phone = "98250"), statedAddress = first, consentBasis = "ASKED")
+        assertEquals("a draft forgot whose values it holds", match, draftMatch(match.toDraft()))
+        assertNull("a draft of 0.0.12 has none", draftMatch(""))
 
         assertEquals("", CrossPortalPrefill.taken("98250", "98250", null, ""))
         assertEquals("typed", CrossPortalPrefill.taken("typed", "98250", null, ""))

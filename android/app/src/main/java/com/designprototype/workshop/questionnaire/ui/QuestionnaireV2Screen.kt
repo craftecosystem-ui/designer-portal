@@ -70,6 +70,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.designprototype.workshop.data.ConnectivityObserver
 import com.designprototype.workshop.BuildConfig
 import com.designprototype.workshop.data.Naming
 import com.designprototype.workshop.data.attempt
@@ -101,6 +102,7 @@ import com.designprototype.workshop.ui.FieldTextStyles
 import com.designprototype.workshop.ui.LocalMayDelete
 import com.designprototype.workshop.ui.SelectOption
 import com.designprototype.workshop.ui.field
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -109,6 +111,9 @@ import java.time.LocalDate
 import com.designprototype.workshop.analytics.ScreenNames
 import com.designprototype.workshop.analytics.TrackScreen
 import com.designprototype.workshop.analytics.ScreenId
+
+private const val LINE_CHECK_MS = 2_000L
+private const val SERVER_AWAY_MS = 20_000L
 
 internal sealed interface QRoute {
     data object List : QRoute
@@ -355,6 +360,13 @@ fun QuestionnaireHome(
     suspend fun page(after: String?) = v2.sessionsPage(filters, after, state = status.wire())
 
     suspend fun loadInstrument(qid: String): Instrument? = v2.form(qid)?.let(Instrument::from)
+
+    LaunchedEffect(offline, refresh, route, tab) {
+        if (!offline || route != QRoute.List || tab != QuestionnaireTab.SESSIONS) return@LaunchedEffect
+        delay(if (ConnectivityObserver.isOnline(context)) SERVER_AWAY_MS else LINE_CHECK_MS)
+        while (!ConnectivityObserver.isOnline(context)) delay(LINE_CHECK_MS)
+        refresh++
+    }
 
     LaunchedEffect(refresh, route, filters, tab, status) {
         if (route != QRoute.List || tab != QuestionnaireTab.SESSIONS) return@LaunchedEffect

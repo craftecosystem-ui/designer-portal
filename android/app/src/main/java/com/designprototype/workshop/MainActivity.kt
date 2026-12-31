@@ -3444,8 +3444,8 @@ private fun HomeScreen(
             is Screen.WorkshopSetup -> WorkshopSetupScreen(
                 api = WorkshopSetupPortal.api(LocalContext.current),
                 selfId = user.id,
-                placeStep = { location, onLocation, showError ->
-                    WorkshopSetupPlaceStep(repository, location, onLocation, showError, onMessage = { showMessage(it) })
+                placeStep = { location, kept, onLocation, showError ->
+                    WorkshopSetupPlaceStep(repository, location, kept, onLocation, showError, onMessage = { showMessage(it) })
                 },
                 onOpenWorkshop = { id ->
                     message = null
@@ -4881,6 +4881,11 @@ private fun MediaCaptureState.draftFields(slot: String): Map<String, String> = m
 )
 
 internal fun StatedPlace?.toDraft(): String = this?.takeUnless { it.isEmpty }?.let { offlineFormJson.encodeToString(it) }.orEmpty()
+
+internal fun CrossPortalMatchDto?.toDraft(): String = this?.let { offlineFormJson.encodeToString(it) }.orEmpty()
+
+internal fun draftMatch(text: String): CrossPortalMatchDto? =
+    text.takeIf { it.isNotBlank() }?.let { attempt { offlineFormJson.decodeFromString<CrossPortalMatchDto>(it) }.getOrNull() }
 
 internal fun draftPlace(text: String): StatedPlace =
     text.takeIf { it.isNotBlank() }?.let { attempt { offlineFormJson.decodeFromString<StatedPlace>(it) }.getOrNull() } ?: StatedPlace()
@@ -7458,6 +7463,7 @@ internal fun ArtisanForm(
     var pehchanAvailable by remember(editing) { mutableStateOf<Boolean?>(editing?.pehchanCardAvailable) }
     var pehchanNumber by remember(editing) { mutableStateOf(editing?.pehchanCardNumber.orEmpty()) }
     var crossMatch by remember(editing) { mutableStateOf<CrossPortalMatchDto?>(null) }
+    var crossCard by remember(editing) { mutableStateOf<String?>(null) }
     val consentChoice = remember(editing) { ArtisanConsentChoice() }
     var dateOfBirth by remember(editing) {
         mutableStateOf<java.time.LocalDate?>(
@@ -7528,11 +7534,13 @@ internal fun ArtisanForm(
                 "craftStartDate" to (craftStartDate?.toString() ?: ""),
                 "experienceYears" to experienceYears, "experienceMonths" to experienceMonths,
                 "dos" to draftList(dosItems), "donts" to draftList(dontsItems), "craftId" to craftId,
-                "status" to status,
+                "status" to status, "crossMatch" to crossMatch.toDraft(), "crossCard" to crossCard.orEmpty(),
             ) + consentChoice.draftFields() + link.draftFields() + media.draftFields("media")
         },
         restore = { v ->
             consentChoice.restoreDraft(v)
+            v["crossMatch"]?.let { crossMatch = draftMatch(it) }
+            v["crossCard"]?.let { crossCard = it.ifEmpty { null } }
             name = v["name"] ?: name
             localName = v["localName"] ?: localName
             gender = v["gender"] ?: gender
@@ -7702,7 +7710,7 @@ internal fun ArtisanForm(
                 duplicateAcknowledged = if (isEdit) null else PossibleDuplicates.acknowledged(duplicateAcked),
                 consents = if (isEdit) null else consentChoice.consents(),
                 fieldRepositoryArtisanId = crossMatch?.remoteArtisanId?.takeIf { pehchanFromRepository },
-                fieldRepositoryCardInput = fromCard?.takeIf { pehchanFromRepository && crossMatch?.matchedBy == "CARD" }
+                fieldRepositoryCardInput = crossCard?.takeIf { pehchanFromRepository && crossMatch?.matchedBy == "CARD" }
             )
             val queuedOffline = attempt {
                 trySaveOffline(repository, context, isEdit, "artisan", offlineFormJson.encodeToString(body),
@@ -7743,7 +7751,7 @@ internal fun ArtisanForm(
                 landed = true
                 if (!isEdit) {
                     crossMatch?.let { match ->
-                        val _ = attempt { CrossPortalClient.create(context).createLink(artisanId, match.remoteArtisanId, fromCard, match.consentBasis) }
+                        val _ = attempt { CrossPortalClient.create(context).createLink(artisanId, match.remoteArtisanId, crossCard, match.consentBasis) }
                     }
                 }
                 uploadAttachments(repository, context, media, "artisan", artisanId, name, "Field media for ${name.trim()}")
@@ -8035,7 +8043,7 @@ internal fun ArtisanForm(
             CrossPortalFindCard(
                 aadhaar = aadhaar,
                 pehchanNumber = pehchanNumber,
-                filled = crossMatch,
+                filled = crossMatch.takeIf { fromCard == null || fromCard == crossCard },
                 cardInput = fromCard,
                 onOpenArtisan = onOpenArtisan,
             ) { match ->
@@ -8062,6 +8070,7 @@ internal fun ArtisanForm(
                 if (here != null) media.location = CrossPortalPrefill.withStatedAddress(here, match.statedAddress, crossMatch?.statedAddress)
                 else media.place = CrossPortalPrefill.withStatedAddress(media.place, match.statedAddress, crossMatch?.statedAddress)
                 crossMatch = match
+                crossCard = fromCard
             }
         }
         CompletenessAnchor("dos", dosFocus) {

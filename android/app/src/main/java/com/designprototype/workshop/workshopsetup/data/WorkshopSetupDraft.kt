@@ -2,6 +2,7 @@ package com.designprototype.workshop.workshopsetup.data
 
 import androidx.compose.runtime.Immutable
 import com.designprototype.workshop.data.LocationRequest
+import com.designprototype.workshop.ui.StatedPlace
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 import java.util.UUID
@@ -52,6 +53,7 @@ data class WorkshopSetupDraft(
     val startDate: String = "",
     val endDate: String = "",
     val location: LocationRequest? = null,
+    val statedPlace: StatedPlace = StatedPlace(),
     val craftIds: List<String> = emptyList(),
     val questionnaireMode: QuestionnaireMode = QuestionnaireMode.COPY,
     val cloneFromId: String = "",
