@@ -2,7 +2,7 @@
 63a58f5b4bfac12d417644f06614f82c7c8ea4ae00df64d117ecd2bbafd7f225  android/app/src/androidTest/java/<pkg>/speech/SpeechDeleteUiTest.kt
 5ddd9b9dbe74852dc8fb201a24e365416e54d6dc8c6931de6357365a474548c9  android/app/src/androidTest/java/<pkg>/speech/SpeechOnDeviceTest.kt
 f31c03045f88b4ee0ca08eb0822050cf61487f92271bc2d7c27a6ada9bd41c2c  android/app/src/main/java/<pkg>/speech/SpeechChoice.kt
-af7a67d78f1127387d39eadbadb3df217cd4c629ddef647a8ef550560a1eb003  android/app/src/main/java/<pkg>/speech/SpeechHeard.kt
+826cbcbd7fb1a2c6e9cbed1f8f9ffa2d0b0c3e604ac21277575b52ff226b016e  android/app/src/main/java/<pkg>/speech/SpeechHeard.kt
 493813c4cbcdc360a294fae08e32f54a881a6f05dc35becea9a64af060ad15ee  android/app/src/main/java/<pkg>/speech/SpeechKept.kt
 8da0e8a65ae4299d8c4372524fad677155ea4514075adf49c28e96dd68b65d3b  android/app/src/main/java/<pkg>/speech/SpeechLanguages.kt
 a20f62c432eedf47f660e03d56e0a991374141c788df1d7c3dc9d7523be07bf2  android/app/src/main/java/<pkg>/speech/SpeechPackFetch.kt
@@ -14,7 +14,7 @@ ee3b7afa58e8fd1f93abdcc716a35239fac4ef0c4deb8786d988db2064bf915f  android/app/sr
 df44f8a8675695408d462ca6d73d953f79b7bbab4dd140e1353c6058db28dac9  android/app/src/main/java/<pkg>/speech/SpeechShelf.kt
 5d855f9f7277d1f35e56fa125b203097f12e8dbee62ab5070c9f11ab78ea57f9  android/app/src/main/java/<pkg>/speech/SpeechUnheardDialog.kt
 340fe0e187f98efb85c9847449d1eb942f02a16c44c468d39607a5a2c8feb50e  android/app/src/main/java/<pkg>/speech/SpeechWriteDown.kt
-902de64499318551542ac18981ca9245fb2ecef4955afec18935dd6e5cbff316  android/app/src/test/java/<pkg>/speech/SpeechHeardTest.kt
+a1d542f461a773cfbc22ea03b9577ffd61297f5673db2d050d5d382f751f9c4e  android/app/src/test/java/<pkg>/speech/SpeechHeardTest.kt
 ae2eed08217541365d35def1a8fce2ac791c1ddabce39fa65fbed00c7fe0b2ce  android/app/src/test/java/<pkg>/speech/SpeechPackStoreTest.kt
 daa0e183d205de3cd9d3cbc3623058d2b137d41206df2b2df36e14d3dc4f0d95  android/app/src/test/java/<pkg>/speech/SpeechPacksTest.kt
 81e3f99389db09d72dda1bf3a0b83016d6ef805e0df026fda922248e55fcef1d  android/speech-engine/measure/fetch_clips.py

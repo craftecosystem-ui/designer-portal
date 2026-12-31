@@ -579,7 +579,8 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
   the engine stopped halfway; sound was lost (more than 0.4 s plus 0.2 % missing against the clock); a call or
   another app held the microphone (Android 10 and later); the microphone stopped by itself; it gave ten seconds
   of nothing but zeros; it gave three or more holes of pure zeros in the middle of loud sound (short gaps that a phone's
-  own noise gate cuts out of quiet are not counted); fewer than five words stand in 15 seconds of sound as loud as half the speech.
+  own noise gate cuts out of quiet are not counted); fewer than five words stand in 15 seconds of sound as loud as half the speech;
+  such sound comes later than one second after the last word, 0.8 s of it, or 0.5 s when it is broken as speech is; an even hum needs the 0.8 s.
   The microphone's buffer holds five seconds, it is read at the priority of sound, and what still
   waits in it when Stop is tapped is read out.
 - **A slow phone loses no words.** Measured on 31 December 2026 on 246 s of Hindi and 280 s of Marathi, read live
