@@ -239,6 +239,12 @@ takes, up to 640 MiB, then a 128th of the file until it reaches the server's siz
 clips keep the 8 MiB the server's intent names, because the server gives that size back to a phone
 that lost its own state.
 
+- **An interview take goes with its recorder's sign-in only (Android).** `SessionOutbox` keeps one
+  package per session and person: a second person who opens the same session gets a file of their own
+  (`sessionKey` holds the session's own key), each take and `RecordingDraft` carries `recordedBy`, and
+  a pass ends when the signed-in account changes under it. Packages written by 0.0.12 are read and sent
+  as before. The sessions list says how many entries wait for another account. Tests:
+  `OutboxTwoPeopleTest`, `RecoveryScannerTest`.
 - **A queued file resumes where it stopped.** The part loop has one home, `data/PartUploads.kt`
   (`sendResumableParts`, `sendMissingParts`), called by the record outbox and by the interview-clip
   outbox (`questionnaire/data/SessionOutbox.kt`). For a queued record file the object key, the

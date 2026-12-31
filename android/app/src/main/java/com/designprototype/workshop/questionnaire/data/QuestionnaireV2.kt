@@ -8,6 +8,8 @@ import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.questionnaire.portal.QuestionnairePortal
 import com.designprototype.workshop.recording.RecordingDraft
 import com.designprototype.workshop.recording.RecordingDrafts
+import com.designprototype.workshop.recording.RecordingService
+import com.designprototype.workshop.recording.RecoveryScanner
 import com.designprototype.workshop.recording.Remuxer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -110,11 +112,19 @@ class QuestionnaireV2 private constructor(context: Context) {
             File(current.adtsPath).delete()
         }
         if (!current.queued) {
-            outbox.addClip(current.sessionKey, clipFrom(current))
+            outbox.addClip(current.sessionKey, clipFrom(current), current.recordedBy)
             current = current.copy(queued = true)
             RecordingDrafts.write(filesDir, current)
         }
         return current
+    }
+
+    suspend fun heldForAnotherAccount(): Int {
+        val me = meId() ?: return 0
+        val units = outbox.units()
+        val active = (RecordingService.state.value as? RecordingService.State.Recording)?.draft?.clientClipKey
+        val drafts = RecoveryScanner.ofOthers(me, RecordingDrafts.all(filesDir), active, units.associate { it.clientKey to it.ownerUserId })
+        return units.count { it.ofOthers(me) } + drafts.size
     }
 
     enum class AnsweredOutcome { SAVED, REFILED, FAILED }
@@ -365,7 +375,7 @@ object QuestionnaireSync {
         return pass(
             legacyDrain = legacyDrain,
             legacyQuestionnaireWaiting = { QuestionnairePortal.legacyQuestionnaireWaiting(context) },
-            v2 = { val _ = attempt { v2.flushConsents() }; v2.outbox.sync(v2.transport, me) },
+            v2 = { val _ = attempt { v2.flushConsents() }; v2.outbox.sync(v2.transport, me, v2::meId) },
             serverAnswering = serverAnswering
         ).also { report(v2) }
     }

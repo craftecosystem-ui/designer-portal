@@ -1,6 +1,7 @@
 package com.designprototype.workshop.data
 
 import kotlinx.serialization.json.Json
+import com.designprototype.workshop.ui.StatedPlace
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -80,6 +81,9 @@ class CrossPortalPrefillTest {
         assertEquals(23.2, next.latitude, 0.0)
         val noState = CrossPortalPrefill.withStatedAddress(here, CrossPortalAddressDto(null, "Kachchh", null))
         assertNull(noState.district)
+        val chosen = here.copy(state = "Rajasthan", district = "Jaipur")
+        assertEquals("a place already chosen stays", chosen.copy(village = "Nirona"), CrossPortalPrefill.withStatedAddress(chosen, CrossPortalAddressDto("Gujarat", "Kachchh", "Nirona")))
+        assertEquals("without a fix it waits in the form", StatedPlace("Gujarat", "Kachchh"), CrossPortalPrefill.withStatedAddress(StatedPlace(), CrossPortalAddressDto("Gujarat", "Kachchh", null)))
     }
 
     private class FakeCrossPortalApi(private val reply: ResolveCardDto) : CrossPortalApi {

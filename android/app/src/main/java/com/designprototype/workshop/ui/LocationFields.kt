@@ -54,6 +54,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -64,6 +65,7 @@ import java.text.SimpleDateFormat
 import java.time.Instant
 import java.util.Date
 import java.util.Locale
+import kotlin.reflect.KMutableProperty0
 
 const val LOCATION_META_DISTRICT: String = "district"
 const val LOCATION_META_VILLAGE: String = "village"
@@ -80,10 +82,15 @@ private fun LocationRequest.withMeta(vararg pairs: Pair<String, JsonPrimitive?>)
     return copy(extraMetadata = if (merged.isEmpty()) null else JsonObject(merged))
 }
 
+class StatedPlaceHolder {
+    var place by mutableStateOf(StatedPlace())
+}
+
 private fun metaText(value: String): JsonPrimitive? =
     value.trim().takeIf { it.isNotEmpty() }?.let { JsonPrimitive(it) }
 
-private data class StatedPlace(
+@Serializable
+data class StatedPlace(
     val state: String = "",
     val district: String = "",
     val village: String = "",
@@ -105,7 +112,7 @@ private fun LocationRequest.statedPlace(): StatedPlace = StatedPlace(
     pinLng = subjectLongitude?.let { trimCoordinate(it) } ?: meta(LOCATION_META_ARTISAN_LNG)
 )
 
-private fun LocationRequest.withStatedPlace(place: StatedPlace): LocationRequest {
+internal fun LocationRequest.withStatedPlace(place: StatedPlace): LocationRequest {
     val pin = place.pinLat.trim().toDoubleOrNull()?.let { lat ->
         place.pinLng.trim().toDoubleOrNull()?.let { lng -> lat to lng }
     }
@@ -491,12 +498,14 @@ fun LocationFieldsSection(
     onStatedAddressNeedsCoordinate: (Boolean) -> Unit = {},
     village: String? = null,
     onVillageChange: ((String) -> Unit)? = null,
+    kept: KMutableProperty0<StatedPlace>? = null,
     onMessage: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val reference = referenceState.reference
-    var parked by remember { mutableStateOf(StatedPlace()) }
+    val ownPlace = remember { StatedPlaceHolder() }
+    var parked by kept ?: ownPlace::place
     var expanded by remember { mutableStateOf(false) }
     var pincodeProblemShown by remember { mutableStateOf(false) }
     var showArtisanMap by remember { mutableStateOf(false) }

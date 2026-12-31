@@ -1,5 +1,9 @@
 package com.designprototype.workshop.ui
 
+import com.designprototype.workshop.data.LocationRequest
+import com.designprototype.workshop.draftLocation
+import com.designprototype.workshop.draftPlace
+import com.designprototype.workshop.toDraft
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -59,6 +63,25 @@ class FormFieldsKeptTest {
         val restored = main.substringAfter("fun MediaCaptureState.restoreDraft(").substringBefore("\n}\n")
         assertEquals("Not in the draft", emptyList<String>(), chosen.filterNot { Regex("""to \(?$it\b""").containsMatchIn(kept) })
         assertEquals("Not put back", emptyList<String>(), chosen.filterNot { "$it = " in restored })
+    }
+
+    @Test
+    fun stateAndDistrictOutliveTheFormWithoutAPin() {
+        val chosen = StatedPlace(state = "Gujarat", district = "Kachchh")
+        val back = draftPlace(chosen.toDraft())
+        assertEquals(chosen, back)
+        assertEquals("a draft of 0.0.12 has none", StatedPlace(), draftPlace(""))
+        val fix = LocationRequest(latitude = 23.2, longitude = 69.6)
+        assertEquals("no pin in the draft, none now", null, draftLocation("", back, null))
+        val here = draftLocation("", back, fix)!!
+        assertEquals(listOf("Gujarat", "Kachchh"), listOf(here.state, here.district))
+        val saved = draftLocation("""{"latitude":1.0,"longitude":2.0,"state":"Assam","district":"Kamrup"}""", StatedPlace(), fix)!!
+        assertEquals("the draft's own place wins", listOf("Assam", "Kamrup"), listOf(saved.state, saved.district))
+        val editors = main.split("        LocationAddressEditor(\n").drop(1).map { it.substringBefore("\n        )") }
+        assertTrue("A form keeps no place: $editors", editors.size >= 2 && editors.all { "kept = " in it })
+        listOf("CraftForm", "ArtisanForm", "WorkshopForm", "ProductForm", "ToolForm").forEach {
+            assertTrue("$it: a chosen place does not count", "!media.place.isEmpty" in form(it).substringBefore("RegisterUnsavedGuard("))
+        }
     }
 
     private fun everyFieldIsKeptAndCounts(

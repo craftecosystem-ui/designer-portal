@@ -2310,6 +2310,7 @@ class WorkshopRepository(
 
     suspend fun logout(context: Context) {
         val signedOut = tokenStore.getUser()?.id
+        val _ = attempt { com.designprototype.workshop.recording.RecordingService.stop(context, "leave") }
         tokenStore.clear()
         SpeechKept.signingOut(context, signedOut)
         val _ = attempt { DwQuestionnaireFormCache.forgetAll(context) }

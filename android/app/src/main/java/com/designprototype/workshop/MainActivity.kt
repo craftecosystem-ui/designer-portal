@@ -111,7 +111,10 @@ import com.designprototype.workshop.ui.FormDraftRestoredNote
 import com.designprototype.workshop.ui.draftDate
 import com.designprototype.workshop.ui.draftList
 import com.designprototype.workshop.ui.parseDraftList
+import com.designprototype.workshop.ui.StatedPlace
+import com.designprototype.workshop.ui.StatedPlaceHolder
 import com.designprototype.workshop.ui.rememberFormDraft
+import com.designprototype.workshop.ui.withStatedPlace
 import com.designprototype.workshop.ui.parseFieldDate
 import com.designprototype.workshop.ui.FieldIslandNav
 import com.designprototype.workshop.ui.accountLastSignIn
@@ -349,6 +352,7 @@ import com.designprototype.workshop.data.OidcProviderId
 import com.designprototype.workshop.data.oidcCallbackErrorMessage
 import com.designprototype.workshop.ui.OidcProviderMark
 import com.designprototype.workshop.data.LocationRequest
+import kotlin.reflect.KMutableProperty0
 import com.designprototype.workshop.data.ProductCreateRequest
 import com.designprototype.workshop.data.QuestionnaireInterviewDetailDto
 import com.designprototype.workshop.data.isQuestionnaireBundleDelivery
@@ -4834,6 +4838,7 @@ internal fun RegisterUnsavedGuard(dirty: Boolean, draft: FormDraftHandle?, onSav
 internal class MediaCaptureState {
     var uris by mutableStateOf<List<Uri>>(emptyList())
     var location by mutableStateOf<LocationRequest?>(null)
+    var place by mutableStateOf(StatedPlace())
 
     val stagedDeferred = mutableMapOf<Uri, Deferred<StagedMedia?>>()
     var staged by mutableStateOf<Map<Uri, StagedMedia>>(emptyMap())
@@ -4854,6 +4859,7 @@ internal class MediaCaptureState {
     fun reset() {
         uris = emptyList()
         location = null
+        place = StatedPlace()
         stagedDeferred.clear()
         staged = emptyMap()
         stagedProgress = emptyMap()
@@ -4871,7 +4877,17 @@ private fun MediaCaptureState.draftFields(slot: String): Map<String, String> = m
     "transcribe:$slot" to uris.filter { TranscribeChoices.isOn(it.toString()) }.joinToString("\n"),
     "language:$slot" to uris.joinToString("\n") { "$it\t${SpokenLanguageChoices.forKey(it.toString()).orEmpty()}" },
     "location:$slot" to (location?.let { offlineFormJson.encodeToString(it) } ?: ""),
+    "place:$slot" to (place.takeIf { location == null }.toDraft()),
 )
+
+internal fun StatedPlace?.toDraft(): String = this?.takeUnless { it.isEmpty }?.let { offlineFormJson.encodeToString(it) }.orEmpty()
+
+internal fun draftPlace(text: String): StatedPlace =
+    text.takeIf { it.isNotBlank() }?.let { attempt { offlineFormJson.decodeFromString<StatedPlace>(it) }.getOrNull() } ?: StatedPlace()
+
+internal fun draftLocation(text: String, place: StatedPlace, here: LocationRequest?): LocationRequest? =
+    if (text.isBlank()) here?.takeUnless { place.isEmpty }?.withStatedPlace(place)
+    else attempt { offlineFormJson.decodeFromString<LocationRequest>(text) }.getOrNull()
 
 private fun MediaCaptureState.restoreDraft(slot: String, values: Map<String, String>) {
     values["${com.designprototype.workshop.data.URI_FIELD_PREFIX}$slot"]?.let { text ->
@@ -4892,11 +4908,8 @@ private fun MediaCaptureState.restoreDraft(slot: String, values: Map<String, Str
         val language = line.substringAfter('\t', "")
         if (language.isNotBlank() && uris.any { it.toString() == uri }) SpokenLanguageChoices.set(uri, language)
     }
-    values["location:$slot"]?.let { text ->
-        location = text.takeIf { it.isNotBlank() }?.let {
-            attempt { offlineFormJson.decodeFromString<LocationRequest>(it) }.getOrNull()
-        }
-    }
+    values["place:$slot"]?.let { place = draftPlace(it) }
+    values["location:$slot"]?.let { text -> location = draftLocation(text, place, location) }
 }
 
 private fun startEagerUpload(
@@ -5045,12 +5058,14 @@ private fun LocationAddressEditor(
     value: LocationRequest?,
     @Suppress("UNUSED_PARAMETER") onUseGps: () -> LocationRequest?,
     onChange: (LocationRequest?) -> Unit,
+    kept: KMutableProperty0<StatedPlace>,
     onMessage: (String) -> Unit = {},
     required: Boolean = true,
     isEdit: Boolean = false,
     showRequirementError: Boolean = false
 ) {
     LocationFieldsSection(
+        kept = kept,
         repository = repository,
         value = value,
         onChange = onChange,
@@ -6337,6 +6352,7 @@ internal fun MediaCaptureSection(
                 readLastKnownLocation(context)
             },
             onChange = { media.location = it },
+            kept = media::place,
             onMessage = onMessage
         )
         if (media.uris.isNotEmpty()) {
@@ -7311,7 +7327,7 @@ private fun CraftForm(
     val initialSig = remember(editing) { craftSig() }
     val dirty = !saving && (
         craftSig() != initialSig ||
-            workshop.isDirty() || media.uris.isNotEmpty()
+            workshop.isDirty() || media.uris.isNotEmpty() || !media.place.isEmpty
     )
 
     RecordCard(title = if (isEdit) "Update craft" else "Add craft") {
@@ -7797,7 +7813,7 @@ internal fun ArtisanForm(
     val initialSig = remember(editing) { formSignature() }
     val dirty = !saving && (
         formSignature() != initialSig ||
-            link.isDirty() || media.uris.isNotEmpty()
+            link.isDirty() || media.uris.isNotEmpty() || !media.place.isEmpty
     )
 
     val completenessRules = rememberCompletenessRules()
@@ -8037,9 +8053,9 @@ internal fun ArtisanForm(
                 values.experienceMonths?.let { experienceMonths = it.toString() }
                 values.craftId?.let { craftId = it }
                 match.statedAddress?.let { stated ->
-                    media.location?.let { here ->
-                        media.location = CrossPortalPrefill.withStatedAddress(here, stated)
-                    }
+                    val here = media.location
+                    if (here != null) media.location = CrossPortalPrefill.withStatedAddress(here, stated)
+                    else media.place = CrossPortalPrefill.withStatedAddress(media.place, stated)
                 }
                 crossMatch = match
             }
@@ -8290,7 +8306,7 @@ private fun WorkshopForm(
     val initialSig = remember(editing) { workshopSig() }
     val dirty = !saving && (
         workshopSig() != initialSig ||
-            media.uris.isNotEmpty()
+            media.uris.isNotEmpty() || !media.place.isEmpty
     )
 
     if (!isEdit && repository.cachedUser()?.isAdminUser() == true) {
@@ -8639,7 +8655,7 @@ private fun ProductForm(
     }
     val initialSig = remember(editing) { productSig() }
     val dirty = !saving && (
-        productSig() != initialSig || link.isDirty() || media.uris.isNotEmpty()
+        productSig() != initialSig || link.isDirty() || media.uris.isNotEmpty() || !media.place.isEmpty
     )
 
     val completenessRules = rememberCompletenessRules()
@@ -9153,7 +9169,7 @@ private fun ToolForm(
     val initialSig = remember(editing) { toolSig() }
     val dirty = !saving && (
         toolSig() != initialSig || link.isDirty() ||
-            media.uris.isNotEmpty() || stages.uris.isNotEmpty()
+            media.uris.isNotEmpty() || stages.uris.isNotEmpty() || !media.place.isEmpty || !stages.place.isEmpty
     )
 
     val completenessRules = rememberCompletenessRules()
@@ -9806,7 +9822,7 @@ private fun ProcessForm(
     val initialSig = remember(editing) { procSig() }
     val dirty = !saving && (
         procSig() != initialSig || link.isDirty() ||
-            preMedia.uris.isNotEmpty() || steps.any { it.media.uris.isNotEmpty() }
+            preMedia.uris.isNotEmpty() || steps.any { it.media.uris.isNotEmpty() || !it.media.place.isEmpty } || !preMedia.place.isEmpty
     )
 
     RecordCard(title = if (isEdit) "Update process" else "Document process") {
@@ -12995,6 +13011,7 @@ private fun AndroidMediaForm(
     var loadingEntries by remember { mutableStateOf(false) }
     var caption by remember { mutableStateOf("") }
     var location by remember { mutableStateOf<LocationRequest?>(null) }
+    val stated = remember { StatedPlaceHolder() }
     var uploading by remember { mutableStateOf(false) }
     var uploadStatus by remember { mutableStateOf(ActionStatus.IDLE) }
     var uploadFraction by remember { mutableStateOf(0f) }
@@ -13018,6 +13035,7 @@ private fun AndroidMediaForm(
                 "title" to mediaTitle, "caption" to caption, "linkedMode" to (linkedMode?.name ?: ""),
                 "linkedEntryId" to linkedEntryId,
                 "location" to (location?.let { offlineFormJson.encodeToString(it) } ?: ""),
+                "place" to stated.place.takeIf { location == null }.toDraft(),
             )
         },
         restore = { v ->
@@ -13029,11 +13047,8 @@ private fun AndroidMediaForm(
             caption = v["caption"] ?: caption
             v["linkedMode"]?.let { name -> EntryMode.entries.firstOrNull { it.name == name }?.let { linkedMode = it } }
             restoredEntryId = v["linkedEntryId"]?.takeIf { it.isNotBlank() }
-            v["location"]?.let { text ->
-                location = text.takeIf { it.isNotBlank() }?.let {
-                    attempt { offlineFormJson.decodeFromString<LocationRequest>(it) }.getOrNull()
-                }
-            }
+            v["place"]?.let { stated.place = draftPlace(it) }
+            v["location"]?.let { text -> location = draftLocation(text, stated.place, location) }
         },
     )
 
@@ -13231,6 +13246,7 @@ private fun AndroidMediaForm(
                 readLastKnownLocation(context)
             },
             onChange = { location = it },
+            kept = stated::place,
             onMessage = { localMessage = it }
         )
         if (selectedUris.isNotEmpty()) {

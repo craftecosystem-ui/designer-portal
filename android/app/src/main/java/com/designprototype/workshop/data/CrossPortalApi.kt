@@ -1,6 +1,7 @@
 package com.designprototype.workshop.data
 
 import android.content.Context
+import com.designprototype.workshop.ui.StatedPlace
 import kotlinx.serialization.Serializable
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -212,12 +213,22 @@ data class CrossPortalPrefill(
         }
 
         fun withStatedAddress(location: LocationRequest, stated: CrossPortalAddressDto): LocationRequest {
-            val state = stated.state?.trim()?.ifBlank { null }
-            val village = stated.village?.trim()?.ifBlank { null }
-            var next = location
-            if (state != null) next = next.copy(state = state, district = stated.district?.trim()?.ifBlank { null })
-            if (village != null) next = next.copy(village = village)
-            return next
+            val place = withStatedAddress(
+                StatedPlace(state = location.state.orEmpty(), district = location.district.orEmpty(), village = location.village.orEmpty()), stated,
+            )
+            return location.copy(
+                state = place.state.ifBlank { null }, district = place.district.ifBlank { null }, village = place.village.ifBlank { null },
+            )
+        }
+
+        fun withStatedAddress(chosen: StatedPlace, stated: CrossPortalAddressDto): StatedPlace {
+            val nothingChosen = chosen.state.isBlank() && chosen.district.isBlank()
+            val state = stated.state?.trim().orEmpty()
+            return chosen.copy(
+                state = if (nothingChosen) state else chosen.state,
+                district = if (nothingChosen && state.isNotEmpty()) stated.district?.trim().orEmpty() else chosen.district,
+                village = chosen.village.ifBlank { stated.village?.trim().orEmpty() },
+            )
         }
 
         fun fromRefreshed(artisan: CrossPortalFieldsDto, changed: List<String>): CrossPortalPrefill {
