@@ -14,6 +14,8 @@ import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import com.craftecosystem.speech.SpeechEngine
+import com.craftecosystem.speech.SpeechSettings
 import com.designprototype.workshop.BuildConfig
 import com.designprototype.workshop.MainActivity
 import com.designprototype.workshop.data.TokenStore
@@ -243,6 +245,44 @@ class SpeechOnDeviceTest {
         val (_, afterwards) = dictate("hi-IN", clip("hi_in-1"), paced = false)
         assertTrue("Nothing was written after the engine had stopped once.", afterwards.isNotEmpty())
         assertEquals("A pack that writes again stays behind.", SpeechPackPlace.FIRST, SpeechShelf.place(context, "hi-IN", online = false))
+
+        val twenty = 20 * SPEECH_SAMPLE_RATE
+        val (halfway, begun) = dictate("hi-IN", minute.copyOf().also { it[twenty] = Float.NaN }, paced = true)
+        val stopped = checkNotNull(halfway.unheard)
+        assertEquals(SpeechDoubt.ENGINE_STOPPED, stopped.doubt)
+        val keptWhole = checkNotNull(stopped.recording)
+        assertTrue("The recording ends before the stop.", keptWhole.length() >= 44L + 2L * twenty)
+        val fromTheFile = writeDownRecording(context, "hi-IN", keptWhole) {}
+        assertTrue("The kept recording was not written down: $fromTheFile", fromTheFile is SpeechHeard.Words)
+        val wholeText = (fromTheFile as SpeechHeard.Words).text
+        say("stopped at 20 s | $begun | from the file | $wholeText")
+        assertTrue("The file gave fewer words than the dictation that stopped.", wholeText.split(" ").size >= begun.split(" ").size)
+        withContext(Dispatchers.Main) { halfway.deleteUnheard() }
+        withTimeout(10_000) { while (SpeechKept.recordings("asha").isNotEmpty()) delay(100) }
+
+        val (language, pack) = checkNotNull(SpeechShelf.installedFor("hi-IN"))
+        val files = SpeechShelf.store(context).folder(pack)
+        val empty = SpeechEngine(File(files, pack.model.name), File(files, pack.voiceDetector.name)).use { engine ->
+            val settings = SpeechSettings(language.engineLanguage)
+            (0..4).filter { start ->
+                val part = FloatArray(twenty) { minute[(it + start * 2 * SPEECH_SAMPLE_RATE) % minute.size] }
+                val failure = runCatching {
+                    engine.live(settings.copy(beam = language.liveBeam)).use { live ->
+                        val _ = live.push(part)
+                        live.push(floatArrayOf(Float.NaN))
+                    }
+                }.exceptionOrNull()
+                assertNotNull("The engine did not stop.", failure)
+                val again = engine.recording(settings).use { recording ->
+                    recording.push(part)
+                    recording.finish()
+                    generateSequence { recording.next() }.flatMap { it.settled }.toList()
+                }
+                say("read again after a stop, from ${start * 2} s: ${again.size} words")
+                again.isEmpty()
+            }
+        }
+        assertEquals("The second reading after a stop was empty.", emptyList<Int>(), empty)
 
         val folder = File(context.noBackupFilesDir, "speech-kept/${UUID.nameUUIDFromBytes("asha".toByteArray())}")
         File(folder, "dictation-hi-IN-1767139200000-killed.part").writeBytes(speechWaveHeader(0) + speechWaveSamples(minute))

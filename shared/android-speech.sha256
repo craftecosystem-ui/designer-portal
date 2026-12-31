@@ -1,6 +1,6 @@
 19a1f116e45a61958737bea32100aaca7bd85d57a6b7356d32aee6b910cd3ab8  NOTICE
 63a58f5b4bfac12d417644f06614f82c7c8ea4ae00df64d117ecd2bbafd7f225  android/app/src/androidTest/java/<pkg>/speech/SpeechDeleteUiTest.kt
-71d5f70b0290cb1d916e98265447e43719c4e22293f40fa894d90e3f6973aff8  android/app/src/androidTest/java/<pkg>/speech/SpeechOnDeviceTest.kt
+5ddd9b9dbe74852dc8fb201a24e365416e54d6dc8c6931de6357365a474548c9  android/app/src/androidTest/java/<pkg>/speech/SpeechOnDeviceTest.kt
 f31c03045f88b4ee0ca08eb0822050cf61487f92271bc2d7c27a6ada9bd41c2c  android/app/src/main/java/<pkg>/speech/SpeechChoice.kt
 af7a67d78f1127387d39eadbadb3df217cd4c629ddef647a8ef550560a1eb003  android/app/src/main/java/<pkg>/speech/SpeechHeard.kt
 493813c4cbcdc360a294fae08e32f54a881a6f05dc35becea9a64af060ad15ee  android/app/src/main/java/<pkg>/speech/SpeechKept.kt
