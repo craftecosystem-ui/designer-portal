@@ -233,6 +233,17 @@ class SpeechOnDeviceTest {
         withContext(Dispatchers.Main) { lost.deleteUnheard() }
         withTimeout(10_000) { while (SpeechKept.recordings("asha").isNotEmpty()) delay(100) }
 
+        val broken = FloatArray(SPEECH_SAMPLE_RATE) { Float.NaN }
+        val (failed, nothing) = dictate("hi-IN", broken, paced = false)
+        assertEquals("", nothing)
+        assertTrue("The engine did not stop.", checkNotNull(failed.unheard).engineStopped)
+        withContext(Dispatchers.Main) { failed.deleteUnheard() }
+        withTimeout(10_000) { while (SpeechKept.recordings("asha").isNotEmpty()) delay(100) }
+        assertEquals("A pack that stopped once is no longer offered.", SpeechPackPlace.LAST, SpeechShelf.place(context, "hi-IN", online = false))
+        val (_, afterwards) = dictate("hi-IN", clip("hi_in-1"), paced = false)
+        assertTrue("Nothing was written after the engine had stopped once.", afterwards.isNotEmpty())
+        assertEquals("A pack that writes again stays behind.", SpeechPackPlace.FIRST, SpeechShelf.place(context, "hi-IN", online = false))
+
         val folder = File(context.noBackupFilesDir, "speech-kept/${UUID.nameUUIDFromBytes("asha".toByteArray())}")
         File(folder, "dictation-hi-IN-1767139200000-killed.part").writeBytes(speechWaveHeader(0) + speechWaveSamples(minute))
         SpeechKept.look(context, "ravi")

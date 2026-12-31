@@ -564,6 +564,8 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
 - **An empty result.** It is not taken for silence: the recording is read once more as a whole. Words from
   that second reading are put in and shown with "Please check this against the recording" and a player. If
   it is empty too, the app says that nothing was understood and offers to play, save or speak again.
+  Every dictation opens the engine anew. When the engine stopped by a fault and nothing was written, the pack goes
+  behind every other way for that language until it writes again; without another way it is asked again at once.
 - **The recording.** While someone speaks, the sound goes into a file in the app's private folder, so it
   outlives a page that is left and an app that is stopped. It is deleted only when the engine came to the end
   without a fault, no sound was lost and the words were written at the first reading; otherwise it stays, with no

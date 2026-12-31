@@ -159,6 +159,7 @@ class SpeechSession internal constructor(
             }
             when (heard) {
                 is SpeechHeard.Words -> {
+                    if (heard.doubt == null) SpeechShelf.answered(tag)
                     onEnd()
                     if (heard.doubt != null) unheard = SpeechUnheard(recording, engineStopped = false, toCheck = heard.text, doubt = heard.doubt)
                     if (reachedTheLimit) onProblem(SPEECH_LONGEST_REACHED)
