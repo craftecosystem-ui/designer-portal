@@ -261,6 +261,21 @@ class StartSheetRulesTest {
         assertTrue("nothing is cut off", editedPlace(opened, "b".repeat(SESSION_PLACE_MAX), true, null, typed).endsWith("370001"))
     }
 
+    @Test
+    fun aPlaceTooLongWithItsAddressIsNamedAndNeverCut() {
+        val nirona = StatedPlace(village = "Nirona")
+        fun start(letters: Int) = StartForm(questionnaireId = "f1", artisanIds = listOf("a1"), place = "b".repeat(letters), placeByHand = true, statedPlace = nirona)
+        val fits = start(192)
+        assertEquals(200, fits.placeToSave(null).length)
+        assertNull(fits.startProblem(null))
+        assertTrue(fits.toCreate("c1", null, Instant.EPOCH).place!!.endsWith(", Nirona"))
+        val tooLong = start(193)
+        assertEquals("nothing is cut off", 201, tooLong.placeToSave(null).length)
+        assertEquals("The place is too long with this address. Shorten the place.", tooLong.startProblem(null)?.let(QuestionnaireCopy::s))
+        assertEquals("what is missing is said first", "start.missingForm", tooLong.copy(questionnaireId = "").startProblem(null))
+        assertEquals("what was typed stays", nirona, tooLong.statedPlace)
+    }
+
     private val byHandHere = QSessionLocation(latitude = 26.8, longitude = 75.7, capturedAt = "2026-12-31T07:59:00Z")
     private val measuredHere = byHandHere.copy(accuracy = 9.0, placeName = "GPS")
 

@@ -254,8 +254,11 @@ data class StartForm(
             (if (repeats) emptyList() else listOf(district, state)) + statedPlace.pincode.trim()
         val named = typed.split(",").map { it.trim().lowercase() }.toMutableSet()
         val added = chosen.filter { it.isNotEmpty() && named.add(it.lowercase()) }
-        return (listOf(typed) + added).filter { it.isNotEmpty() }.joinToString(", ").take(SESSION_PLACE_MAX)
+        return (listOf(typed) + added).filter { it.isNotEmpty() }.joinToString(", ")
     }
+
+    fun startProblem(workshop: QWorkshopOption?): String? =
+        missing ?: "session.addressTooLong".takeIf { placeToSave(workshop).length > SESSION_PLACE_MAX }
 
     fun titlePreview(workshop: QWorkshopOption?, artisans: Map<String, QArtisanOption>, meName: String?): String = Naming.sessionTitle(
         Naming.SessionFields(
@@ -764,8 +767,9 @@ fun SessionStartSheet(
                     ) { if (!inert) form = form.copy(recordBy = it) }
                     Text(QuestionnaireCopy.s("start.titlePreview"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.field.muted)
                     Text(form.titlePreview(workshop, byId, meName), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.field.body)
+                    val problem = form.startProblem(workshop)
                     ActionRow(Modifier.fillMaxWidth()) {
-                        Button(enabled = form.canStart && !starting && !consentLoading, onClick = {
+                        Button(enabled = form.canStart && problem == null && !starting && !consentLoading, onClick = {
                             if (inert) return@Button
                             starting = true
                             scope.launch {
@@ -778,7 +782,7 @@ fun SessionStartSheet(
                             }
                         }) { Text(QuestionnaireCopy.s("start.submit")) }
                     }
-                    form.missing?.let {
+                    problem?.let {
                         Text(QuestionnaireCopy.s(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.field.muted, modifier = Modifier.testTag("q-start-missing"))
                     }
                 }
