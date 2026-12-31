@@ -27,6 +27,7 @@ import com.designprototype.workshop.data.FormDraftStore
 import com.designprototype.workshop.data.TokenStore
 import com.designprototype.workshop.data.WorkshopRepository
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -84,11 +85,12 @@ class LateNoteUiTest {
 
     @Test
     fun aSavedArtisanShowsWhatWasChangedSinceTheLastSaveInEveryField() {
+        val workshop = draftList(listOf("another-workshop", ""))
         FormDraftStore.save(
             context, owner, EDITED,
             mapOf(
                 "name" to "Asha Devi", "address" to "new lane", "notes" to "server note $SPOKEN",
-                "dos" to draftList(listOf("dry in the shade", "stack loosely")),
+                "workshop" to workshop, "dos" to draftList(listOf("dry in the shade", "stack loosely")),
             ),
         )
         val tokens = TokenStore(context)
@@ -106,6 +108,7 @@ class LateNoteUiTest {
         listOf("server note $SPOKEN", "Asha Devi", "new lane", "stack loosely").forEach(::waitForField)
         field(SPOKEN)[0].performScrollTo().performTextInput("typed later ")
         compose.waitUntil(10_000) { "typed later" in keptNote(EDITED) }
+        assertEquals("The chosen workshop was lost.", workshop, FormDraftStore.load(context, owner, EDITED)?.fields?.get("workshop"))
         listOf("server note", SPOKEN).forEach { assertTrue("Typing erased $it: ${keptNote(EDITED)}", it in keptNote(EDITED)) }
     }
 

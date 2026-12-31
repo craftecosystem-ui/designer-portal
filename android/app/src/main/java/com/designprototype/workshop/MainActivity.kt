@@ -464,6 +464,7 @@ import com.designprototype.workshop.ui.DataBrowserScreen
 import com.designprototype.workshop.ui.DataUnifiedSearch
 import com.designprototype.workshop.ui.DesignWorkshopField
 import com.designprototype.workshop.ui.DesignWorkshopPickerState
+import com.designprototype.workshop.ui.WorkshopChoice
 import com.designprototype.workshop.ui.rememberDesignWorkshopPicker
 import com.designprototype.workshop.ui.WorkshopTypePickerState
 import com.designprototype.workshop.ui.rememberWorkshopTypePicker
@@ -5471,13 +5472,21 @@ private class WorkshopPickerState(private val repository: WorkshopRepository, in
         if (list.isEmpty()) return
         for (workshop in list.take(DEFAULT_PROBE_LIMIT)) {
             val answer = answerFor(workshop.id)
-            if (selectedId.isNotBlank()) return
+            if (!choice().takesDefault()) return
             if (answer == null || answer.canSubmit) {
                 applyDefault(workshop.id)
                 return
             }
         }
-        if (selectedId.isBlank()) applyDefault(list.first().id)
+        if (choice().takesDefault()) applyDefault(list.first().id)
+    }
+
+    fun choice(): WorkshopChoice = WorkshopChoice(selectedId, baselineId)
+
+    fun restoreDraft(kept: String) {
+        val restored = choice().restored(kept)
+        selectedId = restored.selectedId
+        baselineId = restored.baselineId
     }
 
     fun markSaved() {
@@ -5570,7 +5579,7 @@ private fun rememberWorkshopPicker(
         val page = half.page
         if (page != null) {
             state.markListed(page)
-            if (!isEdit && state.selectedId.isBlank()) {
+            if (!isEdit && state.choice().takesDefault()) {
                 state.applyMostRecentSubmittable(page.items)
             }
         } else {
@@ -5696,11 +5705,23 @@ private class RecordWorkshopLink(
 
     fun isDirty(): Boolean = type.touched || field.isDirty() || design.isDirty()
 
+    fun draftFields(): Map<String, String> = mapOf(
+        "workshopRouting" to type.draft(),
+        "workshop" to field.choice().draft(),
+        "designWorkshop" to design.choice().draft(),
+    )
+
+    fun restoreDraft(values: Map<String, String>) {
+        type.restoreDraft(values["workshopRouting"].orEmpty())
+        field.restoreDraft(values["workshop"].orEmpty())
+        design.restoreDraft(values["designWorkshop"].orEmpty())
+    }
+
     suspend fun confirmSubmission(): Boolean =
         if (routesToDesignWorkshop) true else field.confirmSubmission()
 
     fun applyCarriedWorkshop(workshopId: String) {
-        if (field.isDirty()) return
+        if (isDirty()) return
         field.applyDefault(workshopId)
         type.applyCarriedRouting()
     }
@@ -7177,7 +7198,7 @@ private fun CraftForm(
             mapOf(
                 "name" to name, "localName" to localName, "subCategoryId" to subCategoryId,
                 "stateOfOrigin" to stateOfOrigin.joinToString("|"), "stateOfPractice" to stateOfPractice.joinToString("|"),
-                "giStatus" to giStatus, "description" to description,
+                "giStatus" to giStatus, "description" to description, "workshop" to workshop.choice().draft(),
             ) + media.draftFields("media")
         },
         restore = { v ->
@@ -7188,6 +7209,7 @@ private fun CraftForm(
             v["stateOfPractice"]?.let { stateOfPractice = it.split("|").filter(String::isNotBlank).toSet() }
             giStatus = v["giStatus"] ?: giStatus
             description = v["description"] ?: description
+            workshop.restoreDraft(v["workshop"].orEmpty())
             media.restoreDraft("media", v)
         },
     )
@@ -7277,12 +7299,12 @@ private fun CraftForm(
             saving = false
         }
     }
-    val initialSig = remember(editing) {
+    val craftSig: () -> String = {
         listOf(name, localName, subCategoryId, stateOfOrigin.sorted().joinToString(), stateOfPractice.sorted().joinToString(), giStatus, description).joinToString("")
     }
+    val initialSig = remember(editing) { craftSig() }
     val dirty = !saving && (
-        listOf(name, localName, subCategoryId, stateOfOrigin.sorted().joinToString(), stateOfPractice.sorted().joinToString(), giStatus, description)
-            .joinToString("") != initialSig ||
+        craftSig() != initialSig ||
             workshop.isDirty() || media.uris.isNotEmpty()
     )
 
@@ -7485,7 +7507,7 @@ internal fun ArtisanForm(
                 "experienceYears" to experienceYears, "experienceMonths" to experienceMonths,
                 "dos" to draftList(dosItems), "donts" to draftList(dontsItems), "craftId" to craftId,
                 "status" to status,
-            ) + consentChoice.draftFields() + media.draftFields("media")
+            ) + consentChoice.draftFields() + link.draftFields() + media.draftFields("media")
         },
         restore = { v ->
             consentChoice.restoreDraft(v)
@@ -7508,6 +7530,7 @@ internal fun ArtisanForm(
             v["donts"]?.let { dontsItems = parseDraftList(it).ifEmpty { listOf("") } }
             craftId = v["craftId"] ?: craftId
             status = v["status"] ?: status
+            link.restoreDraft(v)
             media.restoreDraft("media", v)
         },
     )
@@ -8254,13 +8277,13 @@ private fun WorkshopForm(
             saving = false
         }
     }
-    val initialSig = remember(editing) {
+    val workshopSig: () -> String = {
         listOf(workshopType, title, place, description, notes, status, startDate?.toString() ?: "", endDate?.toString() ?: "",
             selectedArtisans.sorted().joinToString(","), selectedCrafts.sorted().joinToString(",")).joinToString("")
     }
+    val initialSig = remember(editing) { workshopSig() }
     val dirty = !saving && (
-        listOf(workshopType, title, place, description, notes, status, startDate?.toString() ?: "", endDate?.toString() ?: "",
-            selectedArtisans.sorted().joinToString(","), selectedCrafts.sorted().joinToString(",")).joinToString("") != initialSig ||
+        workshopSig() != initialSig ||
             media.uris.isNotEmpty()
     )
 
@@ -8448,7 +8471,7 @@ private fun ProductForm(
                 "height" to height, "costOfMaking" to costOfMaking, "sellingPrice" to sellingPrice,
                 "rawMaterials" to rawMaterials, "mainTools" to mainTools, "functionUse" to functionUse,
                 "remarks" to remarks, "status" to status, "markers" to markers.toDraft(),
-            ) + media.draftFields("media")
+            ) + link.draftFields() + media.draftFields("media")
         },
         restore = { v ->
             productName = v["productName"] ?: productName
@@ -8473,6 +8496,7 @@ private fun ProductForm(
             remarks = v["remarks"] ?: remarks
             status = v["status"] ?: status
             v["markers"]?.let { markers.restoreDraft(it) }
+            link.restoreDraft(v)
             media.restoreDraft("media", v)
         },
     )
@@ -8604,7 +8628,7 @@ private fun ProductForm(
         listOf(productName, localName, craftName.exceptCarried(carried?.craftName),
             artisanName.exceptCarried(carried?.artisanName), place.exceptCarried(carried?.place),
             productType, marketDemand, timeTaken, size,
-            length, breadth, height, costOfMaking, sellingPrice, rawMaterials, mainTools, functionUse, remarks,
+            length, breadth, height, markers.toDraft(), costOfMaking, sellingPrice, rawMaterials, mainTools, functionUse, remarks,
             status, craftId.exceptCarried(carried?.craftId), artisanId.exceptCarried(carried?.artisanId)).joinToString("")
     }
     val initialSig = remember(editing) { productSig() }
@@ -8923,7 +8947,7 @@ private fun ToolForm(
                 "traditionType" to traditionType, "replacementCost" to replacementCost,
                 "suggestions" to suggestions, "remarks" to remarks, "status" to status,
                 "markers" to markers.toDraft(),
-            ) + media.draftFields("media") + stages.draftFields("stages")
+            ) + link.draftFields() + media.draftFields("media") + stages.draftFields("stages")
         },
         restore = { v ->
             toolkitName = v["toolkitName"] ?: toolkitName
@@ -8954,6 +8978,7 @@ private fun ToolForm(
             remarks = v["remarks"] ?: remarks
             status = v["status"] ?: status
             v["markers"]?.let { markers.restoreDraft(it) }
+            link.restoreDraft(v)
             media.restoreDraft("media", v)
             stages.restoreDraft("stages", v)
         },
@@ -9114,7 +9139,7 @@ private fun ToolForm(
         listOf(toolkitName, localName, englishName, craftName.exceptCarried(carried?.craftName),
             artisanName.exceptCarried(carried?.artisanName), place.exceptCarried(carried?.place),
             processUsedIn, material, materialFamily,
-            yearsInUse, height, width, length, breadth, heightInches, thickness, weight, radius, maker, traditionType,
+            yearsInUse, height, width, length, breadth, heightInches, markers.toDraft(), thickness, weight, radius, maker, traditionType,
             replacementCost, suggestions, remarks, status,
             craftIds.joinToString(",").exceptCarried(carried?.craftId),
             artisanIds.joinToString(",").exceptCarried(carried?.artisanId)).joinToString("")
@@ -9497,7 +9522,7 @@ private fun ProcessForm(
                 "name" to name, "artisanId" to artisanId, "productId" to productId,
                 "preProcessAvailable" to preProcessAvailable.toString(), "notes" to notes,
                 "status" to status, "steps" to stepMeta.toString(),
-            ) + preMedia.draftFields("pre") +
+            ) + link.draftFields() + preMedia.draftFields("pre") +
                 steps.withIndex().fold(emptyMap()) { acc, (i, step) -> acc + step.media.draftFields("step$i") }
         },
         restore = { v ->
@@ -9507,6 +9532,7 @@ private fun ProcessForm(
             preProcessAvailable = v["preProcessAvailable"]?.toBooleanStrictOrNull() ?: preProcessAvailable
             notes = v["notes"] ?: notes
             status = v["status"] ?: status
+            link.restoreDraft(v)
             preMedia.restoreDraft("pre", v)
             v["steps"]?.let { text ->
                 val restored = attempt {

@@ -1,0 +1,90 @@
+package com.designprototype.workshop.ui
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class FormFieldsKeptTest {
+    private val main = listOf("src/main/java", "app/src/main/java", "android/app/src/main/java")
+        .map { File(it, "com/designprototype/workshop/MainActivity.kt") }.first { it.isFile }
+        .readText().replace("\r\n", "\n")
+
+    @Test
+    fun everyFieldOfTheCraftFormIsKeptAndCounts() =
+        everyFieldIsKeptAndCounts("CraftForm", atLeast = 9, notFields = setOf("pickedCategoryId", "access"))
+
+    @Test
+    fun everyFieldOfTheArtisanFormIsKeptAndCounts() = everyFieldIsKeptAndCounts(
+        "ArtisanForm", atLeast = 22,
+        notFields = setOf("canReadIdentityCards", "crossMatch", "aadhaarDuplicate", "duplicateShown", "duplicateAcked"),
+    )
+
+    @Test
+    fun everyFieldOfTheWorkshopFormIsKeptAndCounts() =
+        everyFieldIsKeptAndCounts("WorkshopForm", atLeast = 11, notFields = setOf("access", "workshopRefusal", "crafts"))
+
+    @Test
+    fun everyFieldOfTheProductFormIsKeptAndCounts() = everyFieldIsKeptAndCounts("ProductForm", atLeast = 24)
+
+    @Test
+    fun everyFieldOfTheToolFormIsKeptAndCounts() = everyFieldIsKeptAndCounts(
+        "ToolForm", atLeast = 30, notFields = setOf("knownCraftNames", "knownArtisans"), keptOnly = setOf("mirrorArmed"),
+    )
+
+    @Test
+    fun everyFieldOfTheProcessFormIsKeptAndCounts() {
+        everyFieldIsKeptAndCounts(
+            "ProcessForm", atLeast = 9,
+            notFields = setOf(
+                "products", "artisans", "artisanListState", "artisanRegister", "productRegister", "existingPreMedia",
+                "addMenu", "carriedProduct", "artisanProducts", "productsLoading",
+            ),
+        )
+        val step = main.substringAfter("private class ProcessStepUi(").substringBefore("\n}\n")
+        val fields = Regex("""va[rl] (\w+)""").findAll(step).map { it.groupValues[1] }
+            .filterNot { it.endsWith("Error") || it.endsWith("Focus") || it in setOf("key", "existingMedia") }.toList()
+        val kept = form("ProcessForm").draft("snapshot = ", "restore = ")
+        assertTrue("The step's fields were not found: $fields", fields.size >= 6)
+        assertEquals("Fields of a step missing from the draft", emptyList<String>(), fields.filterNot { "step.$it" in kept })
+    }
+
+    private fun everyFieldIsKeptAndCounts(
+        form: String,
+        atLeast: Int,
+        notFields: Set<String> = emptySet(),
+        keptOnly: Set<String> = emptySet(),
+    ) {
+        val body = form(form)
+        val counting = checkNotNull(COUNTING.find(body)) { "$form has no signature of its fields." }.range.first
+        val fields = REMEMBERED.findAll(body.substring(0, counting)).map { it.groupValues[1] }
+            .filterNot { it.endsWith("Error") || it in NEVER_FIELDS || it in notFields }.toList()
+        assertTrue("$form: only ${fields.size} fields were found: $fields", fields.size >= atLeast)
+        val kept = body.draft("snapshot = ", "restore = ")
+        val restored = body.draft("restore = ", "\n        },\n    )")
+        val counted = body.substring(counting, body.indexOf("\n    )\n", body.indexOf("val dirty = ", counting)))
+        fun missing(text: String, among: List<String> = fields, after: String = """\b""") =
+            among.filterNot { Regex("""\b$it$after""").containsMatchIn(text) }
+        assertEquals("$form: fields missing from the draft", emptyList<String>(), missing(QUOTED.replace(kept, "")))
+        assertEquals(
+            "$form: fields not put back from the draft", emptyList<String>(),
+            missing(restored, after = """( = |\.restoreDraft\(|\.clear\()"""),
+        )
+        assertEquals("$form: fields that do not count as a change", emptyList<String>(), missing(counted, fields - keptOnly))
+    }
+
+    private fun form(name: String): String = main.substringAfter("fun $name(", "").also { check(it.isNotEmpty()) { "$name is gone." } }
+
+    private fun String.draft(from: String, to: String): String =
+        substringAfter("= rememberFormDraft(").substringAfter(from).substringBefore(to)
+
+    private companion object {
+        val REMEMBERED = Regex(
+            """^    va[rl] (\w+)(?:: [^=\n]+)? (?:by|=) remember(?!FormDraft|FormCarry|CoroutineScope)(?![^\n]*FocusRequester)""",
+            RegexOption.MULTILINE,
+        )
+        val COUNTING = Regex("""val \w+Sig: \(\) -> String|fun formSignature\(\)""")
+        val QUOTED = Regex(""""[^"$]*"""")
+        val NEVER_FIELDS = setOf("refusal", "saving", "canSetStatus")
+    }
+}

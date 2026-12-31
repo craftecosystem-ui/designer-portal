@@ -143,6 +143,16 @@ class WorkshopTypePickerState internal constructor(
         touched = true
     }
 
+    internal fun draft(): String = chosenKey.orEmpty().takeIf { touched }.orEmpty()
+
+    internal fun restoreDraft(kept: String) {
+        if (kept.isNotEmpty()) choose(kept)
+        else if (touched) {
+            chosenKey = null
+            touched = false
+        }
+    }
+
     internal fun applyCarriedRouting() {
         firstTypeRouting(types, toDesignWorkshop = false)?.let { chosenKey = it.key }
     }
@@ -216,6 +226,17 @@ internal fun WorkshopTypeField(
     }
 }
 
+internal data class WorkshopChoice(val selectedId: String, val baselineId: String) {
+    fun draft(): String = if (selectedId == baselineId) "" else draftList(listOf(selectedId, baselineId))
+
+    fun restored(kept: String): WorkshopChoice {
+        val (selected, baseline) = parseDraftList(kept).takeIf { it.size == 2 } ?: return copy(selectedId = baselineId)
+        return WorkshopChoice(selected, baselineId.ifBlank { baseline })
+    }
+
+    fun takesDefault(): Boolean = selectedId.isBlank() && baselineId.isBlank()
+}
+
 class DesignWorkshopPickerState(initialId: String) {
     var workshops by mutableStateOf<List<DesignWorkshopDto>>(emptyList())
 
@@ -252,6 +273,15 @@ class DesignWorkshopPickerState(initialId: String) {
     fun choose(id: String) {
         selectedId = id
         prefillNote = null
+    }
+
+    internal fun choice(): WorkshopChoice = WorkshopChoice(selectedId, baselineId)
+
+    internal fun restoreDraft(kept: String) {
+        val restored = choice().restored(kept)
+        if (restored.selectedId != selectedId) prefillNote = null
+        selectedId = restored.selectedId
+        baselineId = restored.baselineId
     }
 
     fun applyDefault(id: String, note: String?) {
@@ -308,11 +338,11 @@ fun rememberDesignWorkshopPicker(
     }
 
     LaunchedEffect(resetKey) {
-        if (!isEdit && state.selectedId.isBlank()) {
+        if (!isEdit && state.choice().takesDefault()) {
             attempt { repository.designWorkshopDefaultForMe() }
                 .onSuccess { answer ->
                     val id = answer.workshopId
-                    if (!id.isNullOrBlank()) {
+                    if (!id.isNullOrBlank() && state.choice().takesDefault()) {
                         state.applyDefault(id, designWorkshopPrefillNote(answer.reason, answer.accessAt))
                     }
                 }

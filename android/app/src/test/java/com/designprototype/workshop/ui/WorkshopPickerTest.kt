@@ -23,6 +23,30 @@ import java.time.LocalDate
 class WorkshopPickerTest {
 
     @Test
+    fun `a chosen workshop comes back from the draft and no default takes its place`() {
+        assertEquals("", WorkshopChoice("w1", "w1").draft())
+        val chosen = WorkshopChoice("w2", "w1")
+        assertEquals(chosen, WorkshopChoice("w1", "w1").restored(chosen.draft()))
+        assertEquals(chosen, WorkshopChoice("", "").restored(chosen.draft()))
+        val emptied = WorkshopChoice("", "").restored(WorkshopChoice("", "w1").draft())
+        assertEquals(WorkshopChoice("", "w1"), emptied)
+        assertFalse(emptied.takesDefault())
+        assertTrue(WorkshopChoice("", "").restored("").takesDefault())
+        assertEquals("starting over goes back to the opening workshop", WorkshopChoice("w1", "w1"), chosen.restored(""))
+
+        val picker = DesignWorkshopPickerState("").apply { restoreDraft(WorkshopChoice("dw2", "").draft()) }
+        assertEquals("dw2", picker.selectedId)
+        assertTrue(picker.isDirty())
+
+        val type = WorkshopTypePickerState(storedRouting = null, preferDesignWorkshops = false)
+        assertEquals("", type.draft())
+        type.restoreDraft("SKILL_UPGRADATION")
+        assertEquals("SKILL_UPGRADATION", type.draft())
+        type.restoreDraft("")
+        assertFalse(type.touched)
+    }
+
+    @Test
     fun `an existing record opens on its own routing and not on the default`() {
         assertEquals(
             "a record filed under an ordinary workshop must not open a designer on the design list",
