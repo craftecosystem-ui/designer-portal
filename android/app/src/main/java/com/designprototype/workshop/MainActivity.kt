@@ -578,7 +578,9 @@ import com.designprototype.workshop.ui.GrantAccessFields
 import com.designprototype.workshop.ui.RequestAccessFields
 import com.designprototype.workshop.ui.TaskAdminScreen
 import com.designprototype.workshop.ui.TaskStatusTrail
+import com.designprototype.workshop.ui.allRecordsLine
 import com.designprototype.workshop.ui.RecordStatusBadge
+import com.designprototype.workshop.ui.recordWords
 import com.designprototype.workshop.ui.field
 import com.designprototype.workshop.ui.Muted
 import com.designprototype.workshop.ui.resolveDarkTheme
@@ -3016,7 +3018,7 @@ private fun HomeScreen(
                 EntryMode.SEARCH -> {
                     s.searchFocus?.let { focus ->
                         Text(
-                            "All ${searchFocusLabel(focus)} records, newest first.",
+                            allRecordsLine(focus),
                             color = Muted,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -3728,15 +3730,6 @@ private fun openWebPortal(context: Context) {
     }.onFailure {
         Toast.makeText(context, "No app on this device can open web links.", Toast.LENGTH_LONG).show()
     }
-}
-
-private fun searchFocusLabel(recordType: String): String = when (recordType) {
-    SearchRecordTypes.ARTISAN -> "artisans"
-    SearchRecordTypes.WORKSHOP -> "workshops"
-    SearchRecordTypes.PRODUCT -> "products"
-    SearchRecordTypes.TOOL -> "tools"
-    SearchRecordTypes.MEDIA -> "media"
-    else -> "records"
 }
 
 private fun searchRecordEntryMode(recordType: String): EntryMode? = when (recordType) {
@@ -5444,7 +5437,7 @@ private fun RegisterDropdownField(
 private fun StatusDropdown(value: String, onSelect: (String) -> Unit) {
     DropdownField(
         label = "Status",
-        options = statusOptions.map { it to it },
+        options = statusOptions.map { it to (recordWords(it) ?: it) },
         selectedValue = value,
         includeNone = false,
         onSelect = onSelect
@@ -8783,7 +8776,7 @@ internal fun ProductForm(
         else RequiredInput("Product name", productName, productNameError, productNameFocus, titleCased = true) { productName = it }
         if (fieldLocked(access, editing?.localName)) LockedField("Local name", localName)
         else TextInput("Local name", localName) { localName = it }
-        DropdownField("Product type", productTypeOptions.map { it to it }, productType, includeNone = false) { productType = it }
+        DropdownField("Product type", productTypeOptions.map { it to (recordWords(it) ?: it) }, productType, includeNone = false) { productType = it }
         CraftPickerField(
             label = "Craft",
             required = true,
@@ -8899,7 +8892,7 @@ internal fun ProductForm(
             }
         }
         CompletenessAnchor("marketDemand") {
-            DropdownField("Market demand", marketDemandOptions.map { it to it }, marketDemand, includeNone = false) { marketDemand = it }
+            DropdownField("Market demand", marketDemandOptions.map { it to (recordWords(it) ?: it) }, marketDemand, includeNone = false) { marketDemand = it }
         }
         TextInput("Raw materials used", rawMaterials, minLines = 2, rich = true) { rawMaterials = it }
         TextInput("Main tools used", mainTools, minLines = 2, rich = true) { mainTools = it }
@@ -9496,7 +9489,7 @@ internal fun ToolForm(
             }
         )
         CompletenessAnchor("maker") {
-            DropdownField("Maker", makerOptions.map { it to it }, maker, includeNone = false) { maker = it }
+            DropdownField("Maker", makerOptions.map { it to (recordWords(it) ?: it) }, maker, includeNone = false) { maker = it }
         }
         CompletenessAnchor("traditionType") {
             DropdownField("Tradition type", StandardValues.TRADITION_OPTIONS, traditionType, placeholder = "Select tradition type") { traditionType = it }
@@ -12914,7 +12907,7 @@ private fun ViewDataDetail(
                 DetailRow("Product", d.product?.productName)
                 DetailRow("Pre-processes", if (d.preProcessAvailable) "Yes" else "No")
                 DetailRow("Notes", d.notes)
-                DetailRow("Status", d.status)
+                DetailRow("Status", recordWords(d.status))
                 if (d.media.isNotEmpty()) {
                     HorizontalDivider()
                     Text("Pre-process media", display = true, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
@@ -12938,7 +12931,7 @@ private fun ViewDataDetail(
                 if (showProvenance) ProvenanceSection(meta = v.extraMetadata, createdByName = v.createdBy?.name)
                 DetailRow("Craft", v.craft?.name)
                 DetailRow("Place", v.place)
-                DetailRow("Gender", v.gender)
+                DetailRow("Gender", recordWords(v.gender))
                 DetailRow("Phone", StandardValues.formatPhone(v.phoneCountryCode, v.phone))
                 DetailRow("Email", v.email)
                 DetailRow("Address", v.address)
@@ -12948,7 +12941,7 @@ private fun ViewDataDetail(
                 DetailRow("Pehchan card number", v.pehchanCardNumber?.takeIf { it.isNotBlank() }?.let { "On file" })
                 NumberedListDisplay("Do's", v.dos)
                 NumberedListDisplay("Don'ts", v.donts)
-                DetailRow("Status", v.status)
+                DetailRow("Status", recordWords(v.status))
                 RecordMediaSection(repository, context, mode.linkedRecordType(), recordId, onError, readOnly)
                 com.designprototype.workshop.archive.ui.AskArchiveButton(mode.name, recordId, v.name)
             }
@@ -12969,13 +12962,13 @@ private fun ViewDataDetail(
                 DetailRow("Craft", v.craftName)
                 DetailRow("Artisan", v.artisanName)
                 DetailRow("Place", v.place)
-                DetailRow("Type", v.productType)
-                DetailRow("Market", v.marketDemand)
+                DetailRow("Type", recordWords(v.productType))
+                DetailRow("Market", recordWords(v.marketDemand))
                 DetailRow("Materials", v.rawMaterialsUsed)
                 DetailRow("Tools", v.mainToolsUsed)
                 DetailRow("Function", v.productFunctionUse)
                 DetailRow("Remarks", v.remarks)
-                DetailRow("Status", v.status)
+                DetailRow("Status", recordWords(v.status))
                 RecordMediaSection(repository, context, mode.linkedRecordType(), recordId, onError, readOnly)
             }
         }
@@ -12990,11 +12983,11 @@ private fun ViewDataDetail(
                 DetailRow("Place", v.place)
                 DetailRow("Material", v.material)
                 DetailRow("Material type", StandardValues.materialFamilyLabel(v.materialFamily))
-                DetailRow("Maker", v.maker)
+                DetailRow("Maker", recordWords(v.maker))
                 DetailRow("Tradition", StandardValues.traditionLabel(v.traditionType))
                 DetailRow("Used in", v.processUsedIn)
                 DetailRow("Remarks", v.remarks)
-                DetailRow("Status", v.status)
+                DetailRow("Status", recordWords(v.status))
                 RecordMediaSection(repository, context, mode.linkedRecordType(), recordId, onError, readOnly)
             }
         }
@@ -13007,7 +13000,7 @@ private fun ViewDataDetail(
                 DetailRow("Place", v.place)
                 DetailRow("Description", v.description)
                 DetailRow("Notes", v.notes)
-                DetailRow("Status", v.status)
+                DetailRow("Status", recordWords(v.status))
                 DetailRow("Artisans", v.artisans.mapNotNull { it.artisan?.name }.joinToString(", ").ifBlank { null })
                 RecordMediaSection(repository, context, mode.linkedRecordType(), recordId, onError, readOnly)
                 com.designprototype.workshop.archive.ui.AskArchiveButton(mode.name, recordId, v.title)
@@ -13057,7 +13050,7 @@ private fun ViewDataDetail(
                 DetailRow("Place", rep.place)
                 DetailRow("Language", StandardValues.languageName(rep.language))
                 DetailRow("Notes", rep.notes)
-                DetailRow("Status", rep.status)
+                DetailRow("Status", recordWords(rep.status))
                 val researchers = g.mapNotNull { it.createdBy?.name }.distinct().joinToString(", ")
                 if (researchers.isNotBlank()) DetailRow(if (researchers.contains(", ")) "Interviewers" else "Interviewer", researchers)
                 if (g.size > 1) DetailRow("Merged from", "${g.size} interview records for these artisans")

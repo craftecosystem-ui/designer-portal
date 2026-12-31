@@ -46,6 +46,7 @@ import { FILL_EMPTY_NOTE, fillsOnly, isBlankValue, KEPT_AFTER_REFUSAL, VIEW_ONLY
 import { productBody } from "@/lib/recordPayloads";
 import { hasRank } from "@/lib/permissions";
 import type { Artisan, ProductDocumentation, RecordStatus } from "@/lib/types";
+import { plainWords } from "@/components/records/recordFields";
 import { marketDemandOptions, productTypes } from "@/lib/types";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { LiveCompleteness } from "@/components/records/LiveCompleteness";
@@ -477,7 +478,7 @@ export function ProductForm({
           <Field label="Product type">
             <Select name="productType" defaultValue={initial?.productType ?? "OTHER"} onChange={markDirty}>
               {productTypes.map((option) => (
-                <option key={option}>{option}</option>
+                <option key={option} value={option}>{plainWords(option)}</option>
               ))}
             </Select>
           </Field>
@@ -673,7 +674,7 @@ export function ProductForm({
           <Field label="Market demand" fieldKey="marketDemand">
             <Select name="marketDemand" defaultValue={initial?.marketDemand ?? "UNKNOWN"} onChange={markDirty}>
               {marketDemandOptions.map((option) => (
-                <option key={option}>{option}</option>
+                <option key={option} value={option}>{plainWords(option)}</option>
               ))}
             </Select>
           </Field>

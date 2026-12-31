@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { placeAfterPrefill } from "@/components/forms/statedPrefill";
+import { placeAfterPrefill, stillAsFilled } from "@/components/forms/statedPrefill";
 import {
   consentLabel,
   keepTypedPehchan,
@@ -78,4 +78,7 @@ test("another match leaves nothing of the one before and keeps what was typed", 
   const kept = { ...first, key: 9, keepsChosen: true };
   expect(placeAfterPrefill({ state: "Assam", district: "Kamrup", village: "" }, null, kept)).toMatchObject({ state: "Assam", district: "Kamrup" });
   expect(placeAfterPrefill(empty, null, kept).state).toBe(filled.state);
+  expect(stillAsFilled(filled, kept)).toBe(true);
+  expect(stillAsFilled({ ...filled, district: "Bhuj" }, kept)).toBe(false);
+  expect(stillAsFilled(filled, null)).toBe(false);
 });

@@ -25,6 +25,7 @@ import { useAdminView } from "@/components/AdminViewProvider";
 import { useListMemory } from "@/components/hooks/useListMemory";
 import { apiFetch, listResource } from "@/lib/api";
 import { parseCompletenessFilter, type CompletenessFilter as CompletenessValue } from "@/lib/completenessCore";
+import { plainWords } from "@/components/records/recordFields";
 import { formatDate } from "@/lib/format";
 import { RECORD_UPDATE_HREF, RECORD_VIEW_HREF } from "@/lib/recordView";
 import type { PageResult, ProductDocumentation } from "@/lib/types";
@@ -195,12 +196,12 @@ export default function ProductsPage() {
                         <RowCompletenessRing block={product.completeness} />
                         <OpenableRowLink href={RECORD_VIEW_HREF.product(product.id)}>{product.productName}</OpenableRowLink>
                       </div>
-                      <div className="text-xs text-ink-500">{product.localName ?? product.productType}</div>
+                      <div className="text-xs text-ink-500">{product.localName ?? plainWords(product.productType)}</div>
                     </td>
                     <td className="px-4 py-3 text-ink-700">{product.craftName}</td>
                     <td className="px-4 py-3 text-ink-700">{product.artisanName}</td>
                     <td className="px-4 py-3 text-ink-700">{product.place}</td>
-                    <td className="px-4 py-3 text-ink-700">{product.marketDemand}</td>
+                    <td className="px-4 py-3 text-ink-700">{plainWords(product.marketDemand)}</td>
                     <td className="px-4 py-3 text-ink-700">
                       {product.media?.length ? (
                         <div className="grid max-w-[240px] grid-cols-2 gap-2">

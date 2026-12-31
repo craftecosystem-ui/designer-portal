@@ -134,6 +134,10 @@ for (const [form, path, name] of [
     await page.locator('[name="place"]').fill("Near Nirona");
     await page.getByRole("button", { name: "Change", exact: true }).click();
     await expect.poll(() => sent(page)).toMatchObject({ artisanName: "", place: "Near Nirona" });
+    await expect(page.getByText("Location is blocked.")).toBeVisible();
+    await page.locator('[name="latitude"]').fill("23.5");
+    await page.locator('[name="longitude"]').fill("69.6");
+    await expect(page.getByText("Location is blocked.")).toHaveCount(0);
   });
 
   test(`another artisan leaves nothing of the first on a new ${form}`, async ({ page }) => {

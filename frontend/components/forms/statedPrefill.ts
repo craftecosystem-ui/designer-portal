@@ -22,6 +22,12 @@ export function placeAfterPrefill(held: FilledPlace, before: StatedPrefill | nul
   };
 }
 
+export function stillAsFilled(held: FilledPlace, prefill: StatedPrefill | null): boolean {
+  if (!prefill) return false;
+  const theirs = statedPrefillValues(prefill);
+  return held.state === (theirs.state ?? "") && held.district === (theirs.district ?? "") && held.village === (theirs.village ?? "");
+}
+
 export function statedPrefillValues(prefill: StatedPrefill): { state?: string; district?: string; village?: string } {
   const out: { state?: string; district?: string; village?: string } = {};
   const state = prefill.state?.trim();

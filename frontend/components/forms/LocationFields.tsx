@@ -24,7 +24,7 @@ import type { AddressReference } from "@/lib/types";
 import { RequiredMark } from "@/components/ui/RequiredMark";
 import { cachedListLine } from "@/lib/workshopOptions";
 import { ActionGroup } from "@/components/ui/ActionGroup";
-import { placeAfterPrefill, statedPrefillValues, type StatedPrefill } from "@/components/forms/statedPrefill";
+import { placeAfterPrefill, statedPrefillValues, stillAsFilled, type StatedPrefill } from "@/components/forms/statedPrefill";
 
 const maptilerKey = process.env.NEXT_PUBLIC_MAPTILER_API_KEY;
 
@@ -429,7 +429,8 @@ export function LocationFields({
   const hadStoredCoordinate = asText(initial?.latitude) !== "" && asText(initial?.longitude) !== "";
   const mandatory = required ?? (!isEditForm || hadStoredCoordinate);
   const hasCoordinate = latitude.trim() !== "" && longitude.trim() !== "";
-  const hasStatedAddress = Boolean(stateName || district || village || pincode || subjectLatitude);
+  const onlyFilledIn = required === false && !pincode && !subjectLatitude && stillAsFilled({ state: stateName, district, village }, appliedPrefill);
+  const hasStatedAddress = !onlyFilledIn && Boolean(stateName || district || village || pincode || subjectLatitude);
   const coordinateRequired = mandatory || hasStatedAddress;
 
   const districtOptions = useMemo(() => {
@@ -1174,23 +1175,23 @@ export function LocationFields({
                   above.
                 </CardNotice>
               ) : null}
-              {captureStatus === "denied" ? (
+              {captureStatus === "denied" && !hasCoordinate ? (
                 <CardNotice tone="warn" icon={<TriangleAlert className="h-4 w-4" aria-hidden />}>
                   Location is blocked. Use <strong>Pick on map</strong>, or allow location and press{" "}
                   <strong>Use current GPS</strong>.
                 </CardNotice>
               ) : null}
-              {captureStatus === "unavailable" ? (
+              {captureStatus === "unavailable" && !hasCoordinate ? (
                 <CardNotice tone="warn" icon={<TriangleAlert className="h-4 w-4" aria-hidden />}>
                   No location available. Use <strong>Pick on map</strong> or type the coordinates.
                 </CardNotice>
               ) : null}
-              {captureStatus === "timeout" ? (
+              {captureStatus === "timeout" && !hasCoordinate ? (
                 <CardNotice tone="warn" icon={<TriangleAlert className="h-4 w-4" aria-hidden />}>
                   No fix yet. Step outside and press <strong>Use current GPS</strong>, or use <strong>Pick on map</strong>.
                 </CardNotice>
               ) : null}
-              {captureStatus === "unsupported" ? (
+              {captureStatus === "unsupported" && !hasCoordinate ? (
                 <CardNotice tone="warn" icon={<TriangleAlert className="h-4 w-4" aria-hidden />}>
                   No location support. Use <strong>Pick on map</strong> or type the coordinates.
                 </CardNotice>

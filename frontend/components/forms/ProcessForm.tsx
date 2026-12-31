@@ -32,7 +32,7 @@ import {
   type HeldPostRefusal
 } from "@/components/designworkshop/HeldPostNotice";
 import { MediaLightbox, MediaPreviewTile, type PreviewMedia } from "@/components/media/MediaLightbox";
-import { StatusBadge } from "@/components/StatusBadge";
+import { StatusBadge, statusLabel } from "@/components/StatusBadge";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog";
 import { useLeaveGuard } from "@/components/UnsavedChangesGuard";
@@ -1035,7 +1035,7 @@ export function ProcessForm({
           <Select value={status} onChange={(event) => setStatus(event.target.value)}>
             {statusChoices.map((option) => (
               <option key={option} value={option}>
-                {option}
+                {statusLabel(option)}
               </option>
             ))}
           </Select>

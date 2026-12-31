@@ -57,6 +57,7 @@ import type { Artisan, Craft, RecordStatus, ToolDocumentation } from "@/lib/type
 import { CraftAddDraftBoundary } from "@/components/forms/CraftAddDraftBoundary";
 import { CraftSelect } from "@/components/forms/CraftSelect";
 import { MATERIAL_FAMILY_OPTIONS, TRADITION_OPTIONS, traditionChoice } from "@/lib/standardValues";
+import { plainWords } from "@/components/records/recordFields";
 import { makerOptions } from "@/lib/types";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { LiveCompleteness } from "@/components/records/LiveCompleteness";
@@ -882,7 +883,7 @@ export function ToolForm({
           <Field label="Maker" fieldKey="maker">
             <Select name="maker" defaultValue={initial?.maker ?? "UNKNOWN"} onChange={markDirty}>
               {makerOptions.map((option) => (
-                <option key={option}>{option}</option>
+                <option key={option} value={option}>{plainWords(option)}</option>
               ))}
             </Select>
           </Field>
