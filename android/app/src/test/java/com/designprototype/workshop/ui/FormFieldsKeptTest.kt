@@ -32,11 +32,14 @@ class FormFieldsKeptTest {
         everyFieldIsKeptAndCounts("WorkshopForm", atLeast = 11, notFields = setOf("access", "workshopRefusal", "crafts"))
 
     @Test
-    fun everyFieldOfTheProductFormIsKeptAndCounts() = everyFieldIsKeptAndCounts("ProductForm", atLeast = 24)
+    fun everyFieldOfTheProductFormIsKeptAndCounts() = everyFieldIsKeptAndCounts(
+        "ProductForm", atLeast = 24, notFields = setOf("leftArtisan", "linkToCheck"), keptOnly = setOf("takenName", "takenPlace"),
+    )
 
     @Test
     fun everyFieldOfTheToolFormIsKeptAndCounts() = everyFieldIsKeptAndCounts(
-        "ToolForm", atLeast = 30, notFields = setOf("knownCraftNames", "knownArtisans"), keptOnly = setOf("mirrorArmed"),
+        "ToolForm", atLeast = 30, notFields = setOf("knownCraftNames", "knownArtisans", "leftArtisan", "linkToCheck"),
+        keptOnly = setOf("mirrorArmed", "takenName", "takenPlace"),
     )
 
     @Test
