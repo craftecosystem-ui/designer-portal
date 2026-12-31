@@ -7761,7 +7761,8 @@ internal fun ArtisanForm(
     }
     fun formSignature(): String = listOf(
         name, localName, gender, phone, email, place, address, notes, aadhaar,
-        pehchanAvailable.toString(), pehchanNumber, joinNumbered(dosItems), joinNumbered(dontsItems),
+        dateOfBirth.toString(), craftStartDate.toString(), experienceYears, experienceMonths,
+        consentChoice.draftFields().toString(), pehchanAvailable.toString(), pehchanNumber, joinNumbered(dosItems), joinNumbered(dontsItems),
         craftId.exceptCarried(carry.offer?.context?.craftId ?: prefill?.craftId), status
     ).joinToString("\u0000")
     val initialSig = remember(editing) { formSignature() }
@@ -8916,7 +8917,7 @@ private fun ToolForm(
                 "craftName" to craftName, "artisanName" to artisanName, "place" to place,
                 "mirrorArmed" to mirrorArmed.toString(), "craftIds" to draftList(craftIds),
                 "artisanIds" to draftList(artisanIds), "processUsedIn" to processUsedIn,
-                "material" to material, "yearsInUse" to yearsInUse, "height" to height, "width" to width,
+                "material" to material, "materialFamily" to materialFamily, "yearsInUse" to yearsInUse, "height" to height, "width" to width,
                 "length" to length, "breadth" to breadth, "heightInches" to heightInches,
                 "thickness" to thickness, "weight" to weight, "radius" to radius, "maker" to maker,
                 "traditionType" to traditionType, "replacementCost" to replacementCost,
@@ -8936,6 +8937,7 @@ private fun ToolForm(
             v["artisanIds"]?.let { artisanIds = parseDraftList(it) }
             processUsedIn = v["processUsedIn"] ?: processUsedIn
             material = v["material"] ?: material
+            materialFamily = v["materialFamily"] ?: materialFamily
             yearsInUse = v["yearsInUse"] ?: yearsInUse
             height = v["height"] ?: height
             width = v["width"] ?: width
@@ -9111,7 +9113,7 @@ private fun ToolForm(
         val carried = carry.offer?.context ?: prefill?.toCarryContext()
         listOf(toolkitName, localName, englishName, craftName.exceptCarried(carried?.craftName),
             artisanName.exceptCarried(carried?.artisanName), place.exceptCarried(carried?.place),
-            processUsedIn, material,
+            processUsedIn, material, materialFamily,
             yearsInUse, height, width, length, breadth, heightInches, thickness, weight, radius, maker, traditionType,
             replacementCost, suggestions, remarks, status,
             craftIds.joinToString(",").exceptCarried(carried?.craftId),
