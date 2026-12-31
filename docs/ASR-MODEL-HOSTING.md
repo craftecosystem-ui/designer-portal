@@ -537,8 +537,8 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
   sounds without speech and into 37 of 40 pauses after speech, Odia a word into 4 and 13,
   Malayalam one into 0 and 1. Gujarati, Odia, Punjabi and Assamese, which share a pack, and Malayalam are
   therefore read live with beam 1 (`liveBeam` in `SpeechLanguages.kt`); it wrote nothing in either place and costs up to one point of word errors. So read, every language that is on wrote
-  nothing into the 40 sounds, neither live nor from the file. The pauses are not measured in Hindi, Marathi, Urdu,
-  Tamil and English. A language goes on only after the 40 sounds, and a
+  nothing into the 40 sounds, neither live nor from the file, and none live into
+  40 pauses of 10 seconds after a sentence. A language goes on only after the 40 sounds, and a
   device test gives each one that is on silence and two levels of room sound and wants an empty field.
 - **Words while one speaks.** Words that no longer change go into the field every 2 seconds or so, and the
   form's draft keeps them, so an app that is killed loses at most the last ones. This holds for the speech
@@ -549,6 +549,11 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
   be there. Every kept recording in Settings has the same "Write it down now". A recording carries its
   language and the time it was spoken in its file name.
 - **A download that stands still.** After 15 seconds without a byte the card says "Waiting for the connection".
+- **A download that loses the line.** The card says "Waiting for the connection" too, and the download goes on by
+  itself from the kept bytes when Android calls the network usable again. If the app was closed meanwhile, it goes
+  on the next time the app is opened; "Resume" tries at once. When the network works and no byte comes, it tries
+  again after 2, 8, 20 and 60 seconds and stops at "Resume" after the fifth failure. A refusal, a wrong file and a
+  full phone stop it at once.
 - **An empty result.** It is not taken for silence: the recording is read once more as a whole. Words from
   that second reading are put in and shown with "Please check this against the recording" and a player. If
   it is empty too, the app says that nothing was understood and offers to play, save or speak again.
