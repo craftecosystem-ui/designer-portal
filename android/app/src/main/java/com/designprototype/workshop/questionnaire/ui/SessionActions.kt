@@ -255,9 +255,10 @@ fun EditSessionDialog(initial: SessionEdit, onDismiss: () -> Unit, workshop: QWo
     val place = if (placeByHand) form.place else placeAfterEdit(opened, form.location, workshop, statedPlace)
     val placeToSave = editedPlace(opened, place, placeByHand, form.location, statedPlace)
     var tooLong by remember { mutableStateOf(false) }
+    val leave = askingToLeave(form != opened || !statedPlace.isEmpty, onDismiss)
     QuestionnairePromptContent(
         title = QuestionnaireCopy.t("editSession"),
-        onDismiss = onDismiss,
+        onDismiss = leave,
         content = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 CalendarField(label = QuestionnaireCopy.s("start.date"), value = form.date, onValueChange = { form = form.copy(date = it) }, clearable = false)
@@ -297,7 +298,7 @@ fun EditSessionDialog(initial: SessionEdit, onDismiss: () -> Unit, workshop: QWo
             }
         },
         buttons = listOf(
-            PromptButton(QuestionnaireCopy.s("session.cancel"), onClick = onDismiss),
+            PromptButton(QuestionnaireCopy.s("session.cancel"), onClick = leave),
             PromptButton(QuestionnaireCopy.s("save"), primary = true) {
                 if (placeToSave.length > SESSION_PLACE_MAX) tooLong = true else onSave(form.copy(place = placeToSave))
             }
