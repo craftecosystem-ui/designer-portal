@@ -115,6 +115,7 @@ import com.designprototype.workshop.questionnaire.data.QShaLookupRequest
 import com.designprototype.workshop.questionnaire.data.QSnapshotTake
 import com.designprototype.workshop.questionnaire.data.QSubjects
 import com.designprototype.workshop.questionnaire.data.QTargetRef
+import com.designprototype.workshop.questionnaire.data.QWorkshopOption
 import com.designprototype.workshop.questionnaire.data.QuestionnaireCopy
 import com.designprototype.workshop.questionnaire.data.QuestionnaireV2
 import com.designprototype.workshop.questionnaire.data.RecordBy
@@ -1223,7 +1224,12 @@ fun SessionWorkspace(
             detail?.craftsByHand ?: frozen?.craftsByHand.orEmpty(),
             recordBy
         )
-        EditSessionDialog(initial, onDismiss = { editing = false }, extra = { SpokenLanguageField(spoken) }) { edit ->
+        val workshopId = detail?.workshop?.id ?: detail?.designWorkshopId ?: unit?.workshopId
+        var itsWorkshop by remember(workshopId) { mutableStateOf<QWorkshopOption?>(null) }
+        LaunchedEffect(workshopId) {
+            if (workshopId != null) itsWorkshop = attempt { v2.workshops().firstOrNull { it.id == workshopId } }.getOrNull()
+        }
+        EditSessionDialog(initial, onDismiss = { editing = false }, workshop = itsWorkshop, extra = { SpokenLanguageField(spoken) }) { edit ->
             editing = false
             val d = detail
             if (d != null) online {
