@@ -151,6 +151,7 @@ import com.designprototype.workshop.ui.bannerDrawn
 import com.designprototype.workshop.ui.AppMessageTone
 import com.designprototype.workshop.data.ArtisanCardCode
 import com.designprototype.workshop.data.PendingCardOutcome
+import com.designprototype.workshop.data.handedToTheOpenCopy
 import com.designprototype.workshop.data.resolvePendingCards
 import com.designprototype.workshop.data.serverDidNotAnswer
 import com.designprototype.workshop.data.sessionExpired
@@ -799,6 +800,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null && handedToTheOpenCopy()) return
         ScreenTracker.start(applicationContext)
         lifecycle.addObserver(ScreenTracker.lifecycle)
         takeQuestionnaireDelivery(intent)

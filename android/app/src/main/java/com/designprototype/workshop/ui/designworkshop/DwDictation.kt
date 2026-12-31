@@ -86,6 +86,7 @@ import com.designprototype.workshop.data.dwModelWaitSentence
 import com.designprototype.workshop.data.dwMayAsk
 import com.designprototype.workshop.data.dwPackOffer
 import com.designprototype.workshop.data.dwPackState
+import com.designprototype.workshop.speech.SpeechChoice
 import com.designprototype.workshop.speech.SpeechUnheardDialog
 import com.designprototype.workshop.speech.rememberSpeechSession
 import java.io.File
@@ -126,8 +127,6 @@ internal val DW_DICTATION_LANGUAGES: List<DwDictationLanguage> = listOf(
     DwDictationLanguage("ks-IN", "Kashmiri"),
     DwDictationLanguage("sd-IN", "Sindhi"),
 )
-
-private var lastDictationTag: String = DW_DICTATION_LANGUAGES.first().tag
 
 @Composable
 internal fun rememberDictationAvailable(): Boolean {
@@ -186,7 +185,7 @@ internal fun DwDictationButton(
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf(DwDictationState.IDLE) }
     var showLanguages by remember { mutableStateOf(false) }
-    var tag by remember { mutableStateOf(lastDictationTag) }
+    var tag by remember { mutableStateOf(SpeechChoice.last(context, DW_DICTATION_LANGUAGES.map { it.tag })) }
     var recognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
 
     var plan by remember { mutableStateOf<DwDictationPlan?>(null) }
@@ -607,7 +606,7 @@ internal fun DwDictationButton(
     fun chooseLanguage(chosen: String) {
         if (chosen.isNotBlank()) {
             tag = chosen
-            lastDictationTag = chosen
+            SpeechChoice.choose(context, chosen)
             val offerNow = dwPackOffer(
                 dwPackState(chosen, packs.support),
                 packs.connection,

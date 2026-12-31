@@ -496,8 +496,13 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
   `model-artifacts/<artifactId>/` since 2026-12-31.
 - **What is offered.** `SpeechLanguages.kt` is the one list of the 13 languages. A language is offered when
   its row is `switchedOn`, which the code refuses without a measured score; a pack appears when one of its
-  languages is offered. The engine has no Nepali, Sanskrit, Konkani, Manipuri, Kashmiri or Sindhi, so the list
+  languages is offered. On are Hindi (11.1 % word errors against 31.9 % for sherpa-onnx, the same 265
+  FLEURS sentences) and Urdu (13.9 %, 230 sentences; sherpa-onnx writes most Urdu in Devanagari). Hindi is
+  asked for as `hi-Deva`, which keeps English words in Devanagari. The engine has no Nepali, Sanskrit, Konkani, Manipuri, Kashmiri or Sindhi, so the list
   does not name them.
+- **The first sound.** The search can end empty when speech begins at once: 13 of 200 short Hindi pieces read
+  live came back empty, and none with 0.3 s of very soft noise in front. So the app puts that noise in front
+  of every live reading. It is not in the kept recording.
 - **An empty result.** It is not taken for silence: the recording is read once more as a whole. Words from
   that second reading are put in and shown with "Please check this against the recording" and a player. If
   it is empty too, the app says that nothing was understood and offers to play, save or speak again.

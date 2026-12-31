@@ -92,7 +92,7 @@ def test_the_server_plans_exactly_the_speech_packs_the_app_was_built_with():
 
 def test_the_server_names_the_languages_of_the_app_s_one_list():
     kotlin = (_speech_sources() / "SpeechLanguages.kt").read_text(encoding="utf-8")
-    listed = {(pack, tag) for tag, pack in re.findall(r'SpeechLanguage\("([^"]+)".*?"(tinyasr-[^"]+)"', kotlin)}
+    listed = {(pack, tag) for tag, pack in re.findall(r'SpeechLanguage\(\s*"([^"]+)"[^)]*?"(tinyasr-[^"]+)"', kotlin)}
     assert len(listed) == 13
     assert {(a.artifact_id, tag) for a in SPEECH_PACK_ARTIFACTS for tag in a.languages} == listed
 

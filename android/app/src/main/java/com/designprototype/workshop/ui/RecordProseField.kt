@@ -63,6 +63,7 @@ import com.designprototype.workshop.data.dwModelWaitSentence
 import com.designprototype.workshop.data.dwPackOffer
 import com.designprototype.workshop.data.dwPackState
 import com.designprototype.workshop.speech.SpeechShelf
+import com.designprototype.workshop.speech.SpeechChoice
 import com.designprototype.workshop.speech.SpeechUnheardDialog
 import com.designprototype.workshop.speech.rememberSpeechSession
 import com.designprototype.workshop.ui.designworkshop.DwOnPhoneSpeech
@@ -80,8 +81,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
-
-private var lastRecordDictationTag: String = DW_DICTATION_LANGUAGES.first().tag
 
 private enum class RecordDictationState {
     IDLE,
@@ -131,7 +130,7 @@ private fun RecordDictationButton(
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf(RecordDictationState.IDLE) }
     var showLanguages by remember { mutableStateOf(false) }
-    var tag by remember { mutableStateOf(lastRecordDictationTag) }
+    var tag by remember { mutableStateOf(SpeechChoice.last(context, DW_DICTATION_LANGUAGES.map { it.tag })) }
     var recognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
 
     var plan by remember { mutableStateOf<List<DwDictationRung>>(emptyList()) }
@@ -473,7 +472,7 @@ private fun RecordDictationButton(
                 onSelect = { chosen ->
                     if (chosen.isNotBlank()) {
                         tag = chosen
-                        lastRecordDictationTag = chosen
+                        SpeechChoice.choose(context, chosen)
                         val offerNow = dwPackOffer(dwPackState(chosen, packs.support), packs.connection)
                         packOffer = when {
                             packs.support == null && packs.checking -> chosen
