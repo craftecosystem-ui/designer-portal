@@ -41,6 +41,7 @@ These guards still read source text and stay, because each is the only guard of 
 - `questionnaire/data/OutboxAadhaarAtRestTest.kt`: the outbox is excluded from every backup (Aadhaar at rest).
 - `ui/RecordEditHistoryRedactionTest.kt`: `SERVER_MASKED_FIELDS` matches the backend's identity keys (Aadhaar in edit history).
 - `ui/questionnaires/QuestionnaireDeleteRuleTest.kt`: `questionRemovalRetires`, the only guard against losing notes-only answers.
+- `speech/SpeechOnDeviceTest.kt` and `ui/LateNoteUiTest.kt` (emulator, by `scripts/ci/speech_device.sh`): dictation with real packs; one task with one activity after a link or the recorder's notification; a draft put back over a saved record shows its words in every field, and typing adds to them.
 - `explorer/SharedExplorerTreeTest.kt` and `transcript/SharedTranscriptTreeTest.kt`: the shared-tree manifests and the copy in documentation-portal (CI does not run `explorer_android.py --check` or `transcript_android.py --check`).
 - `data/StandardValuesParityTest.kt` and `transcript/SpokenLanguagesTest.kt`: the Kotlin lists equal the server's and the web's files.
 

@@ -17,6 +17,7 @@ import com.designprototype.workshop.BuildConfig
 import com.designprototype.workshop.MainActivity
 import com.designprototype.workshop.data.TokenStore
 import com.designprototype.workshop.data.UserDto
+import com.designprototype.workshop.data.openAppIntent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -219,6 +220,11 @@ class SpeechOnDeviceTest {
         say("memory before twenty dictations $before MB, after ${memory()} MB")
     }
 
+    private fun openCopies(): List<Int> =
+        context.getSystemService(ActivityManager::class.java).appTasks.map { it.taskInfo }
+            .filter { it.baseActivity?.className == MainActivity::class.java.name }
+            .map { it.numActivities }
+
     @Test
     fun openingTheAppAgainFindsTheSameScreenAndLanguage() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -233,18 +239,21 @@ class SpeechOnDeviceTest {
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
         val chooser = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-        instrumentation.runOnMainSync { first.startActivityForResult(chooser, 1) }
-        val leaving = SystemClock.elapsedRealtime() + 15_000
-        while (resumed() != null && SystemClock.elapsedRealtime() < leaving) SystemClock.sleep(100)
-        assertEquals("The file chooser did not come to the front.", null, resumed())
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org/opened-by-a-link"))
-                .setClass(context, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
-        val until = SystemClock.elapsedRealtime() + 15_000
-        while (resumed() !== first && SystemClock.elapsedRealtime() < until) SystemClock.sleep(100)
-        assertTrue("A second copy of the app lies over the first.", resumed() === first)
+        val link = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org/data"))
+            .setClass(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        listOf("a link" to link, "the recorder's notification" to context.openAppIntent()).forEach { (way, intent) ->
+            instrumentation.runOnMainSync { first.startActivityForResult(chooser, 1) }
+            val leaving = SystemClock.elapsedRealtime() + 15_000
+            while (resumed() != null && SystemClock.elapsedRealtime() < leaving) SystemClock.sleep(100)
+            assertEquals("The file chooser did not come to the front.", null, resumed())
+            context.startActivity(intent)
+            val until = SystemClock.elapsedRealtime() + 15_000
+            while (resumed() !== first && SystemClock.elapsedRealtime() < until) SystemClock.sleep(100)
+            assertTrue("A second copy of the app lies over the first after $way.", resumed() === first)
+            while (openCopies() != listOf(1) && SystemClock.elapsedRealtime() < until) SystemClock.sleep(100)
+            assertEquals("One task with one activity after $way.", listOf(1), openCopies())
+        }
         instrumentation.runOnMainSync { first.finish() }
 
         SpeechChoice.choose(context, "or-IN")

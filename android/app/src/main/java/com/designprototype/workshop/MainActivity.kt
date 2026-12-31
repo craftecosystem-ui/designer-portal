@@ -7359,7 +7359,7 @@ private fun CraftForm(
 }
 
 @Composable
-private fun ArtisanForm(
+internal fun ArtisanForm(
     repository: WorkshopRepository,
     crafts: List<CraftDto>,
     lookupState: CarryScopeState = CarryScopeState.PENDING,
