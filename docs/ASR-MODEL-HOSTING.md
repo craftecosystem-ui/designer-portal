@@ -507,6 +507,7 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
   | Gujarati | 17.1 % | 29.5 % | 349 | 5 to 10 % | only without internet |
   | Punjabi | 17.2 % | 36.8 % | 279 | 10 to 20 % | on the phone |
   | Odia | 20.0 % | 54.2 % | 334 | 5 to 10 % | only without internet |
+  | Tamil | 27.4 % | 54.1 % | 336 | 5 to 10 % | only without internet |
   | Telugu | 22.3 % | 44.4 % | 302 | 5 to 10 % | only without internet |
   | English | 17.9 % | 33.7 % | 344 | at most 5 % | only without internet |
 
@@ -514,7 +515,9 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
   chose the label "India and South Asia (India, Pakistan, Sri Lanka)". ElevenLabs' class is its own
   statement for Scribe v2 and names no test set, so it is a hint for the starting position of the switch and
   not a comparison. Hindi and Marathi are asked for as `hi-Deva` and `mr-Deva`, which keeps English words
-  in Devanagari.
+  in Devanagari. In Tamil some recordings say the sentence two or three times where the reference has it once,
+  which counts as errors; without the 13 recordings where an engine wrote far more than the reference, the
+  pack has 23.0 % and sherpa-onnx 50.7 %.
   The engine has no Nepali, Sanskrit, Konkani, Manipuri, Kashmiri or Sindhi, so the list does not name them.
 - **Its place.** Each language has a switch, "write on the phone first", in both portals. On: the pack writes
   before every other way. Off: only without internet, or when every other way has failed. The switch starts
