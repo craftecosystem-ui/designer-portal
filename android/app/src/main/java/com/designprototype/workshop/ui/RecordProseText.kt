@@ -1,6 +1,5 @@
 package com.designprototype.workshop.ui
 
-import com.designprototype.workshop.speech.SpeechPackPlace
 import com.designprototype.workshop.data.DwConnection
 import com.designprototype.workshop.data.DwDictationConditions
 import com.designprototype.workshop.data.DwDictationPlan
@@ -16,6 +15,7 @@ import com.designprototype.workshop.report.RichSpan
 import com.designprototype.workshop.report.fromJson
 import com.designprototype.workshop.report.toJson
 import com.designprototype.workshop.report.toPlain
+import com.designprototype.workshop.speech.SpeechPackPlace
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject

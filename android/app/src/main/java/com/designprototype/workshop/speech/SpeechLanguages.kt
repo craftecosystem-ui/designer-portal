@@ -48,7 +48,11 @@ val SPEECH_LANGUAGES: List<SpeechLanguage> = listOf(
     SpeechLanguage("te-IN", "Telugu", "te", "tinyasr-ta-te-kn-ml-0b8ad96c"),
     SpeechLanguage("kn-IN", "Kannada", "kn", "tinyasr-ta-te-kn-ml-0b8ad96c"),
     SpeechLanguage("ml-IN", "Malayalam", "ml", "tinyasr-ta-te-kn-ml-0b8ad96c"),
-    SpeechLanguage("en-IN", "English", "en", "tinyasr-en-es-it-pt-0b8ad96c"),
+    SpeechLanguage(
+        "en-IN", "English", "en", "tinyasr-en-es-it-pt-0b8ad96c",
+        switchedOn = true, score = SpeechScore(17.9, 8.8, "Common Voice 17 test, South Asian speakers, read live", 344, 3_254),
+        phoneFirst = false,
+    ),
 )
 
 fun speechLanguagesOffered(
