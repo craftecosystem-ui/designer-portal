@@ -496,13 +496,18 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
   `model-artifacts/<artifactId>/` since 2026-12-31.
 - **What is offered.** `SpeechLanguages.kt` is the one list of the 13 languages. A language is offered when
   its row is `switchedOn`, which the code refuses without a measured score; a pack appears when one of its
-  languages is offered. On are Hindi (11.1 % word errors against 31.9 % for sherpa-onnx, the same 265
-  FLEURS sentences) and Urdu (13.9 %, 230 sentences; sherpa-onnx writes most Urdu in Devanagari). Hindi is
-  asked for as `hi-Deva`, which keeps English words in Devanagari. The engine has no Nepali, Sanskrit, Konkani, Manipuri, Kashmiri or Sindhi, so the list
-  does not name them.
-- **Its place.** Where a pack is on the phone, it writes before every other way, in both portals: the person
-  chose to download it, and the voice stays on the phone. It was measured against sherpa-onnx, not against
-  the phone's own recogniser or the server's transcription.
+  languages is offered. The word errors of those that are on, read
+  live, beside sherpa-onnx on the same FLEURS sentences: Hindi 11.1 % against 31.9 % (265 sentences),
+  Marathi 19.8 % against 41.3 % (349), Urdu 13.9 % (230; sherpa-onnx writes most Urdu in Devanagari, and
+  the app never offered it for Urdu). Hindi and Marathi are asked for as `hi-Deva` and `mr-Deva`, which
+  keeps English words in Devanagari.
+  The engine has no Nepali, Sanskrit, Konkani, Manipuri, Kashmiri or Sindhi, so the list does not name them.
+- **Its place.** Where a pack is on the phone, it writes before every other way, in both portals, and the
+  card says beside Download that dictation then stays on the phone, without the craft words the server knows.
+  A switch for each language, "write on the phone first", can limit it to times without internet; with
+  internet the pack is then the last way. The switch starts off for Marathi: ElevenLabs states 5 to 10 % word
+  errors for it (Scribe v2, own test set), and the pack makes 19.8 %. Nobody here has measured the server or
+  the phone's own recogniser on the same sentences.
 - **The first sound.** The search can end empty when speech begins at once: 13 of 200 short Hindi pieces read
   live came back empty, and none with 0.3 s of very soft noise in front. The app can
   put that noise in front of every live reading (`LEAD_IN_SAMPLES` in `SpeechHeard.kt`, 4,800 for 0.3 s). It

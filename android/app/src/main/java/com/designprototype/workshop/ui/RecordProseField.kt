@@ -182,7 +182,7 @@ private fun RecordDictationButton(
         deviceRefusedLanguage = com.designprototype.workshop.data.DwDictationRun.engineHasRefused(tag),
         appModelServesLanguage = DwOnPhoneSpeech.serves(tag),
         appModelRefusedLanguage = DwOnPhoneSpeech.hasRefused(tag),
-        speechPackReady = DwOnPhoneSpeech.packAnswers(tag),
+        speechPack = SpeechShelf.place(context, tag, ConnectivityObserver.isOnline(context)),
     )
 
     var beginAt: (DwDictationRung) -> Unit = {}

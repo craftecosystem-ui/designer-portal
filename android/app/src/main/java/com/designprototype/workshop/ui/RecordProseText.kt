@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui
 
+import com.designprototype.workshop.speech.SpeechPackPlace
 import com.designprototype.workshop.data.DwConnection
 import com.designprototype.workshop.data.DwDictationConditions
 import com.designprototype.workshop.data.DwDictationPlan
@@ -31,7 +32,7 @@ fun recordDictationConditions(
     deviceRefusedLanguage: Boolean,
     appModelServesLanguage: Boolean,
     appModelRefusedLanguage: Boolean,
-    speechPackReady: Boolean = false,
+    speechPack: SpeechPackPlace = SpeechPackPlace.ABSENT,
 ): DwDictationConditions = DwDictationConditions(
     languageLabel = languageLabel,
     packState = packState,
@@ -42,7 +43,7 @@ fun recordDictationConditions(
     deviceRefusedLanguage = deviceRefusedLanguage,
     appModelServesLanguage = appModelServesLanguage,
     appModelRefusedLanguage = appModelRefusedLanguage,
-    speechPackReady = speechPackReady,
+    speechPack = speechPack,
     tier3Consent = com.designprototype.workshop.data.DwTier3Consent.NOT_RECORDED,
     dailyCapSpent = false,
     dailyCapLimit = null,

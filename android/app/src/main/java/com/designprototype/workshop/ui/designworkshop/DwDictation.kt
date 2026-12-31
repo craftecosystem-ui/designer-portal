@@ -87,6 +87,7 @@ import com.designprototype.workshop.data.dwMayAsk
 import com.designprototype.workshop.data.dwPackOffer
 import com.designprototype.workshop.data.dwPackState
 import com.designprototype.workshop.speech.SpeechChoice
+import com.designprototype.workshop.speech.SpeechShelf
 import com.designprototype.workshop.speech.SpeechUnheardDialog
 import com.designprototype.workshop.speech.rememberSpeechSession
 import java.io.File
@@ -336,7 +337,7 @@ internal fun DwDictationButton(
             deviceRefusedLanguage = DwDictationRun.engineHasRefused(tag),
             appModelServesLanguage = DwOnPhoneSpeech.serves(tag),
             appModelRefusedLanguage = DwOnPhoneSpeech.hasRefused(tag),
-            speechPackReady = DwOnPhoneSpeech.packAnswers(tag),
+            speechPack = SpeechShelf.place(context, tag, ConnectivityObserver.isOnline(context)),
             tier3Consent = workshop.consent,
             dailyCapSpent = cap.spent,
             dailyCapLimit = cap.limit,

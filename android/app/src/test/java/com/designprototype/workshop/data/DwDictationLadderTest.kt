@@ -1,5 +1,6 @@
 package com.designprototype.workshop.data
 
+import com.designprototype.workshop.speech.SpeechPackPlace
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -45,7 +46,8 @@ class DwDictationLadderTest {
         assertEquals(listOf(DwDictationRung.ON_DEVICE_PACK), plan.rungs)
         assertNull(plan.exhausted)
 
-        val withSpeechPack = conditions(DwPackState.INSTALLED, appModelServesLanguage = true).copy(speechPackReady = true)
+        val withSpeechPack = conditions(DwPackState.INSTALLED, appModelServesLanguage = true)
+            .copy(speechPack = SpeechPackPlace.FIRST)
         assertEquals(
             "A speech pack the person downloaded goes first, as in the sister app.",
             listOf(
@@ -53,6 +55,13 @@ class DwDictationLadderTest {
                 DwDictationRung.SERVER_DICTATE, DwDictationRung.NETWORK_RECOGNISER,
             ),
             dwDictationLadder(withSpeechPack).rungs,
+        )
+        assertEquals(
+            listOf(
+                DwDictationRung.ON_DEVICE_PACK, DwDictationRung.SERVER_DICTATE,
+                DwDictationRung.NETWORK_RECOGNISER, DwDictationRung.APP_SPEECH_MODEL,
+            ),
+            dwDictationLadder(withSpeechPack.copy(speechPack = SpeechPackPlace.LAST)).rungs,
         )
     }
 
