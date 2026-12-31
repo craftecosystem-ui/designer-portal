@@ -1,7 +1,7 @@
 19a1f116e45a61958737bea32100aaca7bd85d57a6b7356d32aee6b910cd3ab8  NOTICE
 37c0ec9cc6b160ce2fcd37a367600e3e58f64392f48d58ddc2d952ce7a62a241  android/app/src/androidTest/java/<pkg>/speech/SpeechOnDeviceTest.kt
 15dc0ae1585fba1f54a92b8c1894083a0a16eda810bfbc59e46e05f1969f698d  android/app/src/main/java/<pkg>/speech/SpeechChoice.kt
-c5bb833bde63cb8c791a6b9a524515e5c76bf1c0292902315973a70e4736cf2b  android/app/src/main/java/<pkg>/speech/SpeechHeard.kt
+3caebd8ee6d90e93a1e7c902b44be53c21a45228168837f61836cfe0a518668c  android/app/src/main/java/<pkg>/speech/SpeechHeard.kt
 a3cabc4601f9fad6acad96dcc2f1b83a0c070a0abea73247aa62bccefde91bd9  android/app/src/main/java/<pkg>/speech/SpeechKept.kt
 52a7705e26a88d34e76d6056c217eee2b09e0aff70581d1ae8ced263c42b9fd1  android/app/src/main/java/<pkg>/speech/SpeechLanguages.kt
 01856c9682fcc6b55ca1aaf0457af276dd60cc302e268f3cc37de7b5d0d2ac36  android/app/src/main/java/<pkg>/speech/SpeechPackFetch.kt
