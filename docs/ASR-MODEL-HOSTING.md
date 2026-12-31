@@ -504,7 +504,7 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
   | Hindi | 11.1 % | 31.9 % | 265 | 5 to 10 % | on the phone |
   | Marathi | 19.8 % | 41.3 % | 349 | 5 to 10 % | only without internet |
   | Urdu | 13.9 % | mostly in Devanagari, never offered | 230 | 25 to 50 % | on the phone |
-  | Gujarati | 17.1 % | 29.5 % | 349 | 5 to 10 % | only without internet |
+  | Gujarati | 17.7 % | 29.5 % | 349 | 5 to 10 % | only without internet |
   | Punjabi | 17.2 % | 36.8 % | 279 | 10 to 20 % | on the phone |
   | Odia | 20.0 % | 54.2 % | 334 | 5 to 10 % | only without internet |
   | Assamese | 19.4 % | 45.4 % | 349 | 10 to 20 % | on the phone |
@@ -531,6 +531,10 @@ Every pack also holds `silero_vad.onnx.gz`, 1,936,861 bytes packed and 2,204,103
   became empty. It brought no words into silence, and no whole sentence became empty. Its cost over 200 whole sentences is 0.5 points more word errors
   (17.6 to 18.0 %). A reading of a finished file gets no noise: there it emptied good pieces.
   It is not measured in Assamese, Kannada, Malayalam and Punjabi, where it is on by analogy.
+- **Nobody speaks.** Read live with the usual width of search (beam 4), Gujarati wrote "હા" ("yes") into 40 of 40
+  sounds without speech, and Odia a word into 4 of 40. Such a language is read live with beam 1 (`liveBeam` in
+  `SpeechLanguages.kt`), which wrote nothing there. A device test gives every language that is on silence and two
+  levels of room sound, and wants an empty field.
 - **Words while one speaks.** Words that no longer change go into the field every 2 seconds or so, and the
   form's draft keeps them, so an app that is killed loses at most the last ones. This holds for the speech
   packs; the phone's own recogniser hands its words over at the end.
