@@ -101,6 +101,15 @@ class SpeechHeardTest {
         assertEquals(whole, hear())
         assertEquals("A breath or a knock at the end is no speech.", whole, hear(seconds(1.5, 0.1f)))
         assertEquals("A quiet room is no speech.", whole, hear(seconds(30.0, 0.04f)))
+
+        val failed = SpeechReading(text, IllegalStateException("stopped"), words)
+        listOf(seconds(0.0, 0f), seconds(30.0, 0.001f), seconds(7.0, 0.1f)).forEach { after ->
+            assertEquals(
+                "An engine that failed after some words is always said, whatever the loudness.",
+                SpeechHeard.Words(text, SpeechDoubt.ENGINE_STOPPED),
+                speechHeard(seconds(5.0, 0.1f) + after, failed) { error("The text was read again.") },
+            )
+        }
     }
 
     @Test

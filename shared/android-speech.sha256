@@ -13,7 +13,7 @@ e1e554c04a5f6665547002516bd2e961f48d504152bf8d93140a888fc43240cd  android/app/sr
 f640b00b68181461c775c2b2409983820c8ef5163cbf75a21007ec221bedfeb9  android/app/src/main/java/<pkg>/speech/SpeechShelf.kt
 8b346a9fcc7e21b998fe40f1526d152f0b594f5642ff5e7b3ece7aa69d500b40  android/app/src/main/java/<pkg>/speech/SpeechUnheardDialog.kt
 e104928abb461a4c0b44cdc2dd25d22df4d2340abc3afeaf5367b41d114cac8d  android/app/src/main/java/<pkg>/speech/SpeechWriteDown.kt
-0b85d0acb119925af0885ba17156e144d00f541099457b6d5362c3e780e59669  android/app/src/test/java/<pkg>/speech/SpeechHeardTest.kt
+c55e1dab44270a8b194370032ff545fc99c103aa03f324b12083026151a89390  android/app/src/test/java/<pkg>/speech/SpeechHeardTest.kt
 ae2eed08217541365d35def1a8fce2ac791c1ddabce39fa65fbed00c7fe0b2ce  android/app/src/test/java/<pkg>/speech/SpeechPackStoreTest.kt
 12ef8ada812cc3b67d9ded4a9b258433f9d248b92acd5ea1c6a5de3f6a9ef723  android/app/src/test/java/<pkg>/speech/SpeechPacksTest.kt
 81e3f99389db09d72dda1bf3a0b83016d6ef805e0df026fda922248e55fcef1d  android/speech-engine/measure/fetch_clips.py
