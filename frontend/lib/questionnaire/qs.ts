@@ -65,8 +65,8 @@ export const WEB_ONLY_STRINGS = {
   addressAndPoint: "The address is from the workshop. The point was measured here by this device.",
   addressSavedWithPlace: "Without a location below, this address is saved with the place. A pin needs a location.",
   addressTooLong: "The place is too long with this address. Shorten the place.",
-  leaveTitle: "Unsaved changes",
-  leaveBody: "What you changed here is not saved yet.",
+  unsavedTitle: "Unsaved changes",
+  unsavedBody: "What you changed here is not saved yet.",
   keepEditing: "Keep editing"
 } as const;
 

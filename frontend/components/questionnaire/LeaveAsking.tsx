@@ -12,7 +12,7 @@ export function useLeaveAsking(changed: boolean, onClose: () => void): { leave: 
   return {
     leave: () => (changed ? setAsking(true) : onClose()),
     question: asking ? (
-      <FieldDialog open onClose={stay} title={qs("leaveTitle")} description={qs("leaveBody")} role="alertdialog" tone="warning" showClose={false}>
+      <FieldDialog open onClose={stay} title={qs("unsavedTitle")} description={qs("unsavedBody")} role="alertdialog" tone="warning" showClose={false}>
         <ButtonRow className="mt-4">
           <button type="button" className="field-button-secondary" onClick={onClose}>
             {qs("discard")}
