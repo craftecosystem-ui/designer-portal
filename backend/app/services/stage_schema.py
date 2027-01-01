@@ -997,6 +997,8 @@ _FALSE = {"false", "no", "n", "0", "off"}
 
 
 _MAX_ACCURACY_M = 20_037_508.0
+_ADDRESS_PARTS = ("state", "district", "village", "pincode", "placeName")
+_ADDRESS_PART_MAX = 200
 
 
 DEFAULT_MAX_ITEMS = 200
@@ -1126,6 +1128,10 @@ def coerce_value(spec: FieldSpec, raw: Any) -> tuple[Any, str | None]:
                 if not math.isfinite(accuracy) or not (0 <= accuracy <= _MAX_ACCURACY_M):
                     return None, f"{spec.label}: {raw['accuracy']!r} is not a GPS accuracy"
                 out["accuracy"] = accuracy
+            for part in _ADDRESS_PARTS:
+                text = raw.get(part)
+                if isinstance(text, str) and text.strip():
+                    out[part] = text.strip()[:_ADDRESS_PART_MAX]
             return out, None
     except (TypeError, ValueError):
         return None, f"{spec.label} is not a valid {spec.type.value.lower().replace('_', ' ')}"

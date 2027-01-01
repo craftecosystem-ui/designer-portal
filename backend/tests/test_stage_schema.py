@@ -184,6 +184,12 @@ def test_geo_bounds_are_checked():
     assert coerce_value(spec, {"lat": 200, "lon": 0})[1] is not None
 
 
+def test_the_typed_address_stays_with_its_point():
+    address = {"state": "Gujarat", "district": "Kachchh", "village": "Ajrakhpur", "pincode": "370105", "placeName": "Main hall"}
+    value, error = coerce_value(_f(type=FieldType.GEO), {"lat": 23.2, "lon": 69.7, **address, "other": "x", "state": " Gujarat "})
+    assert error is None and value == {"lat": 23.2, "lon": 69.7, **address}
+
+
 def test_a_nan_coordinate_is_refused_by_the_range_test_it_falls_through():
     assert coerce_value(_f(type=FieldType.GEO), {"lat": "NaN", "lon": 83.61})[1] is not None
 
