@@ -1129,9 +1129,9 @@ def coerce_value(spec: FieldSpec, raw: Any) -> tuple[Any, str | None]:
                     return None, f"{spec.label}: {raw['accuracy']!r} is not a GPS accuracy"
                 out["accuracy"] = accuracy
             for part in _ADDRESS_PARTS:
-                text = raw.get(part)
-                if isinstance(text, str) and text.strip():
-                    out[part] = text.strip()[:_ADDRESS_PART_MAX]
+                typed = raw.get(part)
+                if isinstance(typed, str) and typed.strip():
+                    out[part] = typed.strip()[:_ADDRESS_PART_MAX]
             return out, None
     except (TypeError, ValueError):
         return None, f"{spec.label} is not a valid {spec.type.value.lower().replace('_', ' ')}"
