@@ -129,7 +129,7 @@ import com.designprototype.workshop.ui.parseDraftList
 import com.designprototype.workshop.ui.StatedPlace
 import com.designprototype.workshop.ui.StatedPlaceHolder
 import com.designprototype.workshop.ui.rememberFormDraft
-import com.designprototype.workshop.ui.rememberUploadStart
+import com.designprototype.workshop.ui.uploadStarter
 import com.designprototype.workshop.ui.withStatedPlace
 import com.designprototype.workshop.ui.parseFieldDate
 import com.designprototype.workshop.ui.FieldIslandNav
@@ -7296,7 +7296,7 @@ private fun CraftForm(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val startUploads = rememberUploadStart()
+    val startUploads = uploadStarter()
     val media = rememberMediaCaptureState()
     val isEdit = editing != null
     var name by remember(editing) { mutableStateOf(editing?.name ?: "") }
@@ -7529,7 +7529,7 @@ internal fun ArtisanForm(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val startUploads = rememberUploadStart()
+    val startUploads = uploadStarter()
     val media = rememberMediaCaptureState()
     val isEdit = editing != null
     val access = editing?.editAccess
@@ -8252,7 +8252,7 @@ private fun WorkshopForm(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val startUploads = rememberUploadStart()
+    val startUploads = uploadStarter()
     val media = rememberMediaCaptureState()
     val isEdit = editing != null
     var workshopType by remember(editing) { mutableStateOf(editing?.workshopType ?: "OTHER") }
@@ -8535,7 +8535,7 @@ internal fun ProductForm(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val startUploads = rememberUploadStart()
+    val startUploads = uploadStarter()
     val media = rememberMediaCaptureState()
     val isEdit = editing != null
     val access = editing?.editAccess
@@ -9004,7 +9004,7 @@ internal fun ToolForm(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val startUploads = rememberUploadStart()
+    val startUploads = uploadStarter()
     val media = rememberMediaCaptureState()
     val stages = rememberMediaCaptureState()
     val isEdit = editing != null
@@ -9731,7 +9731,7 @@ private fun ProcessForm(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val startUploads = rememberUploadStart()
+    val startUploads = uploadStarter()
     val isEdit = editing != null
     val access = editing?.editAccess
     var refusal by remember(editing) { mutableStateOf<String?>(null) }
@@ -13298,7 +13298,7 @@ private fun AndroidMediaForm(
     var location by remember { mutableStateOf<LocationRequest?>(null) }
     val stated = remember { StatedPlaceHolder() }
     var uploading by remember { mutableStateOf(false) }
-    val startUploads = rememberUploadStart()
+    val startUploads = uploadStarter()
     var recording by remember { mutableStateOf(false) }
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var recordingFile by remember { mutableStateOf<File?>(null) }
