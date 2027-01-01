@@ -16095,7 +16095,7 @@ private fun RequiredInput(
         onValueChange = onValueChange,
         minLines = minLines,
         dictate = dictate,
-        errorText = error,
+        errorText = error.takeIf { value.isBlank() },
         focusRequester = focusRequester,
         below = { if (titleCased) TitleCaseHint(value) },
     )
