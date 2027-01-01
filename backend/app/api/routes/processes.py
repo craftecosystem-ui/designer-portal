@@ -73,6 +73,7 @@ async def _hydrate(process: Any, viewer: Any) -> dict[str, Any]:
     lookup_ids = [process.id, *step_ids]
     media = await db.mediafile.find_many(
         where={"linkedRecordId": {"in": lookup_ids}, **LIVE_MEDIA},
+        include={"uploadedBy": True},
         order={"createdAt": "asc"},
     )
     media_encoded = public_encode(media, viewer, media_urls=await media_url_owners(viewer))

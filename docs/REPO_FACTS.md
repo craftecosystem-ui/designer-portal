@@ -166,7 +166,7 @@ no key is skipped wherever it sits.
 
 | Surface | Files | Cases | Runner |
 |---|---|---|---|
-| Backend unit (`backend/tests/`) | 455 | 2340 `def test_` | `python -m pytest -rf --durations=15` from `backend/` |
+| Backend unit (`backend/tests/`) | 456 | 2341 `def test_` | `python -m pytest -rf --durations=15` from `backend/` |
 | Web end-to-end (`frontend/e2e/`) | 232 | 840 `test(` | Playwright, `frontend/playwright.config.ts` |
 | Android unit (`android/app/src/test/`) | 312 | 1115 `@Test` | `./gradlew :app:testDebugUnitTest` from `android/` |
 | Android instrumented (`android/app/src/androidTest/`) | 33 | 112 `@Test` | needs a device; on demand only (`.github/workflows/android-emulator.yml`), never a gate |
@@ -195,7 +195,7 @@ and this one asserted an absence it had never looked for.
 
 | Area | Tracked files | Tracked lines | Tree files | Tree lines |
 |---|---|---|---|---|
-| `backend/app` | 571 | 179,584 | 571 | 179,584 |
+| `backend/app` | 571 | 179,585 | 571 | 179,585 |
 | `frontend/app` | 152 | 37,446 | 152 | 37,446 |
 | `frontend/components` | 592 | 126,306 | 592 | 126,306 |
 | `frontend/lib` | 332 | 76,312 | 332 | 76,312 |
