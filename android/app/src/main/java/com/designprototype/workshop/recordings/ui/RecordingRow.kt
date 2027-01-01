@@ -24,7 +24,6 @@ import com.designprototype.workshop.recordings.data.RecordingsShown
 import com.designprototype.workshop.recordings.data.RecordingsText
 import com.designprototype.workshop.transcript.data.PipelineStatus
 import com.designprototype.workshop.transcript.data.TranscriptFormat
-import com.designprototype.workshop.transcript.data.TranscriptUiText
 import com.designprototype.workshop.transcript.ui.Pill
 import com.designprototype.workshop.transcript.ui.PillTone
 import com.designprototype.workshop.ui.FieldCheckbox
@@ -42,7 +41,7 @@ internal fun RecordingPills(recording: Recording, links: RecordingLinks?) {
     val reason = RecordingsText.waitingReason(recording)
     reason?.let { Text(it, color = MaterialTheme.field.body, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("recordings.reason")) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        recording.transcript?.takeIf { reason == null || failed(recording) }?.let { Pill(TranscriptUiText.status(it.status), if (it.status == PipelineStatus.READY) PillTone.MODEL else PillTone.PLAIN) }
+        recording.transcript?.takeIf { reason == null || failed(recording) }?.let { Pill(RecordingsText.state(it.status), if (it.status == PipelineStatus.READY) PillTone.MODEL else PillTone.PLAIN) }
         recording.language?.let { Pill(it.shown) }
         recording.transcript?.durationMs?.let { Pill(TranscriptFormat.length(it)) }
         if (recording.isPrivate) Pill("Private", PillTone.QUIET)
