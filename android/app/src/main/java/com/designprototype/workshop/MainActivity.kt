@@ -7512,7 +7512,7 @@ private fun CraftForm(
             includeNone = false,
             enabled = categoryId.isNotBlank(),
         ) { subCategoryId = it; subCategoryError = null }
-        subCategoryError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        subCategoryError?.let { com.designprototype.workshop.ui.FieldErrorInView(it) }
         SearchableMultiSelectField(
             label = "State of origin",
             options = CraftCatalogueCache.STATE_OPTIONS.map { SelectOption(it, it) },
