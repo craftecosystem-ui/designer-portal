@@ -134,7 +134,7 @@ Three properties of that wait are worth knowing before you rely on it:
 | 1 | Deploy backend to EC2 | `.github/workflows/deploy-backend.yml` | `push` to `main` | `wait-for-checks` (§1.1) → rsync into `releases/<sha>-<run_id>.<attempt>` (per deploy ATTEMPT, so a re-run never writes into the tree that is serving) → write that release's `.env` → ship the venv the runner built from `requirements.lock`, Prisma client inside, at the box's own paths (the box runs no `pip`) → `backend/deploy/blue_green.sh release`: `prisma migrate deploy` with the live API still serving → start the release on the idle loopback port → poll its `/health` (ten minutes) → **switch nginx** → stop the old port, **flip the `current` symlink**, restart `fieldrepo-queue`. See §1.2 for the release layout and the rollback command. |
 | 2 | Deploy frontend to Vercel | `.github/workflows/deploy-frontend.yml` | `workflow_run` on **1** completing | gate → `wait-for-checks` (§1.1, and it runs exactly where **1**'s copy could not) → `vercel pull` → **assert the pulled env carries what the app needs** (and, since 2026-10-09, *warn* when the project's Node.js Version differs from the build's major or the pulled env holds a database credential) → `vercel build --prod` → **assert those values actually reached the bundle** → `vercel deploy --prebuilt --prod` → `vercel alias set` onto the production alias → smoke-check the alias → **assert the bundle the CDN serves is the one that was verified** |
 | 3 | Android build | `.github/workflows/android-build.yml` | `workflow_run` on **2** completing, plus `pull_request` | JDK 27 → `compileDebugKotlin` → `testDebugUnitTest` plus the five `:core-*` engine suites → `assembleDebug` → upload APK, with `lintDebug` (advisory) in its own job beside it since 2026-12-24. After the deploy it builds nothing when the pull request run of this workflow already built and linted the same commit (the proof `scripts/ci/wait_for_checks.sh` makes for the deploys, §1.1), so the debug APK of a release is that run's `app-debug-<sha>` artifact |
-| — | Checks | `.github/workflows/checks.yml` | **every** `pull_request`, `push` to `main`, `workflow_dispatch` — **no `paths:` filter, deliberately**; since 0.0.15 a first `Changed areas` job lets a pull request that touches only `android/` skip the database suites and the browser jobs, never the three that gate (§1.7) | Independent jobs. The three that gate: `Backend tests` (whole pytest suite, DSN `ci.invalid` so the database-backed modules skip — and, despite the job's name, a last step that runs `ruff check .` over `backend/` and can fail the build on its own; the dated baseline in `backend/pyproject.toml` is what keeps it green), `Web typecheck, lint and unit specs` (`tsc --noEmit` on TypeScript 7, `tsc6 --noEmit` on the TypeScript 6 that `next build` runs, `eslint . --max-warnings=0`, `npm run test:unit`), `Docs check` (`node docs/tools/check-docs.mjs`). **`Backend integration tests` is deliberately advisory** — a `pgvector/pgvector:pg17` service container (production's major), `prisma migrate deploy`, then the *whole* suite with a loopback DSN so the database-backed modules that skip in job 1 actually run, split since 0.0.15 into three shards by test file (`Backend integration tests (1 of 3)` to `(3 of 3)`, §1.7). Each shard's last step asserts that `conftest` reported a local database, because a job that silently ran the same DB-less suite would prove nothing while looking green. It is not in `GATING_JOBS` and must not be added to branch protection until somebody has watched a few runs and knows what it costs. `Failing-first proofs` (0.0.15, §1.7) is advisory in the same way. The other ten are just as red when they fail and just as outside `GATING_JOBS`: `Map coverage view in a browser`, `Questionnaire screens in a browser`, `Transcript viewer in a browser` and `Back to the list in a browser` (Playwright specs for that screen in Chromium), `Questionnaire client against a real stack` (the web questionnaire client against a migrated database and the API on the runner), `Container and manifest packaging` (the manifest tree and compose profiles [DOCKER.md](DOCKER.md) describes), `Questionnaire parity (both portals)` (the shared manifests and `shared/questionnaire-features.json` against a checkout of documentation-portal, and `shared/trace-engine.sha256` against the other portal's copy, a warning rather than a failure while the other portal's checkout predates it), `Questionnaire unify migration` (the unify backfill on an empty Postgres), `Deploy scripts` (shellcheck, `backend/deploy/test_blue_green.sh` against stubs, `scripts/ci/test_backup_freshness.sh` against fixed clocks, `scripts/ci/test_peer_checkout.sh` against a local peer that pushes late, moves on or differs, `scripts/ci/test_await_backend_release.sh` against stubbed deploy runs and `/health`, and `scripts/ci/test_wait_for_checks.sh` against stubbed Checks runs and pull requests), `Shared-file manifests` (`scripts/sync_data_report.py --check`, `scripts/sync_field_voices.py --check`, `scripts/sync_questionnaire.py --check` and `scripts/sync_trace_engine.py --check`, the same verdict a local run gives) and `Comment stripper` (`scripts/tools/strip_comments.py`: its self-test, a stripped copy that still parses, then `--check`, which fails when any comment is left in code, since 4 Nov 2026. Since 0.0.12 (5 Nov 2026) a quoted heredoc that feeds a shell, such as `ssh host 'bash -s' <<'REMOTE'` or a `cat <<'REMOTE'` group piped into one, is read as shell code, so its comments are stripped and checked too, while shebangs, `shellcheck` directives, unquoted heredocs and data heredocs stay; `scripts/tools/verify_strip_workflows.py` then runs `bash -n` over every POSIX `run:` script and every such heredoc body, committed and stripped). |
+| — | Checks | `.github/workflows/checks.yml` | **every** `pull_request`, `push` to `main`, `workflow_dispatch` — **no `paths:` filter, deliberately**; since 0.0.15 a first `Changed areas` job lets a pull request that touches only `android/` skip the database suites and the browser jobs, never the three that gate (§1.7) | Independent jobs. The three that gate: `Backend tests` (whole pytest suite, DSN `ci.invalid` so the database-backed modules skip — and, despite the job's name, a last step that runs `ruff check .` over `backend/` and can fail the build on its own; the dated baseline in `backend/pyproject.toml` is what keeps it green), `Web typecheck, lint and unit specs` (`tsc --noEmit` on TypeScript 7, `tsc6 --noEmit` on the TypeScript 6 that `next build` runs, `eslint . --max-warnings=0`, `npm run test:unit`), `Docs check` (`node docs/tools/check-docs.mjs`). **`Backend integration tests` is deliberately advisory** — a `pgvector/pgvector:pg17` service container (production's major), `prisma migrate deploy`, then the *whole* suite with a loopback DSN so the database-backed modules that skip in job 1 actually run, split since 0.0.15 into three shards by test file (`Backend integration tests (1 of 3)` to `(3 of 3)`, §1.7). Each shard's last step asserts that `conftest` reported a local database, because a job that silently ran the same DB-less suite would prove nothing while looking green. It is not in `GATING_JOBS` and must not be added to branch protection until somebody has watched a few runs and knows what it costs. `Failing-first proofs` (0.0.15, §1.7) is advisory in the same way. The other ten are just as red when they fail and just as outside `GATING_JOBS`: `Map coverage view in a browser`, `Questionnaire screens in a browser`, `Transcript viewer in a browser` and `Back to the list in a browser` (Playwright specs for that screen in Chromium), `Questionnaire client against a real stack` (the web questionnaire client against a migrated database and the API on the runner), `Container and manifest packaging` (the manifest tree and compose profiles [DOCKER.md](DOCKER.md) describes), `Questionnaire parity (both portals)` (the shared manifests and `shared/questionnaire-features.json` against a checkout of documentation-portal, and `shared/trace-engine.sha256` against the other portal's copy, a warning rather than a failure while the other portal's checkout predates it), `Questionnaire unify migration` (the unify backfill on an empty Postgres), `Deploy scripts` (shellcheck, `backend/deploy/test_blue_green.sh` against stubs, `scripts/ci/test_backup_freshness.sh` against fixed clocks, `scripts/ci/test_peer_checkout.sh` against a local peer that pushes late, moves on or differs, `scripts/ci/test_await_backend_release.sh` against stubbed deploy runs and `/health`, `scripts/ci/test_wait_for_checks.sh` against stubbed Checks runs and pull requests, and `scripts/ci/test_carry_results.py` (§1.13)), `Shared-file manifests` (`scripts/sync_data_report.py --check`, `scripts/sync_field_voices.py --check`, `scripts/sync_questionnaire.py --check` and `scripts/sync_trace_engine.py --check`, the same verdict a local run gives) and `Comment stripper` (`scripts/tools/strip_comments.py`: its self-test, a stripped copy that still parses, then `--check`, which fails when any comment is left in code, since 4 Nov 2026. Since 0.0.12 (5 Nov 2026) a quoted heredoc that feeds a shell, such as `ssh host 'bash -s' <<'REMOTE'` or a `cat <<'REMOTE'` group piped into one, is read as shell code, so its comments are stripped and checked too, while shebangs, `shellcheck` directives, unquoted heredocs and data heredocs stay; `scripts/tools/verify_strip_workflows.py` then runs `bash -n` over every POSIX `run:` script and every such heredoc body, committed and stripped). |
 
 **The other workflows in this repository.** Naming them rather than counting them is the rule
 this document learned the hard way (§5); on 2026-12-26 there are **thirty-one files** under
@@ -362,7 +362,8 @@ fast-forwarding it to the release's short-lived branch, so the commit on `main` 
 request that Checks already ran in full. The script accepts that run, and the deploy starts at once
 instead of waiting about eight minutes for the push run, when all of this holds: the run's event is
 `pull_request`, its `head_sha` is the exact commit, it ran in this repository from this repository's
-branch, it completed `success`, and each of the three gating jobs is `success`; a pull request into
+branch, it completed `success`, each of the three gating jobs is `success` and no other job in it was
+skipped; a pull request into
 `main` from that branch has that commit as its head; and `compare/<that pull request's
 base>...<commit>` shows the base is an ancestor, so the run's merge ref had the same tree as the
 commit. Any API or `jq` failure counts as no proof, never as a pass. With a proof the script runs
@@ -984,12 +985,14 @@ any other label also restarts the pull request's run in its current tier, and ca
 progress.
 
 Heavy jobs test `needs.changes.outputs.tier != 'fast'`, so if `Changed areas` fails they still run.
-In the full tier no path filter applies: every job runs. A job that reads the picker's `routes`
+In the full tier no path filter applies: every job runs, except a job that keeps its green result
+from an earlier push of the same pull request (§1.13). A job that reads the picker's `routes`
 falls back to the hosted label when `Changed areas` produced no routes.
 
 **The gate.** Checks ends in `Checks gate` and Design fidelity in `Design fidelity gate`. Each gate
 runs `if: always()`, needs every other job in its workflow, and fails when any of them failed or was
-cancelled. In the full tier it also fails when any of them was skipped. If `Changed areas` failed,
+cancelled. In the full tier it also fails when any of them was skipped, unless an earlier
+push's green result was carried over (§1.13; never in Checks). If `Changed areas` failed,
 the gate treats the run as full. These two gates are the only checks branch protection should
 require. Checks and Design fidelity have no workflow-level `paths:` filter, so their gates always
 report.
@@ -1236,6 +1239,66 @@ Why Corretto rather than Zulu, the other vendor that publishes every version the
 Nothing else here fetches from Adoptium. There is no Gradle toolchain provisioning (foojay), no
 `packages.adoptium.net` apt source and no `eclipse-temurin` image. Going back is the same one-word
 change, once Adoptium has published its findings.
+
+### 1.13 After a small push, a green job keeps its result (2027-01-01)
+
+Every push to a pull request into `main` starts the full tier again. Since 2027-01-01 a long job is
+skipped on that push when it was green on an earlier push of the same pull request and nothing it
+reads has changed since. `scripts/ci/carry_results.py` decides this in the `Changed areas` job, and
+the run's summary names each carried job with a link to the run that did the work. The script, its
+table of jobs and its test are identical in both portals, and `peer_checkout.sh` compares them.
+
+| Workflow | Job | Keeps its result when the pushes since changed only |
+|---|---|---|
+| Design fidelity | `Boards and the web build at board size` | prose, `android/`, `backend/` |
+| Design fidelity | `Android screens at board size` | prose, `backend/`, `frontend/` |
+| Design fidelity | `Take-interview screens on the web` | prose, `android/` |
+| Design fidelity | `Take-interview screens on an Android` phone and tablet, together | prose, `frontend/` |
+| Design fidelity | `Board and build side by side` | prose, and all six jobs were green in one run |
+| Android build | `Android Lint` | prose, `backend/`, `frontend/` |
+| Performance bench | `Hot endpoints, before and after` | prose, `android/`, `frontend/` |
+| Trace runtime APK size | both builds and the comparison, together | prose, `backend/`, `frontend/` |
+
+Prose is `.claude/`, `README.md`, `docs/` without `docs/design-fidelity/`, and the hash lists
+`shared/*.sha256`. Two folders never count as unread, because `backend/app/services/report_map.py`
+looks for the map outlines there: `frontend/public/boundaries/` and `android/app/src/main/res/raw/`.
+The table lists what a job does **not** read, so any path it does not know, a new folder or a CI
+script among them, runs the job.
+
+**When a result is carried.** All of this must hold, and any doubt runs every job:
+
+- The event is a new push (`synchronize`), in the run's first attempt, to a pull request into `main`
+  from a branch of this repository.
+- `main` holds nothing the branch lacks, and the same was true of the earlier push, so both runs
+  tested exactly their branch's tree and a plain `git diff` between the two commits is the whole
+  difference.
+- The earlier commit is an ancestor of the new one, and its run is this workflow's own pull request
+  run, for this pull request, in this repository, at most 24 hours old.
+- The job itself ended `success` there. A run that was cancelled later still counts for the jobs it
+  had finished. A skipped job never counts, so a result always points at the run that did the work.
+  A failure on a newer push is never covered by an older green.
+- The pull request does not change that workflow file, `.github/actions/` or the script itself. Then
+  nothing is carried in that workflow for the life of the pull request.
+
+`Board and build side by side` fetches the pictures of a carried job from the run named for it.
+
+**What the gates accept.** `Design fidelity gate` and `Android gate` fail on a failed or cancelled job
+as before, and on a skipped one unless `Changed areas` succeeded and named that job with the run and
+commit it was green on.
+
+**What never keeps its result.** Every job in Checks runs on every push, and so do the Android `build`
+job and CodeQL:
+
+- The deploys trust a pull request's Checks run (§1.1). `wait_for_checks.sh` takes a run as proof
+  only when every job in it succeeded, so one skipped job of any name sends the deploy to the
+  push run instead. The same rule decides whether `Android build` builds again after the deploy, so
+  a release whose last push carried `Android Lint` builds once more there. Nothing waits for it.
+- The backend, web and Android unit tests also read the other portal's branch, which no diff of this
+  repository shows, and sources across the whole repository.
+- CodeQL takes about two minutes and records its findings per commit.
+
+**To run everything on the last commit**, choose *Re-run all jobs* on that workflow's run, or add any
+label to the pull request, which restarts Checks, Design fidelity and Trace runtime APK size.
 
 ## 2. Required repository secrets
 
@@ -1704,6 +1767,7 @@ parts that are not are exactly the parts that were wrong before.
 | The workflows, their triggers and their step order | `.github/workflows/*.yml`. `grep -n "^name:\|^on:\|    - name:" .github/workflows/deploy-frontend.yml` renders the shape of a workflow in one command. **This row said "the three workflows"; then five; then TEN at 2026-09-03; on 2026-12-26 there are thirty-one**, named in §1 rather than counted here because the count is precisely what goes stale. Re-derive them with `ls .github/workflows/` rather than from this sentence; `checks.yml` carries no header comment since the comment strip of 4 Nov 2026, so this document is the only place they are named. |
 | **"Runs" versus "gates"** | **Not checkable from a checkout, which is why §1 and §5 say it in words rather than leaving it implied.** A workflow file proves a job RUNS; nothing in `.github/` proves it BLOCKS anything, because required status checks live in the repository's branch-protection settings (`gh api repos/:owner/:repo/branches/main/protection`, or the Settings page). Read there on 2026-12-26 and 2026-12-28, `main` requires `Checks gate`, `Design fidelity gate` and `Android gate`. **The gap this row used to record is CLOSED and the row is kept for the rule, not the complaint:** `checks.yml` landed on 2026-08-20 with a long header about what it stops and no sentence about what it does not, and it now carries one — the `THIS WORKFLOW RUNS. IT DOES NOT, BY ITSELF, GATE ANYTHING` block, which names the two specific things it does not do (block a merge without the three job names set as required checks, and block a deploy, since `deploy-backend.yml` fires on its own `push: main` trigger and the two RACE). **The second of those two is no longer true, as of 2026-09-03**, and the correction is worth stating precisely rather than crossing the sentence out: both deploy workflows now carry a `wait-for-checks` job that polls the Checks run at the same SHA and refuses to hand over to `deploy` unless the three gating jobs are green (§1.1). **The remaining gap, stated so it is not mistaken for closed:** the backend's wait is scoped to pushes that touched `backend/`, so a frontend-only push is gated by the *frontend's* copy of the wait and by nothing in the backend run — and neither wait touches MERGING at all. Branch protection does that part for pull requests: it has required the three gates named above since at least 2026-12-26, and it is not enforced for administrators (read 2026-12-28), so an administrator's fast-forward push is held by nothing but the deploy waits. Whenever a bullet in §5 moves from "not a gate" to built, say which of the two it became — and say it in the workflow as well as here, because a reader who opens the YAML rarely opens this file. |
 | The deploy wait (§1.1) | `scripts/ci/wait_for_checks.sh`, run by `wait-for-checks` in both deploy workflows and by the `Changed areas` job of a push run, and identical in `documentation-portal` (`peer_checkout.sh` compares it). `GATING_JOBS` in each caller must hold the same three names as `checks.yml`'s jobs. `scripts/ci/test_wait_for_checks.sh` runs it against stubbed runs and pull requests in the Deploy scripts job. |
+| The carried results (§1.13) | `scripts/ci/carry_results.py` holds the table and the rules, and `scripts/ci/test_carry_results.py` runs in the Deploy scripts job: it tries each rule against a small repository and stubbed runs, and checks that every job in the table exists under that name, is wired to the decision and does not read the other portal. When a job starts to read a new place, take that place out of its `unread` list. |
 | The secrets **table** (names and purposes) | `grep -ho 'secrets\.[A-Z_]*' .github/workflows/*.yml \| sort -u` lists every secret the workflows read. Anything in that output missing from §2 is undocumented. |
 | Which secrets **exist** | **Not checkable from a checkout, and deliberately not stated.** `gh secret list`, or the Actions settings page. A previous version asserted an inventory here and it went stale within days. |
 | The §5 non-gates | The absence of a job. A row leaves that list when a workflow gains the step — so re-read §5 against the workflow files, not against memory. **This row is not enough on its own and 2026-08-19 proved it:** the Android bullet went stale not because a workflow changed but because the *tree* did — the step was already there, branching on whether `app/src/test` had sources, and the sources arrived. A non-gate bullet that describes the CODE as well as the workflow has two ways to rot, and only one of them is visible in `.github/`. |
