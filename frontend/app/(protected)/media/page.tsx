@@ -3,7 +3,6 @@
 import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
 import { AudioLines, Images, Loader2, QrCode, Upload } from "lucide-react";
 
-import { CappedListNotice } from "@/components/data/CappedListNotice";
 import { OpenableCard, OpenableRow, OpenableRowLink } from "@/components/data/OpenableRow";
 import {
   HELD_POST_PENDING_FILES,
@@ -20,11 +19,9 @@ import { DictatedTextArea } from "@/components/richtext/DictatedTextArea";
 import { DictatedTextInput } from "@/components/richtext/DictatedTextInput";
 import { DictationUnavailableNotice } from "@/components/richtext/DictationUnavailableNotice";
 import { DesignWorkshopSelect, useDesignWorkshopSelection } from "@/components/forms/DesignWorkshopSelect";
-import { LIST_PAGE_CEILING, listCut, type ListCut } from "@/components/data/cappedList";
 import { deleteConfirm, useConfirm } from "@/components/dialogs/ConfirmDialog";
 import { useListMemory } from "@/components/hooks/useListMemory";
 import { EmptyState } from "@/components/EmptyState";
-import { Field } from "@/components/FormControls";
 import { LINK_TYPE_LABEL, LINK_TYPES, RecordEntryField, useRecordEntries } from "@/components/forms/RecordEntryField";
 import { LocationFields } from "@/components/forms/LocationFields";
 import { MediaCaptureField } from "@/components/forms/MediaCaptureField";
@@ -48,31 +45,18 @@ import { filtersAsParams, type Filters } from "@/lib/questionnaire/filters";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useAdminView } from "@/components/AdminViewProvider";
 import { useAuth } from "@/components/AuthProvider";
-import { ComboBox, Dropdown, type DropdownOption } from "@/components/ui/Dropdown";
+import { Dropdown } from "@/components/ui/Dropdown";
 import { FieldBlock } from "@/components/tasks/TaskPrimitives";
 import { useAiFeatures } from "@/lib/aiFeatures";
 import { apiFetch, listResource } from "@/lib/api";
 import { besideOriginals } from "@/lib/cleanPhoto";
-import { listAllPages } from "@/lib/listAllPages";
 import { bytes, countNoun, formatDateTime } from "@/lib/format";
 import { locationFromForm, textValue } from "@/lib/forms";
 import { inferMediaType, transcribeMediaNow, uploadMediaBatch, type BatchProgress } from "@/lib/media";
-import { CraftSelect } from "@/components/forms/CraftSelect";
 import { isContentAdmin } from "@/lib/permissions";
 import { RECORD_VIEW_HREF } from "@/lib/recordView";
-import { toolRowLabel } from "@/lib/toolArtisans";
 import { UploadsProvider, useUploads } from "@/lib/uploads";
-import { WORKSHOP_OPTION_PAGE_SIZE, fieldWorkshopOptions } from "@/lib/workshopOptions";
-import type {
-  Artisan,
-  MediaFile,
-  MediaType,
-  PageResult,
-  ProductDocumentation,
-  QuestionnaireInterview,
-  ToolDocumentation,
-  Workshop
-} from "@/lib/types";
+import type { MediaFile, MediaType, PageResult } from "@/lib/types";
 
 function safeToken(value: string) {
   const cleaned = value.trim().replace(/\s+/g, "").replace(/[^A-Za-z0-9]/g, "").slice(0, 60);
