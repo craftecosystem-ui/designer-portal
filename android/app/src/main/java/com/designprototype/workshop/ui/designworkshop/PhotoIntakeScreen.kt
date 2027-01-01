@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import com.designprototype.workshop.data.fileNameOf
 import com.designprototype.workshop.data.userMessage
 
 import android.content.Context
@@ -145,7 +146,7 @@ fun PhotoIntakeScreen(
             reading = 0 to picked.size
             val photos = ArrayList<DwIntakePhoto>(picked.size)
             picked.forEachIndexed { index, uri ->
-                val name = WorkshopDraftStore.displayName(appContext, uri) ?: "photograph ${index + 1}"
+                val name = fileNameOf(appContext, uri) ?: "photograph ${index + 1}"
                 val clock = dwReadCaptureStamp(appContext, uri)
                 photos.add(DwIntakePhoto(fileName = name, takenAt = clock.first, takenAtOffset = clock.second))
                 reading = (index + 1) to picked.size
