@@ -24,6 +24,8 @@ export type AccessRosterEntry = {
   addedById: string | null;
   addedByName?: string | null;
   decidedByName?: string | null;
+  accountRole?: UserRole | null;
+  mayTranscribeRecordings: boolean;
 };
 
 export type AccessRosterPage = PageResult<AccessRosterEntry>;
@@ -89,7 +91,7 @@ export function promotionHeldSentence(answer: Pick<AccessDecisionAnswer, "accoun
 
 export async function updateAccessEntry(
   id: string,
-  body: { fullName?: string | null; role?: UserRole | null; notes?: string | null }
+  body: { fullName?: string | null; role?: UserRole | null; notes?: string | null; transcribeRecordings?: boolean }
 ): Promise<AccessRosterEntry> {
   return apiFetch<AccessRosterEntry>(`/access/roster/${id}`, {
     method: "PATCH",

@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.consent_http import require_send
 from app.core.db import db
-from app.core.deps import get_current_user, is_content_admin
+from app.core.deps import get_current_user
 from app.schemas.transcript_insights import TranscriptInsightPatch, TranscriptInsightRegenerate
 from app.services import (
     ai_verb_cap,
@@ -14,10 +14,11 @@ from app.services import (
     dictation_consent,
     transcript_insights as insights,
 )
-from app.services.records import transcript_readable_ids
+from app.services.transcribe_recordings import recording_gate
+from app.services.transcript_portal import may_edit, readable_ids
 from prisma import Json
 
-router = APIRouter(prefix="/media", tags=["media"])
+router = APIRouter(prefix="/media", tags=["media"], dependencies=[Depends(recording_gate)])
 
 BATCH_MAX = 50
 
@@ -29,19 +30,9 @@ def require_enabled(_user: Any = Depends(get_current_user)) -> None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_NOT_FOUND)
 
 
-def may_edit(user: Any, media: Any) -> bool:
-    return bool(
-        is_content_admin(user) or getattr(media, "uploadedById", None) == getattr(user, "id", None)
-    )
-
-
-async def readable_media_ids(rows: list[Any], viewer: Any) -> set[str]:
-    return await transcript_readable_ids(rows, viewer)
-
-
 async def _readable_media_or_404(media_id: str, viewer: Any) -> Any:
     media = await db.mediafile.find_unique(where={"id": media_id})
-    if media is None or str(media.id) not in await readable_media_ids([media], viewer):
+    if media is None or str(media.id) not in await readable_ids([media], viewer):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_NOT_FOUND)
     return media
 
@@ -84,7 +75,7 @@ async def list_insights(
     if not wanted:
         return {"items": {}, **marker}
     found_rows = await db.mediafile.find_many(where={"id": {"in": wanted}})
-    readable = await readable_media_ids(found_rows, current_user)
+    readable = await readable_ids(found_rows, current_user)
     media_rows = [m for m in found_rows if str(m.id) in readable]
     found = [str(m.id) for m in media_rows]
     rows = await insights.current_insights(found)

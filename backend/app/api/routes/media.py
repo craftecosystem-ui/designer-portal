@@ -19,7 +19,7 @@ from app.core.deps import (
     require_record_creator,
 )
 from app.questionnaire import chips as questionnaire_chips, filters as questionnaire_filters
-from app.questionnaire.live import live_media_where, live_session_where
+from app.questionnaire.live import LIVE_MEDIA, live_media_where, live_session_where
 from app.questionnaire.schemas import UploadAbandonRequest
 from app.schemas.media import (
     MediaCompleteRequest,
@@ -45,6 +45,7 @@ from app.services import (
     media_mime,
     paid_ai_allowance,
     transcribe_choice,
+    transcribe_recordings,
     transcript_insights,
     transcription_jobs,
 )
@@ -95,6 +96,7 @@ from app.services.s3 import (
     presign_upload_part,
     public_url_for_key,
 )
+from app.services.transcribe_recordings import recording_gate
 from app.services.uploads import read_upload_bounded
 from app.services.workshop_access import (
     enforce_workshop_submission,
@@ -110,7 +112,7 @@ MEDIA_PROCESSING_JOB_STATUSES = frozenset(
     {"QUEUED", "PROCESSING", "COMPLETED", "FAILED", "CANCELLED"}
 )
 
-router = APIRouter(prefix="/media", tags=["media"])
+router = APIRouter(prefix="/media", tags=["media"], dependencies=[Depends(recording_gate)])
 
 _MEDIA_OWN_FILTERS = ("q", "dateFrom", "dateTo", "designWorkshopId")
 
@@ -635,6 +637,8 @@ async def complete_media_upload(
         return await _finish_pending_media(existing, processing_requests, current_user.id, settings)
 
     _assert_owns_object(payload.objectKey, current_user)
+    if payload.transcribeRecording:
+        await transcribe_recordings.require_right(current_user)
     derived = await media_derivation.original_for(payload, current_user)
     if derived is not None:
         payload = media_derivation.with_original_links(payload, derived[0])
@@ -647,7 +651,7 @@ async def complete_media_upload(
     await _assert_stored_object_within_ceiling(payload.objectKey, settings)
 
     data = clean_data(
-        payload.model_dump(exclude={"processingRequests", *media_derivation.UPLOAD_FIELDS} | SERVER_WRITTEN_TRANSCRIPT_FIELDS)
+        payload.model_dump(exclude={"processingRequests", "transcribeRecording", *media_derivation.UPLOAD_FIELDS} | SERVER_WRITTEN_TRANSCRIPT_FIELDS)
     )
     data = await attach_location(data)
     if derived is not None:
@@ -687,6 +691,8 @@ async def complete_media_upload(
     pin_pending_if_late(data, current_user, check=check)
 
     jsonify_metadata(data)
+    if payload.transcribeRecording:
+        transcribe_recordings.as_apart(data, payload.checksum)
     try:
         created = await db.mediafile.create(data=data, include=INCLUDE)
     except UniqueViolationError:
@@ -698,6 +704,8 @@ async def complete_media_upload(
                 racer, processing_requests, current_user.id, settings
             )
         raise
+    if payload.transcribeRecording:
+        await transcribe_recordings.record_consent(created.id, current_user)
     processing_requests = await transcribe_choice.resolve_upload(created, processing_requests)
     await enqueue_media_processing_jobs(created, processing_requests, current_user.id, settings)
     created = await db.mediafile.find_unique(where={"id": created.id}, include=INCLUDE)
@@ -911,7 +919,8 @@ async def get_media_batch(
     if not wanted:
         return {"items": [], "missing": []}
     rows = await db.mediafile.find_many(where={"id": {"in": wanted}}, include=INCLUDE)
-    by_id = {row.id: row for row in rows}
+    hidden = await transcribe_recordings.hidden_ids(rows, current_user)
+    by_id = {row.id: row for row in rows if row.id not in hidden}
     found = [by_id[media_id] for media_id in wanted if media_id in by_id]
     items = await _public(found, current_user) if found else []
     return {"items": items, "missing": [media_id for media_id in wanted if media_id not in by_id]}
@@ -958,6 +967,7 @@ async def relink_media(
     data: dict[str, Any] = {
         "linkedRecordType": rec_type,
         "linkedRecordId": payload.linkedRecordId,
+        **dict.fromkeys(transcribe_recordings.LINK_COLUMNS),
     }
     data.update(media_relation_data(rec_type, payload.linkedRecordId))
     inherit_parent_workshop(data, target, replace=True)
@@ -1058,6 +1068,7 @@ async def list_media_processing_jobs(
         where["status"] = enum_filter_or_422(
             statusFilter, MEDIA_PROCESSING_JOB_STATUSES, field="statusFilter"
         )
+    where["mediaFile"] = {"is": LIVE_MEDIA}
     where = await job_supersede.without_superseded(where, client=db)
     total, jobs = await gather_reads(
         db.mediaprocessingjob.count(where=where),
@@ -1169,6 +1180,10 @@ async def delete_media(media_id: str, current_user: Any = Depends(get_current_us
     assert_can_delete(current_user)
     media = await require_record(db.mediafile, media_id)
     await design_workshop_posts.refuse_a_holders_media_write(media, current_user)
+    recording = await transcribe_recordings.find(media_id)
+    if recording is not None:
+        await transcribe_recordings.remove(recording, current_user)
+        return
     take = await db.questionnairerecording.find_unique(where={"mediaFileId": media_id})
     if take is not None:
         await v2_recordings.remove(take.id, current_user)

@@ -10,3 +10,4 @@
 .env*
 
 public/ort/
+public/libarchive/

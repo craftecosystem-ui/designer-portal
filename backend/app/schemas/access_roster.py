@@ -16,6 +16,7 @@ class AccessRosterCreate(APIModel):
 
 
 class AccessRosterUpdate(APIModel):
+    transcribeRecordings: bool | None = None
     fullName: str | None = Field(default=None, max_length=180)
     role: str | None = None
     notes: str | None = Field(default=None, max_length=4000)

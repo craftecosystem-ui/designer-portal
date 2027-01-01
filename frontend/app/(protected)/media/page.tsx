@@ -25,6 +25,7 @@ import { deleteConfirm, useConfirm } from "@/components/dialogs/ConfirmDialog";
 import { useListMemory } from "@/components/hooks/useListMemory";
 import { EmptyState } from "@/components/EmptyState";
 import { Field } from "@/components/FormControls";
+import { LINK_TYPE_LABEL, LINK_TYPES, RecordEntryField, useRecordEntries } from "@/components/forms/RecordEntryField";
 import { LocationFields } from "@/components/forms/LocationFields";
 import { MediaCaptureField } from "@/components/forms/MediaCaptureField";
 import { Markdown } from "@/components/Markdown";
@@ -33,6 +34,7 @@ import { CleanedCopyChips } from "@/components/media/CleanedCopyChips";
 import { MediaJobsPanel } from "@/components/media/MediaJobsPanel";
 import { MediaLightbox, MediaPreviewTile, type PreviewMedia } from "@/components/media/MediaLightbox";
 import { UploadProgress } from "@/components/media/UploadProgress";
+import { UnsavedFiles } from "@/components/media/UnsavedFiles";
 import { UploadTray } from "@/components/media/UploadTray";
 import { PageHeader } from "@/components/PageHeader";
 import { Pagination } from "@/components/Pagination";
@@ -71,119 +73,6 @@ import type {
   ToolDocumentation,
   Workshop
 } from "@/lib/types";
-
-const LINK_TYPES: Array<{ value: string; label: string }> = [
-  { value: "artisan", label: "Artisan" },
-  { value: "workshop", label: "Workshop" },
-  { value: "craft", label: "Craft" },
-  { value: "tool", label: "Tool" },
-  { value: "product", label: "Product" },
-  { value: "process", label: "Process" },
-  { value: "questionnaire", label: "Questionnaire" },
-  { value: "media", label: "Miscellaneous Media" }
-];
-
-const LINK_TYPE_LABEL = new Map(LINK_TYPES.map((t) => [t.value, t.label]));
-
-type ProcessListItem = {
-  id: string;
-  name: string;
-  product?: { productName?: string | null } | null;
-  designWorkshopId?: string | null;
-  createdAt?: string;
-};
-
-function sortRecent<T extends { createdAt?: string }>(items: T[]) {
-  return [...items].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
-}
-
-type EntryOptions = {
-  options: DropdownOption[];
-  cut: ListCut | null;
-  filings?: ReadonlyMap<string, readonly string[]>;
-};
-
-function filedUnder(rows: ReadonlyArray<{ id: string; designWorkshopId?: string | null }>): Map<string, string[]> {
-  return new Map(rows.map((row) => [row.id, row.designWorkshopId?.trim() ? [row.designWorkshopId.trim()] : []]));
-}
-
-async function loadEntryOptions(type: string): Promise<EntryOptions> {
-  const params = { pageSize: LIST_PAGE_CEILING };
-  switch (type) {
-    case "artisan": {
-      const page = await listAllPages<Artisan>("/artisans", params);
-      return {
-        options: sortRecent(page.items).map((x) => ({ value: x.id, label: `${x.name} · ${x.place}` })),
-        cut: listCut(page, "artisans"),
-        filings: filedUnder(page.items)
-      };
-    }
-    case "workshop": {
-      const page = await listAllPages<Workshop>("/workshops", { pageSize: WORKSHOP_OPTION_PAGE_SIZE });
-      return {
-        options: fieldWorkshopOptions(
-          { kind: "ok", rows: page.items, total: page.total },
-          { group: true, offPage: { mode: "refuse" } }
-        ).options,
-        cut: listCut(page, "workshops")
-      };
-    }
-    case "craft": {
-      return { options: [], cut: null };
-    }
-    case "tool": {
-      const page = await listAllPages<ToolDocumentation>("/tools", params);
-      return {
-        options: sortRecent(page.items).map((x) => ({ value: x.id, label: toolRowLabel(x) })),
-        cut: listCut(page, "tools"),
-        filings: filedUnder(page.items)
-      };
-    }
-    case "product": {
-      const page = await listAllPages<ProductDocumentation>("/products", params);
-      return {
-        options: sortRecent(page.items).map((x) => ({ value: x.id, label: `${x.productName} · ${x.artisanName}` })),
-        cut: listCut(page, "products"),
-        filings: filedUnder(page.items)
-      };
-    }
-    case "process": {
-      const page = await listAllPages<ProcessListItem>("/processes", params);
-      return {
-        options: sortRecent(page.items).map((x) => ({
-          value: x.id,
-          label: x.product?.productName ? `${x.name} · ${x.product.productName}` : x.name
-        })),
-        cut: listCut(page, "processes"),
-        filings: filedUnder(page.items)
-      };
-    }
-    case "questionnaire": {
-      const page = await listAllPages<QuestionnaireInterview>("/questionnaire/interviews", params);
-      return {
-        options: sortRecent(page.items).map((x) => ({ value: x.id, label: x.title?.trim() || "Untitled interview" })),
-        cut: listCut(page, "interviews"),
-        filings: filedUnder(page.items)
-      };
-    }
-    case "media": {
-      const page = await listAllPages<MediaFile>("/media", params);
-      return {
-        options: sortRecent(page.items).map((x) => {
-          const tag = x.linkedRecordType?.trim()
-            ? x.linkedRecordType.charAt(0).toUpperCase() + x.linkedRecordType.slice(1)
-            : null;
-          const name = x.originalFilename?.trim() || "Media";
-          return { value: x.id, label: [name, x.mediaType, tag].filter(Boolean).join(" · ") };
-        }),
-        cut: listCut(page, "media files"),
-        filings: new Map(page.items.map((x) => [x.id, mediaWorkshopIds(x)]))
-      };
-    }
-    default:
-      return { options: [], cut: null };
-  }
-}
 
 function safeToken(value: string) {
   const cleaned = value.trim().replace(/\s+/g, "").replace(/[^A-Za-z0-9]/g, "").slice(0, 60);
@@ -247,11 +136,8 @@ function MediaPageBody() {
   const [linkedType, setLinkedType] = useState("");
   const designWorkshop = useDesignWorkshopSelection(null);
   const [linkedEntryId, setLinkedEntryId] = useState("");
-  const [entryOptions, setEntryOptions] = useState<DropdownOption[]>([]);
-  const [entryCut, setEntryCut] = useState<ListCut | null>(null);
-  const [entryFilings, setEntryFilings] = useState<ReadonlyMap<string, readonly string[]> | null>(null);
-  const [loadingEntries, setLoadingEntries] = useState(false);
-  const [entriesFailed, setEntriesFailed] = useState(false);
+  const entries = useRecordEntries(linkedType);
+  const entryFilings = entries.filings;
 
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState<BatchProgress | null>(null);
@@ -299,35 +185,6 @@ function MediaPageBody() {
     const timer = setTimeout(() => load(page, search, takeFilters), 300);
     return () => clearTimeout(timer);
   }, [page, search, load, placeRestored, filtersReady, takeFilters]);
-
-  useEffect(() => {
-    setLinkedEntryId("");
-    setEntryOptions([]);
-    setEntryCut(null);
-    setEntryFilings(null);
-    setEntriesFailed(false);
-    if (!linkedType) return;
-    let cancelled = false;
-    setLoadingEntries(true);
-    loadEntryOptions(linkedType)
-      .then((loaded) => {
-        if (cancelled) return;
-        setEntryOptions(loaded.options);
-        setEntryCut(loaded.cut);
-        setEntryFilings(loaded.filings ?? null);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setEntriesFailed(true);
-        setError(err instanceof Error ? err.message : `Unable to load ${LINK_TYPE_LABEL.get(linkedType) ?? linkedType} entries`);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingEntries(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [linkedType]);
 
   const aiFeatures = useAiFeatures();
   const canTranscribe = isContentAdmin(user);
@@ -544,6 +401,7 @@ function MediaPageBody() {
       {error ? <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div> : null}
 
       <form onSubmit={submit} className="panel mb-5 grid gap-4 p-4">
+        <UnsavedFiles place="media" names={selectedFiles.map((file) => file.name)} sending={uploading} />
         <MediaCaptureField
           files={selectedFiles}
           onFilesChange={setSelectedFiles}
@@ -562,40 +420,17 @@ function MediaPageBody() {
           <FieldBlock label="Linked record type" required>
             <Dropdown
               value={linkedType}
-              onChange={setLinkedType}
+              onChange={(type) => {
+                setLinkedType(type);
+                setLinkedEntryId("");
+              }}
               options={LINK_TYPES}
               placeholder="Choose the type of record"
               ariaLabel="Linked record type"
             />
           </FieldBlock>
         </div>
-        {linkedType === "craft" ? (
-          <FieldBlock label="Linked entry (optional)">
-            <CraftSelect name="linkedRecordId" ariaLabel="Linked craft" value={linkedEntryId} onChange={(id) => setLinkedEntryId(id)} />
-          </FieldBlock>
-        ) : linkedType ? (
-          <Field label="Linked entry (optional)">
-            <ComboBox
-              options={entryOptions}
-              value={linkedEntryId}
-              onChange={setLinkedEntryId}
-              placeholder={
-                loadingEntries
-                  ? "Loading…"
-                  : entriesFailed
-                    ?
-                      "Couldn't load this list"
-                    : entryOptions.length === 0
-                      ? "No entries for this type"
-                      : entryCut
-                        ? `Select one of these ${entryOptions.length}`
-                        : "Select an entry"
-              }
-              name="linkedRecordId"
-            />
-            <CappedListNotice cuts={[entryCut]} />
-          </Field>
-        ) : null}
+        <RecordEntryField type={linkedType} value={linkedEntryId} onChange={setLinkedEntryId} entries={entries} label="Linked entry (optional)" />
         <DesignWorkshopSelect state={designWorkshop} saving={uploading} />
         <DictatedTextArea key={resetNonce} name="caption" label="Caption" explainWhenUnavailable={false} />
         <DictationUnavailableNotice />

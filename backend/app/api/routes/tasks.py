@@ -21,6 +21,7 @@ from app.core.deps import (
     role_rank,
     role_value,
 )
+from app.questionnaire.live import live_media_where
 from app.schemas.tasks import TaskBatchCreate, TaskCreate, TaskUpdate
 from app.services.concurrency import gather_reads
 from app.services.pagination import normalize_pagination, page_payload
@@ -296,7 +297,7 @@ async def _count_records(
             where["workshopId"] = workshop_id
         if in_artisans:
             where["artisanId"] = in_artisans
-        return await db.mediafile.count(where=where)
+        return await db.mediafile.count(where=live_media_where(where))
 
     if kind == "questionnaire":
         where = {"createdById": assignee_id}

@@ -483,7 +483,7 @@ async def open_session(user: Any, access: Any) -> dict[str, Any]:
 
     await stamp_sign_in(user)
 
-    payload = serialize_user(user)
+    payload = await signed_in_user(user)
     if payload[USAGE_CONSENT_GATE_KEY]["required"]:
         logger.info(
             "auth: %s signed in and still owes an answer on usage recording (%s)",
@@ -502,6 +502,10 @@ def _session_token(user: Any) -> str:
     )
 
 
+async def signed_in_user(user: Any) -> dict[str, Any]:
+    return {**serialize_user(user), "mayTranscribeRecordings": await access_roster.transcribe_right(user)}
+
+
 @router.post("/logout")
 async def logout() -> dict[str, bool]:
     return {"ok": True}
@@ -509,7 +513,7 @@ async def logout() -> dict[str, bool]:
 
 @router.get("/me")
 async def me(current_user: Any = Depends(get_current_user)) -> dict[str, Any]:
-    return serialize_user(current_user)
+    return await signed_in_user(current_user)
 
 
 

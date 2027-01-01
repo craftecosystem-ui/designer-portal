@@ -39,6 +39,7 @@ export type User = {
   canReview?: boolean;
   canViewProvenance?: boolean;
   canDownloadDataset?: boolean;
+  mayTranscribeRecordings?: boolean;
   mustChangePassword?: boolean;
   passwordSetAt?: string | null;
   hasPassword?: boolean;

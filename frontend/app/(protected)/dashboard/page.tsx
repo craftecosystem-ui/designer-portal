@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
+  AudioLines,
   Boxes,
   Brush,
   Camera,
@@ -348,6 +349,12 @@ function DashboardView() {
           })()}
         </div>
       </div>
+
+      {user?.mayTranscribeRecordings ? (
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <DashboardCard label="Transcribe recordings" icon={AudioLines} newHref="/transcribe-recordings" newLabel="Open" />
+        </div>
+      ) : null}
 
       {!creator ? (
         <p className="mt-4 rounded-md border border-line-200 bg-surface-50 px-4 py-3 text-sm leading-6 text-ink-500">

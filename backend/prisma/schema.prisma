@@ -372,6 +372,9 @@ model User {
   tools     ToolDocumentation[]    @relation("ToolCreatedBy")
   processes Process[]              @relation("ProcessCreatedBy")
   media     MediaFile[]            @relation("MediaUploadedBy")
+  transcribeSharedWithMe TranscribeRecordingShare[]    @relation("TranscribeRecordingSharedWith")
+  transcribeSharedByMe   TranscribeRecordingShare[]    @relation("TranscribeRecordingSharedBy")
+  transcribeDownloads    TranscribeRecordingDownload[] @relation("TranscribeRecordingDownloadedBy")
   requestedMediaProcessingJobs MediaProcessingJob[] @relation("MediaProcessingRequestedBy")
   reviews   ReviewLog[]            @relation("ReviewReviewer")
   questionnaireInterviews QuestionnaireInterview[] @relation("QuestionnaireCreatedBy")
@@ -1794,6 +1797,7 @@ model MediaFile {
   /// server-verified content hash, and the consent state at the moment it was sent outside.
   removedAt        DateTime?
   removedById      String?
+  apart            Boolean      @default(false)
   contentSha256    String?
   shaVerifiedAt    DateTime?
   consentAtSend    ConsentState?
@@ -1887,6 +1891,7 @@ model MediaFile {
   transcriptGlossary       TranscriptGlossarySighting[] @relation("MediaTranscriptGlossary")
   transcriptDraftCitations TranscriptDraftCitation[]    @relation("MediaTranscriptDraftCitations")
   themeTags ThemeTag[] @relation("ThemeTagMedia")
+  transcribeRecording TranscribeRecording?
 
   @@index([mediaType])
   @@index([uploadedById])
@@ -6462,6 +6467,7 @@ model AccessRoster {
   /// Admin-typed, both of them. Never written from a login attempt. See the model docstring.
   fullName String?
   notes    String?
+  transcribeRecordings Boolean?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -8883,4 +8889,42 @@ model DwOutcomeIncome {
 
   @@unique([followUpId, artisanId])
   @@index([artisanId])
+}
+
+model TranscribeRecording {
+  mediaFileId   String  @id
+  title         String?
+  titleByPerson Boolean @default(false)
+  private       Boolean @default(false)
+
+  media     MediaFile                     @relation(fields: [mediaFileId], references: [id], onDelete: Cascade)
+  shares    TranscribeRecordingShare[]
+  downloads TranscribeRecordingDownload[]
+}
+
+model TranscribeRecordingShare {
+  mediaFileId String
+  userId      String
+  sharedById  String?
+  createdAt   DateTime @default(now())
+
+  recording TranscribeRecording @relation(fields: [mediaFileId], references: [mediaFileId], onDelete: Cascade)
+  user      User                @relation("TranscribeRecordingSharedWith", fields: [userId], references: [id], onDelete: Cascade)
+  sharedBy  User?               @relation("TranscribeRecordingSharedBy", fields: [sharedById], references: [id], onDelete: SetNull)
+
+  @@id([mediaFileId, userId])
+  @@index([userId])
+}
+
+model TranscribeRecordingDownload {
+  id          String   @id @default(cuid())
+  mediaFileId String
+  userId      String?
+  what        String
+  createdAt   DateTime @default(now())
+
+  recording TranscribeRecording @relation(fields: [mediaFileId], references: [mediaFileId], onDelete: Cascade)
+  user      User?               @relation("TranscribeRecordingDownloadedBy", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([mediaFileId, createdAt])
 }

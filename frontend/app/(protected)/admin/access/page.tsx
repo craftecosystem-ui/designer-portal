@@ -46,7 +46,7 @@ import { assignableRoles, canManageAccessRoster, roleLabel } from "@/lib/permiss
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, passwordRuleLine } from "@/lib/signIn";
 import type { UserRole } from "@/lib/types";
 import { passwordAccountHref } from "@/app/(protected)/users/accountAdmin";
-import { Toggle } from "@/components/ui/Toggle";
+import { Toggle, ToggleSwitch } from "@/components/ui/Toggle";
 import {
   ACCESS_LIST_STALE_NOTE,
   ACCESS_LIST_UNREADABLE_BODY,
@@ -311,6 +311,17 @@ function PlatformAccessScreen() {
       await reloadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to suspend this entry");
+    }
+  }
+
+  async function setTranscribe(entry: AccessRosterEntry, on: boolean) {
+    try {
+      await updateAccessEntry(entry.id, { transcribeRecordings: on });
+      setNotice(`${entry.fullName || entry.email} ${on ? "can now" : "can no longer"} use Transcribe recordings.`);
+      setError(null);
+      await reloadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to change this right");
     }
   }
 
@@ -589,7 +600,7 @@ function PlatformAccessScreen() {
 
         {rows.length === 0 ? null : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1240px] text-left text-sm">
+            <table className="w-full min-w-[1400px] text-left text-sm">
               <thead className="bg-surface-50 text-xs uppercase text-ink-500">
                 <tr>
                   <SortableTh control={sortControl} column="name" label="Name" />
@@ -599,6 +610,7 @@ function PlatformAccessScreen() {
                   <SortableTh control={sortControl} column="joined" label="Joined" />
                   <SortableTh control={sortControl} column="firstSeen" label="First signed in" />
                   <SortableTh control={sortControl} column="attempts" label="Requests" />
+                  <ResizableTh>Transcribe recordings</ResizableTh>
                   <ResizableTh>Note</ResizableTh>
                   <ResizableTh className="text-right">Actions</ResizableTh>
                 </tr>
@@ -645,6 +657,14 @@ function PlatformAccessScreen() {
                       ) : (
                         "—"
                       )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <ToggleSwitch
+                        checked={entry.mayTranscribeRecordings}
+                        disabled={["ADMIN", "MASTER_ADMIN"].includes(entry.accountRole ?? entry.admitRole ?? "")}
+                        label={`Transcribe recordings, ${entry.fullName || entry.email}`}
+                        onChange={(on) => void setTranscribe(entry, on)}
+                      />
                     </td>
                     <td className="max-w-xs px-4 py-3 text-ink-700">
                       {entry.notes ? <span className="line-clamp-3 whitespace-pre-line">{entry.notes}</span> : "—"}

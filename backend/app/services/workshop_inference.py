@@ -9,6 +9,7 @@ from typing import Any
 from fastapi import HTTPException, status
 
 from app.core.db import db
+from app.questionnaire.live import LIVE_MEDIA
 from app.services import design_workshop_posts, naming
 from app.services.concurrency import gather_reads
 from app.services.dictation_consent import MEDIA_TAG as DESIGN_WORKSHOP_TAG
@@ -75,6 +76,7 @@ _UNFILED_RECORD: dict[str, Any] = {"workshopId": None, "designWorkshopId": None}
 _UNFILED_MEDIA: dict[str, Any] = {
     "workshopId": None,
     "designWorkshopId": None,
+    **LIVE_MEDIA,
     "OR": [
         {"linkedRecordType": None},
         {"NOT": {"linkedRecordType": {"equals": DESIGN_WORKSHOP_TAG, "mode": "insensitive"}}},

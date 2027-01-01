@@ -167,7 +167,10 @@ async def list_access_roster(
         order={ACCESS_SORT_COLUMNS[sort_token]: dir_token},
         relations=ROSTER_PEOPLE,
     )
-    return page_payload([access_payload(r) for r in rows], total, clean_page, clean_size) | {
+    accounts = await db.user.find_many(where={"email": {"in": [r.email for r in rows]}})
+    roles = {normalise_email(a.email): role_value(a) for a in accounts}
+    items = [access_payload(r, account_role=roles.get(r.email)) for r in rows]
+    return page_payload(items, total, clean_page, clean_size) | {
         "roleMatchTruncated": False,
     }
 
@@ -294,6 +297,8 @@ async def update_access_entry(
     for key in ("fullName", "notes"):
         if key in values:
             data[key] = _clean(values[key])
+    if "transcribeRecordings" in values:
+        data["transcribeRecordings"] = values["transcribeRecordings"]
     if not data:
         return access_payload(await with_roster_people(row))
     updated = await db.accessroster.update(where={"id": row_id}, data=data)

@@ -345,7 +345,7 @@ function storageFailure(error: unknown): unknown {
   return new StorageError(error.message);
 }
 
-async function runPool<T>(items: T[], limit: number, worker: (item: T, index: number) => Promise<void>): Promise<void> {
+export async function runPool<T>(items: T[], limit: number, worker: (item: T, index: number) => Promise<void>): Promise<void> {
   let cursor = 0;
   let firstError: unknown = null;
   const runner = async () => {
@@ -813,8 +813,7 @@ function installLifecycleHooks() {
   if (lifecycleInstalled || typeof window === "undefined") return;
   lifecycleInstalled = true;
   window.addEventListener("beforeunload", (event) => {
-    const busy = Array.from(stagedByFile.values()).some((record) => record.status === "uploading");
-    if (!busy) return;
+    if (!stagedByFile.size) return;
     event.preventDefault();
     event.returnValue = "";
   });
@@ -968,6 +967,7 @@ type CompleteParams = {
   processingRequests: string[];
   derivedFromId?: string;
   derivation?: MediaDerivationUpload;
+  recording?: { checksum: string };
 };
 
 function resolveProcessing(file: File, requested: string[] | undefined, always: boolean, flag?: boolean): string[] {
@@ -992,7 +992,8 @@ async function completeUpload(
         objectKey: staged.objectKey,
         bucket: staged.bucket,
         url: staged.publicUrl,
-        checksum: staged.checksum,
+        checksum: params.recording?.checksum ?? staged.checksum,
+        transcribeRecording: params.recording ? true : undefined,
         caption: params.caption,
         linkedRecordType: params.linkedRecordType,
         linkedRecordId: params.linkedRecordId,
@@ -1127,7 +1128,9 @@ export async function uploadMediaFile({
   processingRequests,
   onProgress,
   derivedFromId,
-  derivation
+  derivation,
+  recording,
+  signal
 }: {
   file: File;
   linkedRecordType?: string | null;
@@ -1144,12 +1147,15 @@ export async function uploadMediaFile({
   onProgress?: (loaded: number, total: number) => void;
   derivedFromId?: string;
   derivation?: MediaDerivationUpload;
+  recording?: { checksum: string };
+  signal?: AbortSignal;
 }) {
   const [record] = takeStagedFor([file]);
   return linkOrUpload({
     file,
     record,
     onProgress,
+    signal,
     params: {
       caption,
       linkedRecordType,
@@ -1161,7 +1167,8 @@ export async function uploadMediaFile({
       recordedTimezone,
       processingRequests: resolveProcessing(file, processingRequests, alwaysTranscribe, transcribe),
       derivedFromId,
-      derivation
+      derivation,
+      recording
     }
   });
 }

@@ -479,7 +479,20 @@ async def mirror_suspension(email: Any, cause: str, *, actor_id: str | None = No
     return changed
 
 
-def access_payload(row: Any) -> dict[str, Any]:
+def may_transcribe_recordings(role: str | None, row: Any) -> bool:
+    if role in {"ADMIN", "MASTER_ADMIN"}:
+        return True
+    chosen = getattr(row, "transcribeRecordings", None)
+    return role == "PROFESSOR" if chosen is None else bool(chosen)
+
+
+async def transcribe_right(user: Any) -> bool:
+    from app.core.deps import role_value
+
+    return may_transcribe_recordings(role_value(user), await access_row(user.email))
+
+
+def access_payload(row: Any, *, account_role: str | None = None) -> dict[str, Any]:
     return {
         "id": row.id,
         "email": row.email,
@@ -494,6 +507,8 @@ def access_payload(row: Any) -> dict[str, Any]:
         "decidedById": row.decidedById,
         "firstSeenAt": _iso(row.firstSeenAt),
         "notes": row.notes,
+        "accountRole": account_role,
+        "mayTranscribeRecordings": may_transcribe_recordings(account_role or role_of(row), row),
         "createdAt": _iso(row.createdAt),
         "updatedAt": _iso(row.updatedAt),
         "addedById": row.addedById,

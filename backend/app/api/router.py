@@ -76,6 +76,7 @@ from app.api.routes import (
     tasks,
     themes,
     tools,
+    transcribe_recordings,
     transcript_data,
     transcript_insights,
     transcription_admin,
@@ -120,6 +121,7 @@ api_router.include_router(tools.router)
 api_router.include_router(completeness.router)
 api_router.include_router(transcript_insights.router)
 api_router.include_router(transcripts.router)
+api_router.include_router(transcribe_recordings.router)
 api_router.include_router(archive.router)
 api_router.include_router(media.router)
 api_router.include_router(answer_drafts.router)

@@ -22,6 +22,7 @@ from app.core.deps import (
     require_dataset_admin,
 )
 from app.core.security import create_access_token, verify_password_or_decoy
+from app.questionnaire.live import LIVE_MEDIA
 from app.scale.rate_limit import (
     account_credential_attempt,
     account_credential_refund,
@@ -303,7 +304,7 @@ def _build_where(
             clauses.append(clause if clause is not None else {"id": {"in": []}})
 
     if dataset.delegate == "mediafile":
-        clauses.append({"removedAt": None})
+        clauses.append(LIVE_MEDIA)
     if created_by:
         clauses.append({dataset.owner_field: created_by})
     if created_since:
@@ -377,7 +378,7 @@ async def _media_by_tag(dataset: Dataset, rows: list[Any]) -> dict[str, list[Any
             "AND": [
                 {"linkedRecordType": {"in": list(dataset.media_tags)}},
                 {"linkedRecordId": {"in": ids}},
-                {"removedAt": None},
+                LIVE_MEDIA,
             ]
         }
     )

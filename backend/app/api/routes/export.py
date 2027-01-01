@@ -19,6 +19,7 @@ from app.core.deps import (
     can_view_design_workshop_data,
     get_current_user,
 )
+from app.questionnaire.live import LIVE_MEDIA
 from app.services import answer_drafts, design_workshop_data as dw, naming
 from app.services.access import owner_download_scope
 from app.services.concurrency import gather_reads
@@ -265,7 +266,7 @@ async def dataset_manifest(
         if media_vis:
             media_where = {"AND": [media_where, media_vis]}
         media = await db.mediafile.find_many(
-            where={"AND": [media_where, {"removedAt": None}]}, take=MEDIA_TAKE, order=_EXPORT_ORDER
+            where={"AND": [media_where, LIVE_MEDIA]}, take=MEDIA_TAKE, order=_EXPORT_ORDER
         )
         truncated = truncated or len(media) >= MEDIA_TAKE
 

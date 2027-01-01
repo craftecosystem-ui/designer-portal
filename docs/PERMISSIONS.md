@@ -2729,6 +2729,8 @@ are one-liners spread with `RECORD_CREATOR_GUARD` and that pattern does not see 
 
 | Route | Client gate | Backend dependency it mirrors |
 |---|---|---|
+| `/transcribe-recordings` | `user.mayTranscribeRecordings`, worked out by the server at every request: ADMIN and MASTER_ADMIN always, PROFESSOR unless it is switched off on the access roster, everybody else only when it is switched on there | `recording_gate`, `require_right` |
+| `/transcribe-recordings/:id` | any signed-in person; the server opens one recording to those with the right and to people it is shared with, and answers 404 to everybody else | `opened` |
 | `/users` | `canManageUsers` — Professor and above open the page and change roles. Within it, `canProvisionAccounts` (the set `ACCOUNT_PROVISIONER_ROLES`) offers the create form and the password and identity controls, and `isAdmin` offers delete and the capability boxes (§1.2) | `require_professor`; the create form and the password-link routes are `require_account_provisioner`, delete is `require_admin` |
 | `/admin` | `isAdmin` | `require_admin` |
 | `/admin/analytics` | `isAdmin` — a **designer is refused**, because this aggregates clusters and workshops beyond their own | `require_admin` |

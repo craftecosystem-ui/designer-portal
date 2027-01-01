@@ -13,6 +13,7 @@ from app.core.deps import (
     get_value,
     role_value,
 )
+from app.questionnaire.live import live_media_where
 from app.services import (
     cross_portal,
     design_workshop_data as dw_data,
@@ -106,7 +107,7 @@ async def global_search(
     workshop_where = wheres["workshops"]
     product_where = wheres["products"]
     tool_where = wheres["tools"]
-    media_where = wheres["media"]
+    media_where = live_media_where(wheres["media"])
 
     planned: list[tuple[str, Any]] = []
 
