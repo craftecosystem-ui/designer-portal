@@ -4951,7 +4951,6 @@ internal fun RegisterUnsavedGuard(dirty: Boolean, draft: FormDraftHandle?, onSav
 }
 
 internal class MediaCaptureState {
-    var startUploads: () -> Unit = {}
     var uris by mutableStateOf<List<Uri>>(emptyList())
     var location by mutableStateOf<LocationRequest?>(null)
     var place by mutableStateOf(StatedPlace())
@@ -4985,10 +4984,7 @@ internal class MediaCaptureState {
 }
 
 @Composable
-private fun rememberMediaCaptureState(): MediaCaptureState {
-    val start = rememberUploadStart()
-    return remember { MediaCaptureState() }.also { it.startUploads = start }
-}
+private fun rememberMediaCaptureState(): MediaCaptureState = remember { MediaCaptureState() }
 
 private fun MediaCaptureState.draftFields(slot: String): Map<String, String> = mapOf(
     "${com.designprototype.workshop.data.URI_FIELD_PREFIX}$slot" to uris.joinToString("\n"),
@@ -5234,6 +5230,7 @@ private fun MediaCaptureState.specs(
 private suspend fun uploadAttachments(
     repository: WorkshopRepository,
     context: Context,
+    startUploads: () -> Unit,
     media: MediaCaptureState,
     recordType: String,
     recordId: String,
@@ -5242,7 +5239,7 @@ private suspend fun uploadAttachments(
     customSegment: String? = null,
     stages: List<OfflineMediaSpec> = emptyList()
 ) = handOver(
-    repository, context, media.startUploads, recordType, recordId, titleHint,
+    repository, context, startUploads, recordType, recordId, titleHint,
     media.specs(titleHint, caption = { caption }, segment = { customSegment }) + stages
 )
 
@@ -7299,6 +7296,7 @@ private fun CraftForm(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val startUploads = rememberUploadStart()
     val media = rememberMediaCaptureState()
     val isEdit = editing != null
     var name by remember(editing) { mutableStateOf(editing?.name ?: "") }
@@ -7411,7 +7409,7 @@ private fun CraftForm(
                 }
                 landed = true
                 CraftCatalogueCache.invalidate()
-                uploadAttachments(repository, context, media, "craft", craftId, name, "Field media for ${name.trim()}")
+                uploadAttachments(repository, context, startUploads, media, "craft", craftId, name, "Field media for ${name.trim()}")
             }.onSuccess {
                 draft.discard()
                 media.reset()
@@ -7531,6 +7529,7 @@ internal fun ArtisanForm(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val startUploads = rememberUploadStart()
     val media = rememberMediaCaptureState()
     val isEdit = editing != null
     val access = editing?.editAccess
@@ -7862,7 +7861,7 @@ internal fun ArtisanForm(
                         val _ = attempt { CrossPortalClient.create(context).createLink(artisanId, match.remoteArtisanId, crossCard, match.consentBasis) }
                     }
                 }
-                uploadAttachments(repository, context, media, "artisan", artisanId, name, "Field media for ${name.trim()}")
+                uploadAttachments(repository, context, startUploads, media, "artisan", artisanId, name, "Field media for ${name.trim()}")
                 artisanId
             }.onSuccess { artisanId ->
                 if (isEdit) {
@@ -8253,6 +8252,7 @@ private fun WorkshopForm(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val startUploads = rememberUploadStart()
     val media = rememberMediaCaptureState()
     val isEdit = editing != null
     var workshopType by remember(editing) { mutableStateOf(editing?.workshopType ?: "OTHER") }
@@ -8400,7 +8400,7 @@ private fun WorkshopForm(
                     repository.createWorkshop(body, createKey).id
                 }
                 landed = true
-                uploadAttachments(repository, context, media, "workshop", workshopId, title, "Field media for ${title.trim()}")
+                uploadAttachments(repository, context, startUploads, media, "workshop", workshopId, title, "Field media for ${title.trim()}")
             }.onSuccess {
                 draft.discard(); media.reset()
                 onDone()
@@ -8535,6 +8535,7 @@ internal fun ProductForm(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val startUploads = rememberUploadStart()
     val media = rememberMediaCaptureState()
     val isEdit = editing != null
     val access = editing?.editAccess
@@ -8785,7 +8786,7 @@ internal fun ProductForm(
                     repository.createProduct(body, createKey).id
                 }
                 landed = true
-                uploadAttachments(repository, context, media, "product", productId, productName, "Field media for ${productName.trim()}")
+                uploadAttachments(repository, context, startUploads, media, "product", productId, productName, "Field media for ${productName.trim()}")
                 productId
             }.onSuccess { productId ->
                 carry.remember(sitting.copy(productId = productId, productName = productName.trim()))
@@ -9003,6 +9004,7 @@ internal fun ToolForm(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val startUploads = rememberUploadStart()
     val media = rememberMediaCaptureState()
     val stages = rememberMediaCaptureState()
     val isEdit = editing != null
@@ -9368,7 +9370,7 @@ internal fun ToolForm(
                 }
                 landed = true
                 uploadAttachments(
-                    repository, context, media, "tool", toolId, toolkitName, "Field media for ${toolkitName.trim()}",
+                    repository, context, startUploads, media, "tool", toolId, toolkitName, "Field media for ${toolkitName.trim()}",
                     stages = stages.specs(toolkitName, caption = { "Process stage step ${it + 1} for ${toolkitName.trim()}" }, stageStep = { it + 1 })
                 )
                 toolId
@@ -9729,6 +9731,7 @@ private fun ProcessForm(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val startUploads = rememberUploadStart()
     val isEdit = editing != null
     val access = editing?.editAccess
     var refusal by remember(editing) { mutableStateOf<String?>(null) }
@@ -10003,14 +10006,14 @@ private fun ProcessForm(
                 val troubles = mutableListOf<Throwable>()
                 if (preProcessAvailable) {
                     attempt {
-                        uploadAttachments(repository, context, preMedia, "process", detail.id, name, "Pre-process media for ${name.trim()}", customSegment = "PRE")
+                        uploadAttachments(repository, context, startUploads, preMedia, "process", detail.id, name, "Pre-process media for ${name.trim()}", customSegment = "PRE")
                     }.onFailure(troubles::add)
                 }
                 detail.steps.forEachIndexed { index, serverStep ->
                     val local = steps.getOrNull(index) ?: return@forEachIndexed
                     attempt {
                         handOver(
-                            repository, context, preMedia.startUploads, "processstep", serverStep.id, name,
+                            repository, context, startUploads, "processstep", serverStep.id, name,
                             local.media.specs(
                                 name,
                                 caption = { "Process step ${serverStep.name}" },
