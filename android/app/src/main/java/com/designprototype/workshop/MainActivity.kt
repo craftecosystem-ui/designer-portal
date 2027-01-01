@@ -1704,6 +1704,7 @@ private fun RepositoryApp(
                 preferences = preferences,
                 onPreferencesChanged = onPreferencesChanged,
                 onAppMenuShowing = { appMenuShowing = it },
+                waitingToSend = pendingUploads,
                 pendingAccessRequests = pendingAccessRequests,
                 onPendingAccessRequests = { pendingAccessRequests = it },
                 awaitingInspections = awaitingInspections,
@@ -2092,6 +2093,7 @@ private fun HomeScreen(
     incomingQuestionnaire: Uri? = null,
     onIncomingQuestionnaireConsumed: () -> Unit = {},
     onAppMenuShowing: (Boolean) -> Unit = {},
+    waitingToSend: Int = 0,
 ) {
     val scope = rememberCoroutineScope()
     var stats by remember { mutableStateOf<DashboardStats?>(null) }
@@ -2307,6 +2309,13 @@ private fun HomeScreen(
 
     fun refreshLookups() {
         scope.launch { loadLookups() }
+    }
+
+    var waitingBefore by remember { mutableIntStateOf(waitingToSend) }
+    LaunchedEffect(waitingToSend) {
+        val sent = waitingToSend < waitingBefore
+        waitingBefore = waitingToSend
+        if (sent) refreshLookups()
     }
 
     ReportDrawnWhen { statsSettled || screen !is Screen.Dashboard }
