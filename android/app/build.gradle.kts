@@ -20,7 +20,7 @@ val localProperties = Properties().apply {
 }
 
 val appVersionName = "0.0.14"
-val appVersionCode = 58
+val appVersionCode = 59
 
 val releaseKeystorePath = signingProperty(localProperties, "releaseKeystore", "ANDROID_RELEASE_KEYSTORE")
 val releaseKeystorePassword = signingProperty(localProperties, "releaseKeystorePassword", "ANDROID_RELEASE_KEYSTORE_PASSWORD")

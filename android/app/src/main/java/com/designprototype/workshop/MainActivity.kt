@@ -9978,6 +9978,7 @@ private fun ProcessForm(
                 if (!firstInvalid) { firstInvalid = true; val _ = attempt { step.nameFocus.requestFocus() } }
             }
         }
+        FieldInView.ask(nameFocus.takeIf { nameError != null } ?: steps.firstOrNull { it.nameError != null }?.nameFocus.takeIf { artisanError == null && productError == null })
         val blocked = nameError != null || productError != null || stepsError != null ||
             preMediaError != null || artisanError != null || steps.any { it.name.isBlank() }
         if (blocked) { onError("Fill in the highlighted fields."); return }
@@ -10188,7 +10189,7 @@ private fun ProcessForm(
                 }
             }
         }
-        if (artisanError != null) Text(artisanError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        artisanError?.let { com.designprototype.workshop.ui.FieldErrorInView(it) }
         RegisterDropdownField(
             label = "Product *",
             noun = "products",
@@ -10231,7 +10232,7 @@ private fun ProcessForm(
             artisanId.isNotBlank() && artisanProducts.isNotEmpty() ->
                 Text("${plural(artisanProducts.size, "product")} for this artisan.", color = Muted, style = MaterialTheme.typography.bodySmall)
         }
-        if (productError != null) Text(productError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        productError?.let { if (artisanError == null) com.designprototype.workshop.ui.FieldErrorInView(it) else Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 
         TextInput("What happens in this process", notes, minLines = 3, rich = true, resetKey = editing?.id) { notes = it }
 
