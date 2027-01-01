@@ -16,6 +16,7 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -144,6 +146,16 @@ fun locationRequirementError(value: LocationRequest?, required: Boolean): String
 
 const val LOCATION_REQUIRED_MESSAGE: String =
     "Location required — use GPS, drop a pin, or enter coordinates."
+
+@Composable
+private fun NoticeButton(label: String, onClick: () -> Unit) {
+    val ink = MaterialTheme.field.onWarningContainer
+    OutlinedButton(
+        onClick = onClick,
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = ink),
+        border = BorderStroke(1.dp, ink.copy(alpha = 0.7f)),
+    ) { Text(label) }
+}
 
 @Composable
 private fun CaptureNotice(warn: Boolean, text: String, action: (@Composable () -> Unit)? = null) {
@@ -418,7 +430,7 @@ fun LocationCaptureCard(
                     ". Allow it, or drop a pin."
             ) {
                 ActionRow {
-                    OutlinedButton(onClick = { requestPermissionThenCapture() }) { Text("Allow location") }
+                    NoticeButton("Allow location") { requestPermissionThenCapture() }
                 }
             }
 
@@ -427,7 +439,7 @@ fun LocationCaptureCard(
                 text = "Location is blocked for this app. Drop a pin instead."
             ) {
                 ActionRow {
-                    OutlinedButton(onClick = { context.openAppSettings() }) { Text("Open app settings") }
+                    NoticeButton("Open app settings") { context.openAppSettings() }
                 }
             }
 
@@ -436,7 +448,7 @@ fun LocationCaptureCard(
                 text = "Location is off. Turn it on and use GPS, or drop a pin."
             ) {
                 ActionRow {
-                    OutlinedButton(onClick = { context.openLocationSettings() }) { Text("Open location settings") }
+                    NoticeButton("Open location settings") { context.openLocationSettings() }
                 }
             }
 
