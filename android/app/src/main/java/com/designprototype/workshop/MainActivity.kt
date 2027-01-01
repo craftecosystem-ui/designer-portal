@@ -2220,6 +2220,10 @@ private fun HomeScreen(
         messageState.showError(text)
     }
 
+    fun showLoadError(text: String) {
+        if (messageState.text == null || messageState.tone != AppMessageTone.ERROR) showError(text)
+    }
+
     val openDesignWorkshopFromSearch: ((String) -> Unit)? =
         if (SearchDesignWorkshopRoute.offeredTo(user)) {
             { workshopId -> message = null; workshopOrigins.opened(workshopId, screen); screen = Screen.DesignWorkshopStages(workshopId, from = screen) }
@@ -2289,7 +2293,7 @@ private fun HomeScreen(
         scope.launch {
             attempt { repository.stats() }
                 .onSuccess { stats = it }
-                .onFailure { showError(it.userMessage("Couldn't load the dashboard numbers.")) }
+                .onFailure { showLoadError(it.userMessage("Couldn't load the dashboard numbers.")) }
             statsSettled = true
         }
     }
@@ -2312,7 +2316,7 @@ private fun HomeScreen(
         loadLookups()
         attempt { repository.questionnaireSections() }
             .onSuccess { sections = it }
-            .onFailure { showError(it.userMessage("Couldn't load the questionnaire sections.")) }
+            .onFailure { showLoadError(it.userMessage("Couldn't load the questionnaire sections.")) }
     }
 
     fun attemptExit(leave: () -> Unit) {
