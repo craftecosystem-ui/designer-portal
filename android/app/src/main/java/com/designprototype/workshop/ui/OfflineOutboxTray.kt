@@ -56,8 +56,11 @@ import com.designprototype.workshop.data.outboxSendWithoutConflictsLabel
 import com.designprototype.workshop.data.repickEmptyLine
 import java.io.File
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.designprototype.workshop.data.attempt
+
+private const val LOOK_AGAIN_MILLIS = 2_000L
 
 @Composable
 fun OfflineOutboxTray(
@@ -81,19 +84,15 @@ fun OfflineOutboxTray(
     var reviewing by remember { mutableStateOf<OutboxFailureRow?>(null) }
     var retyping by remember { mutableStateOf<OutboxFailureRow?>(null) }
 
-    LaunchedEffect(reload) {
-        loading = true
-        rows = outboxFailureRows(
-            attempt { repository.outboxFailures(appContext) }.getOrDefault(emptyList()),
-            repository.cachedUser()?.id,
-        )
-        waiting = outboxWaitingRows(
-            attempt { repository.outboxEntries(appContext) }.getOrDefault(emptyList()),
-            repository.cachedUser()?.id,
-            online = online,
-            serverReachable = serverReachable,
-        )
-        loading = false
+    LaunchedEffect(reload, online, serverReachable) {
+        while (true) {
+            attempt { repository.outboxFailures(appContext) }.onSuccess { rows = outboxFailureRows(it, repository.cachedUser()?.id) }
+            attempt { repository.outboxEntries(appContext) }.onSuccess {
+                waiting = outboxWaitingRows(it, repository.cachedUser()?.id, online = online, serverReachable = serverReachable)
+            }
+            loading = false
+            delay(LOOK_AGAIN_MILLIS)
+        }
     }
 
     fun act(block: suspend () -> String?) {

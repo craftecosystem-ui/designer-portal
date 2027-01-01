@@ -2880,6 +2880,8 @@ private fun HomeScreen(
         SideEffect { clearance?.value = islandReserve }
         DisposableEffect(clearance) { onDispose { clearance?.value = 0.dp } }
         val pageReserve = pageBottomReserve(islandReserve, bannerReserve)
+        val messageReserve = with(LocalDensity.current) { messageState.heightPx.toDp() }
+        com.designprototype.workshop.ui.KeepEndAboveMessage(messageState, pageScroll)
 
         val questionnaireViewport = screen is Screen.Questionnaires || (screen as? Screen.Create)?.mode == EntryMode.QUESTIONNAIRE
         Column(
@@ -2888,7 +2890,7 @@ private fun HomeScreen(
                 .nestedScroll(quickReturn.connection)
                 .then(if (questionnaireViewport) Modifier else Modifier.verticalScroll(pageScroll))
                 .padding(top = with(LocalDensity.current) { quickReturn.reservePx.toDp() })
-                .padding(bottom = pageReserve + if (messageState.text != null) 88.dp else 0.dp),
+                .padding(bottom = pageReserve + messageReserve),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
 
@@ -2918,6 +2920,7 @@ private fun HomeScreen(
 
         CompositionLocalProvider(
             LocalAppNotice provides { showMessage(it) },
+            com.designprototype.workshop.ui.LocalFieldFilled provides { messageState.fieldFilled() },
             LocalContentAdminChrome provides contentAdminChrome(user, adminView),
             LocalMayDelete provides canDelete,
             com.designprototype.workshop.ui.LocalAudioExpand provides canDownloadDataset,
@@ -7651,6 +7654,8 @@ internal fun ArtisanForm(
     var emailError by remember { mutableStateOf<String?>(null) }
     var aadhaarError by remember { mutableStateOf<String?>(null) }
     var pehchanError by remember { mutableStateOf<String?>(null) }
+    val fieldFilled = com.designprototype.workshop.ui.LocalFieldFilled.current
+    LaunchedEffect(aadhaar, pehchanNumber) { fieldFilled() }
     var dateOfBirthError by remember { mutableStateOf<String?>(null) }
     var craftStartDateError by remember { mutableStateOf<String?>(null) }
     var aadhaarDuplicate by remember(editing) { mutableStateOf<String?>(null) }

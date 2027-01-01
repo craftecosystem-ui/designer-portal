@@ -34,6 +34,7 @@ import com.designprototype.workshop.data.formDraftWithCopies
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -119,6 +120,9 @@ fun rememberFormDraft(
     val baseline = remember(key) { snapshot() }
     handle.baseline = baseline
     handle.restoreFn = { currentRestore(it) }
+
+    val fieldFilled = LocalFieldFilled.current
+    LaunchedEffect(key) { snapshotFlow { currentSnapshot() }.drop(1).collect { fieldFilled() } }
 
     if (key == null) return handle
 
