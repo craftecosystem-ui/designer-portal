@@ -33,7 +33,8 @@ export function OfflineDialog({ open, onDismiss }: { open: boolean; onDismiss: (
       <p className="mt-2 text-sm leading-6 text-ink-500">
         Entries waiting to upload are listed at the top of the page. They are kept in this browser, so do not
         clear its data or switch devices until they have uploaded. Searching and opening records you have not
-        already loaded need a connection.
+        already loaded need a connection. Files that are chosen
+        but not sent yet stay only on their page, so keep that page open.
       </p>
     </FieldDialog>
   );

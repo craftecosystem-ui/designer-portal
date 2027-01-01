@@ -601,7 +601,7 @@ function PlatformAccessScreen() {
         {rows.length === 0 ? null : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1400px] text-left text-sm">
-              <thead className="bg-surface-50 text-xs uppercase text-ink-500">
+              <thead className="bg-surface-50 text-xs text-ink-500">
                 <tr>
                   <SortableTh control={sortControl} column="name" label="Name" />
                   <SortableTh control={sortControl} column="email" label="Email" />
