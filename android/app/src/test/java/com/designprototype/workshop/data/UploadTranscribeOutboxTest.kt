@@ -4,6 +4,7 @@ import com.designprototype.workshop.questionnaire.QFeature
 import com.designprototype.workshop.transcript.data.TranscribeChoices
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class UploadTranscribeOutboxTest {
@@ -33,5 +34,17 @@ class UploadTranscribeOutboxTest {
     @Test fun `a queued file sends exactly the choice it was queued with`() {
         assertEquals(listOf("TRANSCRIPTION"), requestFor(pending("VIDEO", "video/mp4", listOf("TRANSCRIPTION"))).processingRequests)
         assertEquals(emptyList<String>(), requestFor(pending("AUDIO", "audio/mp4", emptyList())).processingRequests)
+    }
+
+    @Test fun `a recording says what it is, whether it is private, and no date of the phone`() {
+        val plain = pending("AUDIO", "audio/mp4", listOf("TRANSCRIPTION"))
+        val recording = requestFor(plain.copy(recording = true, isPrivate = true))
+        assertEquals(true, recording.transcribeRecording)
+        assertEquals(true, recording.isPrivate)
+        assertNull(recording.recordedAt)
+        val other = requestFor(plain)
+        assertNull(other.transcribeRecording)
+        assertNull(other.isPrivate)
+        assertEquals("2026-11-03T10:00:00Z", other.recordedAt)
     }
 }

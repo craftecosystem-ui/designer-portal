@@ -42,6 +42,7 @@ data class UserDto(
     val canReview: Boolean = false,
     val canViewProvenance: Boolean = false,
     val canDownloadDataset: Boolean = false,
+    val mayTranscribeRecordings: Boolean = false,
     val authProvider: String? = null,
     val usageConsentGate: UsageConsentGateDto? = null,
     val usageConsent: String? = null,
@@ -279,6 +280,8 @@ data class MediaCompleteRequest(
     val extraMetadata: JsonObject? = null,
     val derivedFromId: String? = null,
     val derivation: JsonObject? = null,
+    val transcribeRecording: Boolean? = null,
+    @SerialName("private") val isPrivate: Boolean? = null,
 )
 
 @Serializable
@@ -2223,7 +2226,9 @@ data class AccessRosterDto(
     val addedById: String? = null,
     val addedByName: String? = null,
     val decidedByName: String? = null,
-    val accountPromotionHeld: String? = null
+    val accountPromotionHeld: String? = null,
+    val accountRole: String? = null,
+    val mayTranscribeRecordings: Boolean = false
 )
 
 @Serializable

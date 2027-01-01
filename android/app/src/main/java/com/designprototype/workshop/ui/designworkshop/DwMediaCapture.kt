@@ -1,5 +1,6 @@
 package com.designprototype.workshop.ui.designworkshop
 
+import com.designprototype.workshop.data.fileNameOf
 import com.designprototype.workshop.transcript.data.UploadTranscribe
 import com.designprototype.workshop.transcript.ui.TranscribeChoiceItem
 import com.designprototype.workshop.transcript.ui.TranscribeChoiceRows
@@ -246,8 +247,7 @@ internal fun DwMediaCaptureCard(
                 uri = uri,
                 displayName = when {
                     staging.getOrNull(index) != null -> "The photograph you just took"
-                    else -> WorkshopDraftStore.displayName(context, uri)
-                        ?: uri.lastPathSegment
+                    else -> fileNameOf(context, uri)
                         ?: "The photograph you chose"
                 },
                 staging = staging.getOrNull(index),

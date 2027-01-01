@@ -53,6 +53,7 @@ import com.designprototype.workshop.data.UserDto
 import com.designprototype.workshop.data.WorkshopRepository
 import com.designprototype.workshop.data.apiErrorMessage
 import com.designprototype.workshop.data.attempt
+import com.designprototype.workshop.recordings.data.RecordingsText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -339,6 +340,11 @@ fun AccessRosterScreen(
                     onApprove = { deciding = row to AccessStatus.ACTIVE },
                     onReject = { deciding = row to AccessStatus.REJECTED },
                     onSuspend = { suspending = row },
+                    onTranscribe = { on ->
+                        mutate("${row.fullName?.ifBlank { null } ?: row.email} can ${if (on) "now" else "no longer"} use ${RecordingsText.TITLE}.") {
+                            repository.allowTranscribing(row.id, on)
+                        }
+                    },
                 )
             }
         }
@@ -532,6 +538,7 @@ private fun AccessCard(
     onApprove: () -> Unit,
     onReject: () -> Unit,
     onSuspend: () -> Unit,
+    onTranscribe: (Boolean) -> Unit,
 ) {
     var viewing by remember(row.id) { mutableStateOf(false) }
     val name = row.fullName?.takeIf { it.isNotBlank() } ?: row.email
@@ -615,6 +622,12 @@ private fun AccessCard(
             row.notes?.takeIf { it.isNotBlank() }?.let {
                 Text(it, color = MaterialTheme.field.body, style = MaterialTheme.typography.bodySmall)
             }
+            AppToggle(
+                label = RecordingsText.TITLE,
+                checked = row.mayTranscribeRecordings,
+                onCheckedChange = onTranscribe,
+                enabled = !busy && (row.accountRole ?: row.admitRole) !in setOf("ADMIN", "MASTER_ADMIN")
+            )
 
             ActionRow {
                 OutlinedButton(onClick = onEdit, enabled = !busy) {

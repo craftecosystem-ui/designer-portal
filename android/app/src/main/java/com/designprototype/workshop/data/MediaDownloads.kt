@@ -145,15 +145,3 @@ fun copyMediaInto(context: Context, source: Uri, target: Uri) {
         output.use { to -> from.copyTo(to) }
     }
 }
-
-fun mediaDisplayNameOf(context: Context, uri: Uri): String? {
-    if (uri.scheme == "content") {
-        val _ = attempt {
-            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (index >= 0 && cursor.moveToFirst()) cursor.getString(index)?.takeIf { it.isNotBlank() }?.let { return it }
-            }
-        }
-    }
-    return uri.lastPathSegment?.takeIf { it.isNotBlank() }
-}

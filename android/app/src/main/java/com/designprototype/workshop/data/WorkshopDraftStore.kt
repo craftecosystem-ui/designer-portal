@@ -455,7 +455,7 @@ object WorkshopDraftStore {
                 uri.lastPathSegment?.substringAfterLast('.', "")?.lowercase().orEmpty()
             )
             ?: "application/octet-stream"
-        val originalName = displayName(context, uri) ?: "capture-${System.currentTimeMillis()}"
+        val originalName = fileNameOf(context, uri) ?: "capture-${System.currentTimeMillis()}"
         val extension = originalName.substringAfterLast('.', "").takeIf { it.isNotBlank() }
             ?: MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)
 
@@ -661,16 +661,6 @@ object WorkshopDraftStore {
         is JsonPrimitive -> value.content.isNotBlank()
         is JsonArray -> value.isNotEmpty()
         is JsonObject -> value.isNotEmpty()
-    }
-
-    internal fun displayName(context: Context, uri: Uri): String? {
-        val _ = attempt {
-            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (index >= 0 && cursor.moveToFirst()) return cursor.getString(index)
-            }
-        }
-        return uri.lastPathSegment
     }
 
     private fun inferDraftMediaType(mimeType: String): String = when {

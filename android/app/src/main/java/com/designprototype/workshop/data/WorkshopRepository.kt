@@ -1352,6 +1352,9 @@ class WorkshopRepository(
         notes: String? = null
     ): AccessRosterDto = api.updateAccessEntry(id, accessRosterUpdateJson(fullName, role, notes))
 
+    suspend fun allowTranscribing(id: String, on: Boolean): AccessRosterDto =
+        api.updateAccessEntry(id, kotlinx.serialization.json.buildJsonObject { put("transcribeRecordings", kotlinx.serialization.json.JsonPrimitive(on)) })
+
     suspend fun suspendAccessEntry(id: String): AccessRosterDto = api.suspendAccessEntry(id)
 
     suspend fun designerProfile(userId: String? = null, context: Context? = null): DesignerProfileDto? = try {
@@ -1599,7 +1602,7 @@ class WorkshopRepository(
             is QuestionnaireBundleRead.Ok -> Result.success(
                 QuestionnaireBundleInbox.put(
                     context = context,
-                    filename = displayNameForUri(context, uri) ?: "questionnaire.$QUESTIONNAIRE_BUNDLE_EXTENSION",
+                    filename = fileNameOf(context, uri) ?: "questionnaire.$QUESTIONNAIRE_BUNDLE_EXTENSION",
                     bytes = bytes,
                     bundle = read.bundle,
                     bundleId = read.bundleId,
@@ -1607,17 +1610,6 @@ class WorkshopRepository(
             )
         }
     }
-
-    private fun displayNameForUri(context: Context, uri: Uri): String? = attempt {
-        context.contentResolver.query(
-            uri,
-            arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
-            null, null, null,
-        )?.use { cursor ->
-            val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-            if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
-        }
-    }.getOrNull() ?: uri.lastPathSegment
 
     suspend fun receivedQuestionnaires(context: Context): List<ReceivedQuestionnaire> =
         QuestionnaireBundleInbox.all(context)
@@ -2225,7 +2217,7 @@ class WorkshopRepository(
 
     private suspend fun workbookPart(context: Context, uri: Uri): okhttp3.MultipartBody.Part {
         val mimeType = context.contentResolver.getType(uri) ?: XLSX_MIME
-        val name = displayName(context, uri)?.let { safeDownloadName(it) } ?: "questionnaire.xlsx"
+        val name = fileNameOf(context, uri)?.let { safeDownloadName(it) } ?: "questionnaire.xlsx"
         val bytes = withContext(Dispatchers.IO) {
             context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                 ?: throw IllegalStateException(
@@ -3796,7 +3788,7 @@ class WorkshopRepository(
         onProgress: ((sent: Long, total: Long) -> Unit)? = null
     ): MediaFileDto {
         val mimeType = context.contentResolver.getType(uri) ?: "application/octet-stream"
-        val originalName = displayName(context, uri) ?: "field-media-${System.currentTimeMillis()}"
+        val originalName = fileNameOf(context, uri) ?: "field-media-${System.currentTimeMillis()}"
         val mediaType = inferMediaType(mimeType)
         return uploadResolved(
             context = context,
@@ -3938,7 +3930,7 @@ class WorkshopRepository(
         onProgress: ((sent: Long, total: Long) -> Unit)? = null
     ): StagedMedia {
         val mimeType = context.contentResolver.getType(uri) ?: "application/octet-stream"
-        val originalName = displayName(context, uri) ?: "field-media-${System.currentTimeMillis()}"
+        val originalName = fileNameOf(context, uri) ?: "field-media-${System.currentTimeMillis()}"
         val extension = originalName.substringAfterLast('.', "").takeIf { it.isNotBlank() }
         val mediaType = inferMediaType(mimeType)
         val source = withContext(Dispatchers.IO) { resolveUploadSource(context, uri) }
@@ -4496,6 +4488,20 @@ class WorkshopRepository(
         targetId = linkedRecordId,
     )
 
+    suspend fun queueRecording(context: Context, media: PendingMedia) = OfflineOutbox.enqueue(
+        context,
+        PendingEntry(
+            id = java.util.UUID.randomUUID().toString(),
+            type = OFFLINE_MEDIA_ONLY,
+            payloadJson = "",
+            label = media.originalFilename,
+            media = listOf(media),
+            createdAt = Instant.now().toString(),
+            targetId = "",
+            ownerUserId = cachedUser()?.id,
+        )
+    )
+
     suspend fun queueOfflineEntry(
         context: Context,
         type: String,
@@ -4532,7 +4538,7 @@ class WorkshopRepository(
                 )
             }
             staged.getOrNull()?.let { media.add(it.copy(upload = StagedObjects.adopt(spec.uri.toString()) { key -> StagedJournal.checksumFor(key) })) }
-                ?: unreadable.add(spec.uri.lastPathSegment ?: "file ${position + 1}")
+                ?: unreadable.add(fileNameOf(context, spec.uri) ?: "file ${position + 1}")
         }
         val entryId = java.util.UUID.randomUUID().toString()
         val owner = cachedUser()?.id
@@ -5215,7 +5221,7 @@ class WorkshopRepository(
         if (!file.isFile) {
             throw IllegalStateException("The stored copy of \"${pm.originalFilename}\" is missing.")
         }
-        val filename = mediaFilename(
+        val filename = if (pm.recording) pm.originalFilename else mediaFilename(
             recordType = linkedRecordType,
             recordName = pm.recordName,
             mediaType = pm.mediaType,
@@ -5235,7 +5241,7 @@ class WorkshopRepository(
             source = source,
             linkedRecordType = linkedRecordType,
             linkedRecordId = linkedRecordId,
-            onProgress = null,
+            onProgress = { sent, _ -> OutboxUploads.sent(pm.localPath, sent) },
             resume = resume
         )
         completeLanded(target, resume) {
@@ -5251,7 +5257,7 @@ class WorkshopRepository(
                     sizeBytes = file.length(),
                     recordedAt = capturedAt ?: Instant.now().toString(),
                 ),
-                target.checksum
+                pm.checksum ?: target.checksum
             )
         }
         StagedJournal.drop(target.objectKey)
@@ -5428,14 +5434,6 @@ class WorkshopRepository(
         fun hex(): String = "sha256:" + digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
 
-    private fun displayName(context: Context, uri: Uri): String? {
-        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-            val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-            if (nameIndex >= 0 && cursor.moveToFirst()) return cursor.getString(nameIndex)
-        }
-        return uri.lastPathSegment
-    }
-
     private fun inferMediaType(mimeType: String): String = when {
         mimeType.startsWith("image/") -> "IMAGE"
         mimeType.startsWith("video/") -> "VIDEO"
@@ -5509,13 +5507,15 @@ internal fun pendingMediaCompleteRequest(
     caption = pm.caption.blankToNull(),
     linkedRecordType = linkedRecordType.blankToNull(),
     linkedRecordId = linkedRecordId.blankToNull(),
-    recordedAt = recordedAt,
+    recordedAt = recordedAt.takeUnless { pm.recording },
     processingRequests = pm.processing ?: UploadTranscribe.legacy(pm.mediaType),
     extraMetadata = SpokenLanguages.metadata(mediaPurposeMetadata(pm.purpose), pm.spokenLanguage, pm.mediaType),
     designWorkshopId = pm.designWorkshopId.blankToNull(),
     location = pm.location,
     derivedFromId = pm.derivedFromId.blankToNull(),
     derivation = pm.derivation,
+    transcribeRecording = true.takeIf { pm.recording },
+    isPrivate = true.takeIf { pm.isPrivate },
 )
 
 private fun List<String>?.toQueryCsv(): String? =

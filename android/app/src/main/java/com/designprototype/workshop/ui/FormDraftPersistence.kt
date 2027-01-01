@@ -26,6 +26,7 @@ import com.designprototype.workshop.data.FormDraftStore
 import com.designprototype.workshop.data.TokenStore
 import com.designprototype.workshop.data.URI_FIELD_PREFIX
 import com.designprototype.workshop.data.attempt
+import com.designprototype.workshop.data.fileOpens
 import com.designprototype.workshop.data.formDraftIsWorthKeeping
 import com.designprototype.workshop.data.formDraftLeftovers
 import com.designprototype.workshop.data.formDraftUriList
@@ -131,7 +132,7 @@ fun rememberFormDraft(
                 draft.fields.mapValues { (field, value) ->
                     if (!field.startsWith(URI_FIELD_PREFIX)) value
                     else formDraftUriList(value)
-                        .filter { FormDraftStore.isReadable(context, Uri.parse(it)) }
+                        .filter { fileOpens(context, Uri.parse(it)) }
                         .joinToString("\n")
                 }
             }

@@ -255,6 +255,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 
     implementation("com.anyascii:anyascii:0.3.3")
+    implementation("me.zhanghai.android.libarchive:library:1.1.7")
 
     implementation(project(":core-imaging"))
     implementation(project(":core-vector"))

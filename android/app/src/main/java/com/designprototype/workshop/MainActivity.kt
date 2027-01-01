@@ -1,5 +1,6 @@
 package com.designprototype.workshop
 
+import androidx.compose.material.icons.filled.GraphicEq
 import com.designprototype.workshop.analytics.Door
 import com.designprototype.workshop.analytics.ScreenAction
 import com.designprototype.workshop.analytics.ScreenId
@@ -11,11 +12,23 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.insert
+import com.designprototype.workshop.data.OutboxUploads
 import com.designprototype.workshop.data.attempt
 import com.designprototype.workshop.data.REVIEW_DECISION_QUEUED
 import com.designprototype.workshop.data.ReviewSend
+import com.designprototype.workshop.data.fileNameOf
+import com.designprototype.workshop.data.fileOpens
+import com.designprototype.workshop.data.fileSizeOf
+import com.designprototype.workshop.data.unopenedFilesSentence
 import com.designprototype.workshop.questionnaire.portal.sessionLocationCard
 import com.designprototype.workshop.questionnaire.ui.LocalSessionLocationCard
+import com.designprototype.workshop.recordings.data.RecordingInbox
+import com.designprototype.workshop.recordings.data.RecordingTray
+import com.designprototype.workshop.recordings.data.RecordingsText
+import com.designprototype.workshop.recordings.ui.RecordingLinks
+import com.designprototype.workshop.recordings.ui.RecordingScreen
+import com.designprototype.workshop.recordings.ui.RecordingsScreen
+import com.designprototype.workshop.recordings.ui.SharedRecordings
 import com.designprototype.workshop.transcript.data.SpokenLanguageChoices
 import com.designprototype.workshop.transcript.data.TranscribeChoices
 import com.designprototype.workshop.transcript.ui.TranscribeChoiceItem
@@ -26,7 +39,9 @@ import com.designprototype.workshop.data.toolArtisanNames
 import com.designprototype.workshop.data.toolArtisanLabel
 import com.designprototype.workshop.data.toolArtisanName
 import com.designprototype.workshop.data.plural
+import com.designprototype.workshop.ui.ADDRESS_NEEDS_POINT
 import com.designprototype.workshop.ui.ActionRow
+import com.designprototype.workshop.ui.OutboxUploadCard
 import com.designprototype.workshop.ui.destructiveAction
 import android.Manifest
 import android.app.DownloadManager
@@ -114,6 +129,7 @@ import com.designprototype.workshop.ui.parseDraftList
 import com.designprototype.workshop.ui.StatedPlace
 import com.designprototype.workshop.ui.StatedPlaceHolder
 import com.designprototype.workshop.ui.rememberFormDraft
+import com.designprototype.workshop.ui.rememberUploadStart
 import com.designprototype.workshop.ui.withStatedPlace
 import com.designprototype.workshop.ui.parseFieldDate
 import com.designprototype.workshop.ui.FieldIslandNav
@@ -156,8 +172,6 @@ import com.designprototype.workshop.data.ArtisanCardCode
 import com.designprototype.workshop.data.PendingCardOutcome
 import com.designprototype.workshop.data.handedToTheOpenCopy
 import com.designprototype.workshop.data.resolvePendingCards
-import com.designprototype.workshop.data.serverDidNotAnswer
-import com.designprototype.workshop.data.sessionExpired
 import com.designprototype.workshop.data.shouldReprobeServer
 import com.designprototype.workshop.data.MemoryOnlySignIn
 import com.designprototype.workshop.data.ServerReachability
@@ -203,7 +217,6 @@ import com.designprototype.workshop.ui.MediaDownloadButton
 import com.designprototype.workshop.ui.MediaRetryButton
 import com.designprototype.workshop.ui.MediaDownloadNotice
 import com.designprototype.workshop.ui.rememberMediaDownloader
-import com.designprototype.workshop.data.mediaDisplayNameOf
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.TextButton
@@ -782,14 +795,21 @@ class MainActivity : ComponentActivity() {
     }
 
     @Suppress("DEPRECATION")
-    private fun takeQuestionnaireDelivery(intent: Intent?) {
+    private fun takeHandedFile(intent: Intent?, fresh: Boolean = true) {
         val candidate = when (intent?.action) {
             Intent.ACTION_SEND -> intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
             Intent.ACTION_VIEW -> intent.data
             else -> null
-        } ?: return
-        if (!isQuestionnaireBundleDelivery(intent?.action, intent?.type, candidate.lastPathSegment)) return
-        incomingQuestionnaire.value = candidate
+        }
+        if (candidate == null) {
+            if (fresh) RecordingInbox.take(intent)
+            return
+        }
+        if (isQuestionnaireBundleDelivery(intent?.action, intent?.type, candidate.lastPathSegment)) {
+            incomingQuestionnaire.value = candidate
+        } else if (fresh) {
+            RecordingInbox.take(intent)
+        }
     }
 
     private val localNetworkPermission =
@@ -807,7 +827,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        takeQuestionnaireDelivery(intent)
+        takeHandedFile(intent)
         takePasswordLink(intent)
         LocalAlerts.takeTap(intent)
         com.designprototype.workshop.explorer.data.ExplorerDownloadsTap.take(intent)
@@ -819,7 +839,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null && handedToTheOpenCopy()) return
         ScreenTracker.start(applicationContext)
         lifecycle.addObserver(ScreenTracker.lifecycle)
-        takeQuestionnaireDelivery(intent)
+        takeHandedFile(intent, fresh = savedInstanceState == null)
         takePasswordLink(intent, restored = savedInstanceState != null)
         if (savedInstanceState == null) LocalAlerts.takeTap(intent)
         if (savedInstanceState == null) com.designprototype.workshop.explorer.data.ExplorerDownloadsTap.take(intent)
@@ -933,7 +953,7 @@ private val restorableObjects: Map<String, Screen> = listOf(
     Screen.MyAiKeys, Screen.SpeechAndAi, Screen.UsageRecording, Screen.TwoStepVerification,
     Screen.AccountPassword, Screen.Aadhaar, Screen.DataBrowser, Screen.SketchesAndPrototypes,
     Screen.DesignReview, Screen.ScanCode, Screen.ReviewQueue, Screen.DesignWorkshopInspections,
-    Screen.DesignerRoster, Screen.AccessRoster, Screen.Questionnaires, Screen.WorkshopSetup
+    Screen.DesignerRoster, Screen.AccessRoster, Screen.Questionnaires, Screen.WorkshopSetup, Screen.Recordings
 ).associateBy { it.toString() }
 
 private fun encodeScreen(screen: Screen): String = when (screen) {
@@ -970,6 +990,7 @@ private fun encodeScreen(screen: Screen): String = when (screen) {
     is Screen.ThemeMatrix -> screenTokens("themeMatrix", screen.codebookId)
     is Screen.Themes -> screenTokens("themes")
     is Screen.WorkshopReport -> screenTokens("workshopReport", screen.workshopId, screen.from?.let(::encodeScreen))
+    is Screen.Recording -> screenTokens("recording", screen.id, screen.from?.let(::encodeScreen))
     else -> restorableObjects.entries.firstOrNull { it.value == screen }?.let { screenTokens("object", it.key) } ?: "home"
 }
 
@@ -1015,6 +1036,7 @@ private fun decodeScreenTokens(t: List<String?>): Screen? {
         "ask" -> Screen.Ask
         "askAnswer" -> Screen.AskAnswer(id(1), from = from(2))
         "workshopReport" -> Screen.WorkshopReport(id(1), from = from(2))
+        "recording" -> Screen.Recording(id(1), from = from(2))
         else -> null
     }
 }
@@ -1053,6 +1075,7 @@ internal fun restorableScreenSamples(): List<String> = listOf(
     Screen.ThemeCodebook("c1"),
     Screen.ThemeMatrix("c1"),
     Screen.Themes,
+    Screen.Recording("r1", from = Screen.Recordings),
     Screen.WorkshopReport("w1", from = Screen.Dashboard),
 ).plus(restorableObjects.values).map(::encodeScreen)
 
@@ -1152,6 +1175,8 @@ internal sealed interface Screen {
     data class ThemeCodebook(val codebookId: String) : Screen
     data class ThemeMatrix(val codebookId: String) : Screen
     data class WorkshopReport(val workshopId: String, val from: Screen? = null) : Screen
+    data object Recordings : Screen
+    data class Recording(val id: String, val from: Screen? = null) : Screen
 }
 
 internal typealias OnRecordCreated = (id: String, label: String, hint: String) -> Unit
@@ -1409,6 +1434,7 @@ private fun RepositoryApp(
         }
         DwInductionFlusher.resumeAfterPasswordGate(appContext)
         rootLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            val _ = attempt { OutboxUploads.startIfWaiting(appContext) }
             try {
                 while (true) {
                     val _ = attempt { repository.syncOutboxFromScreen(appContext) }
@@ -2305,6 +2331,20 @@ private fun HomeScreen(
         }
     }
 
+    val recordingLinks = rememberRecordingLinks(repository)
+    val recordingsContext = LocalContext.current
+    val handedRecordings by RecordingInbox.waiting.collectAsState()
+    LaunchedEffect(handedRecordings) {
+        if (handedRecordings.isEmpty()) return@LaunchedEffect
+        val files = RecordingInbox.takeAll()
+        if (user.mayTranscribeRecordings) {
+            RecordingTray.add(recordingsContext, files)
+            if (screen !is Screen.Recordings) attemptExit { message = null; screen = Screen.Recordings }
+        } else {
+            showError(RecordingsText.NO_RIGHT)
+        }
+    }
+
     val viewLink by com.designprototype.workshop.explorer.ui.ExplorerViewLinks.requests.collectAsState()
     var linkAsked by remember { mutableStateOf<com.designprototype.workshop.explorer.ui.ExplorerLinkRequest?>(null) }
     LaunchedEffect(viewLink, pendingExit) {
@@ -2445,6 +2485,8 @@ private fun HomeScreen(
             is Screen.ThemeCodebook -> Screen.Themes
             is Screen.ThemeMatrix -> Screen.ThemeCodebook(s.codebookId)
             is Screen.WorkshopReport -> s.from ?: Screen.Dashboard
+            is Screen.Recordings -> Screen.Dashboard
+            is Screen.Recording -> s.from ?: Screen.Recordings
         }
         if (leaving is Screen.View || leaving is Screen.Edit || leaving is Screen.DesignWorkshopStages || leaving is Screen.QuestionnaireDetail ||
             leaving is Screen.DesignWorkshopInspection || leaving is Screen.DesignerProfile || leaving is Screen.RemoteRecord ||
@@ -2506,6 +2548,8 @@ private fun HomeScreen(
         is Screen.AskAnswer -> null
         is Screen.WorkshopSetup -> WorkshopSetupCopy.TITLE
         is Screen.WorkshopReport -> null
+        is Screen.Recordings -> null
+        is Screen.Recording -> "Recording"
     }
 
     val currentDestination: NavDestination? = when (val s = screen) {
@@ -2572,6 +2616,7 @@ private fun HomeScreen(
         is Screen.WorkshopSetup -> NavDestination.RECORD_WORKSHOP
         is Screen.Themes, is Screen.ThemeCodebook, is Screen.ThemeMatrix -> NavDestination.THEMES
         is Screen.WorkshopReport -> null
+        is Screen.Recordings, is Screen.Recording -> null
     }
 
     fun searchLocalItems(): List<AppSearchItem> =
@@ -2679,7 +2724,7 @@ private fun HomeScreen(
                 LocalLayoutDirection provides LayoutDirection.Ltr,
                 LocalUnsavedGuard provides unsavedGuard
             ) {
-            val ownsViewport = screen is Screen.DataBrowser || screen is Screen.Appearance ||
+            val ownsViewport = screen is Screen.DataBrowser || screen is Screen.Recordings || screen is Screen.Appearance ||
                 screen is Screen.SpeechAndAi || screen is Screen.MyAiKeys || screen is Screen.Aadhaar ||
                 screen is Screen.UsageRecording || screen is Screen.TwoStepVerification ||
                 screen is Screen.AccountPassword
@@ -2719,6 +2764,14 @@ private fun HomeScreen(
                             val artisanId = com.designprototype.workshop.ui.dataFolderArtisan(path)
                             screen = Screen.Create(EntryMode.MEDIA, artisanId?.let { Prefill(artisanId = it, artisanName = name) }, from = Screen.DataBrowser)
                         }
+                    ) }
+
+                    is Screen.Recordings -> dataHolder.SaveableStateProvider("recordings:${user.id}") { RecordingsScreen(
+                        user = user,
+                        links = recordingLinks,
+                        onBack = { attemptExit { goBack() } },
+                        onOpen = { id -> message = null; screen = Screen.Recording(id) },
+                        onMessage = { showMessage(it) }
                     ) }
 
                     is Screen.Appearance -> AppearanceScreen(
@@ -2900,6 +2953,7 @@ private fun HomeScreen(
                     showAdminHub = isAdmin && adminChrome,
                     onOpenAdminHub = { message = null; screen = Screen.AdminHub() },
                     onWalkthrough = { message = null; showWalkthrough = true },
+                    onOpenRecordings = if (user.mayTranscribeRecordings) ({ message = null; screen = Screen.Recordings }) else null,
                     onNew = { selected -> message = null; screen = if (selected == EntryMode.VIEW_DATA && canDownloadDataset) screenFor(EntryMode.DATA_BROWSER) else Screen.Create(selected) },
                     onUpdateExisting = { selected -> message = null; screen = Screen.Browse(selected) },
                     onOpenSearchFor = { recordType ->
@@ -3094,11 +3148,14 @@ private fun HomeScreen(
                     onMessage = { showMessage(it) },
                     onError = { showError(it) }
                 )
-                EntryMode.SHARING -> SharingForm(
-                    repository = repository,
-                    isAdmin = isAdmin,
-                    onError = { showError(it) }
-                )
+                EntryMode.SHARING -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    SharedRecordings(onOpen = { id -> message = null; screen = Screen.Recording(id, from = s) })
+                    SharingForm(
+                        repository = repository,
+                        isAdmin = isAdmin,
+                        onError = { showError(it) }
+                    )
+                }
                 EntryMode.WORKSHOP_ACCESS -> WorkshopAccessScreen(
                     repository = repository,
                     onMessage = { showMessage(it) },
@@ -3165,6 +3222,8 @@ private fun HomeScreen(
                             screen = Screen.DesignWorkshopOutcomes(workshopId)
                         }
                         workshopId != null -> { message = null; screen = workshopIndex(workshopId) }
+                        RecordingsText.opensList(link) -> { message = null; screen = Screen.Recordings }
+                        RecordingsText.openedId(link) != null -> RecordingsText.openedId(link)?.let { id -> message = null; screen = Screen.Recording(id, from = s) }
                         link == "/settings" -> screen = Screen.Appearance
                         WeeklyDigestSwitch.isDigestLink(link) -> Unit
                     }
@@ -3456,7 +3515,7 @@ private fun HomeScreen(
 
             is Screen.Appearance, is Screen.SpeechAndAi, is Screen.MyAiKeys,
             is Screen.UsageRecording, is Screen.TwoStepVerification, is Screen.AccountPassword,
-            is Screen.Aadhaar, is Screen.DataBrowser -> Unit
+            is Screen.Aadhaar, is Screen.DataBrowser, is Screen.Recordings -> Unit
 
             is Screen.DesignWorkshopOutcomes -> OutcomesScreen(
                 repository = repository,
@@ -3476,6 +3535,15 @@ private fun HomeScreen(
                 onDeleted = { message = null; screen = s.from ?: Screen.Ask },
                 onError = { showError(it) },
                 onUnavailable = { message = null; screen = s.from?.takeUnless { it is Screen.Ask || it is Screen.AskAnswer } ?: Screen.Dashboard }
+            )
+
+            is Screen.Recording -> RecordingScreen(
+                id = s.id,
+                user = user,
+                admin = isAdmin,
+                links = recordingLinks,
+                onGone = { goBack() },
+                onMessage = { showMessage(it) }
             )
 
             is Screen.WorkshopReport -> com.designprototype.workshop.fieldvisitreport.ui.WorkshopReportScreen(
@@ -4013,6 +4081,7 @@ private fun DashboardScreen(
     showAdminHub: Boolean = false,
     onOpenAdminHub: () -> Unit = {},
     onWalkthrough: () -> Unit = {},
+    onOpenRecordings: (() -> Unit)? = null,
     onNew: (EntryMode) -> Unit,
     onUpdateExisting: (EntryMode) -> Unit,
     onOpenSearchFor: (String) -> Unit,
@@ -4135,6 +4204,18 @@ private fun DashboardScreen(
                 }
                 repeat(megaColumns - rowGroups.size) { Spacer(modifier = Modifier.weight(1f)) }
             }
+        }
+        onOpenRecordings?.let { open ->
+            DashboardActionCard(
+                DashboardTile(
+                    label = RecordingsText.TITLE,
+                    icon = Icons.Filled.GraphicEq,
+                    primaryLabel = "Open",
+                    onPrimary = open,
+                    group = DashGroup.MISC
+                ),
+                Modifier.fillMaxWidth()
+            )
         }
         val filedCount = filled.sumOf { (_, members) -> members.size }
         if (filedCount != tiles.size) {
@@ -5045,8 +5126,11 @@ private fun locationForBody(isEdit: Boolean, current: LocationRequest?, original
     return current
 }
 
-private fun newRecordLocationError(isEdit: Boolean, current: LocationRequest?): String? =
-    if (isEdit) null else artisanLocationRequirementError(current)
+private fun recordLocationError(isEdit: Boolean, current: LocationRequest?, stated: StatedPlace): String? = when {
+    !isEdit -> artisanLocationRequirementError(current)
+    current == null && !stated.isEmpty -> ADDRESS_NEEDS_POINT
+    else -> null
+}
 
 private fun LocationDto.toRequest(): LocationRequest =
     LocationRequest(
@@ -5167,7 +5251,7 @@ private suspend fun uploadAttachments(
         if (result.isFailure) {
             val error = result.exceptionOrNull()
             if (error is kotlinx.coroutines.CancellationException) throw error
-            failures.add(uri.lastPathSegment ?: "file ${index + 1}")
+            failures.add(fileNameOf(context, uri) ?: "file ${index + 1}")
             stranded.add(IndexedValue(index, uri))
         }
     }
@@ -6479,7 +6563,7 @@ private fun UriTranscribeChoices(uris: List<Uri>, modifier: Modifier = Modifier)
         uris.map { uri ->
             TranscribeChoiceItem(
                 key = uri.toString(),
-                name = com.designprototype.workshop.data.mediaDisplayNameOf(context, uri) ?: uri.lastPathSegment ?: "File",
+                name = fileNameOf(context, uri) ?: "File",
                 typeOrMime = context.contentResolver.getType(uri),
             )
         }
@@ -7681,7 +7765,7 @@ internal fun ArtisanForm(
             onError("Fix the highlighted Pehchan Card details."); return
         }
         pehchanError = null
-        newRecordLocationError(isEdit, media.location)?.let { onError(it); return }
+        recordLocationError(isEdit, media.location, media.place)?.let { onError(it); return }
         refusal = null
         scope.launch {
             if (!isEdit && !forceOffline && retry == null && repository.isOnline(context)) {
@@ -8251,7 +8335,7 @@ private fun WorkshopForm(
                 RequiredCheck(title.isBlank(), { titleError = it }, titleFocus),
                 RequiredCheck(place.isBlank(), { placeError = it }, placeFocus)
             ))) { onError("Fill in the highlighted field."); return }
-        newRecordLocationError(isEdit, media.location)?.let { onError(it); return }
+        recordLocationError(isEdit, media.location, media.place)?.let { onError(it); return }
         scope.launch {
             saving = true
             val start = (startDate ?: LocalDate.now()).toIsoInstant()
@@ -8625,7 +8709,7 @@ internal fun ProductForm(
                 RequiredCheck(artisanName.isBlank(), { artisanNameError = it }, artisanNameFocus),
                 RequiredCheck(place.isBlank(), { placeError = it }, placeFocus)
             ))) { onError("Fill in the highlighted field."); return }
-        newRecordLocationError(isEdit, media.location)?.let { onError(it); return }
+        recordLocationError(isEdit, media.location, media.place)?.let { onError(it); return }
         scope.launch {
             if (!forceOffline && !link.confirmSubmission()) return@launch
             saving = true
@@ -9194,7 +9278,7 @@ internal fun ToolForm(
                 RequiredCheck(artisanName.isBlank(), { artisanNameError = it }, artisanNameFocus),
                 RequiredCheck(place.isBlank(), { placeError = it }, placeFocus)
             ))) { onError("Fill in the highlighted field."); return }
-        newRecordLocationError(isEdit, media.location)?.let { onError(it); return }
+        recordLocationError(isEdit, media.location, media.place)?.let { onError(it); return }
         scope.launch {
             if (!forceOffline && !link.confirmSubmission()) return@launch
             saving = true
@@ -13192,6 +13276,41 @@ private val mediaLinkModes = listOf(
 )
 
 @Composable
+private fun rememberRecordingLinks(repository: WorkshopRepository): RecordingLinks = remember(repository) {
+    RecordingLinks((mediaLinkModes - EntryMode.MEDIA).map { SelectOption(it.linkedRecordType(), it.label) }) { kind, value, onPick ->
+        RecordingLinkField(repository, kind, value, onPick)
+    }
+}
+
+@Composable
+private fun RecordingLinkField(repository: WorkshopRepository, kind: String, value: String, onPick: (String) -> Unit) {
+    val context = LocalContext.current
+    val mode = mediaLinkModes.first { it.linkedRecordType() == kind }
+    var rows by remember(kind) { mutableStateOf<List<Pair<String, String>>?>(null) }
+    var note by remember(kind) { mutableStateOf<String?>(null) }
+    LaunchedEffect(kind) {
+        attempt { loadViewEntriesCached(context, repository, mode, onCached = { note = it }) }
+            .onSuccess { rows = it }
+            .onFailure { note = it.userMessage("Unable to load ${mode.label} entries") }
+    }
+    val found = rows
+    DropdownField(
+        label = mode.label,
+        options = found.orEmpty(),
+        selectedValue = value,
+        placeholder = when {
+            found == null && note == null -> "Loading…"
+            found.isNullOrEmpty() -> "No entries for this type"
+            else -> "Select an entry"
+        },
+        includeNone = false,
+        enabled = !found.isNullOrEmpty(),
+        onSelect = onPick
+    )
+    note?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall) }
+}
+
+@Composable
 private fun AndroidMediaForm(
     repository: WorkshopRepository,
     onUploaded: (Int) -> Unit,
@@ -13210,9 +13329,7 @@ private fun AndroidMediaForm(
     var location by remember { mutableStateOf<LocationRequest?>(null) }
     val stated = remember { StatedPlaceHolder() }
     var uploading by remember { mutableStateOf(false) }
-    var uploadStatus by remember { mutableStateOf(ActionStatus.IDLE) }
-    var uploadFraction by remember { mutableStateOf(0f) }
-    var uploadProgressText by remember { mutableStateOf<String?>(null) }
+    val startUploads = rememberUploadStart()
     var recording by remember { mutableStateOf(false) }
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var recordingFile by remember { mutableStateOf<File?>(null) }
@@ -13249,12 +13366,9 @@ private fun AndroidMediaForm(
         },
     )
 
-    suspend fun queueForLater(
-        items: List<Pair<Int, Uri>>,
-        serverDown: Boolean = false,
-        signInNeeded: Boolean = false
-    ): Boolean {
+    suspend fun queueBatch(items: List<Uri>): Boolean {
         val result = attempt {
+            withContext(Dispatchers.IO) { OutboxUploads.requireRoom(context, items.sumOf { fileSizeOf(context, it) ?: 0L }) }
             repository.queueLooseMedia(
                 context = context,
                 linkedRecordType = linkedMode?.linkedRecordType() ?: "",
@@ -13263,24 +13377,21 @@ private fun AndroidMediaForm(
                 caption = caption,
                 location = location,
                 titleHint = mediaTitle.ifBlank { caption },
-                items = items,
+                items = items.mapIndexed { index, uri -> (index + 1) to uri },
             )
         }
         result.onSuccess { queued ->
-            val message = offlineSavedMessage(
-                queued,
-                isCorrection = false,
-                serverDown = serverDown,
-                signInNeeded = signInNeeded
-            )
             localMessage = null
-            if (queued.allFilesQueued) savedNotice(message) else onError(message)
+            val online = repository.isOnline(context)
+            if (!online || ServerReachability.unreachable.value) {
+                savedNotice(offlineSavedMessage(queued, isCorrection = false, serverDown = online))
+            }
         }.onFailure { error ->
             onError(error.userMessage("Couldn't keep these files here.") + " They're still selected.")
         }
         return result.isSuccess
     }
-    AutoResetStatus(uploadStatus) { uploadStatus = ActionStatus.IDLE }
+    val addressWaits = location == null && !stated.place.isEmpty
 
     fun refreshMedia() {
         scope.launch {
@@ -13444,7 +13555,8 @@ private fun AndroidMediaForm(
             },
             onChange = { location = it },
             kept = stated::place,
-            onMessage = { localMessage = it }
+            onMessage = { localMessage = it },
+            required = false
         )
         if (selectedUris.isNotEmpty()) {
             Column(
@@ -13495,155 +13607,42 @@ private fun AndroidMediaForm(
             UriTranscribeChoices(selectedUris)
         }
         localMessage?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall) }
-        if (uploading) {
-            FieldLinearProgressIndicator(progress = { uploadFraction }, modifier = Modifier.fillMaxWidth())
-            uploadProgressText?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall) }
-        }
+        if (addressWaits) Text(ADDRESS_NEEDS_POINT, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         Button(
             onClick = {
                 scope.launch {
                     uploading = true
-                    uploadFraction = 0f
-                    uploadProgressText = null
-                    val uris = selectedUris
-                    val phoneOnline = repository.isOnline(context)
-                    if (!phoneOnline || ServerReachability.unreachable.value) {
-                        val kept = queueForLater(
-                            uris.mapIndexed { index, uri -> (index + 1) to uri },
-                            serverDown = phoneOnline
-                        )
-                        uploading = false
-                        if (kept) {
+                    val (readable, unopened) = withContext(Dispatchers.IO) { selectedUris.partition { fileOpens(context, it) } }
+                    if (readable.isNotEmpty() && queueBatch(readable)) {
+                        selectedUris = unopened
+                        if (unopened.isEmpty()) {
                             draft.discard()
-                            selectedUris = emptyList()
                             mediaTitle = ""
                             caption = ""
-                            uploadStatus = ActionStatus.SUCCESS
                         }
-                        return@launch
+                        startUploads()
                     }
-                    val sizes = uris.map { queryMediaSize(context, it) }
-                    val totalBytes = sizes.sum().coerceAtLeast(1L)
-                    val startMs = System.currentTimeMillis()
-                    var completedBytes = 0L
-                    var success = 0
-                    val failedUris = mutableListOf<Uri>()
-                    val failures = mutableListOf<Throwable>()
-                    var cancelled = false
-                    uris.forEachIndexed { index, uri ->
-                        if (cancelled) return@forEachIndexed
-                        var lastPct = -1
-                        val result = attempt {
-                            repository.uploadMedia(
-                                context = context,
-                                uri = uri,
-                                linkedRecordType = linkedMode?.linkedRecordType() ?: "",
-                                linkedRecordId = linkedEntryId,
-                                designWorkshopId = designWorkshop.value(),
-                                caption = caption,
-                                location = location,
-                                titleHint = mediaTitle.ifBlank { caption },
-                                batchIndex = index + 1,
-                                onProgress = { sent, _ ->
-                                    val done = completedBytes + sent
-                                    val pct = ((done.toFloat() / totalBytes) * 100f).toInt().coerceIn(0, 100)
-                                    if (pct != lastPct) {
-                                        lastPct = pct
-                                        uploadFraction = pct / 100f
-                                        val elapsed = (System.currentTimeMillis() - startMs) / 1000.0
-                                        val rate = if (elapsed > 0) done / elapsed else 0.0
-                                        val eta = if (rate > 0) ((totalBytes - done) / rate).toLong() else -1L
-                                        uploadProgressText = "File ${index + 1}/${uris.size} · $pct%" +
-                                            (if (eta >= 0) " · ${formatEta(eta)}" else "")
-                                    }
-                                }
-                            )
-                        }
-                        when {
-                            result.isSuccess -> success++
-                            result.exceptionOrNull() is kotlinx.coroutines.CancellationException -> cancelled = true
-                            else -> {
-                                failedUris.add(uri)
-                                result.exceptionOrNull()?.let { failures.add(it) }
-                            }
-                        }
-                        completedBytes += sizes[index]
-                        uploadFraction = (completedBytes.toFloat() / totalBytes).coerceIn(0f, 1f)
+                    if (unopened.isNotEmpty()) {
+                        onError(unopenedFilesSentence(unopened.map { fileNameOf(context, it) ?: "file" }))
                     }
                     uploading = false
-                    uploadProgressText = null
-                    uploadFraction = 0f
-                    when {
-                        cancelled -> Unit
-                        failedUris.isEmpty() -> {
-                            draft.discard()
-                            selectedUris = emptyList()
-                            mediaTitle = ""
-                            caption = ""
-                            localMessage = null
-                            uploadStatus = ActionStatus.SUCCESS
-                            refreshMedia()
-                            jobsReload += 1
-                            onUploaded(success)
-                        }
-                        (!repository.isOnline(context) || failures.all { repository.isTransient(it) }) && queueForLater(
-                            failedUris.map { uri -> (uris.indexOf(uri) + 1) to uri },
-                            serverDown = repository.isOnline(context) && failures.isNotEmpty() &&
-                                failures.all { serverDidNotAnswer(it) },
-                            signInNeeded = failures.any { sessionExpired(it) }
-                        ) -> {
-                            draft.discard()
-                            selectedUris = emptyList()
-                            mediaTitle = ""
-                            caption = ""
-                            uploadStatus = ActionStatus.SUCCESS
-                            if (success > 0) {
-                                refreshMedia()
-                                jobsReload += 1
-                            }
-                        }
-                        else -> {
-                            selectedUris = failedUris.toList()
-                            uploadStatus = ActionStatus.ERROR
-                            val msg = if (success == 0) {
-                                "All ${plural(failedUris.size, "file")} failed. Check your connection and tap Upload to retry."
-                            } else {
-                                "$success uploaded, ${failedUris.size} failed. Tap Upload to retry."
-                            }
-                            localMessage = msg
-                            if (success > 0) {
-                                refreshMedia()
-                                jobsReload += 1
-                            }
-                            onError(msg)
-                        }
-                    }
                 }
             },
-            enabled = selectedUris.isNotEmpty() && linkedMode != null && !uploading && !recording,
-            colors = if (uploadStatus == ActionStatus.IDLE) ButtonDefaults.buttonColors() else {
-                val c = if (uploadStatus == ActionStatus.SUCCESS) SuccessGreen else FailureRed
-                ButtonDefaults.buttonColors(
-                    containerColor = c, contentColor = Color.White,
-                    disabledContainerColor = c, disabledContentColor = Color.White
-                )
-            },
+            enabled = selectedUris.isNotEmpty() && linkedMode != null && !addressWaits && !uploading && !recording,
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
                 when {
-                    uploading -> "Uploading..."
-                    uploadStatus == ActionStatus.SUCCESS -> "Uploaded"
-                    uploadStatus == ActionStatus.ERROR -> "Upload failed — tap to retry"
+                    uploading -> "Preparing…"
                     linkedMode == null -> "Choose a record type"
                     else -> "Upload batch"
                 }
             )
-            if (!uploading && uploadStatus == ActionStatus.SUCCESS) {
-                Spacer(Modifier.width(6.dp))
-                com.designprototype.workshop.explorer.ui.ExplorerMarkIcon(com.designprototype.workshop.explorer.ui.ExplorerMarkKind.SAVED, Color.White, 18.dp)
-            }
         }
+        OutboxUploadCard(
+            onSaved = { refreshMedia(); jobsReload += 1 },
+            onEnded = onUploaded
+        )
         if (savedMedia.isNotEmpty()) {
             Text("Recent saved media", display = true, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
             com.designprototype.workshop.data.CleanPhotoCopy.besideOriginals(savedMedia.take(10)).forEach { item ->
@@ -13843,21 +13842,6 @@ private fun MediaProcessingJobRow(
     }
 }
 
-private fun queryMediaSize(context: Context, uri: Uri): Long {
-    return attempt {
-        context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { cursor ->
-            val index = cursor.getColumnIndex(android.provider.OpenableColumns.SIZE)
-            if (index >= 0 && cursor.moveToFirst() && !cursor.isNull(index)) cursor.getLong(index) else 0L
-        } ?: 0L
-    }.getOrDefault(0L)
-}
-
-private fun formatEta(seconds: Long): String {
-    if (seconds <= 0) return "almost done"
-    if (seconds < 60) return "~${seconds}s left"
-    return "~${seconds / 60}m ${seconds % 60}s left"
-}
-
 private fun mediaKindAndSize(context: Context, uri: Uri, mediaType: String): String {
     val kind = when (mediaType) {
         "IMAGE" -> "Photo"
@@ -13905,7 +13889,7 @@ private fun AndroidUriPreview(
     val downloader = rememberMediaDownloader()
     val mediaType = remember(mimeType) { mediaTypeFromMime(mimeType) }
     var showViewer by remember { mutableStateOf(false) }
-    val displayName = remember(uri) { mediaDisplayNameOf(context, uri) ?: "Attached file" }
+    val displayName = remember(uri) { fileNameOf(context, uri) ?: "Attached file" }
     val sizeLabel = remember(uri, mediaType) { mediaKindAndSize(context, uri, mediaType) }
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         MediaThumb(

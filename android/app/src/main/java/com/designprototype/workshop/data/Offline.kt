@@ -48,6 +48,9 @@ data class PendingMedia(
     val derivedFromId: String? = null,
     val derivation: JsonObject? = null,
     val upload: PartUpload? = null,
+    val recording: Boolean = false,
+    val isPrivate: Boolean = false,
+    val checksum: String? = null,
 )
 
 @Serializable
@@ -763,6 +766,14 @@ object OfflineOutbox {
         entry.media.forEach { val _ = attempt { File(it.localPath).delete() } }
     }
 
+    fun adopt(context: Context, file: File): File {
+        val target = File(mediaDir(context), file.name)
+        if (!target.isFile) {
+            java.nio.file.Files.move(file.toPath(), target.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+        }
+        return target
+    }
+
     fun stageMedia(
         context: Context,
         uri: Uri,
@@ -778,7 +789,7 @@ object OfflineOutbox {
         purpose: String? = null
     ): PendingMedia {
         val mimeType = context.contentResolver.getType(uri) ?: "application/octet-stream"
-        val originalName = displayName(context, uri) ?: "field-media-${System.currentTimeMillis()}"
+        val originalName = fileNameOf(context, uri) ?: "field-media-${System.currentTimeMillis()}"
         val extension = originalName.substringAfterLast('.', "").takeIf { it.isNotBlank() }
         val target = File(mediaDir(context), UUID.randomUUID().toString() + (extension?.let { ".$it" } ?: ""))
         val copied = context.contentResolver.openInputStream(uri)?.use { input ->
@@ -810,14 +821,6 @@ object OfflineOutbox {
             purpose = purpose,
             spokenLanguage = SpokenLanguageChoices.forKey(uri.toString())
         )
-    }
-
-    private fun displayName(context: Context, uri: Uri): String? {
-        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-            val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-            if (index >= 0 && cursor.moveToFirst()) return cursor.getString(index)
-        }
-        return uri.lastPathSegment
     }
 
     private fun inferMediaType(mimeType: String): String = when {

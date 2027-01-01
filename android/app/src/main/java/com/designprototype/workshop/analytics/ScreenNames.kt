@@ -53,6 +53,7 @@ internal object ScreenNames {
         is Screen.QuestionnaireDetail -> ScreenId.QUESTIONNAIRE_FORM
         is Screen.QuestionnaireAnswers -> ScreenId.QUESTIONNAIRE_FORM_ANSWER
         is Screen.RemoteRecord -> ScreenId.REMOTE_RECORD
+        is Screen.Recordings, is Screen.Recording -> ScreenId.RECORDINGS
         Screen.Ask -> ScreenId.ASK_LIST
         is Screen.AskAnswer -> ScreenId.ASK_ANSWER
         Screen.WorkshopSetup -> ScreenId.WORKSHOP_SETUP

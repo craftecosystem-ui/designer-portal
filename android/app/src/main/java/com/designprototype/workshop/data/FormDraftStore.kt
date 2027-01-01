@@ -170,7 +170,7 @@ object FormDraftStore {
         if (uri.authority == authority) return uri
         if (uri.scheme == "file") return uri
         return attempt {
-            val name = displayName(context, uri)
+            val name = fileNameOf(context, uri)
                 ?.replace(Regex("[/\\\\]"), "_")
                 ?.takeIf { it.isNotBlank() }
                 ?: "picked-${System.currentTimeMillis()}"
@@ -192,17 +192,6 @@ object FormDraftStore {
             }
         }.getOrNull()
     }
-
-    fun isReadable(context: Context, uri: Uri): Boolean =
-        attempt { context.contentResolver.openInputStream(uri)?.use { true } ?: false }.getOrDefault(false)
-
-    private fun displayName(context: Context, uri: Uri): String? =
-        attempt {
-            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                val index = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (index >= 0 && c.moveToFirst()) c.getString(index) else null
-            }
-        }.getOrNull() ?: uri.lastPathSegment
 }
 
 internal fun formDraftIsWorthKeeping(current: Map<String, String>, baseline: Map<String, String>): Boolean =
