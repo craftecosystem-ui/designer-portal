@@ -6371,7 +6371,7 @@ internal fun MediaCaptureSection(
         HorizontalDivider()
         Text("Attach media", display = true, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
         Text(
-            "Media links to this record automatically; audio is transcribed after upload.",
+            "Media links to this record automatically. For a transcript, switch on “Transcribe and translate”.",
             color = Muted,
             style = MaterialTheme.typography.bodySmall
         )
@@ -13459,7 +13459,7 @@ private fun AndroidMediaForm(
         FormDraftRestoredNote(draft)
         entriesCachedNote?.let { CachedCopyNote(it) }
         Text(
-            "Media is saved online with your records; audio is transcribed after upload.",
+            "Media is saved online with your records. For a transcript, switch on “Transcribe and translate”.",
             color = Muted,
             style = MaterialTheme.typography.bodySmall
         )
