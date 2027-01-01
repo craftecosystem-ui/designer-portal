@@ -202,6 +202,7 @@ import com.designprototype.workshop.ui.appSearchRemoteItems
 import com.designprototype.workshop.ui.RemoteRecordScreen
 import com.designprototype.workshop.ui.appSearchScreenItems
 import com.designprototype.workshop.ui.appSearchSettingItems
+import com.designprototype.workshop.ui.appSearchTranscribeItems
 import com.designprototype.workshop.ui.closeAppMenu
 import com.designprototype.workshop.ui.openAppMenu
 import com.designprototype.workshop.ui.WorkshopLogo
@@ -2622,6 +2623,7 @@ private fun HomeScreen(
 
     fun searchLocalItems(): List<AppSearchItem> =
         appSearchScreenItems(visibleNavItems(user, adminView), ::navigate) +
+            appSearchTranscribeItems(user.mayTranscribeRecordings) { attemptExit { message = null; screen = Screen.Recordings } } +
             appSearchSettingItems { target ->
                 attemptExit {
                     message = null
@@ -4219,7 +4221,7 @@ private fun DashboardScreen(
                     onPrimary = open,
                     group = DashGroup.MISC
                 ),
-                Modifier.fillMaxWidth()
+                Modifier.fillMaxWidth().height(IntrinsicSize.Min)
             )
         }
         val filedCount = filled.sumOf { (_, members) -> members.size }
@@ -13895,11 +13897,12 @@ private fun AndroidUriPreview(
         progress != null && progress < 1f -> {
             FieldLinearProgressIndicator(
                 progress = { progress },
-                modifier = Modifier.fillMaxWidth().height(4.dp)
+                modifier = Modifier.fillMaxWidth().height(4.dp),
+                color = if (onTile != null) FieldProgressDefaults.onBrandTileIndicator else MaterialTheme.colorScheme.primary
             )
-            Text("Uploading ${(progress * 100).toInt()}%", color = MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
+            Text("Uploading ${(progress * 100).toInt()}%", color = if (onTile != null) MaterialTheme.field.onBrandTileMuted else MaterialTheme.field.muted, style = MaterialTheme.typography.bodySmall)
         }
-        progress != null && progress >= 1f -> Text("Uploaded", color = SuccessGreen, style = MaterialTheme.typography.bodySmall)
+        progress != null && progress >= 1f -> Text("Uploaded", color = onTile ?: SuccessGreen, style = MaterialTheme.typography.bodySmall)
     }
     if (onRetry != null || downloadable) {
         Row(
