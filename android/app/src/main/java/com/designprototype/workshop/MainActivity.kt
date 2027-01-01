@@ -7757,8 +7757,8 @@ internal fun ArtisanForm(
         val dontsText = joinNumbered(dontsItems)
         if (!validateRequired(listOf(
                 RequiredCheck(name.isBlank(), { nameError = it }, nameFocus),
-                RequiredCheck(place.isBlank(), { placeError = it }, placeFocus),
                 RequiredCheck(!hasCraft, { craftError = it }, craftFocus),
+                RequiredCheck(place.isBlank(), { placeError = it }, placeFocus),
                 RequiredCheck(dosText.isBlank(), { dosError = it }, dosFocus),
                 RequiredCheck(dontsText.isBlank(), { dontsError = it }, dontsFocus)
             ))) { onError("Fill in the highlighted field."); return }
@@ -8230,7 +8230,7 @@ internal fun ArtisanForm(
                 crossCard = fromCard
             }
         }
-        CompletenessAnchor("dos", dosFocus) {
+        CompletenessAnchor("dos", dosFocus) { Box(Modifier.ledTo(dosFocus)) {
             NumberedListInput(
                 label = "Do's",
                 items = dosItems,
@@ -8238,8 +8238,8 @@ internal fun ArtisanForm(
                 focusRequester = dosFocus,
                 helper = "What the artisan has learnt to do. One point per line."
             ) { dosItems = it; dosError = null }
-        }
-        CompletenessAnchor("donts", dontsFocus) {
+        } }
+        CompletenessAnchor("donts", dontsFocus) { Box(Modifier.ledTo(dontsFocus)) {
             NumberedListInput(
                 label = "Don'ts",
                 items = dontsItems,
@@ -8247,7 +8247,7 @@ internal fun ArtisanForm(
                 focusRequester = dontsFocus,
                 helper = "What the artisan avoids. One point per line."
             ) { dontsItems = it; dontsError = null }
-        }
+        } }
         StatusControl(canSetStatus = canSetStatus, value = status) { status = it }
         if (isEdit) {
             ArtisanConsentRow(repository = repository, artisanId = editing!!.id)
