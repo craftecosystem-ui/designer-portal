@@ -35,6 +35,7 @@ from app.services.search_indexer import (
 )
 from app.services.themes import suggest as theme_suggestions
 from app.services.transcribe_recordings import purge_bin, tell_who_waited
+from app.services.transcript_pipeline import lift_last_months_pause
 from app.services.weekly_digest import run_weekly_digests
 from app.transcription import workdir
 
@@ -87,6 +88,7 @@ async def drain_pass(settings: Any, *, recover: bool, search: bool) -> bool:
     await purge_expired_snapshots()
     await purge_bin()
     await tell_who_waited()
+    await lift_last_months_pause()
     try:
         await process_next_ministry_exports(worker_id="queue-service", recover=recover)
     except Exception:
