@@ -2221,7 +2221,7 @@ private fun HomeScreen(
     }
 
     fun showLoadError(text: String) {
-        if (messageState.text == null || messageState.tone != AppMessageTone.ERROR) showError(text)
+        if (messageState.text == null) showError(text)
     }
 
     val openDesignWorkshopFromSearch: ((String) -> Unit)? =
@@ -7308,6 +7308,7 @@ private fun CraftForm(
     onDone: () -> Unit,
     onError: (String) -> Unit
 ) {
+    val savedNotice = LocalAppNotice.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val startUploads = uploadStarter()
@@ -7405,7 +7406,7 @@ private fun CraftForm(
                 draft.discard()
                 media.reset()
                 onDone()
-                onError(offlineSavedMessage(queuedOffline, isCorrection = isEdit))
+                tellSavedOffline(queuedOffline, isEdit, savedNotice, onError)
                 saving = false
                 return@launch
             }
@@ -7548,6 +7549,7 @@ internal fun ArtisanForm(
     onDone: () -> Unit,
     onError: (String) -> Unit
 ) {
+    val savedNotice = LocalAppNotice.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val startUploads = uploadStarter()
@@ -7860,7 +7862,7 @@ internal fun ArtisanForm(
                 draft.discard(); media.reset()
                 val linkNote = if (!isEdit && crossMatch != null) " ${CrossPortalCopy.LINK_AFTER_SYNC}" else ""
                 onDone()
-                onError(offlineSavedMessage(queuedOffline, isCorrection = isEdit) + linkNote)
+                tellSavedOffline(queuedOffline, isEdit, savedNotice, onError, linkNote)
                 saving = false
                 return@launch
             }
@@ -8278,6 +8280,7 @@ private fun WorkshopForm(
     onDone: () -> Unit,
     onError: (String) -> Unit
 ) {
+    val savedNotice = LocalAppNotice.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val startUploads = uploadStarter()
@@ -8414,7 +8417,7 @@ private fun WorkshopForm(
             if (queuedOffline != null) {
                 draft.discard(); media.reset()
                 onDone()
-                onError(offlineSavedMessage(queuedOffline, isCorrection = isEdit))
+                tellSavedOffline(queuedOffline, isEdit, savedNotice, onError)
                 saving = false
                 return@launch
             }
@@ -8568,6 +8571,7 @@ internal fun ProductForm(
     onDone: () -> Unit,
     onError: (String) -> Unit
 ) {
+    val savedNotice = LocalAppNotice.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val startUploads = uploadStarter()
@@ -8804,7 +8808,7 @@ internal fun ProductForm(
                 carry.remember(sitting)
                 draft.discard(); media.reset()
                 onDone()
-                onError(offlineSavedMessage(queuedOffline, isCorrection = isEdit))
+                tellSavedOffline(queuedOffline, isEdit, savedNotice, onError)
                 saving = false
                 return@launch
             }
@@ -9044,6 +9048,7 @@ internal fun ToolForm(
     onDone: () -> Unit,
     onError: (String) -> Unit
 ) {
+    val savedNotice = LocalAppNotice.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val startUploads = uploadStarter()
@@ -9393,7 +9398,7 @@ internal fun ToolForm(
                     carry.remember(sitting)
                     draft.discard(); media.reset(); stages.reset()
                     onDone()
-                    onError(offlineSavedMessage(queued, isCorrection = isEdit))
+                    tellSavedOffline(queued, isEdit, savedNotice, onError)
                     saving = false; return@launch
                 } else {
                     onError(
@@ -9777,6 +9782,7 @@ private fun ProcessForm(
     onDone: () -> Unit,
     onError: (String) -> Unit
 ) {
+    val savedNotice = LocalAppNotice.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val startUploads = uploadStarter()
@@ -10029,7 +10035,7 @@ private fun ProcessForm(
                     carry.remember(sitting)
                     draft.discard(); preMedia.reset(); steps.forEach { it.media.reset() }
                     onDone()
-                    onError(offlineSavedMessage(queued, isCorrection = isEdit))
+                    tellSavedOffline(queued, isEdit, savedNotice, onError)
                 } else {
                     onError(
                         (kept.exceptionOrNull() as? FilesUnopened)?.message
@@ -15833,6 +15839,17 @@ private fun MappingStatTile(label: String, value: Int, modifier: Modifier = Modi
 private val offlineFormJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 private data class OnlineAttempt<T>(val body: T, val key: String)
+
+private fun tellSavedOffline(
+    result: OfflineQueueResult,
+    isCorrection: Boolean,
+    onSaved: (String) -> Unit,
+    onMissing: (String) -> Unit,
+    note: String = "",
+) {
+    val text = offlineSavedMessage(result, isCorrection = isCorrection) + note
+    if (result.allFilesQueued) onSaved(text) else onMissing(text)
+}
 
 private class FilesUnopened(names: List<String>) : Exception(unopenedFilesSentence(names))
 
