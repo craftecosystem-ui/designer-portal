@@ -8,7 +8,7 @@ export type PendingLeave = () => void;
 export type LeaveInterceptor = (pending: PendingLeave) => boolean;
 
 type GuardApi = {
-  register: (interceptor: LeaveInterceptor) => () => void;
+  register: (interceptor: LeaveInterceptor, links: boolean) => () => void;
   intercept: (pending: PendingLeave) => boolean;
   complete: (answeredBy: LeaveInterceptor) => void;
   abandon: (answeredBy: LeaveInterceptor) => void;
@@ -18,11 +18,14 @@ const GuardContext = createContext<GuardApi | null>(null);
 
 export function UnsavedChangesProvider({ children }: { children: React.ReactNode }) {
   const interceptors = useRef<LeaveInterceptor[]>([]);
+  const askOnLinks = useRef(new Set<LeaveInterceptor>());
   const held = useRef<{ act: PendingLeave; blockedBy: LeaveInterceptor } | null>(null);
 
-  const register = useCallback((next: LeaveInterceptor) => {
+  const register = useCallback((next: LeaveInterceptor, links: boolean) => {
     interceptors.current = [...interceptors.current, next];
+    if (links) askOnLinks.current.add(next);
     return () => {
+      askOnLinks.current.delete(next);
       interceptors.current = interceptors.current.filter((entry) => entry !== next);
       if (held.current?.blockedBy === next) held.current = null;
     };
@@ -56,7 +59,7 @@ export function UnsavedChangesProvider({ children }: { children: React.ReactNode
   const router = useRouter();
   useEffect(() => {
     const onLink = (event: MouseEvent) => {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (!askOnLinks.current.size || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
       if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
       const to = new URL(link.href, window.location.href);
@@ -82,7 +85,7 @@ export function useLeaveInterceptor(): (pending: PendingLeave) => boolean {
   return useCallback((pending: PendingLeave) => ctx?.intercept(pending) ?? false, [ctx]);
 }
 
-export function useLeaveGuard(dirty: boolean, onBlocked: (pending: PendingLeave) => void) {
+export function useLeaveGuard(dirty: boolean, onBlocked: (pending: PendingLeave) => void, links = false) {
   const ctx = useContext(GuardContext);
   const latest = useRef({ dirty, onBlocked });
   const entry = useRef<LeaveInterceptor | null>(null);
@@ -99,12 +102,12 @@ export function useLeaveGuard(dirty: boolean, onBlocked: (pending: PendingLeave)
       return true;
     };
     entry.current = interceptor;
-    const unregister = ctx.register(interceptor);
+    const unregister = ctx.register(interceptor, links);
     return () => {
       entry.current = null;
       unregister();
     };
-  }, [ctx]);
+  }, [ctx, links]);
 
   const completeLeave = useCallback(() => {
     if (entry.current) ctx?.complete(entry.current);
