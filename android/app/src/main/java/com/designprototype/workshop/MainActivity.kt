@@ -29,6 +29,7 @@ import com.designprototype.workshop.recordings.ui.RecordingLinks
 import com.designprototype.workshop.recordings.ui.RecordingScreen
 import com.designprototype.workshop.recordings.ui.RecordingsScreen
 import com.designprototype.workshop.recordings.ui.SharedRecordings
+import com.designprototype.workshop.recordings.ui.rememberRecordingsPlace
 import com.designprototype.workshop.transcript.data.SpokenLanguageChoices
 import com.designprototype.workshop.transcript.data.TranscribeChoices
 import com.designprototype.workshop.transcript.ui.TranscribeChoiceItem
@@ -2103,6 +2104,8 @@ private fun HomeScreen(
     var dataBrowserPath by rememberSaveable { mutableStateOf("") }
     val dataExplorer = key(user.id) { com.designprototype.workshop.explorer.ui.rememberDataExplorerState() }
     val dataHolder = rememberSaveableStateHolder()
+    val recordingsPlace = rememberRecordingsPlace(user.id)
+    LaunchedEffect(screen) { if (screen !is Screen.Recordings && screen !is Screen.Recording) recordingsPlace.clear() }
     val searchMemory = remember { SearchMemory() }
     val listScroll = remember { mutableMapOf<Screen, Int>() }
     var restoreScrollFor by remember { mutableStateOf<Screen?>(null) }
@@ -2771,6 +2774,7 @@ private fun HomeScreen(
 
                     is Screen.Recordings -> dataHolder.SaveableStateProvider("recordings:${user.id}") { RecordingsScreen(
                         user = user,
+                        list = recordingsPlace,
                         links = recordingLinks,
                         onBack = { attemptExit { goBack() } },
                         onOpen = { id -> message = null; screen = Screen.Recording(id) },
