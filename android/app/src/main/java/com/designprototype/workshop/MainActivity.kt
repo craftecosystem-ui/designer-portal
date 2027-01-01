@@ -7393,7 +7393,14 @@ private fun CraftForm(
                     force = forceOffline,
                     idempotencyKey = createKey,
                     base = recordBaseJson(CraftDto.serializer(), editing))
-            }.getOrNull()
+            }.getOrElse {
+                if (it is FilesUnopened) {
+                    onError(it.message!!)
+                    saving = false
+                    return@launch
+                }
+                null
+            }
             if (queuedOffline != null) {
                 draft.discard()
                 media.reset()
@@ -7841,7 +7848,14 @@ internal fun ArtisanForm(
                     force = forceOffline,
                     idempotencyKey = createKey,
                     base = recordBaseJson(ArtisanDetailDto.serializer(), editing))
-            }.getOrNull()
+            }.getOrElse {
+                if (it is FilesUnopened) {
+                    onError(it.message!!)
+                    saving = false
+                    return@launch
+                }
+                null
+            }
             if (queuedOffline != null) {
                 draft.discard(); media.reset()
                 val linkNote = if (!isEdit && crossMatch != null) " ${CrossPortalCopy.LINK_AFTER_SYNC}" else ""
@@ -8389,7 +8403,14 @@ private fun WorkshopForm(
                     force = mustQueue,
                     idempotencyKey = createKey,
                     base = workshopEditBase)
-            }.getOrNull()
+            }.getOrElse {
+                if (it is FilesUnopened) {
+                    onError(it.message!!)
+                    saving = false
+                    return@launch
+                }
+                null
+            }
             if (queuedOffline != null) {
                 draft.discard(); media.reset()
                 onDone()
@@ -8770,7 +8791,14 @@ internal fun ProductForm(
                     force = forceOffline,
                     idempotencyKey = createKey,
                     base = recordBaseJson(ProductDetailDto.serializer(), editing))
-            }.getOrNull()
+            }.getOrElse {
+                if (it is FilesUnopened) {
+                    onError(it.message!!)
+                    saving = false
+                    return@launch
+                }
+                null
+            }
             if (queuedOffline != null) {
                 if (!isEdit) carry.prune(CarryNode.PRODUCT)
                 carry.remember(sitting)
@@ -9342,12 +9370,13 @@ internal fun ToolForm(
                 "artisanIds" to editing?.artisanLinks.orEmpty().map { it.artisanId },
             )
             if (forceOffline || !repository.isOnline(context)) {
-                val queued = attempt {
+                val kept = attempt {
                     val items = media.uris.mapIndexed { i, uri ->
                         com.designprototype.workshop.data.OfflineMediaSpec(uri = uri, caption = "Field media for ${toolkitName.trim()}", recordName = toolkitName.trim(), batchIndex = i + 1, location = media.location, purpose = media.purposes[uri])
                     } + stages.uris.mapIndexed { i, uri ->
                         com.designprototype.workshop.data.OfflineMediaSpec(uri = uri, caption = "Process stage step ${i + 1} for ${toolkitName.trim()}", recordName = toolkitName.trim(), stageStep = i + 1, location = stages.location, purpose = stages.purposes[uri])
                     }
+                    requireFilesOpen(context, items.map { it.uri })
                     repository.queueOfflineEntry(
                         context, "tool", offlineFormJson.encodeToString(body), toolkitName.trim(), items,
                         targetId = if (isEdit) editing.id else null,
@@ -9357,7 +9386,8 @@ internal fun ToolForm(
                             correctionBaseFor(offlineFormJson.encodeToString(body), toolEditBase)
                         } else null,
                     )
-                }.getOrNull()
+                }
+                val queued = kept.getOrNull()
                 if (queued != null) {
                     if (!isEdit) carry.prune(CarryNode.TOOL)
                     carry.remember(sitting)
@@ -9367,7 +9397,8 @@ internal fun ToolForm(
                     saving = false; return@launch
                 } else {
                     onError(
-                        "Couldn't save the toolkit (storage full?). It's still in the form."
+                        (kept.exceptionOrNull() as? FilesUnopened)?.message
+                            ?: "Couldn't save the toolkit (storage full?). It's still in the form."
                     )
                 }
                 saving = false; return@launch
@@ -9963,7 +9994,7 @@ private fun ProcessForm(
                 workshopName = link.field.workshops.firstOrNull { it.id == link.workshopId() }?.title
             )
             if (forceOffline || !repository.isOnline(context)) {
-                val queued = attempt {
+                val kept = attempt {
                     val items = mutableListOf<com.designprototype.workshop.data.OfflineMediaSpec>()
                     if (preProcessAvailable) {
                         preMedia.uris.forEachIndexed { i, uri ->
@@ -9982,6 +10013,7 @@ private fun ProcessForm(
                                 purpose = local.media.purposes[uri]))
                         }
                     }
+                    requireFilesOpen(context, items.map { it.uri })
                     repository.queueOfflineEntry(
                         context, "process", offlineFormJson.encodeToString(body), name.trim(), items,
                         targetId = if (isEdit) editing.id else null,
@@ -9991,7 +10023,8 @@ private fun ProcessForm(
                             correctionBaseFor(offlineFormJson.encodeToString(body), recordBaseJson(ProcessDetailDto.serializer(), editing))
                         } else null,
                     )
-                }.getOrNull()
+                }
+                val queued = kept.getOrNull()
                 if (queued != null) {
                     carry.remember(sitting)
                     draft.discard(); preMedia.reset(); steps.forEach { it.media.reset() }
@@ -9999,7 +10032,8 @@ private fun ProcessForm(
                     onError(offlineSavedMessage(queued, isCorrection = isEdit))
                 } else {
                     onError(
-                        "Couldn't save the process (storage full?). It's still in the form."
+                        (kept.exceptionOrNull() as? FilesUnopened)?.message
+                            ?: "Couldn't save the process (storage full?). It's still in the form."
                     )
                 }
                 saving = false
@@ -15800,6 +15834,15 @@ private val offlineFormJson = Json { ignoreUnknownKeys = true; encodeDefaults = 
 
 private data class OnlineAttempt<T>(val body: T, val key: String)
 
+private class FilesUnopened(names: List<String>) : Exception(unopenedFilesSentence(names))
+
+private suspend fun requireFilesOpen(context: Context, uris: List<Uri>) {
+    val unopened = withContext(Dispatchers.IO) {
+        uris.filterNot { fileOpens(context, it) }.map { fileNameOf(context, it) ?: "file" }
+    }
+    if (unopened.isNotEmpty()) throw FilesUnopened(unopened)
+}
+
 private suspend fun trySaveOffline(
     repository: WorkshopRepository,
     context: Context,
@@ -15818,6 +15861,7 @@ private suspend fun trySaveOffline(
 ): OfflineQueueResult? {
     if (!force && repository.isOnline(context)) return null
     if (isEdit && editingId.isNullOrBlank()) return null
+    requireFilesOpen(context, media.uris)
     return repository.queueOffline(
         context, type, payloadJson, label, media.uris, recordName, caption,
         purposes = media.purposes,
