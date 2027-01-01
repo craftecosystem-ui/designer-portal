@@ -40,6 +40,7 @@ import com.designprototype.workshop.recordings.data.DownloadNote
 import com.designprototype.workshop.recordings.data.Recording
 import com.designprototype.workshop.recordings.data.RecordingChange
 import com.designprototype.workshop.recordings.data.RecordingsText
+import com.designprototype.workshop.recordings.data.remove
 import com.designprototype.workshop.recordings.portal.RecordingsPortal
 import com.designprototype.workshop.transcript.ui.TranscriptEntry
 import com.designprototype.workshop.ui.AppToggle
@@ -49,7 +50,6 @@ import com.designprototype.workshop.ui.Text
 import com.designprototype.workshop.ui.field
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import retrofit2.HttpException
 
 private enum class RecordingAsk { DOWNLOAD, SHARE, LINK, RENAME, PRIVATE, DELETE }
 
@@ -209,8 +209,7 @@ fun RecordingScreen(
             destructive = true,
             onDismiss = close,
             onConfirm = {
-                val answer = api.delete(id)
-                if (!answer.isSuccessful) throw HttpException(answer)
+                api.remove(id)
                 close()
                 onGone()
             },
