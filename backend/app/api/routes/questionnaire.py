@@ -22,6 +22,7 @@ from app.core.deps import (
     require_questionnaire_manager,
 )
 from app.questionnaire import shims_dr
+from app.questionnaire.live import LIVE_MEDIA
 from app.schemas.questionnaire import (
     CompletionCellUpdate,
     QuestionnaireInterviewCreate,
@@ -138,7 +139,7 @@ RELATIONS = (
         many=True,
         include={"question": True, "answeredBy": True},
     ),
-    Relation("media", "mediafile", "questionnaireInterviewId", many=True),
+    Relation("media", "mediafile", "questionnaireInterviewId", many=True, where=LIVE_MEDIA),
 )
 
 
@@ -905,7 +906,7 @@ async def _derived_completed_sections(
         db.questionnaireinterview.find_many(
             where={**interview_where, "deletedAt": None},
             include=(
-                {"artisans": True, "responses": True, "media": True} if scoped else {"artisans": True}
+                {"artisans": True, "responses": True, "media": {"where": LIVE_MEDIA}} if scoped else {"artisans": True}
             ),
         ),
         _no_rows() if scoped else db.query_raw(_RECORDED_RESPONSE_SECTIONS_SQL),

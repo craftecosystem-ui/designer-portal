@@ -5,6 +5,7 @@ from typing import Any
 
 from app.core.config import Settings
 from app.core.db import db
+from app.questionnaire.live import is_live
 from app.services import dictation_consent
 from app.services.report_annexures import TranscriptItem
 from app.services.stage_schema import FieldType, StageSpec, stages
@@ -80,7 +81,7 @@ async def enqueue_stage_transcriptions(
         entitled = await owned_or_granted_where(viewer, owner_field="uploadedById")
         if entitled:
             where = {"AND": [where, entitled]}
-        rows = await db.mediafile.find_many(where=where)
+        rows = [row for row in await db.mediafile.find_many(where=where) if is_live(row)]
     except Exception as exc:  # noqa: BLE001 - see the docstring: never fail the stage save
         logger.warning("Could not load workshop audio for transcription: %s", exc)
         return []
@@ -162,7 +163,7 @@ async def requeue_consent_refused(workshop_id: str, requested_by_id: str) -> int
     )
     queued = 0
     for row in rows:
-        if not transcribe_choice.wanted(row) or str(getattr(row, "transcriptText", "") or "").strip():
+        if not is_live(row) or not transcribe_choice.wanted(row) or str(getattr(row, "transcriptText", "") or "").strip():
             continue
         try:
             created = await enqueue_media_processing_jobs(
@@ -227,7 +228,7 @@ async def load_transcript_items(entries: list[Any], *, viewer: Any) -> list[Tran
     entitled = await owned_or_granted_where(viewer, owner_field="uploadedById")
     if entitled:
         where = {"AND": [where, entitled]}
-    rows = await db.mediafile.find_many(where=where)
+    rows = [row for row in await db.mediafile.find_many(where=where) if is_live(row)]
     items = [build_transcript_item(row, references[row.id]) for row in rows if row.id in references]
     items.sort(key=lambda item: (item.stage_number, item.stage_key, item.label, item.media_id))
     return items

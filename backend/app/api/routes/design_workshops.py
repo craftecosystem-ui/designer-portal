@@ -22,6 +22,7 @@ from fastapi import (
 from fastapi.responses import JSONResponse
 from pydantic import model_validator
 
+from app.questionnaire.live import is_live
 from app.services import craft_master, media_derivation
 from app.services.text_format import by_count, count_noun
 from app.core.config import get_settings
@@ -1651,7 +1652,7 @@ async def _readable_media_ids(media_ids: set[str], viewer: Any) -> set[str]:
     entitled = await owned_or_granted_where(viewer, owner_field="uploadedById")
     if entitled:
         where = {"AND": [where, entitled]}
-    return {row.id for row in await db.mediafile.find_many(where=where)}
+    return {row.id for row in await db.mediafile.find_many(where=where) if is_live(row)}
 
 
 @router.post("/{workshop_id}/ai-layers", status_code=status.HTTP_201_CREATED)

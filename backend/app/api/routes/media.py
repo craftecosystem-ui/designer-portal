@@ -19,7 +19,7 @@ from app.core.deps import (
     require_record_creator,
 )
 from app.questionnaire import chips as questionnaire_chips, filters as questionnaire_filters
-from app.questionnaire.live import LIVE_MEDIA, live_media_where, live_session_where
+from app.questionnaire.live import LIVE_MEDIA, is_live, live_media_where, live_session_where
 from app.questionnaire.schemas import UploadAbandonRequest
 from app.schemas.media import (
     MediaCompleteRequest,
@@ -1110,6 +1110,8 @@ async def retry_media_processing_job(
     media = await db.mediafile.find_unique(where={"id": job.mediaFileId})
     if media is not None:
         await design_workshop_posts.refuse_a_holders_media_write(media, current_user)
+        if not is_live(media):
+            await transcribe_recordings.changeable(media.id, current_user)
     requeued = await db.mediaprocessingjob.update_many(
         where={"id": job.id, "status": {"in": list(RETRYABLE_JOB_STATUSES)}},
         data={
@@ -1187,7 +1189,7 @@ async def delete_media(media_id: str, current_user: Any = Depends(get_current_us
     assert_can_delete(current_user)
     media = await require_record(db.mediafile, media_id)
     await design_workshop_posts.refuse_a_holders_media_write(media, current_user)
-    recording = await transcribe_recordings.find(media_id)
+    recording = await transcribe_recordings.changeable(media_id, current_user)
     if recording is not None:
         await transcribe_recordings.remove(recording, current_user)
         return

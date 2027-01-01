@@ -13,7 +13,7 @@ from app.core.deps import (
     get_value,
     role_value,
 )
-from app.questionnaire.live import live_media_where
+from app.questionnaire.live import LIVE_MEDIA, live_media_where
 from app.services import (
     cross_portal,
     design_workshop_data as dw_data,
@@ -141,7 +141,7 @@ async def global_search(
                 "products_rows",
                 db.productdocumentation.find_many(
                     where=product_where,
-                    include={"media": True},
+                    include={"media": {"where": LIVE_MEDIA}},
                     skip=skip,
                     take=page_size,
                     order=_ORDER,
@@ -155,7 +155,7 @@ async def global_search(
                 "tools_rows",
                 db.tooldocumentation.find_many(
                     where=tool_where,
-                    include={"media": True, "artisan": True, "artisanLinks": {"include": {"artisan": True}}},
+                    include={"media": {"where": LIVE_MEDIA}, "artisan": True, "artisanLinks": {"include": {"artisan": True}}},
                     skip=skip,
                     take=page_size,
                     order=_ORDER,

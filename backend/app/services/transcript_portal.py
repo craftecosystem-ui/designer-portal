@@ -29,14 +29,10 @@ def may_edit(user: Any, media: Any) -> bool:
 
 
 async def readable_ids(rows: list[Any], viewer: Any) -> set[str]:
-    return await transcript_readable_ids(rows, viewer) | await transcribe_recordings_open_to(rows, viewer)
-
-
-async def transcribe_recordings_open_to(rows: list[Any], viewer: Any) -> set[str]:
     from app.services import transcribe_recordings
 
-    hidden = await transcribe_recordings.hidden_ids(rows, viewer)
-    return {str(row.id) for row in rows if getattr(row, "apart", False)} - hidden
+    apart = {str(row.id) for row in rows if getattr(row, "apart", False)}
+    return (await transcript_readable_ids(rows, viewer) | apart) - await transcribe_recordings.hidden_ids(rows, viewer)
 
 
 READ_ONLY_MESSAGES: dict[str, str] = {

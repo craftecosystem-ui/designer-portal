@@ -12,6 +12,7 @@ from app.core.deps import (
     get_value,
     require_record_creator,
 )
+from app.questionnaire.live import LIVE_MEDIA
 from app.questionnaire.schemas import ConsentPost
 from app.schemas.records import ArtisanCreate, ArtisanUpdate, drop_masked_identity_numbers
 from app.services import (
@@ -629,7 +630,7 @@ async def get_artisan_questionnaire(
         ),
         db.questionnaireinterview.find_many(
             where={"artisans": {"some": {"artisanId": artisan_id}}, "deletedAt": None},
-            include={"artisans": {"include": {"artisan": True}}, "media": True},
+            include={"artisans": {"include": {"artisan": True}}, "media": {"where": LIVE_MEDIA}},
             order={"createdAt": "desc"},
         ),
     )

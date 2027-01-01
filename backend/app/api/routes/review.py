@@ -18,6 +18,7 @@ from app.core.deps import (
     role_rank,
     values_match,
 )
+from app.questionnaire.live import is_live
 from app.schemas.common import APIModel, ReviewAction
 from app.schemas.questionnaire import QuestionnaireInterviewUpdate
 from app.schemas.records import (
@@ -305,7 +306,7 @@ async def set_review_status(
 ) -> dict[str, Any]:
     delegate, log_type, creator_relation = delegate_for(record_type)
     record = await delegate.find_unique(where={"id": record_id}, include={creator_relation: True})
-    if not record:
+    if not record or not is_live(record):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Record not found")
     creator = get_value(record, creator_relation)
     if not can_review_record(reviewer, get_value(creator, "role") if creator else None):
@@ -495,7 +496,7 @@ async def edit_reviewed_record(
         ) from exc
 
     record = await delegate.find_unique(where={"id": record_id}, include={creator_relation: True})
-    if not record:
+    if not record or not is_live(record):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Record not found")
     creator = get_value(record, creator_relation)
     if not can_edit_others_record(

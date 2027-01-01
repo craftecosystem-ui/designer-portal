@@ -10,6 +10,7 @@ from fastapi import HTTPException, status
 
 from prisma.errors import UniqueViolationError
 
+from app.questionnaire.live import LIVE_MEDIA, is_live
 from app.services.standard_values import compose_phone, language_name
 from app.services.text_format import by_count, count_noun
 from app.core.db import db
@@ -716,7 +717,7 @@ def _artisan_workshop_where(workshop_id: str) -> dict[str, Any]:
 REFERENCE_MODELS: dict[str, ReferenceModel] = {
     "Artisan": ReferenceModel(
         delegate="artisan",
-        include={"craft": True, "location": True, "workshop": True, "media": True},
+        include={"craft": True, "location": True, "workshop": True, "media": {"where": LIVE_MEDIA}},
         order={"name": "asc"},
         search_fields=("name", "localName", "place"),
         workshop_where=_artisan_workshop_where,
@@ -769,7 +770,7 @@ REFERENCE_MODELS: dict[str, ReferenceModel] = {
         delegate="productdocumentation",
         order={"productName": "asc"},
         search_fields=("productName", "localName", "artisanName", "craftName"),
-        include={"location": True, "media": True},
+        include={"location": True, "media": {"where": LIVE_MEDIA}},
         workshop_where=lambda wid: {"workshopId": wid},
         artisan_field="artisanId",
         media_field="productId",
@@ -818,7 +819,7 @@ REFERENCE_MODELS: dict[str, ReferenceModel] = {
         media_field="toolId",
         artisan_where=_tool_artisan_where,
         search_where=_tool_linked_name_where,
-        include={"location": True, "media": True, "artisanLinks": {"include": {"artisan": True}}},
+        include={"location": True, "media": {"where": LIVE_MEDIA}, "artisanLinks": {"include": {"artisan": True}}},
         label=lambda r: str(r.toolkitName or ""),
         sublabel=lambda r: _joined(r.englishName, _tool_artisan_names(r), r.place, _review_flag(r)),
         data=lambda r, photo: {
@@ -880,7 +881,7 @@ REFERENCE_MODELS: dict[str, ReferenceModel] = {
     ),
     "Craft": ReferenceModel(
         delegate="craft",
-        include={"media": True, "workshop": True, "subCategory": {"include": {"category": True}}},
+        include={"media": {"where": LIVE_MEDIA}, "workshop": True, "subCategory": {"include": {"category": True}}},
         order={"name": "asc"},
         search_fields=("name", "localName", "category"),
         workshop_where=lambda wid: {
@@ -912,7 +913,7 @@ REFERENCE_MODELS: dict[str, ReferenceModel] = {
         include={
             "responses": {"include": {"question": True}},
             "artisans": True,
-            "media": True,
+            "media": {"where": LIVE_MEDIA},
             "workshop": True,
         },
         label=lambda r: str(r.title or ""),
@@ -2682,7 +2683,7 @@ async def media_resolver(
     entitled = await owned_or_granted_where(viewer, owner_field="uploadedById")
     if entitled:
         where = {"AND": [where, entitled]}
-    rows = await db.mediafile.find_many(where=where)
+    rows = [row for row in await db.mediafile.find_many(where=where) if is_live(row)]
     refs: dict[str, ImageRef] = {}
     keys: dict[str, str] = {}
     sizes: dict[str, int] = {}

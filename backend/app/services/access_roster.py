@@ -195,6 +195,7 @@ async def follow_email_change(old_email: Any, new_email: Any, *, actor_id: str |
                 ("decidedById", old_row.decidedById or actor_id),
                 ("admitRole", role_of(old_row)),
                 ("fullName", old_row.fullName),
+                ("transcribeRecordings", getattr(old_row, "transcribeRecordings", None)),
             ):
                 if value is not None:
                     carried[column] = value
@@ -223,6 +224,9 @@ async def follow_email_change(old_email: Any, new_email: Any, *, actor_id: str |
             actor_id=actor_id,
             note="Admitted when an administrator moved an existing account to this address.",
         )
+        right = getattr(old_row, "transcribeRecordings", None)
+        if right is not None and getattr(destination, "transcribeRecordings", None) is None:
+            await db.accessroster.update(where={"id": destination.id}, data={"transcribeRecordings": right})
         return EmailMove(None, carried_empanelment)
     if old_row is None:
         await admit(
