@@ -6446,12 +6446,12 @@ internal fun MediaCaptureSection(
                         }.onFailure { onError(micFailureSentence(context, it, target)) }
                     } else {
                         attempt {
-                            stopHeld()
+                            if (stopHeld()) onMessage("Audio recording added")
+                            else onError("That recording captured no audio.")
                         }.onFailure { onError(it.userMessage("Unable to stop audio recording")) }
                         recorder = null
                         recordingFile = null
                         recording = false
-                        onMessage("Audio recording added")
                     }
                 },
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 10.dp)
@@ -7393,8 +7393,8 @@ private fun CraftForm(
             if (queuedOffline != null) {
                 draft.discard()
                 media.reset()
-                onError(offlineSavedMessage(queuedOffline, isCorrection = isEdit))
                 onDone()
+                onError(offlineSavedMessage(queuedOffline, isCorrection = isEdit))
                 saving = false
                 return@launch
             }
@@ -7841,8 +7841,8 @@ internal fun ArtisanForm(
             if (queuedOffline != null) {
                 draft.discard(); media.reset()
                 val linkNote = if (!isEdit && crossMatch != null) " ${CrossPortalCopy.LINK_AFTER_SYNC}" else ""
-                onError(offlineSavedMessage(queuedOffline, isCorrection = isEdit) + linkNote)
                 onDone()
+                onError(offlineSavedMessage(queuedOffline, isCorrection = isEdit) + linkNote)
                 saving = false
                 return@launch
             }
@@ -8388,8 +8388,8 @@ private fun WorkshopForm(
             }.getOrNull()
             if (queuedOffline != null) {
                 draft.discard(); media.reset()
-                onError(offlineSavedMessage(queuedOffline, isCorrection = isEdit))
                 onDone()
+                onError(offlineSavedMessage(queuedOffline, isCorrection = isEdit))
                 saving = false
                 return@launch
             }
@@ -8771,8 +8771,8 @@ internal fun ProductForm(
                 if (!isEdit) carry.prune(CarryNode.PRODUCT)
                 carry.remember(sitting)
                 draft.discard(); media.reset()
-                onError(offlineSavedMessage(queuedOffline, isCorrection = isEdit))
                 onDone()
+                onError(offlineSavedMessage(queuedOffline, isCorrection = isEdit))
                 saving = false
                 return@launch
             }
@@ -9358,8 +9358,9 @@ internal fun ToolForm(
                     if (!isEdit) carry.prune(CarryNode.TOOL)
                     carry.remember(sitting)
                     draft.discard(); media.reset(); stages.reset()
+                    onDone()
                     onError(offlineSavedMessage(queued, isCorrection = isEdit))
-                    onDone(); saving = false; return@launch
+                    saving = false; return@launch
                 } else {
                     onError(
                         "Couldn't save the toolkit (storage full?). It's still in the form."
@@ -9651,11 +9652,13 @@ private fun ToolStagesSection(
                 },
             ) { Text("Video step") }
             val micOwner = remember { Any() }
-            fun stopHeld() {
-                if (!recording) return
+            fun stopHeld(): Boolean {
+                if (!recording) return false
                 val stopped = LegacyMic.stop(recorder, micOwner)
-                recordingFile?.takeIf { stopped && it.length() > 0 }?.let { file -> stages.uris = stages.uris + uriForFile(context, file) }
+                val kept = recordingFile?.takeIf { stopped && it.length() > 0 }
+                kept?.let { file -> stages.uris = stages.uris + uriForFile(context, file) }
                 recorder = null; recordingFile = null; recording = false
+                return kept != null
             }
             DisposableEffect(micOwner) {
                 LegacyMic.register(micOwner) { stopHeld() }
@@ -9679,10 +9682,10 @@ private fun ToolStagesSection(
                         }.onFailure { onError(micFailureSentence(context, it, target)) }
                     } else {
                         attempt {
-                            stopHeld()
+                            if (stopHeld()) onMessage("Stage audio step added")
+                            else onError("That recording captured no audio.")
                         }.onFailure { onError(it.userMessage("Unable to stop stage audio")) }
                         recorder = null; recordingFile = null; recording = false
-                        onMessage("Stage audio step added")
                     }
                 },
             ) { if (recording) StopSquareLabel("Stop") else Text("Audio step ●") }
@@ -9988,8 +9991,8 @@ private fun ProcessForm(
                 if (queued != null) {
                     carry.remember(sitting)
                     draft.discard(); preMedia.reset(); steps.forEach { it.media.reset() }
-                    onError(offlineSavedMessage(queued, isCorrection = isEdit))
                     onDone()
+                    onError(offlineSavedMessage(queued, isCorrection = isEdit))
                 } else {
                     onError(
                         "Couldn't save the process (storage full?). It's still in the form."
@@ -13315,6 +13318,8 @@ private fun AndroidMediaForm(
     var pendingCaptureUri by remember { mutableStateOf<Uri?>(null) }
     var savedMedia by remember { mutableStateOf<List<com.designprototype.workshop.data.MediaFileDto>>(emptyList()) }
     var localMessage by remember { mutableStateOf<String?>(null) }
+    var leftBehind by remember { mutableStateOf<Map<Uri, String>>(emptyMap()) }
+    LaunchedEffect(selectedUris) { leftBehind = leftBehind.filterKeys { it in selectedUris } }
     val designWorkshop = rememberDesignWorkshopPicker(repository, isEdit = false, initialId = null)
     var jobsReload by remember { mutableStateOf(0) }
     var restoredEntryId by remember { mutableStateOf<String?>(null) }
@@ -13447,13 +13452,15 @@ private fun AndroidMediaForm(
                 Text("Record video")
             }
             val micOwner = remember { Any() }
-            fun stopHeld() {
-                if (!recording) return
+            fun stopHeld(): Boolean {
+                if (!recording) return false
                 val stopped = LegacyMic.stop(recorder, micOwner)
-                recordingFile?.takeIf { stopped && it.length() > 0 }?.let { file -> selectedUris = selectedUris + uriForFile(context, file) }
+                val kept = recordingFile?.takeIf { stopped && it.length() > 0 }
+                kept?.let { file -> selectedUris = selectedUris + uriForFile(context, file) }
                 recorder = null
                 recordingFile = null
                 recording = false
+                return kept != null
             }
             DisposableEffect(micOwner) {
                 LegacyMic.register(micOwner) { stopHeld() }
@@ -13478,15 +13485,19 @@ private fun AndroidMediaForm(
                             onError(micFailureSentence(context, error, target))
                         }
                     } else {
+                        localMessage = null
                         attempt {
-                            stopHeld()
+                            if (stopHeld()) {
+                                localMessage = "Audio recording added to batch"
+                            } else {
+                                onError("That recording captured no audio.")
+                            }
                         }.onFailure { error ->
                             onError(error.userMessage("Unable to stop audio recording"))
                         }
                         recorder = null
                         recordingFile = null
                         recording = false
-                        localMessage = "Audio recording added to batch"
                     }
                 },
             ) {
@@ -13586,11 +13597,13 @@ private fun AndroidMediaForm(
             UriTranscribeChoices(selectedUris)
         }
         localMessage?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall) }
+        if (leftBehind.isNotEmpty()) Text(unopenedFilesSentence(leftBehind.values.toList()), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         if (addressWaits) Text(ADDRESS_NEEDS_POINT, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         Button(
             onClick = {
                 scope.launch {
                     uploading = true
+                    leftBehind = emptyMap()
                     val (readable, unopened) = withContext(Dispatchers.IO) { selectedUris.partition { fileOpens(context, it) } }
                     val queued = if (readable.isEmpty()) null else queueBatch(readable)
                     val left = unopened + queued?.unopened.orEmpty()
@@ -13604,7 +13617,8 @@ private fun AndroidMediaForm(
                         startUploads()
                     }
                     if (left.isNotEmpty()) {
-                        onError(unopenedFilesSentence(left.map { fileNameOf(context, it) ?: "file" }))
+                        val names = left.associateWith { fileNameOf(context, it) ?: "file" }
+                        if (readable.isEmpty()) onError(unopenedFilesSentence(names.values.toList())) else leftBehind = names
                     }
                     uploading = false
                 }
