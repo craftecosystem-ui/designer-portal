@@ -168,8 +168,8 @@ async def list_access_roster(
         relations=ROSTER_PEOPLE,
     )
     accounts = await db.user.find_many(where={"email": {"in": [r.email for r in rows]}})
-    roles = {normalise_email(a.email): role_value(a) for a in accounts}
-    items = [access_payload(r, account_role=roles.get(r.email)) for r in rows]
+    account_roles = {normalise_email(a.email): role_value(a) for a in accounts}
+    items = [access_payload(r, account_role=account_roles.get(r.email)) for r in rows]
     return page_payload(items, total, clean_page, clean_size) | {
         "roleMatchTruncated": False,
     }

@@ -102,6 +102,7 @@ export const config = {
     "/tasks/:path*",
     "/themes/:path*",
     "/tools/:path*",
+    "/transcribe-recordings/:path*",
     "/users/:path*",
     "/workshop-access/:path*",
     "/workshops/:path*"
