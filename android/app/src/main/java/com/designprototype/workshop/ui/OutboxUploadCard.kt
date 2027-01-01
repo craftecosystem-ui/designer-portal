@@ -34,7 +34,6 @@ import com.designprototype.workshop.data.LocalAlerts
 import com.designprototype.workshop.data.OutboxUploadText
 import com.designprototype.workshop.data.OutboxUploads
 import com.designprototype.workshop.data.attempt
-import com.designprototype.workshop.explorer.data.ExplorerBytes
 
 const val ADDRESS_NEEDS_POINT =
     "The address needs a map point. Use the location, a pin or coordinates, or clear the address fields."
@@ -86,14 +85,19 @@ fun OutboxUploadCard(
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
-            if (going) OutboxUploadText.saved(shown) else OutboxUploadText.ended(shown),
+            if (going) OutboxUploadText.title(shown) else OutboxUploadText.ended(shown),
             color = ink,
             fontWeight = FontWeight.SemiBold,
         )
         if (going) {
-            FieldLinearProgressIndicator(progress = { shown.fraction }, modifier = Modifier.fillMaxWidth())
+            FieldLinearProgressIndicator(
+                progress = { shown.fraction },
+                modifier = Modifier.fillMaxWidth(),
+                color = FieldProgressDefaults.onBrandTileIndicator,
+                trackColor = FieldProgressDefaults.onBrandTileTrack,
+            )
             Text(
-                "${ExplorerBytes.format(shown.sentBytes)} of ${ExplorerBytes.format(shown.totalBytes)}",
+                OutboxUploadText.moved(shown),
                 color = ink,
                 style = MaterialTheme.typography.bodySmall,
             )

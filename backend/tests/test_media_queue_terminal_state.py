@@ -3,8 +3,9 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from transcribe_recordings_fakes import NO_RECORDINGS
 
-from app.services import media_queue
+from app.services import media_queue, transcribe_recordings
 
 
 class _JobDelegate:
@@ -98,6 +99,7 @@ def _run_transcription(monkeypatch, refine: Any, mode: str = "REFINED_TRANSLATED
         return {}
 
     monkeypatch.setattr(media_queue.dictation_consent, "transcription_verdict", _verdict)
+    monkeypatch.setattr(transcribe_recordings, "db", NO_RECORDINGS)
     monkeypatch.setattr(media_queue, "head_object", lambda _key: None)
     monkeypatch.setattr(media_queue, "download_to_temp", lambda _key, **_kw: "/tmp/fake-audio")
     monkeypatch.setattr(media_queue, "discard_temp", lambda _path: None)

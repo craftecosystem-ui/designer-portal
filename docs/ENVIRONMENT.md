@@ -378,6 +378,7 @@ with no restart. Full semantics: [ARCHITECTURE.md §6](ARCHITECTURE.md).
 | `MEDIA_QUEUE_INTERVAL_SECONDS` | No | `5.0` | No | Poll interval between queue sweeps. |
 | `MEDIA_QUEUE_BATCH_SIZE` | No | `3` | No | Jobs claimed per sweep. |
 | `MEDIA_QUEUE_INSIGHTS_CONCURRENCY` | No | `2` | No | Transcript-insights jobs (summaries and translation) in flight at once beside transcription (`media_queue.py`). |
+| `TRANSCRIBE_RECORDINGS_ENABLED` | No | `true` | No | `false` takes away the tile, the page and the list of Transcribe recordings for everybody, administrators included. Recordings stay stored, people with whom one was shared still open it, and nothing else in the portal changes (`access_roster.py`). |
 | `MEDIA_QUEUE_JOB_MAX_ATTEMPTS` | No | `3` | No | Retries before a job is marked failed. Provider throttling (HTTP 429/503) requeues **without** burning an attempt. |
 
 ### E-mail (Amazon SES)

@@ -606,11 +606,11 @@ function PlatformAccessScreen() {
                   <SortableTh control={sortControl} column="name" label="Name" />
                   <SortableTh control={sortControl} column="email" label="Email" />
                   <SortableTh control={sortControl} column="standing" label="Standing" />
+                  <ResizableTh>Transcribe recordings</ResizableTh>
                   <SortableTh control={sortControl} column="added" label="Added" />
                   <SortableTh control={sortControl} column="joined" label="Joined" />
                   <SortableTh control={sortControl} column="firstSeen" label="First signed in" />
                   <SortableTh control={sortControl} column="attempts" label="Requests" />
-                  <ResizableTh>Transcribe recordings</ResizableTh>
                   <ResizableTh>Note</ResizableTh>
                   <ResizableTh className="text-right">Actions</ResizableTh>
                 </tr>
@@ -630,6 +630,14 @@ function PlatformAccessScreen() {
                     <td className="px-4 py-3 text-ink-700"><span className="break-all">{entry.email}</span></td>
                     <td className="px-4 py-3">
                       <StandingChip entry={entry} />
+                    </td>
+                    <td className="px-4 py-3">
+                      <ToggleSwitch
+                        checked={entry.mayTranscribeRecordings}
+                        disabled={["ADMIN", "MASTER_ADMIN"].includes(entry.accountRole ?? entry.admitRole ?? "")}
+                        label={`Transcribe recordings, ${entry.fullName || entry.email}`}
+                        onChange={(on) => void setTranscribe(entry, on)}
+                      />
                     </td>
                     <td className="px-4 py-3 text-ink-700">
                       {entry.createdAt ? formatDate(entry.createdAt) : "—"}
@@ -657,14 +665,6 @@ function PlatformAccessScreen() {
                       ) : (
                         "—"
                       )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <ToggleSwitch
-                        checked={entry.mayTranscribeRecordings}
-                        disabled={["ADMIN", "MASTER_ADMIN"].includes(entry.accountRole ?? entry.admitRole ?? "")}
-                        label={`Transcribe recordings, ${entry.fullName || entry.email}`}
-                        onChange={(on) => void setTranscribe(entry, on)}
-                      />
                     </td>
                     <td className="max-w-xs px-4 py-3 text-ink-700">
                       {entry.notes ? <span className="line-clamp-3 whitespace-pre-line">{entry.notes}</span> : "—"}

@@ -7,8 +7,9 @@ from typing import Any
 
 import pytest
 import requests
+from transcribe_recordings_fakes import NO_RECORDINGS
 
-from app.services import media_queue, transcription_jobs
+from app.services import media_queue, transcribe_recordings, transcription_jobs
 
 
 def _never(*_a: Any, **_k: Any) -> Any:
@@ -146,6 +147,7 @@ def test_a_cache_hit_copies_the_transcript_and_calls_no_provider(monkeypatch, tm
         async def update(self, **_kwargs: Any) -> Any:
             return None
 
+    monkeypatch.setattr(transcribe_recordings, "db", NO_RECORDINGS)
     monkeypatch.setattr(transcription_jobs, "PrismaTranscriptionStore", _Store)
     monkeypatch.setattr(transcription_jobs, "db", SimpleNamespace(mediafile=_Media()))
     result = asyncio.run(

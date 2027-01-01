@@ -967,7 +967,7 @@ type CompleteParams = {
   processingRequests: string[];
   derivedFromId?: string;
   derivation?: MediaDerivationUpload;
-  recording?: { checksum: string };
+  recording?: { checksum: string; private: boolean };
 };
 
 function resolveProcessing(file: File, requested: string[] | undefined, always: boolean, flag?: boolean): string[] {
@@ -994,6 +994,7 @@ async function completeUpload(
         url: staged.publicUrl,
         checksum: params.recording?.checksum ?? staged.checksum,
         transcribeRecording: params.recording ? true : undefined,
+        private: params.recording?.private || undefined,
         caption: params.caption,
         linkedRecordType: params.linkedRecordType,
         linkedRecordId: params.linkedRecordId,
@@ -1147,7 +1148,7 @@ export async function uploadMediaFile({
   onProgress?: (loaded: number, total: number) => void;
   derivedFromId?: string;
   derivation?: MediaDerivationUpload;
-  recording?: { checksum: string };
+  recording?: { checksum: string; private: boolean };
   signal?: AbortSignal;
 }) {
   const [record] = takeStagedFor([file]);

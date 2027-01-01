@@ -28,6 +28,7 @@ from app.questionnaire.common import fail
 from app.questionnaire.recordings import MULTIPART_THRESHOLD, PART_SIZE
 from app.services import questionnaire_transcription as transcription
 from app.services.record_design_workshop import assert_may_file_under
+from app.services.transcribe_recordings import record_media_only
 
 CONTRACT_VERSION = 1
 
@@ -425,13 +426,13 @@ async def recordings_file(recording_id: str, request: Request, user: Any = Depen
     return await recordings.file_recording(recording_id, payload, user)
 
 
-@router.post("/media/{media_id}/file", dependencies=V2)
+@router.post("/media/{media_id}/file", dependencies=[*V2, Depends(record_media_only)])
 async def media_file(media_id: str, request: Request, user: Any = Depends(get_current_user)) -> dict[str, Any]:
     payload = await parse(request, S.FileMediaRequest)
     return await recordings.file_media(media_id, payload, user)
 
 
-@router.post("/media/{media_id}/not-needed", dependencies=V2)
+@router.post("/media/{media_id}/not-needed", dependencies=[*V2, Depends(record_media_only)])
 async def media_not_needed(media_id: str, user: Any = Depends(get_current_user)) -> dict[str, Any]:
     return await recordings.not_needed(media_id, user)
 

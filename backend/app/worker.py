@@ -34,6 +34,7 @@ from app.services.search_indexer import (
     embed_pending as embed_search_documents,
 )
 from app.services.themes import suggest as theme_suggestions
+from app.services.transcribe_recordings import purge_bin, tell_who_waited
 from app.services.weekly_digest import run_weekly_digests
 from app.transcription import workdir
 
@@ -84,6 +85,8 @@ async def drain_pass(settings: Any, *, recover: bool, search: bool) -> bool:
         swept = False
         logger.exception("E-mail outbox iteration failed; backing off")
     await purge_expired_snapshots()
+    await purge_bin()
+    await tell_who_waited()
     try:
         await process_next_ministry_exports(worker_id="queue-service", recover=recover)
     except Exception:

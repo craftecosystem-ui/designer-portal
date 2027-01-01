@@ -18,6 +18,7 @@ from app.services import (
     job_supersede,
     paid_ai_allowance,
     transcribe_choice,
+    transcribe_recordings,
     transcript_insights,
     transcript_pipeline,
     transcription_jobs,
@@ -276,24 +277,23 @@ async def process_next_media_jobs(
     now = datetime.now(UTC)
     where: dict[str, Any] = {"status": QUEUED, "runAfter": {"lte": now}}
     app_settings = await load_app_settings()
-    allow_transcription = (
-        not transcription_paused(app_settings)
-        and within_processing_window(app_settings)
-        and not _transcription_in_cooldown(now)
-    )
+    by_budget = transcript_pipeline.holds_translation(app_settings)
+    allow_transcription = (by_budget or not transcription_paused(app_settings)) and not _transcription_in_cooldown(now)
     held_back: list[str] = []
     if not allow_transcription:
         held_back.append(TRANSCRIPTION)
     if (
         skip_insights
         or not transcript_insights.enabled()
-        or transcript_pipeline.holds_translation(app_settings)
+        or by_budget
     ):
         held_back.append(TRANSCRIPT_INSIGHTS)
     if len(held_back) == 1:
         where["jobType"] = {"not": held_back[0]}
     elif held_back:
         where["jobType"] = {"not_in": held_back}
+    if allow_transcription and (by_budget or not within_processing_window(app_settings)):
+        where["OR"] = [{"jobType": {"not": TRANSCRIPTION}}, {"mediaFile": {"is": {"apart": True}}}]
     jobs = await db.mediaprocessingjob.find_many(
         where=where,
         include={"mediaFile": True},
@@ -774,6 +774,9 @@ async def _apply_transcription_result(job: Any, result: dict[str, Any]) -> None:
             await transcript_insights.enqueue_after_transcript(job.mediaFileId)
             await audio_isolation.enqueue_if_enabled(job.mediaFileId)
     elif status == UNAVAILABLE:
+        if result.get("reason") == "no_key" and await transcribe_recordings.find(job.mediaFileId) is not None:
+            await _defer_for_budget(job, message)
+            return
         await _finalize_unavailable_job(job.id, result, message)
     else:
         raise RuntimeError(message or "Transcription failed")
@@ -781,8 +784,11 @@ async def _apply_transcription_result(job: Any, result: dict[str, Any]) -> None:
 
 async def _process_insights_job(job: Any, media: Any) -> None:
     requested_by = await transcript_insights.job_requester(job)
-    recording = await db.transcriberecording.find_unique(where={"mediaFileId": job.mediaFileId})
-    if requested_by is None and recording is None and not translation_on(await load_app_settings()):
+    if (
+        requested_by is None
+        and not translation_on(await load_app_settings())
+        and await transcribe_recordings.find(job.mediaFileId) is None
+    ):
         await transcript_pipeline.stop_automatic_translation(job_id=job.id)
         return
     if requested_by is None:
@@ -808,6 +814,9 @@ async def _process_insights_job(job: Any, media: Any) -> None:
     try:
         outcome = await transcript_pipeline.generate(media, user_id=requested_by)
     except transcript_insights.InsightsUnavailable as exc:
+        if await transcribe_recordings.find(job.mediaFileId) is not None:
+            await _hold_insights_job(job, str(exc), WAITS_FOR_A_KEY_SECONDS)
+            return
         await _finalize_unavailable_job(job.id, {"status": UNAVAILABLE}, str(exc))
         return
     except transcript_insights.InsightsFailed as exc:
@@ -834,7 +843,8 @@ async def _spend_insights_allowance(user_id: str | None) -> None:
 async def _defer_for_budget(job: Any, message: Any) -> None:
     now = datetime.now(UTC)
     opens = schedule.next_window_start(await load_app_settings(), now)
-    until = opens if opens > now else now + timedelta(hours=1)
+    apart = getattr(getattr(job, "mediaFile", None), "apart", False)
+    until = opens if opens > now and not apart else now + timedelta(hours=1)
     await db.mediafile.update(
         where={"id": job.mediaFileId},
         data={"transcriptStatus": QUEUED, "transcriptError": message},
@@ -1021,6 +1031,7 @@ _HOLD_MESSAGES = (
     "Gemini's credit for this project has run out. Translation resumes by itself once it is topped up.",
 )
 REVIVE_INTERVAL_SECONDS = 600.0
+WAITS_FOR_A_KEY_SECONDS = 3600
 _last_revive = float("-inf")
 
 

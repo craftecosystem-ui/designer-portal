@@ -165,6 +165,7 @@ class Settings(BaseSettings):
     media_queue_interval_seconds: float = Field(default=5.0, alias="MEDIA_QUEUE_INTERVAL_SECONDS")
     media_queue_batch_size: int = Field(default=3, alias="MEDIA_QUEUE_BATCH_SIZE")
     media_queue_insights_concurrency: int = Field(default=2, alias="MEDIA_QUEUE_INSIGHTS_CONCURRENCY")
+    transcribe_recordings_enabled: bool = Field(default=True, alias="TRANSCRIBE_RECORDINGS_ENABLED")
     media_queue_job_max_attempts: int = Field(default=3, alias="MEDIA_QUEUE_JOB_MAX_ATTEMPTS")
 
     media_upload_max_bytes: int = Field(default=1_073_741_824, alias="MEDIA_UPLOAD_MAX_BYTES")

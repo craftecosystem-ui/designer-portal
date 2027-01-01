@@ -53,4 +53,4 @@ def test_type_folders_count_with_one_grouped_query(monkeypatch):
     assert "count" not in entries[-1]
     (call,) = media.calls
     assert call["by"] == ["mediaType"] and call["count"] is True and call["sum"] == {"sizeBytes": True}
-    assert {"removedAt": None} in call["where"]["AND"] and {"uploadedById": "u1"} in call["where"]["AND"]
+    assert {"removedAt": None, "apart": False} in call["where"]["AND"] and {"uploadedById": "u1"} in call["where"]["AND"]

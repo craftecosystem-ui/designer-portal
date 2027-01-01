@@ -651,7 +651,7 @@ async def complete_media_upload(
     await _assert_stored_object_within_ceiling(payload.objectKey, settings)
 
     data = clean_data(
-        payload.model_dump(exclude={"processingRequests", "transcribeRecording", *media_derivation.UPLOAD_FIELDS} | SERVER_WRITTEN_TRANSCRIPT_FIELDS)
+        payload.model_dump(exclude={"processingRequests", "transcribeRecording", "private", *media_derivation.UPLOAD_FIELDS} | SERVER_WRITTEN_TRANSCRIPT_FIELDS)
     )
     data = await attach_location(data)
     if derived is not None:
@@ -690,9 +690,9 @@ async def complete_media_upload(
     data.setdefault("status", "PENDING")
     pin_pending_if_late(data, current_user, check=check)
 
-    jsonify_metadata(data)
     if payload.transcribeRecording:
-        transcribe_recordings.as_apart(data, payload.checksum)
+        transcribe_recordings.as_apart(data, payload.checksum, private=payload.private)
+    jsonify_metadata(data)
     try:
         created = await db.mediafile.create(data=data, include=INCLUDE)
     except UniqueViolationError:
@@ -945,13 +945,7 @@ async def list_orphan_media(
     return await _public(combined, current_user)
 
 
-@router.post("/{media_id}/relink")
-async def relink_media(
-    media_id: str,
-    payload: MediaRelinkRequest,
-    current_user: Any = Depends(require_content_admin),
-) -> dict[str, Any]:
-    media = await require_record(db.mediafile, media_id)
+async def relink_data(media: Any, payload: MediaRelinkRequest, current_user: Any) -> dict[str, Any]:
     rec_type = payload.linkedRecordType.lower()
     delegate = _relink_delegate(rec_type)
     if delegate is None:
@@ -971,6 +965,17 @@ async def relink_media(
     }
     data.update(media_relation_data(rec_type, payload.linkedRecordId))
     inherit_parent_workshop(data, target, replace=True)
+    return data
+
+
+@router.post("/{media_id}/relink", dependencies=[Depends(transcribe_recordings.record_media_only)])
+async def relink_media(
+    media_id: str,
+    payload: MediaRelinkRequest,
+    current_user: Any = Depends(require_content_admin),
+) -> dict[str, Any]:
+    media = await require_record(db.mediafile, media_id)
+    data = await relink_data(media, payload, current_user)
     updated = await db.mediafile.update(where={"id": media.id}, data=data, include=INCLUDE)
     return await _public(updated, current_user)
 

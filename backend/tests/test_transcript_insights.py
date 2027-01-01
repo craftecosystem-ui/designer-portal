@@ -56,9 +56,9 @@ async def _noop(*_a: Any, **_k: Any) -> int:
 def fake(monkeypatch):
     db = FakeDb()
     from app.api.routes import transcript_insights as routes
-    from app.services import ai_verb_cap, design_workshop_posts, media_queue
+    from app.services import ai_verb_cap, design_workshop_posts, media_queue, transcribe_recordings
 
-    for module in (ti, media_queue, routes):
+    for module in (ti, media_queue, routes, transcribe_recordings):
         monkeypatch.setattr(module, "db", db)
     monkeypatch.setattr(ti, "enabled", lambda: True)
     monkeypatch.setattr(

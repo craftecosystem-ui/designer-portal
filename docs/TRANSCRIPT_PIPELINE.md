@@ -4,6 +4,9 @@ Built 31 Oct 2026 from the approved design, `C:/dev/IIT/docs/transcription/DESIG
 The backend is the same in both portals: shared files are listed in `shared/transcription.sha256`
 and copied with `python scripts/sync_transcription.py --to ../documentation-portal`.
 
+Recordings that belong to no record have a page of their own, with their own right and bin:
+[TRANSCRIBE_RECORDINGS.md](TRANSCRIBE_RECORDINGS.md).
+
 ## Where things are
 
 | Piece | File |
