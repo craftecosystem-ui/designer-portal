@@ -210,6 +210,8 @@ import com.designprototype.workshop.ui.openAppMenu
 import com.designprototype.workshop.ui.WorkshopLogo
 import com.designprototype.workshop.ui.requiredMarked
 import com.designprototype.workshop.ui.Text
+import com.designprototype.workshop.ui.FieldInView
+import com.designprototype.workshop.ui.ledTo
 import com.designprototype.workshop.ui.RecordDangerZone
 import com.designprototype.workshop.ui.RecordDangerZoneCard
 import com.designprototype.workshop.ui.OfflineOutboxTray
@@ -16089,20 +16091,23 @@ private fun RequiredInput(
     dictate: Boolean = true,
     onValueChange: (String) -> Unit
 ) {
-    RecordProseField(
-        capitalization = if (titleCased) KeyboardCapitalization.Words else null,
-        label = "$label *",
-        value = value,
-        onValueChange = onValueChange,
-        minLines = minLines,
-        dictate = dictate,
-        errorText = error.takeIf { value.isBlank() },
-        focusRequester = focusRequester,
-        below = { if (titleCased) TitleCaseHint(value) },
-    )
+    Box(Modifier.ledTo(focusRequester)) {
+        RecordProseField(
+            capitalization = if (titleCased) KeyboardCapitalization.Words else null,
+            label = "$label *",
+            value = value,
+            onValueChange = onValueChange,
+            minLines = minLines,
+            dictate = dictate,
+            errorText = error.takeIf { value.isBlank() },
+            focusRequester = focusRequester,
+            below = { if (titleCased) TitleCaseHint(value) },
+        )
+    }
 }
 
-private fun Modifier.requiredSpot(focus: FocusRequester): Modifier = focusRequester(focus).focusable()
+@Composable
+private fun Modifier.requiredSpot(focus: FocusRequester): Modifier = ledTo(focus).focusRequester(focus).focusable()
 
 private class RequiredCheck(
     val isBlank: Boolean,
@@ -16112,7 +16117,9 @@ private class RequiredCheck(
 
 private fun validateRequired(checks: List<RequiredCheck>): Boolean {
     checks.forEach { it.setError(null) }
-    val firstMissing = checks.firstOrNull { it.isBlank } ?: return true
+    val firstMissing = checks.firstOrNull { it.isBlank }
+    FieldInView.ask(firstMissing?.focus)
+    if (firstMissing == null) return true
     firstMissing.setError("This field cannot be empty")
     val _ = attempt { firstMissing.focus.requestFocus() }
     return false
