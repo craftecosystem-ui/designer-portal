@@ -707,7 +707,8 @@ import com.designprototype.workshop.data.FeedbackUpsertRequest
 import com.designprototype.workshop.data.FeedbackVocabularyDto
 import com.designprototype.workshop.data.readableStamp
 import com.designprototype.workshop.data.MEASUREMENT_GRID_PURPOSE
-import com.designprototype.workshop.data.mediaPurposeMetadata
+import com.designprototype.workshop.data.OfflineMediaSpec
+import com.designprototype.workshop.data.countNoun
 import com.designprototype.workshop.data.AiFeaturesDto
 import com.designprototype.workshop.data.MediaFileDto
 import com.designprototype.workshop.data.AppSettingUpdateRequest
@@ -4950,6 +4951,7 @@ internal fun RegisterUnsavedGuard(dirty: Boolean, draft: FormDraftHandle?, onSav
 }
 
 internal class MediaCaptureState {
+    var startUploads: () -> Unit = {}
     var uris by mutableStateOf<List<Uri>>(emptyList())
     var location by mutableStateOf<LocationRequest?>(null)
     var place by mutableStateOf(StatedPlace())
@@ -4983,7 +4985,10 @@ internal class MediaCaptureState {
 }
 
 @Composable
-private fun rememberMediaCaptureState(): MediaCaptureState = remember { MediaCaptureState() }
+private fun rememberMediaCaptureState(): MediaCaptureState {
+    val start = rememberUploadStart()
+    return remember { MediaCaptureState() }.also { it.startUploads = start }
+}
 
 private fun MediaCaptureState.draftFields(slot: String): Map<String, String> = mapOf(
     "${com.designprototype.workshop.data.URI_FIELD_PREFIX}$slot" to uris.joinToString("\n"),
@@ -5132,6 +5137,11 @@ private fun recordLocationError(isEdit: Boolean, current: LocationRequest?, stat
     else -> null
 }
 
+private fun addressLeftOut(media: List<MediaCaptureState>): String? =
+    media.firstNotNullOfOrNull { recordLocationError(isEdit = true, it.location, it.place) }
+
+private fun addressLeftOut(media: MediaCaptureState): String? = addressLeftOut(listOf(media))
+
 private fun LocationDto.toRequest(): LocationRequest =
     LocationRequest(
         latitude = latitude,
@@ -5203,6 +5213,24 @@ internal fun sameCoordinate(next: LocationRequest, previous: LocationRequest?): 
         kotlin.math.abs(next.latitude - previous.latitude) < 1e-6 &&
         kotlin.math.abs(next.longitude - previous.longitude) < 1e-6
 
+private fun MediaCaptureState.specs(
+    recordName: String?,
+    caption: (Int) -> String?,
+    segment: (Int) -> String? = { null },
+    stageStep: (Int) -> Int? = { null },
+): List<OfflineMediaSpec> = uris.mapIndexed { index, uri ->
+    OfflineMediaSpec(
+        uri = uri,
+        caption = caption(index),
+        recordName = recordName?.trim(),
+        customSegment = segment(index),
+        batchIndex = if (stageStep(index) == null) index + 1 else 1,
+        stageStep = stageStep(index),
+        location = location,
+        purpose = purposes[uri],
+    )
+}
+
 private suspend fun uploadAttachments(
     repository: WorkshopRepository,
     context: Context,
@@ -5211,81 +5239,40 @@ private suspend fun uploadAttachments(
     recordId: String,
     titleHint: String?,
     caption: String?,
-    customSegment: String? = null
-) {
-    val failures = mutableListOf<String>()
-    val stranded = mutableListOf<IndexedValue<Uri>>()
-    media.uris.forEachIndexed { index, uri ->
-        val staged = media.stagedDeferred[uri]?.let { runCatching { it.await() }.getOrNull() } ?: media.staged[uri]
-        val purpose = mediaPurposeMetadata(media.purposes[uri])
-        val result = attempt {
-            if (staged != null) {
-                repository.completeStaged(
-                    staged = staged,
-                    linkedRecordType = recordType,
-                    linkedRecordId = recordId,
-                    recordName = titleHint,
-                    caption = caption,
-                    location = media.location,
-                    batchIndex = index + 1,
-                    customSegment = customSegment,
-                    processingRequests = TranscribeChoices.processingFor(uri.toString(), staged.mediaType),
-                    extraMetadata = purpose,
-                    spokenLanguage = SpokenLanguageChoices.forKey(uri.toString())
-                )
-            } else {
-                repository.uploadMedia(
-                    context = context,
-                    uri = uri,
-                    linkedRecordType = recordType,
-                    linkedRecordId = recordId,
-                    caption = caption,
-                    location = media.location,
-                    titleHint = titleHint,
-                    batchIndex = index + 1,
-                    customSegment = customSegment,
-                    extraMetadata = purpose
-                )
-            }
-        }
-        if (result.isFailure) {
-            val error = result.exceptionOrNull()
-            if (error is kotlinx.coroutines.CancellationException) throw error
-            failures.add(fileNameOf(context, uri) ?: "file ${index + 1}")
-            stranded.add(IndexedValue(index, uri))
-        }
-    }
-    if (failures.isNotEmpty()) {
-        val rescued = attempt {
-            repository.queueMediaForSavedRecord(
-                context = context,
-                recordType = recordType,
-                recordId = recordId,
-                label = titleHint?.takeIf { it.isNotBlank() } ?: "Attachments for a saved record",
-                items = stranded.map { (index, uri) ->
-                    com.designprototype.workshop.data.OfflineMediaSpec(
-                        uri = uri,
-                        caption = caption,
-                        recordName = titleHint,
-                        customSegment = customSegment,
-                        batchIndex = index + 1,
-                        purpose = media.purposes[uri],
-                    )
-                },
-            )
-        }.getOrNull()
+    customSegment: String? = null,
+    stages: List<OfflineMediaSpec> = emptyList()
+) = handOver(
+    repository, context, media.startUploads, recordType, recordId, titleHint,
+    media.specs(titleHint, caption = { caption }, segment = { customSegment }) + stages
+)
 
-        val allFailed = failures.size == media.uris.size
-        val prefix = if (allFailed) "All ${plural(failures.size, "file")} failed to upload" else "${plural(failures.size, "file")} failed to upload"
+private suspend fun handOver(
+    repository: WorkshopRepository,
+    context: Context,
+    startUploads: () -> Unit,
+    recordType: String,
+    recordId: String,
+    label: String?,
+    items: List<OfflineMediaSpec>
+) {
+    if (items.isEmpty()) return
+    val (readable, unopened) = withContext(Dispatchers.IO) { items.partition { fileOpens(context, it.uri) } }
+    if (readable.isNotEmpty()) {
+        attempt {
+            withContext(Dispatchers.IO) { OutboxUploads.requireRoom(context, readable.sumOf { fileSizeOf(context, it.uri) ?: 0L }) }
+            repository.queueMediaForSavedRecord(context, recordType, recordId, label?.trim().orEmpty().ifBlank { "Attachments" }, readable)
+        }.onFailure { error ->
+            throw IllegalStateException(
+                "The record is saved, but its ${countNoun(readable.size, "file")} ${if (readable.size == 1) "isn't" else "aren't"}. ${error.userMessage("They couldn't be kept on this phone.")} Attach them again from \"Update existing\"."
+            )
+        }
+        startUploads()
+        Toast.makeText(context.applicationContext, "Saved. ${countNoun(readable.size, "file")} will upload, even with the app closed.", Toast.LENGTH_LONG).show()
+    }
+    if (unopened.isNotEmpty()) {
+        val names = unopened.map { fileNameOf(context, it.uri) ?: "file" }
         throw IllegalStateException(
-            when {
-                rescued != null && rescued.allFilesQueued ->
-                    "$prefix (${failures.joinToString(", ")}). The record is saved; the files are kept here and attach automatically when online."
-                rescued != null ->
-                    "$prefix (${failures.joinToString(", ")}). Saved; ${rescued.queuedFiles} will attach when online, but ${rescued.unreadableFiles.size} couldn't be read (${rescued.unreadableFiles.joinToString(", ")}). Retake those."
-                else ->
-                    "$prefix (${failures.joinToString(", ")}). The record is saved, but the files couldn't be kept (storage full?). Re-attach them before leaving."
-            }
+            "The record is saved. ${countNoun(names.size, "file")} couldn't be opened: ${names.joinToString(", ")}. Attach ${if (names.size == 1) "it" else "them"} again from \"Update existing\"."
         )
     }
 }
@@ -6334,6 +6321,7 @@ internal fun MediaCaptureSection(
     media: MediaCaptureState,
     emphasizeVideo: Boolean = false,
     beforeLocation: (@Composable () -> Unit)? = null,
+    placeAsked: Boolean = true,
     onMessage: (String) -> Unit,
     onError: (String) -> Unit
 ) {
@@ -6475,7 +6463,8 @@ internal fun MediaCaptureSection(
             },
             onChange = { media.location = it },
             kept = media::place,
-            onMessage = onMessage
+            onMessage = onMessage,
+            required = placeAsked
         )
         if (media.uris.isNotEmpty()) {
             Column(
@@ -7368,6 +7357,7 @@ private fun CraftForm(
             return
         }
         subCategoryError = null
+        addressLeftOut(media)?.let { onError(it); return }
         scope.launch {
             if (!forceOffline && !workshop.confirmSubmission()) return@launch
             saving = true
@@ -7514,7 +7504,7 @@ private fun CraftForm(
         if (isEdit) {
             RecordMediaSection(repository = repository, context = context, linkedType = "craft", recordId = editing!!.id, onError = onError)
         }
-        MediaCaptureSection(repository = repository, media = media, onMessage = LocalAppNotice.current, onError = onError)
+        MediaCaptureSection(repository = repository, media = media, placeAsked = false, onMessage = LocalAppNotice.current, onError = onError)
         SaveRefusalNote(refusal)
         SaveButton(
             state = if (saving) SaveState.SAVING else SaveState.IDLE,
@@ -9338,9 +9328,9 @@ internal fun ToolForm(
             if (forceOffline || !repository.isOnline(context)) {
                 val queued = attempt {
                     val items = media.uris.mapIndexed { i, uri ->
-                        com.designprototype.workshop.data.OfflineMediaSpec(uri = uri, caption = "Field media for ${toolkitName.trim()}", recordName = toolkitName.trim(), batchIndex = i + 1, purpose = media.purposes[uri])
+                        com.designprototype.workshop.data.OfflineMediaSpec(uri = uri, caption = "Field media for ${toolkitName.trim()}", recordName = toolkitName.trim(), batchIndex = i + 1, location = media.location, purpose = media.purposes[uri])
                     } + stages.uris.mapIndexed { i, uri ->
-                        com.designprototype.workshop.data.OfflineMediaSpec(uri = uri, caption = "Process stage step ${i + 1} for ${toolkitName.trim()}", recordName = toolkitName.trim(), stageStep = i + 1, purpose = stages.purposes[uri])
+                        com.designprototype.workshop.data.OfflineMediaSpec(uri = uri, caption = "Process stage step ${i + 1} for ${toolkitName.trim()}", recordName = toolkitName.trim(), stageStep = i + 1, location = stages.location, purpose = stages.purposes[uri])
                     }
                     repository.queueOfflineEntry(
                         context, "tool", offlineFormJson.encodeToString(body), toolkitName.trim(), items,
@@ -9377,20 +9367,10 @@ internal fun ToolForm(
                     repository.createTool(body, createKey).id
                 }
                 landed = true
-                uploadAttachments(repository, context, media, "tool", toolId, toolkitName, "Field media for ${toolkitName.trim()}")
-                stages.uris.forEachIndexed { index, uri ->
-                    repository.uploadMedia(
-                        context = context,
-                        uri = uri,
-                        linkedRecordType = "tool",
-                        linkedRecordId = toolId,
-                        caption = "Process stage step ${index + 1} for ${toolkitName.trim()}",
-                        location = stages.location,
-                        titleHint = toolkitName,
-                        batchIndex = 1,
-                        stageStep = index + 1
-                    )
-                }
+                uploadAttachments(
+                    repository, context, media, "tool", toolId, toolkitName, "Field media for ${toolkitName.trim()}",
+                    stages = stages.specs(toolkitName, caption = { "Process stage step ${it + 1} for ${toolkitName.trim()}" }, stageStep = { it + 1 })
+                )
                 toolId
             }.onSuccess { toolId ->
                 carry.remember(sitting.copy(toolId = toolId, toolName = toolkitName.trim()))
@@ -9924,6 +9904,7 @@ private fun ProcessForm(
         val blocked = nameError != null || productError != null || stepsError != null ||
             preMediaError != null || artisanError != null || steps.any { it.name.isBlank() }
         if (blocked) { onError("Fill in the highlighted fields."); return }
+        addressLeftOut(listOf(preMedia).filter { preProcessAvailable } + steps.map { it.media })?.let { onError(it); return }
 
         scope.launch {
             if (!forceOffline && !link.confirmSubmission()) return@launch
@@ -9968,7 +9949,7 @@ private fun ProcessForm(
                         preMedia.uris.forEachIndexed { i, uri ->
                             items.add(com.designprototype.workshop.data.OfflineMediaSpec(
                                 uri = uri, caption = "Pre-process media for ${name.trim()}", recordName = name.trim(),
-                                customSegment = "PRE", batchIndex = i + 1, linkedType = "process",
+                                customSegment = "PRE", batchIndex = i + 1, linkedType = "process", location = preMedia.location,
                                 purpose = preMedia.purposes[uri]))
                         }
                     }
@@ -9977,7 +9958,7 @@ private fun ProcessForm(
                             items.add(com.designprototype.workshop.data.OfflineMediaSpec(
                                 uri = uri, caption = "Process step ${local.name.trim()}", recordName = name.trim(),
                                 customSegment = processStepSegment(index + 1, local.stepType, fileIndex),
-                                batchIndex = fileIndex + 1, linkedType = "processstep", stepIndex = index,
+                                batchIndex = fileIndex + 1, linkedType = "processstep", stepIndex = index, location = local.media.location,
                                 purpose = local.media.purposes[uri]))
                         }
                     }
@@ -10019,42 +10000,26 @@ private fun ProcessForm(
                     repository.createProcess(body, createKey)
                 }
                 landed = true
+                val troubles = mutableListOf<Throwable>()
                 if (preProcessAvailable) {
-                    uploadAttachments(repository, context, preMedia, "process", detail.id, name, "Pre-process media for ${name.trim()}", customSegment = "PRE")
+                    attempt {
+                        uploadAttachments(repository, context, preMedia, "process", detail.id, name, "Pre-process media for ${name.trim()}", customSegment = "PRE")
+                    }.onFailure(troubles::add)
                 }
                 detail.steps.forEachIndexed { index, serverStep ->
                     val local = steps.getOrNull(index) ?: return@forEachIndexed
-                    local.media.uris.forEachIndexed { fileIndex, uri ->
-                        val segment = processStepSegment(index + 1, serverStep.stepType, fileIndex)
-                        val staged = local.media.stagedDeferred[uri]?.let { runCatching { it.await() }.getOrNull() } ?: local.media.staged[uri]
-                        if (staged != null) {
-                            repository.completeStaged(
-                                staged = staged,
-                                linkedRecordType = "processstep",
-                                linkedRecordId = serverStep.id,
-                                recordName = name,
-                                caption = "Process step ${serverStep.name}",
-                                location = local.media.location,
-                                batchIndex = fileIndex + 1,
-                                customSegment = segment,
-                                processingRequests = TranscribeChoices.processingFor(uri.toString(), staged.mediaType),
-                                spokenLanguage = SpokenLanguageChoices.forKey(uri.toString())
+                    attempt {
+                        handOver(
+                            repository, context, preMedia.startUploads, "processstep", serverStep.id, name,
+                            local.media.specs(
+                                name,
+                                caption = { "Process step ${serverStep.name}" },
+                                segment = { processStepSegment(index + 1, serverStep.stepType, it) }
                             )
-                        } else {
-                            repository.uploadMedia(
-                                context = context,
-                                uri = uri,
-                                linkedRecordType = "processstep",
-                                linkedRecordId = serverStep.id,
-                                caption = "Process step ${serverStep.name}",
-                                location = local.media.location,
-                                titleHint = name,
-                                batchIndex = fileIndex + 1,
-                                customSegment = segment
-                            )
-                        }
-                    }
+                        )
+                    }.onFailure(troubles::add)
                 }
+                troubles.firstOrNull()?.let { throw it }
                 detail.id
             }.onSuccess { processId ->
                 carry.remember(sitting)
@@ -10214,7 +10179,7 @@ private fun ProcessForm(
                     )
                 }
             }
-            MediaCaptureSection(repository = repository, media = preMedia, emphasizeVideo = true, onMessage = LocalAppNotice.current, onError = onError)
+            MediaCaptureSection(repository = repository, media = preMedia, emphasizeVideo = true, placeAsked = false, onMessage = LocalAppNotice.current, onError = onError)
             if (preMediaError != null) Text(preMediaError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
 
@@ -10260,6 +10225,7 @@ private fun ProcessForm(
                         repository = repository,
                         media = step.media,
                         emphasizeVideo = true,
+                        placeAsked = false,
                         beforeLocation = {
                             AppToggle(
                                 label = "Record additional information",
@@ -13366,7 +13332,7 @@ private fun AndroidMediaForm(
         },
     )
 
-    suspend fun queueBatch(items: List<Uri>): Boolean {
+    suspend fun queueBatch(items: List<Uri>): OfflineQueueResult? {
         val result = attempt {
             withContext(Dispatchers.IO) { OutboxUploads.requireRoom(context, items.sumOf { fileSizeOf(context, it) ?: 0L }) }
             repository.queueLooseMedia(
@@ -13384,12 +13350,12 @@ private fun AndroidMediaForm(
             localMessage = null
             val online = repository.isOnline(context)
             if (!online || ServerReachability.unreachable.value) {
-                savedNotice(offlineSavedMessage(queued, isCorrection = false, serverDown = online))
+                savedNotice(offlineSavedMessage(queued.copy(unreadableFiles = emptyList()), isCorrection = false, serverDown = online))
             }
         }.onFailure { error ->
             onError(error.userMessage("Couldn't keep these files here.") + " They're still selected.")
         }
-        return result.isSuccess
+        return result.getOrNull()
     }
     val addressWaits = location == null && !stated.place.isEmpty
 
@@ -13613,17 +13579,19 @@ private fun AndroidMediaForm(
                 scope.launch {
                     uploading = true
                     val (readable, unopened) = withContext(Dispatchers.IO) { selectedUris.partition { fileOpens(context, it) } }
-                    if (readable.isNotEmpty() && queueBatch(readable)) {
-                        selectedUris = unopened
-                        if (unopened.isEmpty()) {
+                    val queued = if (readable.isEmpty()) null else queueBatch(readable)
+                    val left = unopened + queued?.unopened.orEmpty()
+                    if (queued != null) {
+                        selectedUris = left
+                        if (left.isEmpty()) {
                             draft.discard()
                             mediaTitle = ""
                             caption = ""
                         }
                         startUploads()
                     }
-                    if (unopened.isNotEmpty()) {
-                        onError(unopenedFilesSentence(unopened.map { fileNameOf(context, it) ?: "file" }))
+                    if (left.isNotEmpty()) {
+                        onError(unopenedFilesSentence(left.map { fileNameOf(context, it) ?: "file" }))
                     }
                     uploading = false
                 }
@@ -15821,6 +15789,7 @@ private suspend fun trySaveOffline(
     return repository.queueOffline(
         context, type, payloadJson, label, media.uris, recordName, caption,
         purposes = media.purposes,
+        location = media.location,
         targetId = if (isEdit) editingId else null,
         unfiled = unfiled,
         idempotencyKey = if (isEdit) null else idempotencyKey,

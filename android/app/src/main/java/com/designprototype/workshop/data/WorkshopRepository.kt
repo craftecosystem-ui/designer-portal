@@ -4424,6 +4424,7 @@ class WorkshopRepository(
         recordName: String?,
         caption: String?,
         purposes: Map<Uri, String> = emptyMap(),
+        location: LocationRequest? = null,
         targetId: String? = null,
         unfiled: Map<String, String> = emptyMap(),
         idempotencyKey: String? = null,
@@ -4437,6 +4438,7 @@ class WorkshopRepository(
                 recordName = recordName,
                 batchIndex = index + 1,
                 purpose = purposes[uri],
+                location = location,
             )
         },
         targetId = targetId,
@@ -4500,7 +4502,7 @@ class WorkshopRepository(
             targetId = "",
             ownerUserId = cachedUser()?.id,
         )
-    )
+    ).also { val _ = attempt { OutboxUploads.refresh(context) } }
 
     suspend fun queueOfflineEntry(
         context: Context,
@@ -4515,6 +4517,7 @@ class WorkshopRepository(
     ): OfflineQueueResult = withContext(Dispatchers.IO) {
         val media = mutableListOf<PendingMedia>()
         val unreadable = mutableListOf<String>()
+        val unopened = mutableListOf<Uri>()
         for ((position, spec) in items.withIndex()) {
             val staged = attempt {
                 OfflineOutbox.stageMedia(
@@ -4538,8 +4541,12 @@ class WorkshopRepository(
                 )
             }
             staged.getOrNull()?.let { media.add(it.copy(upload = StagedObjects.adopt(spec.uri.toString()) { key -> StagedJournal.checksumFor(key) })) }
-                ?: unreadable.add(fileNameOf(context, spec.uri) ?: "file ${position + 1}")
+                ?: run {
+                    unopened.add(spec.uri)
+                    unreadable.add(fileNameOf(context, spec.uri) ?: "file ${position + 1}")
+                }
         }
+        if (type == OFFLINE_MEDIA_ONLY && media.isEmpty()) throw IOException(unopenedFilesSentence(unreadable))
         val entryId = java.util.UUID.randomUUID().toString()
         val owner = cachedUser()?.id
         val clientKey = if (idempotencyKey != null) null else clientKeyForNewEntry(type, targetId)
@@ -4569,7 +4576,10 @@ class WorkshopRepository(
         }
         queuedAction(type)?.let { trackAction(it) }
         repeat(media.size) { trackAction(ScreenAction.UPLOAD) }
-        OfflineQueueResult(entryId = entryId, queuedFiles = media.size, unreadableFiles = unreadable)
+        if (type == OFFLINE_MEDIA_ONLY) {
+            val _ = attempt { OutboxUploads.refresh(context) }
+        }
+        OfflineQueueResult(entryId = entryId, queuedFiles = media.size, unreadableFiles = unreadable, unopened = unopened)
     }
 
     private fun queuedAction(type: String): ScreenAction? = when (type) {
@@ -4900,6 +4910,7 @@ class WorkshopRepository(
                         capturedAt = entry.createdAt,
                         resume = OfflineOutbox.partResume(context, entry.id, pm)
                     )
+                    OutboxUploads.saved(context, pm.localPath)
                     OfflineOutbox.markMediaUploaded(context, entry.id, index)
                     landed.add(FileOutcome.Uploaded(index))
                 } catch (e: CancellationException) {

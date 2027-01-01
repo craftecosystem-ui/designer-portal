@@ -150,6 +150,7 @@ data class OfflineQueueResult(
     val entryId: String,
     val queuedFiles: Int,
     val unreadableFiles: List<String> = emptyList(),
+    val unopened: List<Uri> = emptyList(),
 ) {
     val allFilesQueued: Boolean get() = unreadableFiles.isEmpty()
 }
